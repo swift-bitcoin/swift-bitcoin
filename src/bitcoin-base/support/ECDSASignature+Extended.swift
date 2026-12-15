@@ -1,5 +1,4 @@
 public import struct BitcoinCrypto.ECDSASignature
-public import struct Foundation.Data
 
 extension ECDSASignature {
     /// A signature with sighash type extension.
@@ -15,8 +14,14 @@ extension ECDSASignature {
 }
 
 extension ECDSASignature.Extended {
-    package init?(_ data: Data, skipCheck: Bool = false) {
-        guard let last = data.last, let sig = ECDSASignature(data.dropLast()) else {
+    package init?(_ data: [UInt8], skipCheck: Bool = false) {
+        self.init(data.span, skipCheck: skipCheck)
+    }
+
+    package init?(_ data: Span<UInt8>, skipCheck: Bool = false) {
+        guard data.count > 0 else { return nil }
+        let last = data[data.count - 1]
+        guard let sig = ECDSASignature(data.extracting(0..<(data.count - 1))) else {
             return nil
         }
         self.sig = sig
@@ -27,7 +32,7 @@ extension ECDSASignature.Extended {
         self.sighashType = sighashType
     }
 
-    public var data: Data {
+    public var data: [UInt8] {
         sig.data + sighashType.data
     }
 }

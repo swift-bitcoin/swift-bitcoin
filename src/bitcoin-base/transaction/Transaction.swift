@@ -110,9 +110,9 @@ public struct Transaction: Equatable, Sendable {
                     outpoint: .coinbase,
                     sequence: .final,
                     script: .init([
-                        .pushBytes(Data([0xff, 0xff, 0x00, 0x1d])),
-                        .pushBytes(Data([0x04])),
-                        .encodeMinimally(params.timestampMessage.data(using: .ascii)!),
+                        .pushBytes([0xff, 0xff, 0x00, 0x1d]),
+                        .pushBytes([0x04]),
+                        .encodeMinimally(Array(params.timestampMessage.utf8)),
                     ]))
             ],
             outs: [
@@ -126,12 +126,12 @@ public struct Transaction: Equatable, Sendable {
         tag: String? = nil
     ) -> Self {
         var ops = [Script.Operation.encodeMinimally(blockHeight), .zero]
-        if let tag, let utf8Data = tag.data(using: .utf8) {
-            ops.append(.encodeMinimally(utf8Data))
+        if let tag {
+            ops.append(.encodeMinimally(Array(tag.utf8)))
         }
         let version = version ?? Transaction.Version.current
 
-        let witnessReservedValue = Data(count: Witness.reservedValueLength)
+        let witnessReservedValue = [UInt8](repeating: 0, count: Witness.reservedValueLength)
         let coinbaseTx = Transaction(
             version: version,
             ins: [
@@ -161,7 +161,7 @@ extension Transaction {
     public static let coinbaseWitnessID = WitnessTransactionIdentifier.zero
 
     /// BIP141
-    private static let segwitMarkerAndFlag = Data([0, 1])
+    private static let segwitMarkerAndFlag: [UInt8] = [0, 1]
 
     // MARK: - Type Methods
 
@@ -180,7 +180,7 @@ extension Transaction: BinaryCodable {
 
         // BIP144 - Check for marker and segwit flag
         let preCheckRange = input.parserRange
-        let maybeSegwitMarkerAndFlag = try Data(parsing: &input, byteCount: 2)
+        let maybeSegwitMarkerAndFlag = try [UInt8](parsing: &input, byteCount: 2)
 
         let isSegwit: Bool
         if maybeSegwitMarkerAndFlag == Transaction.segwitMarkerAndFlag {
@@ -212,7 +212,7 @@ extension Transaction: BinaryCodable {
         counter.count(version)
         // BIP144
         if format != .noWitness, hasWitness {
-            counter.count(Transaction.segwitMarkerAndFlag)
+            counter.countSize(Transaction.segwitMarkerAndFlag.count)
         }
         counter.count(ins)
         //counter.count(outs)

@@ -42,7 +42,7 @@ extension Transaction {
     }
 }
 
-/// Data extensions.
+/// Binary codable extensions.
 extension Transaction.Input: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         outpoint = try Outpoint(parsing: &input)

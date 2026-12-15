@@ -1,13 +1,11 @@
 public import protocol Crypto.Digest
 
 extension RIPEMD160 {
-
     /// A 160-bit (20-byte) RIPEMD-160 digest.
     ///
     /// Equality is evaluated in constant time. As a `Sequence` of `UInt8`,
     /// `Array(digest)` yields the 20 digest bytes.
     public struct Digest: Crypto.Digest, Sendable {
-
         public static let byteCount = 20
 
         private var storage: InlineArray<20, UInt8>
@@ -46,7 +44,7 @@ extension RIPEMD160 {
             return result
         }
 
-        // MARK: Digest / ContiguousBytes
+        // MARK: Digest raw bytes access
 
         @unsafe
         public func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R {

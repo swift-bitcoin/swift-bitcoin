@@ -9,33 +9,36 @@ public import struct BitcoinCrypto.HMAC // Internal
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.SHA512 // Internal
 public import struct BitcoinCrypto.SecretKey
-public import struct Foundation.Data
 
 /// A BIP32 extended key whether it be a private master key, extended private key or an extended public key.
 public struct ExtendedKey: Equatable, Hashable, Sendable {
     public let isMainnet: Bool
     public let secretKey: SecretKey?
     public let pubkey: PublicKey?
-    public let chaincode: Data
+    public let chaincode: [UInt8]
     public let parentFingerprint: Int
     public let depth: Int
     public let keyIndex: Int
 
-    package init(seed: Data, mainnet: Bool = true, derivation: DerivationPath) throws {
+    package init(seed: [UInt8], mainnet: Bool = true, derivation: DerivationPath) throws {
         let key = try Self(seed: seed, mainnet: mainnet)
         self = key.derive(derivation)
     }
 
-    public init(seed: Data, mainnet: Bool = true) throws {
+    public init(seed: [UInt8], mainnet: Bool = true) throws {
+        try self.init(seed: seed.span, mainnet: mainnet)
+    }
+
+    public init(seed: Span<UInt8>, mainnet: Bool = true) throws {
         guard seed.count >= 16, seed.count <= 64 else {
             throw Error.invalidSeed
         }
-        var hmac = HMAC<SHA512>(key: .init(data: "Bitcoin seed".data(using: .ascii)!))
-        hmac.update(data: seed)
-        let result = Data(hmac.finalize())
+        var hmac = HMAC<SHA512>(key: .init(data: Array("Bitcoin seed".utf8)))
+        hmac.update(data: [UInt8](seed.bytes))
+        let result = [UInt8](hmac.finalize())
         let secretKeyData = result.prefix(32)
-        let chaincode = result.dropFirst(32)
-        guard let secretKey = SecretKey(secretKeyData) else {
+        let chaincode = Array(result.dropFirst(32))
+        guard let secretKey = SecretKey(Array(secretKeyData)) else {
             throw Error.invalidSeed
         }
         try self.init(
@@ -43,7 +46,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
     }
 
     fileprivate init(
-        secretKey: SecretKey? = nil, pubkey: PublicKey? = nil, chaincode: Data, parentFingerprint: Int, depth: Int,
+        secretKey: SecretKey? = nil, pubkey: PublicKey? = nil, chaincode: [UInt8], parentFingerprint: Int, depth: Int,
         keyIndex: Int, mainnet: Bool
     ) throws(Error) {
         guard secretKey == nil && pubkey != nil || (secretKey != nil && pubkey == nil) else {
@@ -104,18 +107,16 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
             hmac.update(data: pubkey.data)
         } else if let secretKey {
             // Hardened derivation
-            hmac.update(data: Data([0x00]))
+            hmac.update(data: [0x00])
             hmac.update(data: secretKey.data)
         } else {
             preconditionFailure()
         }
-        let keyIndexData = Data(capacity: MemoryLayout<UInt32>.size) { out in
-            out.append(UInt32(keyIndex), as: UInt32.self, .bigEndian)
-        }
+        let keyIndexData = withUnsafeBytes(of: UInt32(keyIndex).bigEndian) { unsafe Array($0) }
         hmac.update(data: keyIndexData)
-        let hmacResult = Data(hmac.finalize())
-        let chaincode = hmacResult.dropFirst(32)
-        let tweak = hmacResult.prefix(32)
+        let hmacResult = [UInt8](hmac.finalize())
+        let chaincode = Array(hmacResult.dropFirst(32))
+        let tweak = Array(hmacResult.prefix(32))
         let newSecretKey: SecretKey? =
             if let secretKey {
                 secretKey.tweak(tweak)
@@ -222,12 +223,12 @@ extension ExtendedKey: BinaryCodable {
         let depth: Int
         let parentFingerprint: Int
         let keyIndex: Int
-        let chaincode: Data
+        let chaincode: [UInt8]
         do {
             depth = Int(try UInt8(parsing: &input))
             parentFingerprint = Int(try UInt32(parsingLittleEndian: &input))
             keyIndex = Int(try UInt32(parsingBigEndian: &input))
-            chaincode = try Data(parsing: &input, byteCount: 32)
+            chaincode = try [UInt8](parsing: &input, byteCount: 32)
         } catch {
             throw .binaryDecodingError
         }
@@ -245,9 +246,9 @@ extension ExtendedKey: BinaryCodable {
                 throw Error.invalidPrivateKeyLength
             }
 
-            let secretKeyData: Data
+            let secretKeyData: [UInt8]
             do {
-                secretKeyData = try Data(parsing: &input, byteCount: SecretKey.keyLength)
+                secretKeyData = try [UInt8](parsing: &input, byteCount: SecretKey.keyLength)
             } catch {
                 throw .binaryDecodingError
             }
@@ -256,9 +257,9 @@ extension ExtendedKey: BinaryCodable {
             }
             secretKey = parsedSecretKey
         } else {
-            let pubkeyData: Data
+            let pubkeyData: [UInt8]
             do {
-                pubkeyData = try Data(parsing: &input, byteCount: PublicKey.compressedLength)
+                pubkeyData = try [UInt8](parsing: &input, byteCount: PublicKey.compressedLength)
             } catch {
                 throw .binaryDecodingError
             }

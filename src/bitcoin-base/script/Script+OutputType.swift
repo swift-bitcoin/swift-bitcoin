@@ -1,14 +1,12 @@
 import BitcoinCrypto
 import Crypto
 
-public import struct Foundation.Data
-
 /// The public keys or hashes in an output script (scriptPubkey) to match by the input script (scriptSig).
-public typealias OutputScriptSolutions = [Data]
+public typealias OutputScriptSolutions = [[UInt8]]
 
 extension Script {
     /// Match pay-to-pubkey: [PUSHDATA(pubkey) OP_CHECKSIG]
-    func matchPayToPubkey() -> Data? {
+    func matchPayToPubkey() -> [UInt8]? {
         let script = self
         guard script.ops.count == 2 else { return nil }
         if case .pushBytes(let pk) = script.ops[0], script.ops[1] == .checkSig {
@@ -21,7 +19,7 @@ extension Script {
     }
 
     // Match pay-to-pubkey-hash: OP_DUP OP_HASH160 PUSHDATA(20) OP_EQUALVERIFY OP_CHECKSIG
-    func matchPayToPubkeyHash() -> Data? {
+    func matchPayToPubkeyHash() -> [UInt8]? {
         let script = self
         guard script.ops.count == 5 else { return nil }
         guard script.ops[0] == .dup, script.ops[1] == .hash160 else { return nil }
@@ -32,7 +30,7 @@ extension Script {
 
     /// Match multisig: OP_M <pubkeys...> OP_N OP_CHECKMULTISIG
     /// Returns (required, pubkeys)
-    func matchMultisig() -> (required: Int, pubkeys: [Data])? {
+    func matchMultisig() -> (required: Int, pubkeys: [[UInt8]])? {
         let script = self
         let ops = script.ops
         guard ops.count >= 3, ops.last == .checkMultisig else { return nil }
@@ -42,7 +40,7 @@ extension Script {
 
         // Collect consecutive pubkey pushes until we reach OP_N
         var i = 1
-        var keys = [Data]()
+        var keys = [[UInt8]]()
         while i < ops.count {
             switch ops[i] {
             case .pushBytes(let key):
@@ -73,13 +71,13 @@ extension Script {
 
     /// Attempt to match BIP342-style MultiA (CHECKSIG/CHECKSIGADD ... OP_NUMEQUAL)
     /// Returns (threshold, keyspans) where keyspans are 32-byte x-only pubkeys.
-    func matchMultiA() -> (threshold: Int, keys: [Data])? {
+    func matchMultiA() -> (threshold: Int, keys: [[UInt8]])? {
         guard !ops.isEmpty else { return nil }
         // Fast checks similar to the C++ code: starts with 32-byte push and ends with OP_NUMEQUAL
         guard case .pushBytes(let first) = ops.first!, first.count == PublicKey.xOnlyLength, ops.last == .numEqual
         else { return nil }
 
-        var keys = [Data]()
+        var keys: [[UInt8]] = []
         var i = 0
         // Parse pairs of (32-byte key, OP_CHECKSIG or OP_CHECKSIGADD)
         while i + 1 < ops.count {
@@ -150,7 +148,7 @@ extension Script {
             }
 
             // Unknown witness version (Core returns WITNESS_UNKNOWN with [version, program])
-            return (.witnessUnknown, [Data([UInt8(truncatingIfNeeded: version)]), program])
+            return (.witnessUnknown, [[UInt8(truncatingIfNeeded: version)], program])
         }
 
         // Null data (OP_RETURN ...) and push-only after the first byte
@@ -175,9 +173,9 @@ extension Script {
         // Multisig
         if let (required, keys) = scriptPubKey.matchMultisig() {
             // Encode like Core: required (1 byte), keys..., key count (1 byte)
-            var solutions = [Data([UInt8(required)])]
+            var solutions: [[UInt8]] = [[UInt8(required)]]
             solutions.append(contentsOf: keys)
-            solutions.append(Data([UInt8(keys.count)]))
+            solutions.append([UInt8(keys.count)])
             return (.multisig, solutions)
         }
         return (.nonStandard, [])

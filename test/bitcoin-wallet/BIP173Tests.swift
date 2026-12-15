@@ -81,12 +81,12 @@ struct BIP173Tests {
         ])
     func validAddress(valid: ValidAddressData) throws {
         let address = valid.address
-        let script = Data(valid.script)
+        let script = valid.script
         var hrp = "bc"
 
         let decodedMainnet = try? SegwitAddressDecoder(hrp: hrp).decode(address)
 
-        let decodedTestnet: (version: Int, program: Data)?
+        let decodedTestnet: (version: Int, program: [UInt8])?
         if decodedMainnet == nil {
             hrp = "tb"
             decodedTestnet = try SegwitAddressDecoder(hrp: hrp).decode(address)
@@ -140,7 +140,7 @@ struct BIP173Tests {
             ("bc", 16, 41),
         ])
     func invalidAddressEncoding(invalid: InvalidAddressData) {
-        let zeroData = Data(repeating: 0x00, count: invalid.programLen)
+        let zeroData = [UInt8](repeating: 0x00, count: invalid.programLen)
         #expect(throws: (any Error).self) {
             let _ = try SegwitAddressEncoder(hrp: invalid.hrp, version: invalid.version).encode(zeroData)
         }

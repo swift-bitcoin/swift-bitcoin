@@ -11,8 +11,8 @@ struct SwiftSnapshot {
 }
 
 #if os(macOS) || os(Linux)
-    import struct Foundation.URL
     import struct Foundation.Data
+    import struct Foundation.URL
     import class Foundation.Process
     import class Foundation.Bundle
     import class Foundation.Pipe
@@ -30,7 +30,7 @@ extension SwiftSnapshot: FileConfigSnapshot {
             // For Swift we need to put together a Swift source to pass via stdin to the interpreter…
 
             // First we need the unmodified contents of the actual configuration file
-            guard let contentsAsString = String(data: Data(data), encoding: .utf8) else {
+            guard let contentsAsString = String(bytes: [UInt8](data), encoding: .utf8) else {
                 throw SwiftSnapshotError.swiftConfigError
             }
 
@@ -39,20 +39,12 @@ extension SwiftSnapshot: FileConfigSnapshot {
                 throw SwiftSnapshotError.missingInternalResource
             }
 
-            let resourceContents = try Data(contentsOf: URL(filePath: resource))
-
-            // Can't use NIO here because this initializer is not async
-            // let resourceContents: Data
-            // do {
-            //     resourceContents =  Data(try await ByteBuffer(
-            //         contentsOf: FilePath(resource),
-            //         maximumSizeAllowed: .bytes(Int64(maxSize))
-            //     ).readableBytesView)
-            // } catch {
-            //     throw SwiftSnapshotError.internalResourceUnavailable
-            // }
-
-            let resourceText = String(data: resourceContents, encoding: .utf8)!
+            let resourceText: String
+            do {
+                resourceText = try String(contentsOfFile: resource, encoding: .utf8)
+            } catch {
+                throw SwiftSnapshotError.internalResourceUnavailable
+            }
 
             // We will now build the Swift source code to pass to the Swift interpreter
             let configGenerationScript = """
@@ -76,7 +68,11 @@ extension SwiftSnapshot: FileConfigSnapshot {
 
             // Set up the input pipe (stdin) to write the script
             let fileHandle = pipeIn.fileHandleForWriting
-            fileHandle.write(configGenerationScript.data(using: .utf8)!)
+            do {
+                try fileHandle.write(contentsOf: Array(configGenerationScript.utf8))
+            } catch {
+                throw SwiftSnapshotError.swiftScriptFailure
+            }
             fileHandle.closeFile()
 
             // Run the process to obtain the configuration in JSON format
@@ -88,7 +84,8 @@ extension SwiftSnapshot: FileConfigSnapshot {
             } catch {
                 throw SwiftSnapshotError.swiftScriptFailure
             }
-            jsonSnapshot = try .init(data: output.bytes, providerName: providerName, parsingOptions: parsingOptions)
+            jsonSnapshot = try .init(
+                data: output.span.bytes, providerName: providerName, parsingOptions: parsingOptions)
         #else
             fatalError("Swift script-based configuration is only available on macOS and Linux.")
         #endif

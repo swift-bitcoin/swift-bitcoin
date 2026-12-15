@@ -21,10 +21,7 @@ public struct SighashType: Equatable, Sendable {
     private let rawValue: Int32
 
     public var value: UInt8 {
-        let data = Data(capacity: MemoryLayout<Int32>.size) { out in
-            out.append(rawValue, as: Int32.self, .littleEndian)
-        }
-        return data[0]
+        UInt8(truncatingIfNeeded: rawValue)
     }
 
     public var isAll: Bool {
@@ -133,7 +130,7 @@ extension SighashType: BinaryCodable {
 
 /// BIP341: Used to represent the `default` signature hash type.
 extension Optional where Wrapped == SighashType {
-    var data: Data {
-        if case .some(let wrapped) = self { wrapped.data } else { Data([0x00]) }
+    var data: [UInt8] {
+        if case .some(let wrapped) = self { wrapped.data } else { [0x00] }
     }
 }

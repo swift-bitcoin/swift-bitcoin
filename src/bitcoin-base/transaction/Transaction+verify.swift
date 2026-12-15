@@ -41,7 +41,7 @@ extension Transaction {
         let isNativeSegwit = config.contains(.witness) && scriptPubKey.isSegwit
         let isSegwit: Bool
         let witnessVersion: Int?
-        let witnessProgram: Data?
+        let witnessProgram: [UInt8]?
 
         // The scriptSig must be exactly empty or validation fails.
         if isNativeSegwit && !scriptSig.isEmpty {
@@ -122,7 +122,7 @@ extension Transaction {
         }
     }
 
-    private func verifyWitness(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: Data) throws {
+    private func verifyWitness(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws {
         let input = runtime.input
 
         var stack = ins[input].witness.stack
@@ -158,7 +158,7 @@ extension Transaction {
             }
 
             // SHA256 of the witnessScript must match the 32-byte witness program.
-            guard Data(SHA256.hash(data: witnessScriptRaw)) == witnessProgram else {
+            guard [UInt8](SHA256.hash(data: witnessScriptRaw)) == witnessProgram else {
                 throw ScriptError.wrongWitnessScriptHash
             }
 
@@ -176,7 +176,7 @@ extension Transaction {
     }
 
     /// BIP341, BIP342
-    private func verifyTaproot(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: Data) throws {
+    private func verifyTaproot(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws {
         let input = runtime.input
         let prevouts = runtime.prevouts
         let config = runtime.config
@@ -229,10 +229,11 @@ extension Transaction {
 
         // Let p = c[1:33] and let P = lift_x(int(p)) where lift_x and [:] are defined as in BIP340. Fail if this point is not on the curve.
         // q is referred to as taproot output key and p as taproot internal key.
-        let internalKeyData = control.dropFirst().prefix(PublicKey.xOnlyLength)
-
         // Fail if this point is not on the curve.
-        guard let internalKey = PublicKey(xOnly: internalKeyData), internalKey.check(useXOnly: true) else {
+        guard
+            let internalKey = PublicKey(xOnly: control.span.extracting(1..<(1 + PublicKey.xOnlyLength))),
+            internalKey.check(useXOnly: true)
+        else {
             throw ScriptError.invalidTaprootPublicKey
         }
 
@@ -240,8 +241,7 @@ extension Transaction {
         let leafVersion = control[0] & Witness.taprootLeafMask
 
         // Let k0 = hashTapLeaf(v || compact_size(size of s) || s); also call it the tapleaf hash.
-        let tapLeafHash = Data(
-            SHA256.Tag.tapLeaf.hash(data: [leafVersion] + VarInt(tapscriptData.count).data + tapscriptData))
+        let tapLeafHash = tapLeafHash(version: leafVersion, script: tapscriptData.span)
 
         // Compute the Merkle root from the leaf and the provided path.
         let merkleRoot = computeMerkleRoot(controlBlock: control, tapLeafHash: tapLeafHash)
@@ -281,15 +281,23 @@ extension Transaction {
     }
 }
 
-private func computeMerkleRoot(controlBlock: Data, tapLeafHash: Data) -> Data {
+private func computeMerkleRoot(controlBlock: [UInt8], tapLeafHash: [UInt8]) -> [UInt8] {
     let pathLen = (controlBlock.count - taprootControlBaseSize) / taprootControlNodeSize
     var k = tapLeafHash
     for i in 0..<pathLen {
         let startIndex = controlBlock.startIndex.advanced(by: taprootControlBaseSize + taprootControlNodeSize * i)
         let endIndex = startIndex.advanced(by: taprootControlNodeSize)
-        let node = controlBlock[startIndex..<endIndex]
-        let payload = k.lexicographicallyPrecedes(node) ? k + node : node + k
-        k = Data(SHA256.Tag.tapBranch.hash(data: payload))
+        let node = controlBlock[startIndex..<endIndex] // ArraySlice view (no copy)
+        let nodeSpan = controlBlock.span.extracting(startIndex..<endIndex)
+        var hasher = SHA256.Tag.tapBranch.makeHasher()
+        if k.lexicographicallyPrecedes(node) {
+            hasher.update(bytes: k.span.bytes)
+            hasher.update(bytes: nodeSpan.bytes)
+        } else {
+            hasher.update(bytes: nodeSpan.bytes)
+            hasher.update(bytes: k.span.bytes)
+        }
+        k = [UInt8](hasher.finalize())
     }
     return k
 }

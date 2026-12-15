@@ -1,81 +1,109 @@
 import CSECP256K1
 import Crypto
 
-public import struct Foundation.Data
-
 /// Elliptic curve SECP256K1 signature supporting ECDSA algorithms.
 public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible {
     public init?(message: String, secretKey: SecretKey, recoverCompressedKeys: Bool = true) {
-        guard let messageData = message.data(using: .utf8) else {
-            return nil
-        }
-        self.init(messageData: messageData, secretKey: secretKey, recoverCompressedKeys: recoverCompressedKeys)
+        self.init(messageData: Array(message.utf8), secretKey: secretKey, recoverCompressedKeys: recoverCompressedKeys)
     }
 
     public init(
-        messageData: Data, secretKey: SecretKey, additionalEntropy: Data? = nil, recoverCompressedKeys: Bool = true
+        messageData: Span<UInt8>, secretKey: SecretKey, additionalEntropy: [UInt8]? = nil,
+        recoverCompressedKeys: Bool = true
     ) {
         self.init(
             hash: getMessageHash(messageData: messageData), secretKey: secretKey,
             recoverCompressedKeys: recoverCompressedKeys)
     }
 
-    public init(hash: Data, secretKey: SecretKey, additionalEntropy: Data? = nil, recoverCompressedKeys: Bool = true) {
+    public init(
+        messageData: [UInt8], secretKey: SecretKey, additionalEntropy: [UInt8]? = nil,
+        recoverCompressedKeys: Bool = true
+    ) {
+        self.init(
+            messageData: messageData.span, secretKey: secretKey, additionalEntropy: additionalEntropy,
+            recoverCompressedKeys: recoverCompressedKeys)
+    }
+
+    public init(
+        hash: Span<UInt8>, secretKey: SecretKey, additionalEntropy: [UInt8]? = nil, recoverCompressedKeys: Bool = true
+    ) {
         precondition(hash.count == Self.hashLength)
         data = signRecoverable(hash: hash, secretKey: secretKey, compressedPubkeys: recoverCompressedKeys)
         assert(data.count == Self.recoverableSignatureLength)
     }
 
+    public init(
+        hash: [UInt8], secretKey: SecretKey, additionalEntropy: [UInt8]? = nil, recoverCompressedKeys: Bool = true
+    ) {
+        self.init(
+            hash: hash.span, secretKey: secretKey, additionalEntropy: additionalEntropy,
+            recoverCompressedKeys: recoverCompressedKeys)
+    }
+
     public init?(_ hex: String) {
-        guard let data = Data(hex: hex) else {
+        guard let data = [UInt8](hex: hex) else {
             return nil
         }
         self.init(data)
     }
 
-    public init?(_ data: Data) {
+    public init?(_ data: Span<UInt8>) {
         guard data.count == Self.recoverableSignatureLength else {
             return nil
         }
-        self.data = data
+        self.data = [UInt8](data.bytes)
     }
 
-    public let data: Data
+    public init?(_ data: [UInt8]) {
+        self.init(data.span)
+    }
+
+    public let data: [UInt8]
 
     public var description: String {
         data.hex
     }
 
     public var base64: String {
-        data.base64EncodedString()
+        Base64.encode(data)
     }
 
     public func verify(message: String, pubkey: PublicKey) -> Bool {
-        guard let messageData = message.data(using: .utf8) else {
-            return false
-        }
-        return verify(messageData: messageData, pubkey: pubkey)
+        verify(messageData: Array(message.utf8), pubkey: pubkey)
     }
 
-    public func verify(messageData: Data, pubkey: PublicKey) -> Bool {
-        verify(hash: getMessageHash(messageData: messageData), pubkey: pubkey)
+    public func verify(messageData: Span<UInt8>, pubkey: PublicKey) -> Bool {
+        verify(hash: getMessageHash(messageData: messageData).span, pubkey: pubkey)
     }
 
-    public func verify(hash: Data, pubkey: PublicKey) -> Bool {
+    public func verify(messageData: [UInt8], pubkey: PublicKey) -> Bool {
+        verify(messageData: messageData.span, pubkey: pubkey)
+    }
+
+    public func verify(hash: [UInt8], pubkey: PublicKey) -> Bool {
+        verify(hash: hash.span, pubkey: pubkey)
+    }
+
+    public func verify(hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
         assert(hash.count == Self.hashLength)
         return internalRecoverPubkey(sigData: data, hash: hash) != nil
     }
 
     public func recoverPubkey(from message: String) -> PublicKey? {
-        guard let messageData = message.data(using: .utf8) else {
-            return nil
-        }
-        return recoverPubkey(messageData: messageData)
+        recoverPubkey(messageData: Array(message.utf8))
     }
 
-    public func recoverPubkey(messageData: Data) -> PublicKey? {
-        guard let pubkeyData = internalRecoverPubkey(sigData: data, hash: getMessageHash(messageData: messageData))
-        else {
+    public func recoverPubkey(messageData: Span<UInt8>) -> PublicKey? {
+        recoverPubkey(hash: getMessageHash(messageData: messageData).span)
+    }
+
+    public func recoverPubkey(messageData: [UInt8]) -> PublicKey? {
+        recoverPubkey(messageData: messageData.span)
+    }
+
+    public func recoverPubkey(hash: Span<UInt8>) -> PublicKey? {
+        guard let pubkeyData = internalRecoverPubkey(sigData: data, hash: hash) else {
             return nil
         }
         return PublicKey(pubkeyData)
@@ -90,8 +118,8 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
 
 // MARK: - Some helper functions
 
-private func getMessageHash(messageData: Data) -> Data {
-    Data(SHA256d.hash(data: compactRecoverableMessage(messageData)))
+private func getMessageHash(messageData: Span<UInt8>) -> [UInt8] {
+    Array(SHA256d.hash(bytes: compactRecoverableMessage(messageData).span.bytes))
 }
 
 /// Text used to signify that a signed message follows and to prevent inadvertently signing a transaction.
@@ -100,21 +128,21 @@ private func getMessageHash(messageData: Data) -> Data {
 private let messageMagic = "\u{18}Bitcoin Signed Message:\n"
 
 /// Used for original Bitcoin message signing protocol.
-private func compactRecoverableMessage(_ messageData: Data) -> Data {
-    messageMagic.data(using: .utf8)! + VarInt(messageData.count).data + messageData
+private func compactRecoverableMessage(_ messageData: Span<UInt8>) -> [UInt8] {
+    var prefixed = Array(messageMagic.utf8) + VarInt(messageData.count).data
+    for byte in messageData { prefixed.append(byte) }
+    return prefixed
 }
 
 /// Produces an ECDSA signature that is compact and from which a public key can be recovered.
 ///
 /// Requires global signing context to be initialized.
-private func signRecoverable(hash: Data, secretKey: SecretKey, compressedPubkeys: Bool) -> Data {
-    // let hash = [UInt8](compactRecoverableMessageHash(message))
-
+private func signRecoverable(hash: Span<UInt8>, secretKey: SecretKey, compressedPubkeys: Bool) -> [UInt8] {
     var rsig = CollectionOfOne(ECDSARecoverableSignature())
     var rsigSpan = rsig.mutableSpan
     guard
         eccSigningContext.ecdsaSignRecoverable(
-            sig: &rsigSpan, msghash32: hash.span, seckey: secretKey.data.span, noncefp: .rfc6979) != 0
+            sig: &rsigSpan, msghash32: hash, seckey: secretKey.data.span, noncefp: .rfc6979) != 0
     else {
         preconditionFailure()
     }
@@ -144,7 +172,7 @@ private func signRecoverable(hash: Data, secretKey: SecretKey, compressedPubkeys
 
     var recoveredPubkey = CollectionOfOne(Pubkey())
     var recoveredPubkeySpan = recoveredPubkey.mutableSpan
-    guard SECP256K1Context.shared.ecdsaRecover(pubkey: &recoveredPubkeySpan, sig: rsig.span, msghash32: hash.span) != 0
+    guard SECP256K1Context.shared.ecdsaRecover(pubkey: &recoveredPubkeySpan, sig: rsig.span, msghash32: hash) != 0
     else {
         preconditionFailure()
     }
@@ -152,32 +180,29 @@ private func signRecoverable(hash: Data, secretKey: SecretKey, compressedPubkeys
     guard SECP256K1Context.shared.ecPubkeyCmp(pubkey1: pubkey.span, pubkey2: recoveredPubkey.span) == 0 else {
         preconditionFailure()
     }
-    return Data([firstByte] + sigBytes)
+    return [firstByte] + sigBytes
 }
 
 /// Recovers public key from signature which also verifies the signature as valid.
-private func internalRecoverPubkey(sigData: Data, hash: Data) -> Data? {
+private func internalRecoverPubkey(sigData: [UInt8], hash: Span<UInt8>) -> [UInt8]? {
     precondition(sigData.count == RecoverableSignature.recoverableSignatureLength) // throw?
-
-    // TODO: Make it so that we respect the data index.
-    assert(sigData.startIndex == 0)
 
     let recid = Int32((sigData[0] - 27) & 3)
     let comp = ((sigData[0] - 27) & 4) != 0
 
-    let sigSansPrefix = [UInt8](sigData.dropFirst())
+    let sigSansPrefix = sigData.span.extracting(1..<sigData.count)
     var sig = CollectionOfOne(ECDSARecoverableSignature())
     var sigSpan = sig.mutableSpan
     guard
         SECP256K1Context.shared.ecdsaRecoverableSignatureParseCompact(
-            sig: &sigSpan, input64: sigSansPrefix.span, recid: recid) != 0
+            sig: &sigSpan, input64: sigSansPrefix, recid: recid) != 0
     else {
         preconditionFailure() // throw?
     }
 
     var pubkey = CollectionOfOne(Pubkey())
     var pubkeySpan = pubkey.mutableSpan
-    guard SECP256K1Context.shared.ecdsaRecover(pubkey: &pubkeySpan, sig: sig.span, msghash32: hash.span) != 0 else {
+    guard SECP256K1Context.shared.ecdsaRecover(pubkey: &pubkeySpan, sig: sig.span, msghash32: hash) != 0 else {
         return nil
     }
 
@@ -194,7 +219,7 @@ private func internalRecoverPubkey(sigData: Data, hash: Data) -> Data? {
         preconditionFailure()
     }
     precondition(length[0] == (comp ? PublicKey.compressedLength : PublicKey.uncompressedLength))
-    return Data(pub.prefix(length[0]))
+    return Array(pub.prefix(length[0]))
 }
 
 extension SECP256K1Context {

@@ -29,7 +29,6 @@ public import protocol Crypto.HashFunction
 /// - Important: RIPEMD-160 is not a general-purpose modern hash. Use it where a
 ///   protocol requires it (e.g. Bitcoin's `HASH160 = RIPEMD160(SHA256(x))`).
 public struct RIPEMD160: HashFunction, Sendable {
-
     /// Size of a message block in bytes.
     public static let blockByteCount = 64
 
@@ -53,8 +52,7 @@ public struct RIPEMD160: HashFunction, Sendable {
 
     /// Absorbs `bytes` into the hash computation.
     ///
-    /// Obtain a `Span<UInt8>` from any contiguous storage via `.span`
-    /// (`Array`, `ContiguousArray`, `ArraySlice`, `Data`, `String.utf8Span`, …).
+    /// Obtain a `Span<UInt8>` from any contiguous byte buffer via `.span`.
     public mutating func update(bytes: Span<UInt8>) {
         let count = bytes.count
         totalByteCount &+= UInt64(truncatingIfNeeded: count)
@@ -96,10 +94,10 @@ public struct RIPEMD160: HashFunction, Sendable {
     /// modified and may continue to be updated.
     public func finalize() -> Digest {
         var copy = self
-        let bitCount = totalByteCount &<< 3  // length in bits, mod 2⁶⁴
+        let bitCount = totalByteCount &<< 3 // length in bits, mod 2⁶⁴
 
         copy.append(0x80)
-        if copy.bufferedCount > 56 {  // no room for the 8-byte length
+        if copy.bufferedCount > 56 { // no room for the 8-byte length
             copy.compressBuffer()
         }
         copy.buffer[14] = UInt32(truncatingIfNeeded: bitCount)
@@ -127,7 +125,7 @@ public struct RIPEMD160: HashFunction, Sendable {
                 | UInt32(bytes[j &+ 2]) &<< 16 | UInt32(bytes[j &+ 3]) &<< 24
         }
         words[8] = 0x80
-        words[14] = 32 &* 8  // length in bits
+        words[14] = 32 &* 8 // length in bits
         var hasher = RIPEMD160()
         hasher.compress(words)
         return Digest(words: hasher.state)
@@ -168,8 +166,16 @@ public struct RIPEMD160: HashFunction, Sendable {
     /// to overlap. Each round is instantiated with its own (inlined) boolean
     /// functions, so there is no per-step dispatch.
     private mutating func compress(_ x: InlineArray<16, UInt32>) {
-        var al = state[0], bl = state[1], cl = state[2], dl = state[3], el = state[4]
-        var ar = al, br = bl, cr = cl, dr = dl, er = el
+        var al = state[0]
+        var bl = state[1]
+        var cl = state[2]
+        var dl = state[3]
+        var el = state[4]
+        var ar = al
+        var br = bl
+        var cr = cl
+        var dr = dl
+        var er = el
 
         @inline(__always)
         func round(
@@ -177,15 +183,25 @@ public struct RIPEMD160: HashFunction, Sendable {
             _ fl: (UInt32, UInt32, UInt32) -> UInt32,
             _ fr: (UInt32, UInt32, UInt32) -> UInt32
         ) {
-            let kl = Tables.constantsLeft[index], kr = Tables.constantsRight[index]
+            let kl = Tables.constantsLeft[index]
+            let kr = Tables.constantsRight[index]
             let base = index &* 16
             for i in 0..<16 {
                 let j = base &+ i
                 let tl = Self.rol(al &+ fl(bl, cl, dl) &+ x[Int(Tables.wordsLeft[j])] &+ kl, Tables.shiftsLeft[j]) &+ el
-                al = el; el = dl; dl = Self.rol(cl, 10); cl = bl; bl = tl
+                al = el
+                el = dl
+                dl = Self.rol(cl, 10)
+                cl = bl
+                bl = tl
 
-                let tr = Self.rol(ar &+ fr(br, cr, dr) &+ x[Int(Tables.wordsRight[j])] &+ kr, Tables.shiftsRight[j]) &+ er
-                ar = er; er = dr; dr = Self.rol(cr, 10); cr = br; br = tr
+                let tr =
+                    Self.rol(ar &+ fr(br, cr, dr) &+ x[Int(Tables.wordsRight[j])] &+ kr, Tables.shiftsRight[j]) &+ er
+                ar = er
+                er = dr
+                dr = Self.rol(cr, 10)
+                cr = br
+                br = tr
             }
         }
 
@@ -214,8 +230,12 @@ public struct RIPEMD160: HashFunction, Sendable {
 // MARK: - Constants
 
 private enum Tables {
-    static let constantsLeft: InlineArray<5, UInt32> = [0x0000_0000, 0x5a82_7999, 0x6ed9_eba1, 0x8f1b_bcdc, 0xa953_fd4e]
-    static let constantsRight: InlineArray<5, UInt32> = [0x50a2_8be6, 0x5c4d_d124, 0x6d70_3ef3, 0x7a6d_76e9, 0x0000_0000]
+    static let constantsLeft: InlineArray<5, UInt32> = [
+        0x0000_0000, 0x5a82_7999, 0x6ed9_eba1, 0x8f1b_bcdc, 0xa953_fd4e,
+    ]
+    static let constantsRight: InlineArray<5, UInt32> = [
+        0x50a2_8be6, 0x5c4d_d124, 0x6d70_3ef3, 0x7a6d_76e9, 0x0000_0000,
+    ]
 
     /// Message word selection, left line (`r`).
     static let wordsLeft: InlineArray<80, UInt8> = [

@@ -21,7 +21,7 @@ struct ECToAddress: ParsableCommand {
 
     mutating func run() throws {
         let pubkeyHex = pubkey
-        guard let pubkeyData = Data(hex: pubkeyHex) else {
+        guard let pubkeyData = [UInt8](hex: pubkeyHex) else {
             throw ValidationError("Invalid hexadecimal value: pubkey")
         }
         guard let pubkey = PublicKey(pubkeyData) else {

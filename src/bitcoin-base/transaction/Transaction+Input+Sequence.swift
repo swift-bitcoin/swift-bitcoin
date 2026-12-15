@@ -82,7 +82,7 @@ extension Transaction.Input.Sequence {
     private static let maxSeconds = locktimeMask << granularity
 }
 
-/// Data extensions.
+/// Binary codable extensions.
 extension Transaction.Input.Sequence: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         let rawValue = try UInt32(parsingLittleEndian: &input)

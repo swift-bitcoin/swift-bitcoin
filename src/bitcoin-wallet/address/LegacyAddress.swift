@@ -6,13 +6,12 @@ public import struct BitcoinCrypto.Base58Encoder // Internal
 public import struct BitcoinCrypto.Hash160 // Internal
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.SecretKey
-public import struct Foundation.Data
 
 /// Legacy – i.e. base signature version – Bitcoin address.
 public struct LegacyAddress: AddressProtocol {
     public let isMainnet: Bool
     public let isScript: Bool
-    public let hash: Data
+    public let hash: [UInt8]
 
     public init(_ secretKey: SecretKey, mainnet: Bool = true) {
         self.init(secretKey.pubkey, mainnet: mainnet)
@@ -21,13 +20,13 @@ public struct LegacyAddress: AddressProtocol {
     public init(_ pubkey: PublicKey, mainnet: Bool = true) {
         isMainnet = mainnet
         isScript = false
-        hash = Data(Hash160.hash(data: pubkey.data))
+        hash = [UInt8](Hash160.hash(data: pubkey.data))
     }
 
     public init(_ script: Script, mainnet: Bool = true) {
         isMainnet = mainnet
         isScript = true
-        hash = Data(Hash160.hash(data: script.data))
+        hash = [UInt8](Hash160.hash(data: script.data))
     }
 
     public init?(_ address: String) {
@@ -39,17 +38,17 @@ public struct LegacyAddress: AddressProtocol {
         else { return nil }
         isMainnet = versionByte == base58VersionMain || versionByte == base58VersionScriptMain
         isScript = versionByte == base58VersionScriptMain || versionByte == base58VersionScriptTest
-        hash = data.dropFirst()
+        hash = Array(data.dropFirst())
     }
 
     public var description: String {
-        var data = Data()
+        var data = [UInt8]()
         if isScript {
-            data.append(Data([isMainnet ? base58VersionScriptMain : base58VersionScriptTest]))
+            data.append(isMainnet ? base58VersionScriptMain : base58VersionScriptTest)
         } else {
-            data.append(Data([isMainnet ? base58VersionMain : base58VersionTest]))
+            data.append(isMainnet ? base58VersionMain : base58VersionTest)
         }
-        data.append(hash)
+        data.append(contentsOf: hash)
         let encoded = Base58Encoder().encode(data)
         // let decoded = Base58Decoder().decode(encoded); precondition(decoded == data)
         return encoded

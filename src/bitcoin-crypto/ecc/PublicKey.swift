@@ -1,8 +1,5 @@
 import CSECP256K1
 
-public import struct Foundation.Data
-public import protocol Foundation.DataProtocol
-
 /// Elliptic curve SECP256K1 public key.
 public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible {
     /// Derives a public key from a secret key.
@@ -35,7 +32,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
             else {
                 preconditionFailure()
             }
-            data = Data([Self.pubkeySerializationTagEven] + xonlyPubkeyBytes)
+            data = [Self.pubkeySerializationTagEven] + xonlyPubkeyBytes
             return
         }
 
@@ -57,45 +54,69 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
             preconditionFailure()
         }
         assert(length[0] == Self.compressedLength)
-        data = Data(pubkeyBytes.prefix(length[0]))
+        data = Array(pubkeyBytes.prefix(length[0]))
     }
 
     public init?(_ hex: String, skipCheck: Bool = false) {
-        guard let data = Data(hex: hex) else {
+        guard let data = [UInt8](hex: hex) else {
             return nil
         }
         self.init(data, skipCheck: skipCheck)
     }
 
-    public init?(xOnly data: Data, hasEvenY: Bool = true) {
+    public init?(xOnly data: [UInt8], hasEvenY: Bool = true) {
         guard data.count == PublicKey.xOnlyLength else {
             return nil
         }
         self.data = [hasEvenY ? Self.pubkeySerializationTagEven : Self.pubkeySerializationTagOdd] + data
     }
 
+    public init?(xOnly data: Span<UInt8>, hasEvenY: Bool = true) {
+        guard data.count == PublicKey.xOnlyLength else {
+            return nil
+        }
+        self.data = [hasEvenY ? Self.pubkeySerializationTagEven : Self.pubkeySerializationTagOdd] + [UInt8](data.bytes)
+    }
+
     /// BIP143: Checks that the public key is compressed.
-    public init?<D: DataProtocol>(compressed data: D, skipCheck: Bool = false) {
+    public init?(compressed data: [UInt8], skipCheck: Bool = false) {
         guard
             data.count == PublicKey.compressedLength
                 && (data.first! == Self.pubkeySerializationTagEven || data.first! == Self.pubkeySerializationTagOdd)
         else { return nil }
-        self.data = Data(data)
+        self.data = data
+        if !skipCheck && !check() { return nil }
+    }
+
+    public init?(compressed data: Span<UInt8>, skipCheck: Bool = false) {
+        guard
+            data.count == PublicKey.compressedLength
+                && (data[0] == Self.pubkeySerializationTagEven || data[0] == Self.pubkeySerializationTagOdd)
+        else { return nil }
+        self.data = [UInt8](data.bytes)
         if !skipCheck && !check() { return nil }
     }
 
     /// Used mainly for Satoshi's hard-coded key (genesis block).
     /// Checks that the public key is uncompressed.
-    public init?<D: DataProtocol>(uncompressed data: D, skipCheck: Bool = false) {
+    public init?(uncompressed data: [UInt8], skipCheck: Bool = false) {
         guard
             data.count == PublicKey.uncompressedLength && data.first! == Self.pubkeySerializationTagUncompressed
         else { return nil }
-        self.data = Data(data)
+        self.data = data
         if !skipCheck && !check() { return nil }
     }
 
-    /// Data will be checked to be either compressed or uncompressed public key encoding.
-    public init?<D: DataProtocol>(_ data: D, skipCheck: Bool = false) {
+    public init?(uncompressed data: Span<UInt8>, skipCheck: Bool = false) {
+        guard data.count == PublicKey.uncompressedLength && data[0] == Self.pubkeySerializationTagUncompressed else {
+            return nil
+        }
+        self.data = [UInt8](data.bytes)
+        if !skipCheck && !check() { return nil }
+    }
+
+    /// The input is checked as either compressed or uncompressed public key encoding.
+    public init?(_ data: [UInt8], skipCheck: Bool = false) {
         if data.count == PublicKey.uncompressedLength {
             self.init(uncompressed: data, skipCheck: skipCheck)
         } else {
@@ -103,7 +124,15 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         }
     }
 
-    public let data: Data
+    public init?(_ data: Span<UInt8>, skipCheck: Bool = false) {
+        if data.count == PublicKey.uncompressedLength {
+            self.init(uncompressed: data, skipCheck: skipCheck)
+        } else {
+            self.init(compressed: data, skipCheck: skipCheck)
+        }
+    }
+
+    public let data: [UInt8]
 
     public var description: String {
         data.hex
@@ -116,9 +145,12 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     public func check(useXOnly: Bool = false) -> Bool {
         // Alternatively `pubkeyData.withContiguousStorageIfAvailable { … }` can be used.
         if useXOnly {
-            var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
-            var xonlyPubkeySpan = xonlyPubkey.mutableSpan
-            return SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: xOnlyData.span) != 0
+            return withXOnlySpan { input32 in
+                var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
+                var xonlyPubkeySpan = xonlyPubkey.mutableSpan
+                return SECP256K1Context.shared.xonlyPubkeyParse(
+                    pubkey: &xonlyPubkeySpan, input32: input32) != 0
+            }
         } else {
             var pubkey = CollectionOfOne(Pubkey())
             var pubkeySpan = pubkey.mutableSpan
@@ -127,20 +159,28 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     }
 
     /// If internal compressed data does not represent a point on the curve, this will return nil.
-    public var uncompressedData: Data? {
+    public var uncompressedData: [UInt8]? {
         if data.count == Self.uncompressedLength { return data }
         return compressedToUncompressed(data)
     }
 
     /// If internal compressed data does not represent a point on the curve, this will return nil.
-    public var compressedData: Data? {
+    public var compressedData: [UInt8]? {
         if data.count == Self.compressedLength { return data }
         return uncompressedToCompressed(data)
     }
 
-    public var xOnlyData: Data { data.dropFirst() }
+    /// A zero-copy view of the x-coordinate bytes.
+    ///
+    /// The slice shares `data`'s storage and keeps its indices (normally starting at 1).
+    public var xOnlyData: ArraySlice<UInt8> { data.dropFirst() }
 
-    private var xOnlyDataChecked: (x: Data, parity: Bool) {
+    /// Passes the x-coordinate bytes as a span without copying them.
+    public func withXOnlySpan<R>(_ body: (Span<UInt8>) -> R) -> R {
+        body(data.span.extracting(1..<data.count))
+    }
+
+    private var xOnlyDataChecked: (x: [UInt8], parity: Bool) {
         var pubkey = CollectionOfOne(Pubkey())
         var pubkeySpan = pubkey.mutableSpan
         guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: data.span) != 0 else {
@@ -167,7 +207,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         }
 
         return (
-            x: Data(xOnlyPubkeyBytes),
+            x: xOnlyPubkeyBytes,
             parity: parity[0] == 1
         )
     }
@@ -205,13 +245,17 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     }
 
     /// BIP32: Used to derive public keys.
-    public func tweak(_ tweak: Data) -> PublicKey {
+    public func tweak(_ tweak: [UInt8]) -> PublicKey {
+        self.tweak(tweak.span)
+    }
+
+    public func tweak(_ tweak: Span<UInt8>) -> PublicKey {
         var pubkey = CollectionOfOne(Pubkey())
         var pubkeySpan = pubkey.mutableSpan
         var result = SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: data.span)
         assert(result != 0)
 
-        result = SECP256K1Context.shared.ecPubkeyTweakAdd(pubkey: &pubkeySpan, tweak32: tweak.span)
+        result = SECP256K1Context.shared.ecPubkeyTweakAdd(pubkey: &pubkeySpan, tweak32: tweak)
         assert(result != 0)
 
         var tweakedKey = [UInt8](repeating: 0, count: PublicKey.uncompressedLength)
@@ -223,23 +267,30 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
             flags: UInt32(SECP256K1_EC_COMPRESSED))
         assert(result != 0)
         assert(outputLen[0] == PublicKey.compressedLength)
-        return PublicKey(Data(tweakedKey.prefix(outputLen[0])))!
+        return PublicKey(Array(tweakedKey.prefix(outputLen[0])))!
     }
 
     /// Internal key is an x-only public key.
-    public func tweakXOnly(_ tweak: Data) -> PublicKey {
+    public func tweakXOnly(_ tweak: [UInt8]) -> PublicKey {
+        self.tweakXOnly(tweak.span)
+    }
+
+    public func tweakXOnly(_ tweak: Span<UInt8>) -> PublicKey {
         // Base point (x)
-        var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
-        var xonlyPubkeySpan = xonlyPubkey.mutableSpan
-        guard SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: xOnlyData.span) != 0 else {
-            preconditionFailure()
+        let xonlyPubkey: XOnlyPubkey = withXOnlySpan { input32 in
+            var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
+            var xonlyPubkeySpan = xonlyPubkey.mutableSpan
+            guard SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: input32) != 0 else {
+                preconditionFailure()
+            }
+            return xonlyPubkey[0]
         }
 
         var pubkey = CollectionOfOne(Pubkey())
         var pubkeySpan = pubkey.mutableSpan
         guard
             SECP256K1Context.shared.xonlyPubkeyTweakAdd(
-                outputPubkey: &pubkeySpan, internalPubkey: xonlyPubkey.span, tweak32: tweak.span) != 0
+                outputPubkey: &pubkeySpan, internalPubkey: CollectionOfOne(xonlyPubkey).span, tweak32: tweak) != 0
         else {
             preconditionFailure()
         }
@@ -255,20 +306,23 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         assert(result != 0)
         assert(outputLen[0] == PublicKey.compressedLength)
 
-        return PublicKey(Data(pubkeyBytes.prefix(outputLen[0])))!
+        return PublicKey(Array(pubkeyBytes.prefix(outputLen[0])))!
     }
 
-    package func checkTweak(_ tweakData: Data, outputKey: PublicKey) -> Bool {
-        var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
-        var xonlyPubkeySpan = xonlyPubkey.mutableSpan
-        guard SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: xOnlyData.span) != 0 else {
-            preconditionFailure()
+    package func checkTweak(_ tweakData: [UInt8], outputKey: PublicKey) -> Bool {
+        let xonlyPubkey: XOnlyPubkey = withXOnlySpan { input32 in
+            var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
+            var xonlyPubkeySpan = xonlyPubkey.mutableSpan
+            guard SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: input32) != 0 else {
+                preconditionFailure()
+            }
+            return xonlyPubkey[0]
         }
 
         let parity = Int32(outputKey.hasOddY ? 1 : 0)
         return SECP256K1Context.shared.xonlyPubkeyTweakAddCheck(
-            tweakedPubkey32: outputKey.xOnlyData.span, tweakedPkParity: parity, internalPubkey: xonlyPubkey.span,
-            tweak32: tweakData.span) != 0
+            tweakedPubkey32: outputKey.data.span.extracting(1..<outputKey.data.count), tweakedPkParity: parity,
+            internalPubkey: CollectionOfOne(xonlyPubkey).span, tweak32: tweakData.span) != 0
     }
 
     public static let uncompressedLength = 65
@@ -287,7 +341,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     ])!
 }
 
-private func compressedToUncompressed(_ pubkeyData: Data) -> Data? {
+private func compressedToUncompressed(_ pubkeyData: [UInt8]) -> [UInt8]? {
     var pubkey = CollectionOfOne(Pubkey())
     var pubkeySpan = pubkey.mutableSpan
     guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: pubkeyData.span) != 0 else {
@@ -306,10 +360,10 @@ private func compressedToUncompressed(_ pubkeyData: Data) -> Data? {
         preconditionFailure()
     }
     assert(length[0] == PublicKey.uncompressedLength)
-    return Data(uncompressedPubkeyBytes)
+    return uncompressedPubkeyBytes
 }
 
-private func uncompressedToCompressed(_ pubkeyData: Data) -> Data? {
+private func uncompressedToCompressed(_ pubkeyData: [UInt8]) -> [UInt8]? {
     var pubkey = CollectionOfOne(Pubkey())
     var pubkeySpan = pubkey.mutableSpan
     guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: pubkeyData.span) != 0 else {
@@ -329,5 +383,5 @@ private func uncompressedToCompressed(_ pubkeyData: Data) -> Data? {
     }
     assert(length[0] == PublicKey.compressedLength)
 
-    return Data(compressedPubkeyBytes.prefix(length[0]))
+    return Array(compressedPubkeyBytes.prefix(length[0]))
 }

@@ -17,9 +17,7 @@ struct VerifyRecoverableSignature: ParsableCommand {
         guard let signature = RecoverableSignature(signature) else {
             throw ValidationError("Invalid signature data")
         }
-        guard let messageData = message.data(using: .utf8) else {
-            throw ValidationError("Message is not UTF-8 compatible")
-        }
+        let messageData = Array(message.utf8)
         // TODO: Recover public key and compare its hash against the hash received as argument
         // TODO: Output the result
     }

@@ -108,11 +108,11 @@ struct BIP340Tests {
     func signWithSchnorr(secretKeyBytes: [UInt8], internalKeyBytes: [UInt8], aux: [UInt8], msg: [UInt8], sig: [UInt8])
         throws
     {
-        let secretKeyData = Data(secretKeyBytes)
-        let internalKeyData = Data(internalKeyBytes)
-        let auxData = Data(aux)
-        let msgData = Data(msg)
-        let sigData = Data(sig)
+        let secretKeyData = secretKeyBytes
+        let internalKeyData = internalKeyBytes
+        let auxData = aux
+        let msgData = msg
+        let sigData = sig
 
         let secretKey = try #require(SecretKey(secretKeyData))
         let internalKey = try #require(PublicKey(xOnly: internalKeyData))
@@ -125,8 +125,8 @@ struct BIP340Tests {
         // and compare against the resulting tweaked keys, with random aux.
         // In iteration i=0 we tweak with empty Merkle tree.
         for i in 0..<10 {
-            let merkleRoot: Data = i == 0 ? .init() : Data(getRandomBytes(32))
-            let auxRnd = Data(getRandomBytes(32))
+            let merkleRoot: [UInt8] = i == 0 ? [] : getRandomBytes(32)
+            let auxRnd = getRandomBytes(32)
             let internalKey = try #require(PublicKey(xOnly: internalKeyData))
             let tweak = internalKey.tapTweak(merkleRoot: merkleRoot)
             let outputKey = internalKey.tweakXOnly(tweak)
@@ -385,9 +385,9 @@ struct BIP340Tests {
             ),
         ] as [([UInt8], [UInt8], [UInt8], Bool)])
     func verifySchnorrSig(pubkeyBytes: [UInt8], hashBytes: [UInt8], sigBytes: [UInt8], expectedResult: Bool) throws {
-        let pubkeyData = Data(pubkeyBytes)
-        let hash = Data(hashBytes)
-        let sigData = Data(sigBytes)
+        let pubkeyData = pubkeyBytes
+        let hash = hashBytes
+        let sigData = sigBytes
         let pubkey = try #require(PublicKey(xOnly: pubkeyData))
         let sig = try #require(SchnorrSignature(sigData))
         #expect(sig.verify(hash: hash, pubkey: pubkey) == expectedResult)

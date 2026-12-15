@@ -614,14 +614,14 @@ public actor NodeService: Sendable {
     }
 
     /// Sends a message.
-    private func send(_ command: MessageCommand, payload: Data = .init(), to id: PeerID) async {
+    private func send(_ command: MessageCommand, payload: [UInt8] = [], to id: PeerID) async {
         logger.info("Sending \(command) (\(payload.count)) to \(id)")
         metrics.messagesSent.increment()
         await peerOuts[id]?.send(.init(command, payload: payload, magicBytes: config.network.magicBytes))
     }
 
     /// Queues a message.
-    private func enqueue(_ command: MessageCommand, payload: Data = .init(), to id: PeerID) {
+    private func enqueue(_ command: MessageCommand, payload: [UInt8] = [], to id: PeerID) {
         logger.info("Queueing \(command) (\(payload.count)) to \(id)")
         metrics.messagesSent.increment()
         state.peers[id]?.outbox.append(.init(command, payload: payload, magicBytes: config.network.magicBytes))

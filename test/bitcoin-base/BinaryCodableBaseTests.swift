@@ -9,7 +9,7 @@ struct BinaryCodableBaseTests {
         let o = Outpoint.coinbase
         var counter = BinarySizeCounter()
         counter.count(o)
-        let data = try Data(capacity: counter.size) { out in
+        let data = try [UInt8](capacity: counter.size) { out in
             try o.encode(into: &out)
         }
         let o2 = try Outpoint(data)
@@ -20,7 +20,7 @@ struct BinaryCodableBaseTests {
         let basicOp = Script.Operation.checkSig
         var counter = BinarySizeCounter()
         counter.count(basicOp)
-        var data = try Data(capacity: counter.size) { out in
+        var data = try [UInt8](capacity: counter.size) { out in
             try basicOp.encode(into: &out)
         }
 
@@ -30,7 +30,7 @@ struct BinaryCodableBaseTests {
         let minPush = Script.Operation.pushBytes(.init([0, 1, 2]))
         counter = BinarySizeCounter()
         counter.count(minPush)
-        data = try Data(capacity: counter.size) { out in
+        data = try [UInt8](capacity: counter.size) { out in
             try minPush.encode(into: &out)
         }
 
@@ -42,7 +42,7 @@ struct BinaryCodableBaseTests {
         let emptyScript = Script.empty
         var counter = BinarySizeCounter()
         counter.count(emptyScript)
-        var data = try Data(capacity: counter.size) { out in
+        var data = try [UInt8](capacity: counter.size) { out in
             try emptyScript.encode(into: &out)
         }
 
@@ -52,7 +52,7 @@ struct BinaryCodableBaseTests {
         let minPush: Script = [Script.Operation.pushBytes(.init([0, 1, 2]))]
         counter = BinarySizeCounter()
         counter.count(minPush)
-        data = try Data(capacity: counter.size) { out in
+        data = try [UInt8](capacity: counter.size) { out in
             try minPush.encode(into: &out)
         }
 
@@ -64,7 +64,7 @@ struct BinaryCodableBaseTests {
         let emptyScript = Script.empty
         var counter = BinarySizeCounter()
         emptyScript.countBytes(into: &counter, format: .prefixed)
-        var data = try Data(capacity: counter.size) { out in
+        var data = try [UInt8](capacity: counter.size) { out in
             try emptyScript.encode(into: &out, format: .prefixed)
         }
 
@@ -74,7 +74,7 @@ struct BinaryCodableBaseTests {
         let minPush: Script = [Script.Operation.pushBytes(.init([0, 1, 2]))]
         counter = BinarySizeCounter()
         minPush.countBytes(into: &counter, format: .prefixed)
-        data = try Data(capacity: counter.size) { out in
+        data = try [UInt8](capacity: counter.size) { out in
             try minPush.encode(into: &out, format: .prefixed)
         }
 
@@ -86,7 +86,7 @@ struct BinaryCodableBaseTests {
         let final = Transaction.Input.Sequence.final
         var counter = BinarySizeCounter()
         counter.count(final)
-        var data = try Data(capacity: counter.size) { out in
+        var data = try [UInt8](capacity: counter.size) { out in
             try final.encode(into: &out)
         }
 
@@ -96,7 +96,7 @@ struct BinaryCodableBaseTests {
         let maxBlocks = Transaction.Input.Sequence.maxLocktimeBlocks
         counter = BinarySizeCounter()
         counter.count(maxBlocks)
-        data = try Data(capacity: counter.size) { out in
+        data = try [UInt8](capacity: counter.size) { out in
             try maxBlocks.encode(into: &out)
         }
 
@@ -112,7 +112,7 @@ struct BinaryCodableBaseTests {
         counter.count(outpoint)
         emptyScript.countBytes(into: &counter, format: .prefixed)
         counter.count(sequence)
-        let data = try Data(capacity: counter.size) { out in
+        let data = try [UInt8](capacity: counter.size) { out in
             try outpoint.encode(into: &out)
             try emptyScript.encode(into: &out, format: .prefixed)
             try sequence.encode(into: &out)
@@ -134,7 +134,7 @@ struct BinaryCodableBaseTests {
         let i = Transaction.Input(outpoint: .coinbase)
         var counter = BinarySizeCounter()
         counter.count(i)
-        let data = try Data(capacity: counter.size) { out in
+        let data = try [UInt8](capacity: counter.size) { out in
             try i.encode(into: &out)
         }
 
@@ -217,10 +217,10 @@ struct BinaryCodableBaseTests {
             ),
         ])
     func outputRoundtrip(value: Amount, script: [UInt8]) throws {
-        let txOut = TransactionOutput(value: value, script: try .init(Data(script)))
+        let txOut = TransactionOutput(value: value, script: try .init(script))
         var counter = BinarySizeCounter()
         counter.count(txOut)
-        let data = try Data(capacity: counter.size) { out in
+        let data = try [UInt8](capacity: counter.size) { out in
             try txOut.encode(into: &out)
         }
 
@@ -229,7 +229,7 @@ struct BinaryCodableBaseTests {
     }
 
     @Test func unparsableScript() throws {
-        let scriptData = Data([
+        let scriptData = [UInt8]([
             0xac, 0x9a, 0x87, 0xf5, 0x59, 0x4b, 0xe2, 0x08, 0xf8, 0x53, 0x2d, 0xb3, 0x8c, 0xff, 0x67, 0x0c, 0x45, 0x0e,
             0xd2, 0xfe, 0xa8, 0xfc, 0xde, 0xfc, 0xc9, 0xa6, 0x63, 0xf7, 0x8b, 0xab, 0x96, 0x2b,
         ])
@@ -245,7 +245,7 @@ struct BinaryCodableBaseTests {
         var counter = BinarySizeCounter()
         counter.count(script)
 
-        var data = try Data(capacity: counter.size) { out in
+        var data = try [UInt8](capacity: counter.size) { out in
             try script.encode(into: &out)
         }
 
@@ -254,11 +254,11 @@ struct BinaryCodableBaseTests {
         // Swift Binary Parsing
         let scriptData3 = try withTemporaryAllocation(byteCount: counter.size, alignment: 1) { span in
             try script3.encode(into: &span)
-            return Data(span.bytes)
+            return [UInt8](span.bytes)
         }
         #expect(scriptData3 == scriptData)
 
-        let prefixedData = Data([0x20]) + scriptData
+        let prefixedData = [UInt8]([0x20]) + scriptData
         let script2 = try Script(prefixedData, binaryFormat: .prefixed)
         #expect(script2.unparsable == script.unparsable)
         #expect(script2 == script)
@@ -273,7 +273,7 @@ struct BinaryCodableBaseTests {
         counter = BinarySizeCounter()
         script2.countBytes(into: &counter, format: .prefixed)
 
-        data = try Data(capacity: counter.size) { out in
+        data = try [UInt8](capacity: counter.size) { out in
             try script2.encode(into: &out, format: .prefixed)
         }
 
@@ -282,7 +282,7 @@ struct BinaryCodableBaseTests {
         // Swift Binary Parsing
         let scriptData4 = try withTemporaryAllocation(byteCount: counter.size, alignment: 1) { span in
             try script4.encode(into: &span, format: .prefixed)
-            return Data(span.bytes)
+            return [UInt8](span.bytes)
         }
         #expect(scriptData4 == prefixedData)
     }

@@ -1,14 +1,12 @@
 import BitcoinCrypto
 import Crypto
 
-public import struct Foundation.Data
-
 extension SignatureHash {
     /// BIP341
     public struct Taproot: Equatable, Sendable {
         private init() { fatalError() }
 
-        public let data: Data
+        public let data: [UInt8]
     }
 }
 
@@ -37,6 +35,6 @@ extension SignatureHash.Taproot {
         if let tapscriptExtension {
             hasher.update(data: tapscriptExtension.data)
         }
-        data = Data(hasher.finalize())
+        data = hasher.finalize().map { $0 }
     }
 }

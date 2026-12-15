@@ -38,8 +38,8 @@ struct VersionMessage: Equatable, Sendable {
     let startHeight: Int
     let relay: Bool
 
-    var userAgentData: Data {
-        userAgent.data(using: .ascii)!
+    var userAgentData: [UInt8] {
+        Array(userAgent.utf8)
     }
 }
 
@@ -49,14 +49,14 @@ extension VersionMessage: BinaryCodable {
         services = try ProtocolServices(parsing: &input)
         timestamp = Date(timeIntervalSince1970: TimeInterval(try Int64(parsingLittleEndian: &input)))
         receiverServices = try ProtocolServices(parsing: &input)
-        receiverAddress = IPv6Address(try Data([UInt8](parsing: &input, byteCount: IPv6Address.size)))
+        receiverAddress = IPv6Address(try [UInt8](parsing: &input, byteCount: IPv6Address.size))
         receiverPort = Int(try UInt16(parsingBigEndian: &input))
         transmitterServices = try ProtocolServices(parsing: &input)
-        transmitterAddress = IPv6Address(try Data([UInt8](parsing: &input, byteCount: IPv6Address.size)))
+        transmitterAddress = IPv6Address(try [UInt8](parsing: &input, byteCount: IPv6Address.size))
         transmitterPort = Int(try UInt16(parsingBigEndian: &input))
         nonce = try UInt64(parsingLittleEndian: &input)
         let userAgentDataCount = try VarInt(parsing: &input).value
-        let userAgentData = try Data([UInt8](parsing: &input, byteCount: userAgentDataCount))
+        let userAgentData = try [UInt8](parsing: &input, byteCount: userAgentDataCount)
         userAgent = String(decoding: userAgentData, as: Unicode.ASCII.self)
         startHeight = Int(try Int32(parsingLittleEndian: &input))
         relay = try UInt8(parsing: &input) != 0 ? true : false

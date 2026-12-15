@@ -301,7 +301,7 @@ struct TargetTests {
             let regtest = [0x7F] + [UInt8](repeating: 0xFF, count: 31)
             let signet = [0x00, 0x00, 0x03, 0x77, 0xAE] + [UInt8](repeating: 0, count: 27)
             #expect(Target(bigEndianBytes: mainnet) == Fixtures.mainnetPowLimit)
-            #expect(Target(bigEndianBytes: Data(mainnet)) == Fixtures.mainnetPowLimit)
+            #expect(Target(bigEndianBytes: mainnet[...]) == Fixtures.mainnetPowLimit)
             #expect(Target(bigEndianBytes: regtest) == Fixtures.regtestPowLimit)
             #expect(Target(bigEndianBytes: signet) == Target(hex: "00000377ae" + zeros(54)))
             #expect(Target(bigEndianBytes: signet)?.compact == 0x1E03_77AE)

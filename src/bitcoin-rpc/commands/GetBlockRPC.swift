@@ -1,8 +1,8 @@
 import BitcoinBase
 import BitcoinCrypto
+import Foundation
 
 public import class BitcoinBlockchain.BlockchainService
-import struct Foundation.Data
 public import struct JSONRPC.GetBlockRPC
 public import struct JSONRPC.JSONRPCResponse
 
@@ -18,13 +18,8 @@ extension GetBlockRPC {
             throw .init(.internalError, "Failed to get blockchain information for block.")
         }
 
-        let blockVersionData = Data(capacity: MemoryLayout<Int32>.size) { out in
-            out.append(Int32(block.version), as: Int32.self, .bigEndian)
-        }
-
-        let blockTargetData = Data(capacity: MemoryLayout<UInt32>.size) { out in
-            out.append(UInt32(block.target), as: UInt32.self, .bigEndian)
-        }
+        let blockVersionData = withUnsafeBytes(of: Int32(block.version).bigEndian) { unsafe Array($0) }
+        let blockTargetData = withUnsafeBytes(of: UInt32(block.target).bigEndian) { unsafe Array($0) }
 
         let txs = block.txs.map { $0.idHex }
         return .init(

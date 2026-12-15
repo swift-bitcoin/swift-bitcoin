@@ -23,13 +23,13 @@ struct SignTransaction: ParsableCommand {
     var tx: String
 
     mutating func run() throws {
-        guard let secretKeyData = Data(hex: secretKey) else {
+        guard let secretKeyData = [UInt8](hex: secretKey) else {
             throw ValidationError("Invalid hexadecimal value: secretKey")
         }
         guard let secretKey = SecretKey(secretKeyData) else {
             throw ValidationError("Invalid secret key data: secretKey")
         }
-        guard let txData = Data(hex: tx) else {
+        guard let txData = [UInt8](hex: tx) else {
             throw ValidationError("Invalid hexadecimal value: tx")
         }
         let tx: Transaction
@@ -39,7 +39,7 @@ struct SignTransaction: ParsableCommand {
             throw ValidationError("Invalid raw transaction data: tx")
         }
         let prevouts = try prevout.map {
-            guard let prevoutData = Data(hex: $0) else {
+            guard let prevoutData = [UInt8](hex: $0) else {
                 throw ValidationError("Invalid hexadecimal value: prevout")
             }
             guard let prevout = try? TransactionOutput(prevoutData) else {

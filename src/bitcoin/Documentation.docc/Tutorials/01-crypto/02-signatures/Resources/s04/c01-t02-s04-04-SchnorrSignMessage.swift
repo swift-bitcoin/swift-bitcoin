@@ -13,10 +13,8 @@ struct SchnorrSignMessage: ParsableCommand {
         }
         let tweakedKey: SecretKey
         if let tweak {
-            guard let tweakData = tweak.data(using: .utf8) else {
-                throw ValidationError("Could not encode tweak as UTF-8")
-            }
-            let tweakHash = Data(Hash256.hash(data: tweakData))
+            let tweakData = Array(tweak.utf8)
+            let tweakHash = [UInt8](Hash256.hash(data: tweakData))
             tweakedKey = key.tweakXOnly(tweakHash)
         } else {
             tweakedKey = key

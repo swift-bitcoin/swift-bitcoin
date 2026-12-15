@@ -16,10 +16,10 @@ struct ResponseDecoder: ByteToMessageDecoder {
             return .needMoreData
         }
 
-        let data = buffer.readData(length: buffer.readableBytes)!
         let decoder = JSONDecoder()
         decoder.userInfo[.method] = method
-        let decodable = try decoder.decode(JSONRPCResponse.self, from: data)
+        let decodable = try buffer.readJSONDecodable(
+            JSONRPCResponse.self, decoder: decoder, length: buffer.readableBytes)!
         context.fireChannelRead(wrapInboundOut(decodable))
         return .continue
     }

@@ -21,10 +21,10 @@ struct ScriptTests {
             // MARK: - Actual script tests.
             .init(.init([.constant(1)]), .empty, [.strictEncoding, .payToScriptHash], true, [], ""),
             .init(
-                .init([.pushBytes(Data([0x01, 0x00]))]), .empty, [.strictEncoding, .payToScriptHash], true, [],
+                .init([.pushBytes([0x01, 0x00])]), .empty, [.strictEncoding, .payToScriptHash], true, [],
                 "all bytes are significant, not only the last one"),
             .init(
-                .init([.pushBytes(Data([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10]))]), .empty,
+                .init([.pushBytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10])]), .empty,
                 [.strictEncoding, .payToScriptHash], true, [], "equals zero when cast to Int64"),
 
             // Missing tests here.
@@ -35,7 +35,7 @@ struct ScriptTests {
                 .init([
                     .zero,
                     .pushBytes(
-                        Data([
+                        [UInt8]([
                             0x20, 0x6e, 0x34, 0x0b, 0x9c, 0xff, 0xb3, 0x7a, 0x98, 0x9c, 0xa5, 0x44, 0xe6, 0xbb, 0x78,
                             0x0a, 0x2c, 0x78, 0x90, 0x1d, 0x3f, 0xb3, 0x37, 0x38, 0x76, 0x85, 0x11, 0xa3, 0x06, 0x17,
                             0xaf, 0xa0, 0x1d,
@@ -47,7 +47,7 @@ struct ScriptTests {
                 .init([
                     .zero,
                     .pushBytes(
-                        Data([
+                        [UInt8]([
                             0x20, 0x6e, 0x34, 0x0b, 0x9c, 0xff, 0xb3, 0x7a, 0x98, 0x9c, 0xa5, 0x44, 0xe6, 0xbb, 0x78,
                             0x0a, 0x2c, 0x78, 0x90, 0x1d, 0x3f, 0xb3, 0x37, 0x38, 0x76, 0x85, 0x11, 0xa3, 0x06, 0x17,
                             0xaf, 0xa0, 0x1d,
@@ -120,7 +120,7 @@ struct ScriptTests {
         }
 
         init(
-            _ witness: [Data]?,
+            _ witness: [[UInt8]]?,
             _ amount: Amount,
             _ scriptSig: Script,
             _ scriptPubKey: Script,
@@ -139,7 +139,7 @@ struct ScriptTests {
             self.comments = comments
         }
 
-        let witness: [Data]?
+        let witness: [[UInt8]]?
         let amount: Amount
         let scriptSig: Script
         let scriptPubKey: Script

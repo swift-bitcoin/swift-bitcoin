@@ -4,12 +4,12 @@ import Foundation
 
 extension PSBTMap {
     struct Key: Equatable, Hashable, BinaryCodable {
-        init<K: KeyType>(_ type: K, data: Data = .init()) where K.RawValue == Int {
+        init<K: KeyType>(_ type: K, data: [UInt8] = []) where K.RawValue == Int {
             self.type = type.rawValue
             self.data = data
         }
 
-        init(type: Int, data: Data) {
+        init(type: Int, data: [UInt8]) {
             self.type = type
             self.data = data
         }
@@ -20,14 +20,14 @@ extension PSBTMap {
                 let type = try VarInt(parsing: &input)
                 let dataSize = keySize.value - type.binarySize
                 self.type = type.value
-                data = try Data(parsing: &input, byteCount: dataSize)
+                data = try [UInt8](parsing: &input, byteCount: dataSize)
             } catch {
                 throw .invalidKeyEncoding
             }
         }
 
         let type: Int
-        let data: Data
+        let data: [UInt8]
 
         func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
             let type = VarInt(type)

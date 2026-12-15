@@ -3,7 +3,6 @@ import BitcoinBase
 import BitcoinCrypto
 
 import enum BitcoinTransport.NodeNetwork
-import struct Foundation.Data
 
 struct Chain: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
@@ -26,7 +25,7 @@ struct Chain: AsyncParsableCommand {
         get throws(ValidationError) {
             let challenge: Script?
             if let signetChallenge {
-                guard let parsedChallenge = Data(hex: signetChallenge) else {
+                guard let parsedChallenge = [UInt8](hex: signetChallenge) else {
                     throw ValidationError("Invalid hexadecimal value: signet-challenge")
                 }
                 do {

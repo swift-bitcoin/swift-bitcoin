@@ -1,8 +1,6 @@
 import BitcoinCrypto
 import Crypto
 
-public import struct Foundation.Data
-
 // Merkle roots, following Bitcoin Core's `consensus/merkle.cpp`:
 //
 // | Bitcoin Core                          | here                                               |
@@ -124,22 +122,21 @@ public func calculateMerkleRoot(_ txs: [Transaction]) -> MerkleRoot {
     MerkleRoot(transactionIdentifiers: txs.map(\.id))
 }
 
-public func calculateMerkleRoot(_ hashes: [Data]) -> Data {
+public func calculateMerkleRoot(_ hashes: [[UInt8]]) -> [UInt8] {
     precondition(!hashes.isEmpty)
-    if hashes.count == 1 {
-        return hashes[0]
-    }
-    let hashes =
-        if hashes.count % 2 == 1 {
-            hashes + [hashes[hashes.endIndex - 1]]
-        } else {
-            hashes
+    var nodes = hashes.compactMap { Hash256(bytes: $0.span) }
+    precondition(nodes.count == hashes.count, "Merkle hashes must be 32 bytes")
+    var count = nodes.count
+    while count > 1 {
+        var nodeSpan = nodes.mutableSpan
+        for parent in 0..<(count + 1) / 2 {
+            let left = nodeSpan[2 * parent]
+            let right = 2 * parent + 1 < count ? nodeSpan[2 * parent + 1] : left
+            nodeSpan[parent] = Hash256(hashingPair: left, right)
         }
-    var nextHashes = [Data]()
-    for i in stride(from: hashes.startIndex, to: hashes.endIndex, by: 2) {
-        nextHashes.append(Data(SHA256d.hash(data: hashes[i] + hashes[i + 1])))
+        count = (count + 1) / 2
     }
-    return calculateMerkleRoot(nextHashes)
+    return [UInt8](nodes[0].bytes.span.bytes)
 }
 
 public func calculateWitnessMerkleRoot(_ txs: [Transaction], addCoinbaseID: Bool = false) -> WitnessMerkleRoot {

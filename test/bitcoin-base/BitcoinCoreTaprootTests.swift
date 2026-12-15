@@ -30,16 +30,16 @@ struct BitcoinCoreTaprootTests {
             }
             if !includeFlags.contains("TAPROOT") { config.remove(.taproot) }
 
-            let unsignedTx = try Transaction(Data(testCase.tx))
-            let prevouts = testCase.prevouts.map { try! TransactionOutput(Data($0)) }
+            let unsignedTx = try Transaction(testCase.tx)
+            let prevouts = testCase.prevouts.map { try! TransactionOutput($0) }
             let inIndex = testCase.inIndex
             let input = unsignedTx.ins[inIndex]
             if let success = testCase.success {
                 let successIn = Transaction.Input(
                     outpoint: input.outpoint,
                     sequence: input.sequence,
-                    script: try .init(Data(success.scriptSig)),
-                    witness: .init(success.witness.map { Data($0) })
+                    script: try .init(success.scriptSig),
+                    witness: .init(success.witness)
 
                 )
                 var successIns = unsignedTx.ins
@@ -56,8 +56,8 @@ struct BitcoinCoreTaprootTests {
                 let failureIn = Transaction.Input(
                     outpoint: input.outpoint,
                     sequence: input.sequence,
-                    script: try .init(Data(failure.scriptSig)),
-                    witness: .init(failure.witness.map { Data($0) })
+                    script: try .init(failure.scriptSig),
+                    witness: .init(failure.witness)
 
                 )
                 var failureIns = unsignedTx.ins

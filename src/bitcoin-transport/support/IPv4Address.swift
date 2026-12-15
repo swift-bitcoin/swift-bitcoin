@@ -1,5 +1,3 @@
-public import struct Foundation.Data
-
 private let length = 4
 
 public struct IPv4Address: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible,
@@ -13,11 +11,11 @@ public struct IPv4Address: Equatable, Sendable, CustomStringConvertible, CustomD
         "IPv4Address(\(description))"
     }
 
-    public init(_ rawValue: Data) {
-        let rawValue1 = rawValue.prefix(length)
+    public init(_ rawValue: [UInt8]) {
+        let rawValue1 = Array(rawValue.prefix(length))
         let rawValue2 =
             if rawValue1.count < length {
-                Data(repeating: 0, count: length - rawValue1.count) + rawValue1
+                [UInt8](repeating: 0, count: length - rawValue1.count) + rawValue1
             } else {
                 rawValue1
             }
@@ -31,13 +29,13 @@ public struct IPv4Address: Equatable, Sendable, CustomStringConvertible, CustomD
     public init(_ stringLiteral: String) {
         var parts = stringLiteral.split(separator: ".").map { UInt8($0) ?? 0 }
         parts += [UInt8](repeating: 0, count: max(0, length - parts.count))
-        self.init(Data(parts))
+        self.init(parts)
     }
 
-    private(set) var rawValue: Data
+    private(set) var rawValue: [UInt8]
 
-    public static let loopback = Self(Data([0x7f, 0x00, 0x00, 0x01]))
-    public static let empty = Self(Data([0x00, 0x00, 0x00, 0x00]))
+    public static let loopback = Self([0x7f, 0x00, 0x00, 0x01])
+    public static let empty = Self([0x00, 0x00, 0x00, 0x00])
 }
 
 extension IPv4Address {

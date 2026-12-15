@@ -19,13 +19,12 @@ public import struct BitcoinCrypto.VarInt // Internal
 public import struct BitcoinWallet.DerivationPath
 public import struct BitcoinWallet.ExtendedKey
 public import struct BitcoinWallet.TransactionSigner // Internal
-public import struct Foundation.Data
 
 public enum PartiallySignedTxState: Equatable, Sendable {
     case created, complete
 }
 
-typealias KeyedValues = [PSBTMap.Key: Data]
+typealias KeyedValues = [PSBTMap.Key: [UInt8]]
 
 /// A Partially Signed Bitcoin Transaction (PSBT).
 ///
@@ -59,10 +58,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             derivationPaths: [PublicKey: DerivationPath] = [:],
             finalScriptSig: Script? = nil,
             finalScriptWitness: Transaction.Witness? = nil,
-            ripemd160Preimages: Set<Data> = [],
-            sha256Preimages: Set<Data> = [],
-            hash160Preimages: Set<Data> = [],
-            hash256Preimages: Set<Data> = [],
+            ripemd160Preimages: Set<[UInt8]> = [],
+            sha256Preimages: Set<[UInt8]> = [],
+            hash160Preimages: Set<[UInt8]> = [],
+            hash256Preimages: Set<[UInt8]> = [],
             proprietaryInfo: ProprietaryInfo = [:]
         ) {
             self.prevoutTx = prevoutTx
@@ -109,10 +108,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             var finalScriptSig = Script?.none
             var finalScriptWitness = Transaction.Witness?.none
 
-            var ripemd160Preimages = Set<Data>()
-            var sha256Preimages = Set<Data>()
-            var hash160Preimages = Set<Data>()
-            var hash256Preimages = Set<Data>()
+            var ripemd160Preimages = Set<[UInt8]>()
+            var sha256Preimages = Set<[UInt8]>()
+            var hash160Preimages = Set<[UInt8]>()
+            var hash256Preimages = Set<[UInt8]>()
 
             var proprietaryInfo: ProprietaryInfo = [:]
             var additionalTypes: KeyedValues = [:]
@@ -194,28 +193,28 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 case PSBTInputKeyType.ripemd160Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard Data(RIPEMD160.hash(data: preimage)) == hash else {
+                    guard [UInt8](RIPEMD160.hash(data: preimage)) == hash else {
                         throw .hashPreimageMismatch
                     }
                     ripemd160Preimages.insert(preimage)
                 case PSBTInputKeyType.sha256Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard Data(SHA256.hash(data: preimage)) == hash else {
+                    guard [UInt8](SHA256.hash(data: preimage)) == hash else {
                         throw .hashPreimageMismatch
                     }
                     sha256Preimages.insert(preimage)
                 case PSBTInputKeyType.hash160Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard Data(Hash160.hash(data: preimage)) == hash else {
+                    guard [UInt8](Hash160.hash(data: preimage)) == hash else {
                         throw .hashPreimageMismatch
                     }
                     hash160Preimages.insert(preimage)
                 case PSBTInputKeyType.hash256Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard Data(SHA256d.hash(data: preimage)) == hash else {
+                    guard [UInt8](SHA256d.hash(data: preimage)) == hash else {
                         throw .hashPreimageMismatch
                     }
                     hash256Preimages.insert(preimage)
@@ -254,10 +253,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         public internal(set) var derivationPaths: [PublicKey: DerivationPath]
         public internal(set) var finalScriptSig: Script?
         public internal(set) var finalScriptWitness: Transaction.Witness?
-        public internal(set) var ripemd160Preimages: Set<Data>
-        public internal(set) var sha256Preimages: Set<Data>
-        public internal(set) var hash160Preimages: Set<Data>
-        public internal(set) var hash256Preimages: Set<Data>
+        public internal(set) var ripemd160Preimages: Set<[UInt8]>
+        public internal(set) var sha256Preimages: Set<[UInt8]>
+        public internal(set) var hash160Preimages: Set<[UInt8]>
+        public internal(set) var hash256Preimages: Set<[UInt8]>
         public internal(set) var proprietaryInfo: ProprietaryInfo
 
         private var additionalTypes: KeyedValues
@@ -337,17 +336,17 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 entries[.init(PSBTInputKeyType.finalScriptWitness)] = finalScriptWitness.data
             }
             for preimage in ripemd160Preimages {
-                entries[.init(PSBTInputKeyType.ripemd160Preimage, data: Data(RIPEMD160.hash(data: preimage)))] =
+                entries[.init(PSBTInputKeyType.ripemd160Preimage, data: [UInt8](RIPEMD160.hash(data: preimage)))] =
                     preimage
             }
             for preimage in sha256Preimages {
-                entries[.init(PSBTInputKeyType.sha256Preimage, data: Data(SHA256.hash(data: preimage)))] = preimage
+                entries[.init(PSBTInputKeyType.sha256Preimage, data: [UInt8](SHA256.hash(data: preimage)))] = preimage
             }
             for preimage in hash160Preimages {
-                entries[.init(PSBTInputKeyType.hash160Preimage, data: Data(Hash160.hash(data: preimage)))] = preimage
+                entries[.init(PSBTInputKeyType.hash160Preimage, data: [UInt8](Hash160.hash(data: preimage)))] = preimage
             }
             for preimage in hash256Preimages {
-                entries[.init(PSBTInputKeyType.hash256Preimage, data: Data(SHA256d.hash(data: preimage)))] = preimage
+                entries[.init(PSBTInputKeyType.hash256Preimage, data: [UInt8](SHA256d.hash(data: preimage)))] = preimage
             }
             var proprietaryTypes: KeyedValues = [:]
             for (id, subkey) in proprietaryInfo {
@@ -530,9 +529,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
     }
 
     public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTxError) {
-        let magic: Data
+        let magic: [UInt8]
         do {
-            magic = try Data(parsing: &input, byteCount: Self.magic.count)
+            magic = try [UInt8](parsing: &input, byteCount: Self.magic.count)
         } catch {
             throw .invalidPrefix // Not enought bytes to decode the prefix
         }
@@ -699,7 +698,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard case .pushBytes(let hash) = witnessPrevout.script.ops[1] else {
                         preconditionFailure()
                     }
-                    let hash2 = Data(Hash160.hash(data: redeemScript.data))
+                    let hash2 = [UInt8](Hash160.hash(data: redeemScript.data))
                     guard hash == hash2 else {
                         throw .wrongRedeemScript
                     }
@@ -717,7 +716,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard case .pushBytes(let hashWitness) = witnessProgram.ops[1] else {
                         preconditionFailure()
                     }
-                    let hashWitness2 = Data(SHA256.hash(data: witnessScript.data))
+                    let hashWitness2 = [UInt8](SHA256.hash(data: witnessScript.data))
                     guard hashWitness == hashWitness2 else {
                         throw .wrongWitnessScript
                     }
@@ -749,7 +748,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard case .pushBytes(let hash) = prevout.script.ops[1] else {
                         preconditionFailure()
                     }
-                    let hash2 = Data(Hash160.hash(data: redeemScript.data))
+                    let hash2 = [UInt8](Hash160.hash(data: redeemScript.data))
                     guard hash == hash2 else {
                         throw .wrongRedeemScript
                     }
@@ -827,9 +826,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 guard case let .pushBytes(hash) = prevout.script.ops[2] else {
                     preconditionFailure()
                 }
-                var key = Data?.none
+                var key = [UInt8]?.none
                 for preimage in ins[i].hash160Preimages {
-                    let hashB = Data(Hash160.hash(data: preimage))
+                    let hashB = [UInt8](Hash160.hash(data: preimage))
                     if hash == hashB {
                         key = preimage
                         break
@@ -933,11 +932,11 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         return .init(entries: entries)
     }
 
-    private static let magic = Data([0x70, 0x73, 0x62, 0x74, 0xff])
+    private static let magic: [UInt8] = [0x70, 0x73, 0x62, 0x74, 0xff]
 }
 
 private struct ProprietarySuperKey: Hashable, BinaryCodable {
-    init(id: Data, subkey: PSBTMap.Key) {
+    init(id: [UInt8], subkey: PSBTMap.Key) {
         self.id = id
         self.subkey = subkey
     }
@@ -945,14 +944,14 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
     init(parsing input: inout ParserSpan, format: Never?) throws(PSBTMapError) {
         do {
             let length = try VarInt(parsing: &input)
-            id = try Data(parsing: &input, byteCount: length.value)
+            id = try [UInt8](parsing: &input, byteCount: length.value)
             subkey = try .init(parsing: &input)
         } catch {
             throw .invalidValueEncoding
         }
     }
 
-    let id: Data
+    let id: [UInt8]
     let subkey: PSBTMap.Key
 
     func countBytes(into counter: inout BinarySizeCounter, format: Never?) {

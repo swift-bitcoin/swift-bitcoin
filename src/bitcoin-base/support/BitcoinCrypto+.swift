@@ -1,8 +1,9 @@
+import Crypto
+
 public import struct BitcoinCrypto.ECDSASignature
 public import struct BitcoinCrypto.PublicKey
 public import typealias BitcoinCrypto.SHA256 // Internal
 public import struct BitcoinCrypto.SecretKey
-public import struct Foundation.Data
 
 /// Extensions for BIP341 taproot.
 extension SecretKey {
@@ -11,7 +12,7 @@ extension SecretKey {
     }
 
     public func taprootSecretKey(_ scriptTree: TapscriptTree? = nil) -> Self {
-        let merkleRoot = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { Data() }
+        let merkleRoot: [UInt8] = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { [] }
         let tweak = taprootInternalKey.tapTweak(merkleRoot: merkleRoot)
         return tweakXOnly(tweak)
     }
@@ -20,30 +21,33 @@ extension SecretKey {
 /// Extensions for BIP341 taproot.
 extension PublicKey {
     /// Self is an x-only internal public key.
-    func tapTweak(merkleRoot: Data) -> Data {
+    func tapTweak(merkleRoot: [UInt8]) -> [UInt8] {
         precondition(hasEvenY)
-        return Data(SHA256.Tag.tapTweak.hash(data: xOnlyData + merkleRoot))
+        var hasher = SHA256.Tag.tapTweak.makeHasher()
+        withXOnlySpan { hasher.update(bytes: $0.bytes) }
+        hasher.update(bytes: merkleRoot.span.bytes)
+        return [UInt8](hasher.finalize())
     }
 
     /// Used in BitcoinWallet/TaprootAddress.
     package func taprootOutputKey(_ scriptTree: TapscriptTree? = nil) -> PublicKey {
-        let merkleRoot = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { Data() }
+        let merkleRoot: [UInt8] = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { [] }
         return taprootOutputKey(merkleRoot: merkleRoot)
     }
 
     /// Used in BIP341 tests as well as internally.
-    package func taprootOutputKey(merkleRoot: Data) -> PublicKey {
+    package func taprootOutputKey(merkleRoot: [UInt8]) -> PublicKey {
         return tweakXOnly(tapTweak(merkleRoot: merkleRoot))
     }
 
     /// Used exclusively  in `BIP341Tests`.
     /// Self is an x-only public key.
     public func computeControlBlocks(_ givenScriptTree: TapscriptTree?) -> (
-        merkleRoot: Data, leafHashes: [Data], controlBlocks: [Data]
+        merkleRoot: [UInt8], leafHashes: [[UInt8]], controlBlocks: [[UInt8]]
     ) {
         precondition(hasEvenY)
         guard let givenScriptTree else {
-            return (.init(), [], [])
+            return ([], [], [])
         }
         let (treeInfo, merkleRoot) = givenScriptTree.calcMerkleRoot()
         let leafHashes = treeInfo.map {
@@ -59,14 +63,17 @@ extension PublicKey {
     }
 
     /// Self is an x-only public key.
-    private func computeControlBlock(merkleRoot: Data, leafVersion: Int, path: Data) -> Data {
+    private func computeControlBlock(merkleRoot: [UInt8], leafVersion: Int, path: [UInt8]) -> [UInt8] {
         let outputKey = taprootOutputKey(merkleRoot: merkleRoot)
         let outputKeyYParityBit = UInt8(outputKey.hasEvenY ? 0 : 1)
-        let controlByte = Data(capacity: MemoryLayout<UInt8>.size) { out in
-            out.append(UInt8(leafVersion) + outputKeyYParityBit)
-        }
+        let controlByte = [UInt8(leafVersion) + outputKeyYParityBit]
 
-        return controlByte + xOnlyData + path
+        var controlBlock = [UInt8]()
+        controlBlock.reserveCapacity(controlByte.count + xOnlyData.count + path.count)
+        controlBlock.append(contentsOf: controlByte)
+        controlBlock.append(contentsOf: xOnlyData)
+        controlBlock.append(contentsOf: path)
+        return controlBlock
     }
 }
 

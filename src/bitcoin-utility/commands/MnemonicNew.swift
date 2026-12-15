@@ -21,7 +21,7 @@ struct MnemonicNew: ParsableCommand {
 
     mutating func run() throws {
         let entropyHex = entropy
-        guard let entropy = Data(hex: entropyHex) else {
+        guard let entropy = [UInt8](hex: entropyHex) else {
             throw ValidationError("Invalid hexadecimal value: entropy")
         }
         let mnemonicPhrase: MnemonicPhrase

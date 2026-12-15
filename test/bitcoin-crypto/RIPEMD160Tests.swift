@@ -1,5 +1,4 @@
 import Crypto
-import Foundation
 import Testing
 
 @testable import BitcoinCrypto
@@ -275,10 +274,9 @@ struct RIPEMD160ConformanceTests {
                 == "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc")
     }
 
-    @Test("Protocol one-shot hash(data:) with Data and [UInt8]")
+    @Test("Protocol one-shot hash(data:) with [UInt8]")
     func oneShot() {
         let expected = "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc"
-        #expect(RIPEMD160.hash(data: Data("abc".utf8)).hexString == expected)
         #expect(RIPEMD160.hash(data: Array("abc".utf8)).hexString == expected)
     }
 
@@ -302,11 +300,11 @@ struct RIPEMD160ConformanceTests {
         #expect(hasher.finalize() == oneShot)
     }
 
-    @Test("Data's span feeds the Span API")
-    func dataSpan() {
-        let data = Data(RIPEMD160ReferenceVectors.message(length: 777))
-        let viaSpan = RIPEMD160.hash(bytes: data.span)
-        #expect(viaSpan == RIPEMD160.hash(data: data))
+    @Test("Byte array span feeds the Span API")
+    func spanFromArray() {
+        let bytes = RIPEMD160ReferenceVectors.message(length: 777)
+        let viaSpan = RIPEMD160.hash(bytes: bytes.span)
+        #expect(viaSpan == RIPEMD160.hash(data: bytes))
     }
 
     @Test("Equal to the swift-crypto/CryptoKit result shape: 20-byte digest, 64-byte block")

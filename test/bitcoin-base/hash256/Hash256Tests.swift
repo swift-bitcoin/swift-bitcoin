@@ -1,7 +1,6 @@
 import BinaryParsing
 import BitcoinBase
 import Crypto
-import Foundation
 import Testing
 
 @Suite("Hash256")
@@ -36,41 +35,35 @@ struct Hash256Tests {
             let inline = InlineArray<32, UInt8> { pattern.bytes[$0] }
             let padded = [0xEE] + pattern.bytes + [0xEE]
 
-            let data = Data(pattern.bytes)
             // Spans can't be captured by #expect's closure, so build the values first.
             let fromSpan = Hash256(bytes: pattern.bytes.span)
             let fromRawSpan = Hash256(bytes: pattern.bytes.span.bytes)
-            let fromData = Hash256(bytes: data.bytes)
             let fromSlice = Hash256(bytes: padded.span.extracting(1..<33))
 
             #expect(Hash256(inline) == expected)
             #expect(fromSpan == expected)
             #expect(fromRawSpan == expected)
-            #expect(fromData == expected)
             #expect(fromSlice == expected)
             #expect(bytes(of: expected) == pattern.bytes)
             #expect(expected.bytes.indices.allSatisfy { expected.bytes[$0] == pattern.bytes[$0] })
         }
 
-        @Test func fromCryptoKitDigest() {
+        @Test func fromCryptoDigest() {
             #expect(
-                Hash256(SHA256.hash(data: Data())).hexString
+                Hash256(SHA256.hash(data: [UInt8]())).hexString
                     == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
             #expect(
-                Hash256(SHA256.hash(data: Data("abc".utf8))).hexString
+                Hash256(SHA256.hash(data: Array("abc".utf8))).hexString
                     == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         }
 
         @Test(arguments: [0, 1, 16, 31, 33, 64])
         func rejectsWrongLength(count: Int) {
             let array = [UInt8](repeating: 0xAB, count: count)
-            let data = Data(count: count)
             let fromSpan = Hash256(bytes: array.span)
             let fromRawSpan = Hash256(bytes: array.span.bytes)
-            let fromData = Hash256(bytes: data.bytes)
             #expect(fromSpan == nil)
             #expect(fromRawSpan == nil)
-            #expect(fromData == nil)
         }
 
         @Test func bytesAreMutable() {
@@ -95,19 +88,16 @@ struct Hash256Tests {
             #expect(block1Hash.displayHex == Fixtures.block1Hash)
         }
 
-        /// Every input form gives the same result as CryptoKit applied twice.
+        /// Every input form gives the same result as `Crypto.SHA256` applied twice.
         @Test(arguments: [0, 1, 31, 32, 55, 56, 63, 64, 65, 80, 1_000])
         func allInputFormsAgree(length: Int) {
             var rng = SplitMix64(seed: UInt64(length))
             let input = (0..<length).map { _ in UInt8.random(in: .min ... .max, using: &rng) }
             let expected = doubleSHA256(input)
-            let data = Data(input)
             let fromSpan = Hash256(hashing: input.span)
             let fromRawSpan = Hash256(hashing: input.span.bytes)
-            let fromData = Hash256(hashing: data.bytes)
             #expect(fromSpan == expected)
             #expect(fromRawSpan == expected)
-            #expect(fromData == expected)
         }
 
         /// Hashing a slice of a span, as when hashing a header inside a parsed block.
@@ -299,7 +289,6 @@ struct Hash256Tests {
             let wire = encoded(byteCount: 32) { original.encode(into: &$0) }
             #expect(wire == pattern.bytes)
             #expect(try Hash256(parsing: wire) == original)
-            #expect(try Hash256(parsing: Data(wire)) == original)
         }
 
         @Test(arguments: 0..<32)

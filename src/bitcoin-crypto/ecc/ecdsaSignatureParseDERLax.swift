@@ -10,7 +10,11 @@ import Foundation
 /// *  Bitcoin because since the activation of BIP66, signatures are verified to be
 /// *  strict DER before being passed to this module, and we know it supports all
 /// *  violations present in the blockchain before that point.
-func ecdsaSignatureParseDERLax(_ input: Data) -> CSECP256K1::ECDSASignature? {
+func ecdsaSignatureParseDERLax(_ input: [UInt8]) -> CSECP256K1::ECDSASignature? {
+    ecdsaSignatureParseDERLax(input.span)
+}
+
+func ecdsaSignatureParseDERLax(_ input: Span<UInt8>) -> CSECP256K1::ECDSASignature? {
     let inputlen = input.count
 
     var rpos: Int
@@ -142,7 +146,7 @@ func ecdsaSignatureParseDERLax(_ input: Data) -> CSECP256K1::ECDSASignature? {
         //memcpy(tmpsig + 32 - rlen, input + rpos, rlen);
         var tmpSigMutable = tmpsig.mutableSpan
         var tmpSigRaw = tmpSigMutable.mutableBytes
-        tmpSigRaw.updateSubrange((32 - rlen)..<32, copying: input.span.bytes.extracting(rpos..<(rpos + rlen)))
+        tmpSigRaw.updateSubrange((32 - rlen)..<32, copying: input.extracting(rpos..<(rpos + rlen)).bytes)
         //tmpsig.replaceSubrange((32 - rlen)..<32, with: input[rpos..<(rpos + rlen)])
     }
 
@@ -158,7 +162,7 @@ func ecdsaSignatureParseDERLax(_ input: Data) -> CSECP256K1::ECDSASignature? {
         //memcpy(tmpsig + 64 - slen, input + spos, slen);
         var tmpSigMutable = tmpsig.mutableSpan
         var tmpSigRaw = tmpSigMutable.mutableBytes
-        tmpSigRaw.updateSubrange((64 - slen)..<64, copying: input.span.bytes.extracting(spos..<(spos + slen)))
+        tmpSigRaw.updateSubrange((64 - slen)..<64, copying: input.extracting(spos..<(spos + slen)).bytes)
         //tmpsig.replaceSubrange((64 - slen)..<64, with: input[spos..<(spos + slen)])
     }
 

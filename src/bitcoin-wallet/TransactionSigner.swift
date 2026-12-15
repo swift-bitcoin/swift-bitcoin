@@ -88,7 +88,7 @@ public struct TransactionSigner {
                 SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: lockScript.data).data
             }
 
-        var sigs = [Data]()
+        var sigs = [[UInt8]]()
         for secretKey in secretKeys {
             let sig = secretKey.sign(hash: sighash)
             let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
@@ -99,7 +99,7 @@ public struct TransactionSigner {
         if let witnessScript { sigs.append(witnessScript.data) }
 
         if let witnessScript {
-            let witness = [Data()] + sigs
+            let witness = [[]] + sigs
             tx.ins[input].witness = .init(witness)
             if lockScript.isPayToScriptHash {
                 let redeemScriptP2WSH = Script.payToWitnessScriptHash(witnessScript)
@@ -121,7 +121,7 @@ public struct TransactionSigner {
     public mutating func sign(input: Int, with secretKey: SecretKey) -> Transaction {
         let lockScript = prevouts[input].script
 
-        let pubkeyHash = Data(Hash160.hash(data: secretKey.pubkey.data))
+        let pubkeyHash = [UInt8](Hash160.hash(data: secretKey.pubkey.data))
         let redeemScript = Script.payToWitnessPubkeyHash(pubkeyHash)
 
         precondition(
@@ -129,13 +129,13 @@ public struct TransactionSigner {
                 || lockScript == .payToScriptHash(redeemScript) || lockScript.isPayToTaproot
         )
 
-        let sighash: Data
+        let sighash: [UInt8]
         if lockScript.isPayToWitnessKeyHash || lockScript.isPayToScriptHash {
             // .witnessV0
 
             guard let sighashType else { preconditionFailure() }
 
-            let scriptCode: Data? =
+            let scriptCode: [UInt8]? =
                 if lockScript.isPayToWitnessKeyHash {
                     nil
                 } else { Script.segwitPKHScriptCode(pubkeyHash).data }
@@ -152,7 +152,7 @@ public struct TransactionSigner {
             sighash = SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: lockScript.data).data
         }
 
-        let sigData: Data
+        let sigData: [UInt8]
 
         if lockScript.isPayToTaproot {
             let sig = secretKey.taprootSecretKey().signSchnorr(hash: sighash)
@@ -167,7 +167,7 @@ public struct TransactionSigner {
         }
 
         // For pay-to-public key we just need to sign the hash and add the signature to the input's unlock script.
-        var witnessData = [sigData]
+        var witnessData: [[UInt8]] = [sigData]
         if lockScript.isPayToPubkeyHash || lockScript.isPayToWitnessKeyHash || lockScript.isPayToScriptHash {
             // For pay-to-public-key-hash we need to also add the public key to the unlock script.
             witnessData.append(secretKey.pubkey.data)

@@ -3,8 +3,8 @@ import Foundation
 extension SignatureMessage.Taproot {
     struct Cache {
         init(
-            shaPrevouts: Data? = nil, shaAmounts: Data? = nil, shaScriptPubKeys: Data? = nil, shaSequences: Data? = nil,
-            shaOuts: Data? = nil
+            shaPrevouts: [UInt8]? = nil, shaAmounts: [UInt8]? = nil, shaScriptPubKeys: [UInt8]? = nil,
+            shaSequences: [UInt8]? = nil, shaOuts: [UInt8]? = nil
         ) {
             self.shaPrevouts = shaPrevouts
             self.shaAmounts = shaAmounts
@@ -13,11 +13,11 @@ extension SignatureMessage.Taproot {
             self.shaOuts = shaOuts
         }
 
-        var shaPrevouts: Data?
-        var shaAmounts: Data?
-        var shaScriptPubKeys: Data?
-        var shaSequences: Data?
-        var shaOuts: Data?
+        var shaPrevouts: [UInt8]?
+        var shaAmounts: [UInt8]?
+        var shaScriptPubKeys: [UInt8]?
+        var shaSequences: [UInt8]?
+        var shaOuts: [UInt8]?
         var shaPrevoutsHit: Bool = false
         var shaAmountsHit: Bool = false
         var shaScriptPubKeysHit: Bool = false

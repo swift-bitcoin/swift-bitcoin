@@ -1,5 +1,3 @@
-public import struct Foundation.Data
-
 private let length = 16
 
 public struct IPv6Address: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible,
@@ -57,11 +55,11 @@ public struct IPv6Address: Equatable, Sendable, CustomStringConvertible, CustomD
         "IPv6Address(\(description))"
     }
 
-    public init(_ rawValue: Data) {
-        let rawValue1 = rawValue.prefix(length)
+    public init(_ rawValue: [UInt8]) {
+        let rawValue1 = Array(rawValue.prefix(length))
         let rawValue2 =
             if rawValue1.count < length {
-                Data(repeating: 0, count: length - rawValue1.count) + rawValue1
+                [UInt8](repeating: 0, count: length - rawValue1.count) + rawValue1
             } else {
                 rawValue1
             }
@@ -70,7 +68,7 @@ public struct IPv6Address: Equatable, Sendable, CustomStringConvertible, CustomD
 
     /// https://en.wikipedia.org/wiki/IPv6#IPv4-mapped_IPv6_addresses
     public init(_ ipv4: IPv4Address) {
-        self.init(Data(repeating: 0xff, count: 2) + ipv4.rawValue)
+        self.init([UInt8](repeating: 0xff, count: 2) + ipv4.rawValue)
     }
 
     public init(_ words: [UInt16]) {
@@ -79,7 +77,7 @@ public struct IPv6Address: Equatable, Sendable, CustomStringConvertible, CustomD
             bytes.append(UInt8(word >> 8))
             bytes.append(UInt8((word << 8) >> 8))
         }
-        self.init(Data(bytes))
+        self.init(bytes)
     }
 
     public init(stringLiteral: String) {
@@ -102,7 +100,7 @@ public struct IPv6Address: Equatable, Sendable, CustomStringConvertible, CustomD
         self.init(parts)
     }
 
-    private(set) var rawValue: Data
+    private(set) var rawValue: [UInt8]
 
     public var words: [UInt16] {
         var words = [UInt16]()
@@ -113,9 +111,9 @@ public struct IPv6Address: Equatable, Sendable, CustomStringConvertible, CustomD
         return words
     }
 
-    public static let loopback = Self(Data([0x01]))
+    public static let loopback = Self([UInt8]([0x01]))
     public static let ipV4Loopback = Self(IPv4Address.loopback)
-    public static let unspecified = Self(Data(repeating: 0x00, count: 16))
+    public static let unspecified = Self([UInt8](repeating: 0x00, count: 16))
 
     /// Attempts to produce an address from a host string.
     static func fromHost(_ host: String) -> Self {

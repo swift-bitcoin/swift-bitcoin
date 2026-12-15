@@ -4,16 +4,16 @@ import Testing
 @testable import BitcoinBase
 
 struct ScriptBoolTests {
-    let zeroData = Data()
-    let oneData = Data([1])
+    let zeroData: [UInt8] = []
+    let oneData = [UInt8]([1])
 
     @Test("Boolean false")
     func booleanFalse() {
-        let negativeZero = Data([0x80])
-        let falseValue = Data([0])
-        let falseValue1 = Data([0, 0])
-        let falseValue2 = Data([0, 0x80])
-        let falseValue3 = Data([0, 0, 0x80])
+        let negativeZero = [UInt8]([0x80])
+        let falseValue = [UInt8]([0])
+        let falseValue1 = [UInt8]([0, 0])
+        let falseValue2 = [UInt8]([0, 0x80])
+        let falseValue3 = [UInt8]([0, 0, 0x80])
 
         var b = ScriptBool(zeroData)
         #expect(!b.value)
@@ -31,10 +31,10 @@ struct ScriptBoolTests {
 
     @Test("Boolean true")
     func booleanTrue() {
-        let trueValue = Data([1])
-        let trueValue1 = Data([0, 1])
-        let trueValue2 = Data([1, 0])
-        let trueValue3 = Data([0x80, 0])
+        let trueValue = [UInt8]([1])
+        let trueValue1 = [UInt8]([0, 1])
+        let trueValue2 = [UInt8]([1, 0])
+        let trueValue3 = [UInt8]([0x80, 0])
 
         var b = ScriptBool(oneData)
         #expect(b.value)

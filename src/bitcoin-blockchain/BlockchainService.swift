@@ -1,6 +1,7 @@
 import Atomics
 import Metrics
 import Tracing
+
 public import class AsyncAlgorithms.AsyncChannel
 public import typealias BitcoinBase.Amount // Internal
 public import struct BitcoinBase.Block
@@ -20,7 +21,6 @@ public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.SchnorrSignature // Internal
 public import struct BitcoinCrypto.SecretKey
 public import struct Foundation.Calendar // Internal
-public import struct Foundation.Data // Internal
 public import struct Foundation.Date
 public import class Foundation.FileManager // Internal
 public import typealias Foundation.TimeInterval // Internal
@@ -1888,10 +1888,10 @@ extension BlockchainService {
     /// If found, extracts the bytes after the header as signetSolution, removes them from the script and returns the solution and the cleared script.
     ///
     /// `static bool FetchAndClearCommitmentSection(const std::span<const uint8_t> header, CScript& witness_commitment, std::vector<uint8_t>& result)`
-    func findSignetSolution(_ commitment: Script) -> (signetSolution: Data, opIndex: Int)? {
+    func findSignetSolution(_ commitment: Script) -> (signetSolution: [UInt8], opIndex: Int)? {
         for (i, op) in commitment.ops.enumerated() {
             if let data = op.pushedData, data.count > signetHeader.count, data.starts(with: signetHeader) {
-                let solution = Data(data.dropFirst(signetHeader.count))
+                let solution = Array(data.dropFirst(signetHeader.count))
                 return (solution, i)
             }
         }
@@ -1944,7 +1944,7 @@ extension BlockchainService {
         }
         let witness: Transaction.Witness
         do {
-            witness = try .init(solution.dropFirst(script.binarySize(format: .prefixed)))
+            witness = try .init(Array(solution.dropFirst(script.binarySize(format: .prefixed))))
         } catch {
             throw .invalidSignetSolutionWitness
         }
@@ -2699,4 +2699,4 @@ private typealias LockPair = (height: Int, time: Int)
 private let minBlocksToKeep = 288
 
 /// BIP325 Signet header
-private let signetHeader = Data([0xec, 0xc7, 0xda, 0xa2])
+private let signetHeader: [UInt8] = [0xec, 0xc7, 0xda, 0xa2]

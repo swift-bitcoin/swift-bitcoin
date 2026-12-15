@@ -216,7 +216,7 @@ extension Target {
 extension Target {
     /// Creates a target from its 32 bytes in big-endian order, most significant first: the order
     /// Bitcoin Core writes `uint256` constants such as `consensus.powLimit`, and swift-bitcoin's
-    /// `ConsensusParams.powLimit` stores. Accepts `[UInt8]`, `Data` and other byte collections.
+    /// `ConsensusParams.powLimit` stores. Accepts any 32-byte collection.
     ///
     /// Returns `nil` unless there are exactly 32 bytes, or if the value is zero.
     public init?(bigEndianBytes bytes: some Collection<UInt8>) {

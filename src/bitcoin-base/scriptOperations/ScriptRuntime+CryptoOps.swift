@@ -107,34 +107,34 @@ extension ScriptRuntime {
     /// The input is hashed twice: first with SHA-256 and then with RIPEMD-160.
     mutating func opHash160() throws {
         let first = try getUnaryParam()
-        stack.append(Data(Hash160.hash(data: first)))
+        stack.append([UInt8](Hash160.hash(data: first)))
     }
 
     /// The input is hashed twice with SHA-256.
     mutating func opHash256() throws {
         let first = try getUnaryParam()
-        stack.append(Data(SHA256d.hash(data: first)))
+        stack.append([UInt8](SHA256d.hash(data: first)))
     }
 
     /// The input is hashed using RIPEMD-160.
     mutating func opRIPEMD160() throws {
         let first = try getUnaryParam()
-        stack.append(Data(RIPEMD160.hash(data: first)))
+        stack.append([UInt8](RIPEMD160.hash(data: first)))
     }
 
     /// The input is hashed using SHA-1.
     mutating func opSHA1() throws {
         let first = try getUnaryParam()
-        stack.append(Data(SHA1.hash(data: first)))
+        stack.append([UInt8](SHA1.hash(data: first)))
     }
 
     /// The input is hashed using SHA-256.
     mutating func opSHA256() throws {
         let first = try getUnaryParam()
-        stack.append(Data(SHA256.hash(data: first)))
+        stack.append([UInt8](SHA256.hash(data: first)))
     }
 
-    private mutating func getCheckMultisigParams() throws -> (Int, [Data], Int, [Data]) {
+    private mutating func getCheckMultisigParams() throws -> (Int, [[UInt8]], Int, [[UInt8]]) {
         guard stack.count > 4 else {
             throw ScriptError.missingMultisigArgument
         }
@@ -154,7 +154,7 @@ extension ScriptRuntime {
         return (n, pubkeys, m, sigs)
     }
 
-    private func checkSigECDSA(_ sig: Data, _ pubkeyData: Data, scriptCode: Data) throws -> Bool {
+    private func checkSigECDSA(_ sig: [UInt8], _ pubkeyData: [UInt8], scriptCode: [UInt8]) throws -> Bool {
         // Check public key
         if config.contains(.strictEncoding) {
             guard PublicKey(pubkeyData, skipCheck: true) != nil else {
@@ -192,7 +192,7 @@ extension ScriptRuntime {
             throw ScriptError.undefinedSighashType
         }
 
-        let sighash =
+        let sighash: [UInt8] =
             if sigVersion == .base {
                 SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode).data
             } else {
@@ -200,22 +200,22 @@ extension ScriptRuntime {
                     tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout
                 ).data
             }
-        if let pubkey = PublicKey(pubkeyData) {
-            return extendedSig.sig.verify(hash: sighash, pubkey: pubkey)
+        if let pubkeyObj = PublicKey(pubkeyData) {
+            return extendedSig.sig.verify(hash: sighash, pubkey: pubkeyObj)
         }
         return false
     }
 
-    private mutating func checkSigSchnorr(_ sig: Data, _ pubkeyData: Data) throws -> Bool {
+    private mutating func checkSigSchnorr(_ sig: [UInt8], _ pubkey: [UInt8]) throws -> Bool {
         guard let tapLeafHash = tapLeafHash, let keyVersion = keyVersion else { preconditionFailure() }
 
         if !sig.isEmpty { try checkSigopBudget() }
 
         // If the public key size is zero, the script MUST fail and terminate immediately.
-        guard !pubkeyData.isEmpty else { throw ScriptError.emptyPublicKey }
+        guard !pubkey.isEmpty else { throw ScriptError.emptyPublicKey }
 
         // If the public key size is 32 bytes, it is considered to be a public key as described in BIP340:
-        if let pubkey = PublicKey(xOnly: pubkeyData), !sig.isEmpty {
+        if let pubkeyObj = PublicKey(xOnly: pubkey), !sig.isEmpty {
             let ext = TapscriptExtension(
                 tapLeafHash: tapLeafHash, keyVersion: keyVersion, codesepPos: codeSeparatorPosition)
             let extendedSig = try SchnorrSignature.Extended(sig)
@@ -225,7 +225,7 @@ extension ScriptRuntime {
             ).data
 
             // Validation failure in this case immediately terminates script execution with failure.
-            guard extendedSig.sig.verify(hash: sighash, pubkey: pubkey) else {
+            guard extendedSig.sig.verify(hash: sighash, pubkey: pubkeyObj) else {
                 throw ScriptError.invalidSchnorrSignature
             }
         } else if !sig.isEmpty {

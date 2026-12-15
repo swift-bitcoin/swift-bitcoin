@@ -1,5 +1,4 @@
 public import struct BinaryParsing.ParserSpan
-public import struct Foundation.Data
 
 /// Encode and decode binary data with custom binary format.
 ///
@@ -31,11 +30,11 @@ extension BinaryEncodable {
         return counter.size
     }
 
-    public func data(binaryFormat: BinaryFormat?) -> Data {
-        let maybeData = try? Data(capacity: binarySize(format: binaryFormat)) { out in
+    public func data(binaryFormat: BinaryFormat?) -> [UInt8] {
+        let maybeData = try? [UInt8](capacity: binarySize(format: binaryFormat)) { out in
             try encode(into: &out, format: binaryFormat)
         }
-        return maybeData ?? .init()
+        return maybeData ?? []
     }
 
     /// The external binary representation's length in bytes.
@@ -44,7 +43,7 @@ extension BinaryEncodable {
     }
 
     /// The instance's external binary representation.
-    public var data: Data {
+    public var data: [UInt8] {
         data(binaryFormat: nil)
     }
 }
@@ -60,16 +59,21 @@ extension BinaryDecodable {
         try self.init(parsing: &input, format: nil)
     }
 
-    public init(_ data: Data, binaryFormat: BinaryFormat?) throws {
+    public init(_ data: [UInt8], binaryFormat: BinaryFormat?) throws {
+        try self.init(data.span, binaryFormat: binaryFormat)
+    }
+
+    /// Creates a new instance from an external binary representation.
+    public init(_ data: [UInt8]) throws {
+        try self.init(data.span, binaryFormat: nil)
+    }
+
+    public init(_ data: Span<UInt8>, binaryFormat: BinaryFormat?) throws {
         var input = ParserSpan(data.bytes)
         try self.init(parsing: &input, format: binaryFormat)
     }
 
-    /// Creates a new instance from an external binary representation.
-    /// - Parameter data: The binary representation to decode.
-    ///
-    /// This initializer is generic over `DataProtocol`  meaning it can be passed a `Data` instance or a `UInt8` array.
-    public init(_ data: Data) throws {
+    public init(_ data: Span<UInt8>) throws {
         try self.init(data, binaryFormat: nil)
     }
 }

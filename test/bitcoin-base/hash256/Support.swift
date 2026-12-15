@@ -1,6 +1,5 @@
 import BitcoinCrypto
 import Crypto
-import Foundation
 import Testing
 
 @testable import BitcoinBase
@@ -68,7 +67,9 @@ func bytes(of hash: Hash256) -> [UInt8] {
 }
 
 func doubleSHA256(_ bytes: [UInt8]) -> Hash256 {
-    Hash256(SHA256.hash(data: Data(SHA256.hash(data: bytes))))
+    let first = SHA256.hash(data: bytes)
+    let second = SHA256.hash(data: Array(first))
+    return Hash256(second)
 }
 
 /// Runs `body` against a fresh `OutputRawSpan` of `byteCount` bytes and returns what it wrote.

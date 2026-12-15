@@ -27,7 +27,6 @@ public import protocol Crypto.HashFunction
 /// - Important: SipHash is a MAC/PRF for hash tables and short-input authentication (and BIP152
 ///   short transaction IDs). It is not a collision-resistant hash like SHA-256.
 public struct SipHash: HashFunction, Sendable {
-
     /// Size of a message word in bytes.
     public static let blockByteCount = 8
 
@@ -80,8 +79,7 @@ public struct SipHash: HashFunction, Sendable {
 
     /// Absorbs `bytes` into the hash computation.
     ///
-    /// Obtain a `Span<UInt8>` from any contiguous storage via `.span`
-    /// (`Array`, `ContiguousArray`, `ArraySlice`, `Data`, …).
+    /// Obtain a `Span<UInt8>` from any contiguous byte buffer via `.span`.
     public mutating func update(bytes: Span<UInt8>) {
         let count = bytes.count
         length &+= UInt8(truncatingIfNeeded: count)

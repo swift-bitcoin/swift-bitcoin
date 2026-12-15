@@ -24,12 +24,13 @@ extension SecretKey {
             return nil
         }
 
-        guard let versionByte = secretKeyData.popFirst(),
+        guard let versionByte = secretKeyData.first,
             versionByte == Self.base58VersionMain || versionByte == Self.base58VersionTest
         else {
             // throw invalidBase58VersionByte
             return nil
         }
+        secretKeyData.removeFirst()
         let isMainnet = versionByte == Self.base58VersionMain
 
         let compressedPubkeys: Bool
@@ -51,11 +52,11 @@ extension SecretKey {
     }
 
     public func toWIF(compressedPubkeys: Bool = true, mainnet: Bool = true) -> String {
-        var data = Data()
-        data.append(Data([mainnet ? Self.base58VersionMain : Self.base58VersionTest]))
-        data.append(self.data)
+        var data = [UInt8]()
+        data.append(mainnet ? Self.base58VersionMain : Self.base58VersionTest)
+        data.append(contentsOf: self.data)
         if compressedPubkeys {
-            data.append(Data([0x01]))
+            data.append(0x01)
         }
         return Base58Encoder().encode(data)
     }

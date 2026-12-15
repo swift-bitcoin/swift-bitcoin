@@ -23,7 +23,7 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
             }!)
 
         let messageLength = NetworkMessage.baseSize + payloadLength
-        guard let messageData = buffer.readData(length: messageLength) else {
+        guard let messageData = buffer.readBytes(length: messageLength) else {
             return .needMoreData
         }
 

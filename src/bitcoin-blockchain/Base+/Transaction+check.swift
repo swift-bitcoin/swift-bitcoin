@@ -586,7 +586,7 @@ public enum PolicyViolation: Swift.Error {
     case prevoutRedeemScriptSigopsExceeded
 }
 
-private func witnessSigops(witnessVersion: Int, witnessProgram: Data, witnessStack: [Data]) -> Int {
+private func witnessSigops(witnessVersion: Int, witnessProgram: [UInt8], witnessStack: [[UInt8]]) -> Int {
     // size_t static WitnessSigOps(int witversion, const std::vector<unsigned char>& witprogram, const CScriptWitness& witness)
     if witnessVersion == 0 {
         if witnessProgram.count == SHA256.Digest.byteCount /* WITNESS_V0_KEYHASH_SIZE */ {
@@ -604,9 +604,9 @@ private func witnessSigops(witnessVersion: Int, witnessProgram: Data, witnessSta
     return 0
 }
 
-private func countWitnessSigops(inputScript: Script, outputScript: Script, witnessStack: [Data], options: ScriptConfig)
-    -> Int
-{
+private func countWitnessSigops(
+    inputScript: Script, outputScript: Script, witnessStack: [[UInt8]], options: ScriptConfig
+) -> Int {
     // size_t CountWitnessSigOps(const CScript& scriptSig, const CScript& scriptPubKey, const CScriptWitness& witness, script_verify_flags flags)
     guard options.contains(.witness) else {
         return 0

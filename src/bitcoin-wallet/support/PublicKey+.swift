@@ -8,15 +8,15 @@ extension PublicKey {
     var xOnlyNormalized: Self? {
         if hasEvenY {
             self
-        } else if let normalized = PublicKey(xOnly: xOnlyData) {
+        } else if let normalized = PublicKey(xOnly: xOnlyData.span) {
             normalized
         } else {
             .none
         }
     }
 
-    var id: Data {
-        Data(Hash160.hash(data: data))
+    var id: [UInt8] {
+        [UInt8](Hash160.hash(data: data))
     }
 
     package var fingerprint: Int {

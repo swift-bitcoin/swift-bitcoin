@@ -14,8 +14,7 @@ struct RequestDecoder: ByteToMessageDecoder, Sendable {
             return .needMoreData
         }
 
-        let data = buffer.readData(length: buffer.readableBytes)!
-        let decodable = try JSONDecoder().decode(InboundOut.self, from: data)
+        let decodable = try buffer.readJSONDecodable(InboundOut.self, length: buffer.readableBytes)!
         context.fireChannelRead(wrapInboundOut(decodable))
         return .continue
     }

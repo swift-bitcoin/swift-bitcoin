@@ -1,5 +1,3 @@
-import Foundation
-
 struct ChainFork: Equatable, Comparable {
     let tip: BlockRef
     var start: BlockRef
@@ -19,6 +17,7 @@ struct ChainFork: Equatable, Comparable {
 /*
 #if canImport(Playgrounds)
 
+import Foundation
 import Playgrounds
 
 #Playground {

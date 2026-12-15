@@ -24,9 +24,7 @@ struct MessageSign: ParsableCommand {
         guard let metadata = metadataOptional else {
             fatalError("Could not obtain WIF metadata")
         }
-        guard let messageData = message.data(using: .utf8) else {
-            throw ValidationError("Invalid UTF8-encoded message: message")
-        }
+        let messageData = Array(message.utf8)
         let sig = RecoverableSignature(
             messageData: messageData, secretKey: secretKey, recoverCompressedKeys: metadata.compressedPubkeys)
         let result = sig.base64
