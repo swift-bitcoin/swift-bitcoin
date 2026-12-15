@@ -17,12 +17,10 @@ struct VerifyRecoverableSignature: ParsableCommand {
         guard let signature = RecoverableSignature(signature) else {
             throw ValidationError("Invalid signature data")
         }
-        guard let messageData = message.data(using: .utf8) else {
-            throw ValidationError("Message is not UTF-8 compatible")
-        }
+        let messageData = Array(message.utf8)
         let result =
             if let publicKey = signature.recoverPubkey(messageData: messageData) {
-                Data(Hash160.hash(data: publicKey.data)) == hash
+                [UInt8](Hash160.hash(data: publicKey.data)) == hash
             } else {
                 false
             }

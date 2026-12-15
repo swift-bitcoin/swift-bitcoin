@@ -1,5 +1,3 @@
-package import protocol Foundation.ContiguousBytes
-
 // From swift-bitcoin, src/bitcoin-crypto/codec/Binary/OutputRawSpan+.swift (develop branch).
 //
 // Local changes from upstream:
@@ -10,31 +8,30 @@ package import protocol Foundation.ContiguousBytes
 // 3. A bug fix in `updateSubrange(_:copying:)`'s bounds check; see "Local change" below.
 
 extension OutputRawSpan {
-    /// Appends the raw bytes of a Data instance directly into the buffer layout.
-    package mutating func append<D: ContiguousBytes>(contentsOf data: D) {
-        unsafe data.withUnsafeBytes { sourceBuffer in
-            guard unsafe !sourceBuffer.isEmpty else { return }
+    /// Appends the raw bytes of a span directly into the buffer layout.
+    package mutating func append(contentsOf bytes: RawSpan) {
+        bytes.withUnsafeBytes { sourceBuffer in
+            unsafe append(sourceBuffer)
+        }
+    }
 
-            // Gain access to the underlying storage pointer and the layout's active count
-            unsafe withUnsafeMutableBytes { targetBuffer, initializedCount in
-                // Precondition to protect against runtime buffer overflows
-                precondition(
-                    targetBuffer.count - initializedCount >= sourceBuffer.count,
-                    "Out of bounds: OutputRawSpan has insufficient capacity.")
+    /// Appends the raw bytes of a byte array directly into the buffer layout.
+    package mutating func append(contentsOf bytes: [UInt8]) {
+        append(contentsOf: bytes.span.bytes)
+    }
 
-                // Point directly to the first uninitialized byte in the memory block
-                //let destination = targetBuffer.baseAddress?.advanced(by: initializedCount)
-                let writePointer = unsafe targetBuffer.baseAddress! + initializedCount
+    @unsafe
+    private mutating func append(_ sourceBuffer: UnsafeRawBufferPointer) {
+        guard unsafe !sourceBuffer.isEmpty else { return }
 
-                // Access the source data's contiguous memory buffer safely
-                unsafe data.withUnsafeBytes { sourceBuffer in
-                    // Perform an optimized memcpy directly into the buffer layout
-                    unsafe writePointer.copyMemory(from: sourceBuffer.baseAddress!, byteCount: sourceBuffer.count)
-                }
+        unsafe withUnsafeMutableBytes { targetBuffer, initializedCount in
+            precondition(
+                targetBuffer.count - initializedCount >= sourceBuffer.count,
+                "Out of bounds: OutputRawSpan has insufficient capacity.")
 
-                // Explicitly step the internal tracking counter forward
-                initializedCount += sourceBuffer.count
-            }
+            let writePointer = unsafe targetBuffer.baseAddress! + initializedCount
+            unsafe writePointer.copyMemory(from: sourceBuffer.baseAddress!, byteCount: sourceBuffer.count)
+            initializedCount += sourceBuffer.count
         }
     }
 }

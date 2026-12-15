@@ -1,5 +1,4 @@
 import BinaryParsing
-import Foundation
 import Testing
 
 @testable import BitcoinCrypto
@@ -21,17 +20,17 @@ import Testing
     // Swift Binary Parsing
     let data2 = try withTemporaryAllocation(byteCount: varInt.binarySize, alignment: 1) { span in
         try varInt.encode(into: &span)
-        return Data(span)
+        return [UInt8](span)
     }
     #expect(data2 == data)
 
-    let data3 = try Data(capacity: varInt.binarySize) { out in
+    let data3 = try [UInt8](capacity: varInt.binarySize) { out in
         try varInt.encode(into: &out)
     }
     #expect(data3 == data)
 
     // Adding some garbage
-    let dataPlus = data + Data([0xff, 0xff, 0xff, 0xff, 0xff])
+    let dataPlus = data + [0xff, 0xff, 0xff, 0xff, 0xff]
     let varInt2 = try VarInt(dataPlus)
     #expect(varInt == varInt2)
 

@@ -2,12 +2,11 @@ public import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.VarInt // Internal
-public import struct Foundation.Data
 public import struct Foundation.Date
 public import typealias Foundation.TimeInterval
 
 public struct NetworkAddress: Equatable {
-    public init(time: Date, services: ProtocolServices, networkID: TransportNetwork, addressData: Data, port: Int) {
+    public init(time: Date, services: ProtocolServices, networkID: TransportNetwork, addressData: [UInt8], port: Int) {
         self.time = time
         self.services = services
         self.networkID = networkID
@@ -18,7 +17,7 @@ public struct NetworkAddress: Equatable {
     public let time: Date
     public let services: ProtocolServices
     public let networkID: TransportNetwork
-    public let addressData: Data
+    public let addressData: [UInt8]
     public let port: Int
 }
 
@@ -27,7 +26,7 @@ extension NetworkAddress: BinaryCodable {
         time = Date(timeIntervalSince1970: TimeInterval(try Int64(parsingLittleEndian: &input)))
         services = ProtocolServices(rawValue: try VarInt(parsing: &input).rawValue)
         networkID = try TransportNetwork(parsing: &input)
-        addressData = try Data([UInt8](parsing: &input, byteCount: networkID.addressLength))
+        addressData = try [UInt8](parsing: &input, byteCount: networkID.addressLength)
         port = Int(try UInt16(parsingLittleEndian: &input))
     }
 

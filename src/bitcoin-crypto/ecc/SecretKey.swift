@@ -1,7 +1,5 @@
 import CSECP256K1
 
-public import struct Foundation.Data
-
 /// Elliptic curve SECP256K1 secret key.
 public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible {
     /// Uses global secp256k1 signing context.
@@ -10,38 +8,32 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         repeat {
             bytes = getRandomBytes(32)
         } while eccSigningContext.ecSeckeyVerify(bytes.span) == 0
-        self.data = Data(bytes)
+        self.data = bytes
     }
 
     /// Uses global secp256k1 signing context.
-    public init?(_ data: Data) {
+    public init?(_ data: Span<UInt8>) {
         guard data.count == Self.keyLength else {
             return nil
         }
-        guard eccSigningContext.ecSeckeyVerify(data.span) != 0 else {
+        guard eccSigningContext.ecSeckeyVerify(data) != 0 else {
             return nil
         }
-        self.data = data
+        self.data = [UInt8](data.bytes)
     }
 
     public init?(_ data: [UInt8]) {
-        guard data.count == Self.keyLength else {
-            return nil
-        }
-        guard eccSigningContext.ecSeckeyVerify(data.span) != 0 else {
-            return nil
-        }
-        self.data = Data(data)
+        self.init(data.span)
     }
 
     public init?(_ hex: String) {
-        guard let data = Data(hex: hex) else {
+        guard let data = [UInt8](hex: hex) else {
             return nil
         }
         self.init(data)
     }
 
-    public let data: Data
+    public let data: [UInt8]
 
     public var description: String { data.hex }
 
@@ -55,16 +47,34 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         .init(message: message, secretKey: self, format: signatureFormat)
     }
 
-    public func sign(hash: Data, signatureFormat: ECDSASignature.Format = .full) -> ECDSASignature {
+    public func sign(hash: Span<UInt8>, signatureFormat: ECDSASignature.Format = .full) -> ECDSASignature {
         .init(hash: hash, secretKey: self, format: signatureFormat)
+    }
+
+    public func sign(hash: [UInt8], signatureFormat: ECDSASignature.Format = .full) -> ECDSASignature {
+        sign(hash: hash.span, signatureFormat: signatureFormat)
     }
 
     public func signSchnorr(_ message: String) -> SchnorrSignature? {
         .init(message: message, secretKey: self)
     }
 
-    public func signSchnorr(hash: Data) -> SchnorrSignature {
+    public func signSchnorr(hash: Span<UInt8>) -> SchnorrSignature {
         .init(hash: hash, secretKey: self)
+    }
+
+    public func signSchnorr(hash: [UInt8]) -> SchnorrSignature {
+        signSchnorr(hash: hash.span)
+    }
+
+    /// BIP32: Used to derive private keys. Requires global signing context to be initialized.
+    public func tweak(_ tweak: Span<UInt8>) -> SecretKey {
+        var secretKeyBytes = data
+        var secretKeyBytesSpan = secretKeyBytes.mutableSpan
+        let result = eccSigningContext.ecSeckeyTweakAdd(seckey: &secretKeyBytesSpan, tweak32: tweak)
+        assert(result != 0)
+
+        return Self(secretKeyBytes.span)!
     }
 
     public func signRecoverable(_ message: String, recoverCompressedKeys: Bool = true) -> RecoverableSignature? {
@@ -72,22 +82,15 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     }
 
     /// BIP32: Used to derive private keys. Requires global signing context to be initialized.
-    public func tweak(_ tweak: Data) -> SecretKey {
-        var secretKeyBytes = [UInt8](data)
-        var secretKeyBytesSpan = secretKeyBytes.mutableSpan
-        let result = eccSigningContext.ecSeckeyTweakAdd(seckey: &secretKeyBytesSpan, tweak32: tweak.span)
-        assert(result != 0)
-
-        return SecretKey(Data(secretKeyBytes))!
+    public func tweak(_ tweak: [UInt8]) -> SecretKey {
+        self.tweak(tweak.span)
     }
 
     /// There is no such thing as an x-only _secret_ key. This is to differenciate taproot x-only tweaking from BIP32 derivation EC tweaking. This functions is used in BIP341 tests.
     ///
     /// Requires global signing context to be initialized.
     ///
-    public func tweakXOnly(_ tweak: Data) -> SecretKey {
-        let tweak = [UInt8](tweak)
-
+    public func tweakXOnly(_ tweak: Span<UInt8>) -> SecretKey {
         var keypair = CollectionOfOne(Keypair())
         var keypairSpan = keypair.mutableSpan
         guard eccSigningContext.keypairCreate(keypair: &keypairSpan, seckey: data.span) != 0 else {
@@ -95,7 +98,7 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         }
 
         // Tweak the keypair
-        guard SECP256K1Context.shared.keypairXOnlyTweakAdd(keypair: &keypairSpan, tweak32: tweak.span) != 0 else {
+        guard SECP256K1Context.shared.keypairXOnlyTweakAdd(keypair: &keypairSpan, tweak32: tweak) != 0 else {
             preconditionFailure()
         }
 
@@ -105,7 +108,11 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
             preconditionFailure()
         }
         // Result output
-        return SecretKey(Data(tweakedSecretKey))!
+        return Self(tweakedSecretKey.span)!
+    }
+
+    public func tweakXOnly(_ tweak: [UInt8]) -> SecretKey {
+        self.tweakXOnly(tweak.span)
     }
 
     public static let keyLength = 32

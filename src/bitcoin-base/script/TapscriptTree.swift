@@ -3,15 +3,14 @@ import Crypto
 public import struct BitcoinCrypto.PublicKey // Internal
 public import struct BitcoinCrypto.SecretKey
 public import struct BitcoinCrypto.VarInt // Internal
-public import struct Foundation.Data
 
 public indirect enum TapscriptTree: Equatable, Sendable {
     // Int is the leaf_version. Its value should be 0xc0 (or 0xc1) for BIP342.
     // Data is the script data.
-    case leaf(Int, Data)
+    case leaf(Int, [UInt8])
     case branch(Self, Self)
 
-    public init(_ scripts: [Data], leafVersion v: Int) {
+    public init(_ scripts: [[UInt8]], leafVersion v: Int) {
         // TODO: Implement tapscript for any number of script leafs
         precondition(!scripts.isEmpty && scripts.count <= 8)
         self =
@@ -94,10 +93,10 @@ public indirect enum TapscriptTree: Equatable, Sendable {
     }
 
     /// Calculates the merkle root as well as some additional tree info for generating control blocks.
-    public func calcMerkleRoot() -> ([(TapscriptTree, Data)], Data) {
+    public func calcMerkleRoot() -> ([(TapscriptTree, [UInt8])], [UInt8]) {
         switch self {
         case .leaf(_, _):
-            return ([(self, Data())], leafHash)
+            return ([(self, [])], leafHash)
         case .branch(let scriptTreeLeft, let scriptTreeRight):
             let (left, leftHash) = scriptTreeLeft.calcMerkleRoot()
             let (right, rightHash) = scriptTreeRight.calcMerkleRoot()
@@ -105,7 +104,7 @@ public indirect enum TapscriptTree: Equatable, Sendable {
             let invertHashes = rightHash.hex < leftHash.hex
             let newLeftHash = invertHashes ? rightHash : leftHash
             let newRightHash = invertHashes ? leftHash : rightHash
-            let branchHash = Data(SHA256.Tag.tapBranch.hash(data: newLeftHash + newRightHash))
+            let branchHash = tapBranchHash(newLeftHash.span, newRightHash.span)
             return (ret, branchHash)
         }
     }
@@ -121,20 +120,33 @@ public indirect enum TapscriptTree: Equatable, Sendable {
         }
     }
 
-    var leafHash: Data {
+    var leafHash: [UInt8] {
         guard case .leaf(let version, let scriptData) = self else {
             preconditionFailure("Needs to be a leaf.")
         }
-        let leafVersionData = Data(capacity: MemoryLayout<UInt8>.size) { out in
-            out.append(UInt8(version))
-        }
-
-        return Data(SHA256.Tag.tapLeaf.hash(data: leafVersionData + VarInt(scriptData.count).data + scriptData))
+        return tapLeafHash(version: UInt8(version), script: scriptData.span)
     }
 
-    public func getOutputKey(secretKey: SecretKey) -> Data {
+    public func getOutputKey(secretKey: SecretKey) -> [UInt8] {
         let internalKey = PublicKey(secretKey, requireEvenY: true)
         let outputKey = internalKey.taprootOutputKey(self)
-        return outputKey.xOnlyData
+        return Array(outputKey.xOnlyData)
     }
+}
+
+/// BIP341: `taggedHash("TapLeaf", leaf_version || compact_size(script_size) || script)`. Pieces are fed to the hasher directly, with no concatenated intermediate.
+package func tapLeafHash(version: UInt8, script: Span<UInt8>) -> [UInt8] {
+    var hasher = SHA256.Tag.tapLeaf.makeHasher()
+    withUnsafeBytes(of: version) { unsafe hasher.update(bufferPointer: $0) }
+    hasher.update(bytes: VarInt(script.count).data.span.bytes)
+    hasher.update(bytes: script.bytes)
+    return [UInt8](hasher.finalize())
+}
+
+/// BIP341: `taggedHash("TapBranch", left || right)`. Pieces are fed to the hasher directly, with no concatenated intermediate.
+package func tapBranchHash(_ left: Span<UInt8>, _ right: Span<UInt8>) -> [UInt8] {
+    var hasher = SHA256.Tag.tapBranch.makeHasher()
+    hasher.update(bytes: left.bytes)
+    hasher.update(bytes: right.bytes)
+    return [UInt8](hasher.finalize())
 }

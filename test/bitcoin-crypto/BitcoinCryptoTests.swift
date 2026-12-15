@@ -1,6 +1,5 @@
 import BitcoinCrypto
 import Crypto
-import Foundation
 import Testing
 
 struct BitcoinCryptoTests {
@@ -24,6 +23,21 @@ struct BitcoinCryptoTests {
 
         let isECDSASignatureValid = sigECDSA.verify(message: message, pubkey: pubkey)
         #expect(isECDSASignatureValid)
+    }
+
+    @Test func ecdsaSignaturesUseLowR() throws {
+        let secretKey = SecretKey()
+        let pubkey = secretKey.pubkey
+
+        for i in 0..<32 {
+            var hash = [UInt8](repeating: 0, count: 32)
+            hash[hash.count - 1] = UInt8(i)
+
+            let sig = ECDSASignature(hash: hash, secretKey: secretKey)
+            #expect(sig.data.count <= 70)
+            #expect(sig.isLowS)
+            #expect(sig.verify(hash: hash, pubkey: pubkey))
+        }
     }
 
     @Test func deserialization() async throws {
@@ -90,7 +104,7 @@ struct BitcoinCryptoTests {
         #expect(valid)
 
         // Tweak
-        let tweak = Data(SHA256d.hash(data: "I am Satoshi.".data(using: .utf8)!))
+        let tweak = Array(SHA256d.hash(bytes: Array("I am Satoshi.".utf8).span.bytes))
         let tweakedSecretKey = secretKey.tweakXOnly(tweak)
         let sig2 = try #require(tweakedSecretKey.signSchnorr(message))
 

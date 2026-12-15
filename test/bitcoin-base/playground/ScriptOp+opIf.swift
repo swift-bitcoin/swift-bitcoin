@@ -8,9 +8,9 @@ struct OpIfTests {
         // If branch
         //var script = Script([.constant(1), .if, .constant(2), .else, .constant(3), .endIf]
         var script = Script([.constant(1), .if, .constant(2), .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.run(&stack)
-        #expect(stack == [Data([2])])
+        #expect(stack == [[UInt8]([2])])
 
         // If branch (not activated)
         script = [.zero, .if, .constant(2), .endIf]
@@ -23,9 +23,9 @@ struct OpIfTests {
     func notIf() throws {
         // Not-if (activated)
         var script = Script([.zero, .notIf, .constant(2), .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.run(&stack)
-        #expect(stack == [Data([2])])
+        #expect(stack == [[UInt8]([2])])
 
         // Not-if (not activated)
         script = [.constant(1), .notIf, .constant(2), .endIf]
@@ -39,51 +39,51 @@ struct OpIfTests {
         // If branch
         //var script = Script([.constant(1), .if, .constant(2), .else, .constant(3), .endIf]
         var script = Script([.constant(1), .if, .constant(2), .else, .constant(3), .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.run(&stack)
-        #expect(stack == [Data([2])])
+        #expect(stack == [[UInt8]([2])])
 
         // If branch (not activated), else branch (activated)
         script = [.zero, .if, .constant(2), .else, .constant(3), .endIf]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
 
         // Not-If branch (activated), else branch (not activated)
         script = [.zero, .notIf, .constant(2), .else, .constant(3), .endIf]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([2])])
+        #expect(stack == [[UInt8]([2])])
 
         // Not-If branch (not activated), else branch (activated)
         script = [.constant(1), .notIf, .constant(2), .else, .constant(3), .endIf]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
     }
 
     @Test("Nested If")
     func nestedIf() throws {
         // If branch
         var script = Script([.constant(1), .if, .constant(1), .if, .constant(2), .endIf, .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.run(&stack)
-        #expect(stack == [Data([2])])
+        #expect(stack == [[UInt8]([2])])
 
         // 2 level nesting
         script = [.constant(1), .if, .constant(1), .if, .constant(1), .if, .constant(2), .endIf, .endIf, .endIf]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([2])])
+        #expect(stack == [[UInt8]([2])])
     }
 
     @Test("Nested Else")
     func nestedElse() throws {
         // Inner else
         var script = Script([.constant(1), .if, .zero, .if, .constant(2), .else, .constant(3), .endIf, .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
 
         // 2 level nesting, inner else
         script = [
@@ -91,13 +91,13 @@ struct OpIfTests {
         ]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
 
         // 1 level nesting, outer else
         script = [.zero, .if, .constant(1), .if, .constant(2), .endIf, .else, .constant(3), .endIf]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
 
         // 2 level nesting, outer else
         script = [
@@ -105,7 +105,7 @@ struct OpIfTests {
         ]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
 
         // 2 level nesting, middle else
         script = [
@@ -113,7 +113,7 @@ struct OpIfTests {
         ]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
 
         // 2 level nesting, alternate 1
         script = [
@@ -122,7 +122,7 @@ struct OpIfTests {
         ]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([5])])
+        #expect(stack == [[UInt8]([5])])
 
         // alternate 2
         script = [
@@ -131,7 +131,7 @@ struct OpIfTests {
         ]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([4])])
+        #expect(stack == [[UInt8]([4])])
 
         // alternate 2
         script = [
@@ -140,7 +140,7 @@ struct OpIfTests {
         ]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
     }
 
     @Test("Analog to block 43728, tx 1 script") func nestedElse_block43728_tx1() throws {
@@ -157,16 +157,16 @@ struct OpIfTests {
             .endIf,
             .endIf,
         ]
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.run(&stack)
-        #expect(stack == [Data([4])])
+        #expect(stack == [[UInt8]([4])])
     }
 
     @Test("Empty Branched")
     func emptyBranches() throws {
         // Empty if branch
         var script = Script([.constant(1), .if, .else, .constant(3), .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.run(&stack)
         #expect(stack == [])
 
@@ -174,7 +174,7 @@ struct OpIfTests {
         script = [.zero, .if, .else, .constant(3), .endIf]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([3])])
+        #expect(stack == [[UInt8]([3])])
 
         // Empty else branch (activated)
         script = [.zero, .if, .constant(2), .else, .endIf]
@@ -186,7 +186,7 @@ struct OpIfTests {
         script = [.constant(1), .if, .constant(2), .else, .endIf]
         stack = []
         try script.run(&stack)
-        #expect(stack == [Data([2])])
+        #expect(stack == [[UInt8]([2])])
 
         // Empty branches
         script = [.constant(1), .if, .else, .endIf]
@@ -205,16 +205,16 @@ struct OpIfTests {
     func minimalif() throws {
         // True-ish value
         var script = Script([.constant(2), .if, .constant(2), .else, .constant(3), .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         #expect(throws: (any Error).self) { try script.run(&stack, sigVersion: .witnessV0) }
 
         // Falsish value
-        script = .init([.pushBytes(Data([0])), .if, .constant(2), .else, .constant(3), .endIf])
+        script = .init([.pushBytes([0]), .if, .constant(2), .else, .constant(3), .endIf])
         stack = []
         #expect(throws: (any Error).self) { try script.run(&stack, sigVersion: .witnessV0) }
 
         // Falsish value not-if
-        script = .init([.pushBytes(Data([0])), .notIf, .constant(2), .else, .constant(3), .endIf])
+        script = .init([.pushBytes([0]), .notIf, .constant(2), .else, .constant(3), .endIf])
         stack = []
         #expect(throws: (any Error).self) { try script.run(&stack, sigVersion: .witnessV0) }
 
@@ -227,7 +227,7 @@ struct OpIfTests {
     @Test("VerIf")
     func verIf() throws {
         var script = Script([.constant(1), .if, .verIf, .else, .constant(2), .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         #expect(throws: (any Error).self) { try script.run(&stack) }
 
         script = [.constant(1), .if, .constant(2), .else, .verIf, .endIf]
@@ -242,7 +242,7 @@ struct OpIfTests {
     @Test("If + Op Success")
     func opSuccess() throws {
         var script = Script([.constant(1), .if, .constant(2), .else, .success(80)])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         try script.runV1(&stack)
 
         script = .init([.constant(1), .if, .success(80), .else, .constant(2), .endIf])
@@ -254,7 +254,7 @@ struct OpIfTests {
     func malformedIf() throws {
         // Missing endif
         var script = Script([.constant(1), .if, .constant(1), .if, .constant(2), .endIf])
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         #expect(throws: (any Error).self) { try script.run(&stack) }
 
         // Too many endifs

@@ -2,16 +2,15 @@ public import protocol BinaryParsing.ExpressibleByParsing
 public import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
-public import struct Foundation.Data
 
 extension Script {
     /// A script operation.
     public enum Operation: Equatable, Sendable {
         case zero
-        case pushBytes(Data)
-        case pushData1(Data)
-        case pushData2(Data)
-        case pushData4(Data)
+        case pushBytes([UInt8])
+        case pushData1([UInt8])
+        case pushData2([UInt8])
+        case pushData4([UInt8])
         case oneNegate
         case success(UInt8)
         case constant(UInt8)
@@ -29,9 +28,9 @@ extension Script {
 }
 
 extension Script.Operation {
-    public var pushedData: Data? {
+    public var pushedData: [UInt8]? {
         switch self {
-        case .zero: Data()
+        case .zero: []
         case .oneNegate: try! ScriptNumber(-1).data
         case .constant(let k): ScriptNumber(k).data
         case .pushBytes(let d), .pushData1(let d), .pushData2(let d), .pushData4(let d): d
@@ -348,7 +347,11 @@ extension Script.Operation {
         }
     }
 
-    public static func encodeMinimally(_ data: Data) -> Script.Operation {
+    public static func encodeMinimally(_ data: Span<UInt8>) -> Script.Operation {
+        encodeMinimally([UInt8](data.bytes))
+    }
+
+    public static func encodeMinimally(_ data: [UInt8]) -> Script.Operation {
         switch data.count {
         case 0: .zero
         case 1:
@@ -382,7 +385,7 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         // OP_PUSHBYTES, OP_PUSHDATA1, OP_PUSHDATA2, OP_PUSHDATA4
         case 0x01...0x4b:
             do {
-                let payload = try Data([UInt8](parsing: &input, byteCount: Int(opCode)))
+                let payload = try [UInt8](parsing: &input, byteCount: Int(opCode))
                 self = .pushBytes(payload)
             } catch {
                 // decoder.revert()
@@ -392,7 +395,7 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         case 0x4c:
             do {
                 let count = try UInt8(parsing: &input)
-                let payload = try Data([UInt8](parsing: &input, byteCount: Int(count)))
+                let payload = try [UInt8](parsing: &input, byteCount: Int(count))
                 self = .pushData1(payload)
             } catch {
                 // decoder.revert()
@@ -402,7 +405,7 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         case 0x4d:
             do {
                 let count = try UInt16(parsingLittleEndian: &input)
-                let payload = try Data([UInt8](parsing: &input, byteCount: Int(count)))
+                let payload = try [UInt8](parsing: &input, byteCount: Int(count))
                 self = .pushData2(payload)
             } catch {
                 // decoder.revert()
@@ -412,7 +415,7 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         case 0x4e:
             do {
                 let count = try UInt32(parsingLittleEndian: &input)
-                let payload = try Data([UInt8](parsing: &input, byteCount: Int(count)))
+                let payload = try [UInt8](parsing: &input, byteCount: Int(count))
                 self = .pushData4(payload)
             } catch {
                 // decoder.revert()

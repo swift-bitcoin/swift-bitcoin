@@ -7,10 +7,10 @@ import Testing
 struct PolyfillTests {
     @Suite("OutputRawSpan.append(contentsOf:)")
     struct AppendContentsOf {
-        @Test func appendsArraysAndData() {
+        @Test func appendsArrays() {
             let wire = encoded(byteCount: 8) { output in
                 output.append(contentsOf: [UInt8]([1, 2, 3]))
-                output.append(contentsOf: Data([4, 5]))
+                output.append(contentsOf: [UInt8]([4, 5]))
                 output.append(contentsOf: [UInt8]([6, 7, 8]))
                 #expect(output.freeCapacity == 0)
             }
@@ -20,7 +20,6 @@ struct PolyfillTests {
         @Test func emptyInputIsANoOp() {
             let wire = encoded(byteCount: 2) { output in
                 output.append(contentsOf: [UInt8]())
-                output.append(contentsOf: Data())
                 #expect(output.byteCount == 0)
                 output.append(contentsOf: [UInt8]([9]))
             }
@@ -117,25 +116,28 @@ struct PolyfillTests {
         #endif
     }
 
-    @Suite("Data(capacity:initializingWith:)")
-    struct DataCapacity {
+    @Suite("[UInt8](capacity:initializingWith:)")
+    struct ArrayCapacity {
         private struct Failure: Error, Equatable {}
 
+        /// Disambiguates from the stdlib overload (which takes `inout OutputSpan<UInt8>`).
+        private static func initializeNothing(_ output: inout OutputRawSpan) {}
+
         @Test func takesTheWrittenBytes() {
-            let data = Data(capacity: 6) { output in
+            let array = [UInt8](capacity: 6) { output in
                 output.append(UInt32(0x0102_0304), as: UInt32.self, .bigEndian)
                 output.append(contentsOf: [UInt8]([5, 6]))
             }
-            #expect(data == Data([1, 2, 3, 4, 5, 6]))
+            #expect(array == [1, 2, 3, 4, 5, 6])
         }
 
         @Test func zeroCapacityIsEmpty() {
-            #expect(Data(capacity: 0) { _ in }.isEmpty)
+            #expect([UInt8](capacity: 0, initializingWith: Self.initializeNothing).isEmpty)
         }
 
         @Test func rethrowsTheClosuresError() {
             #expect(throws: Failure()) {
-                _ = try Data(capacity: 8) { (output: inout OutputRawSpan) throws(Failure) in
+                _ = try [UInt8](capacity: 8) { (output: inout OutputRawSpan) throws(Failure) in
                     output.append(contentsOf: [UInt8]([1, 2, 3]))
                     throw Failure()
                 }
@@ -145,32 +147,30 @@ struct PolyfillTests {
         #if os(macOS) || os(Linux)
             @Test func trapsWhenUnderWritten() async {
                 await #expect(processExitsWith: .failure) {
-                    _ = Data(capacity: 4) { $0.append(contentsOf: [UInt8]([1, 2])) }
+                    _ = [UInt8](capacity: 4) { $0.append(contentsOf: [UInt8]([1, 2])) }
                 }
             }
 
             @Test func trapsWhenOverWritten() async {
                 await #expect(processExitsWith: .failure) {
-                    _ = Data(capacity: 2) { $0.append(contentsOf: [UInt8]([1, 2, 3])) }
+                    _ = [UInt8](capacity: 2) { $0.append(contentsOf: [UInt8]([1, 2, 3])) }
                 }
             }
 
             @Test func trapsOnNegativeCapacity() async {
                 await #expect(processExitsWith: .failure) {
-                    _ = Data(capacity: -1) { _ in }
+                    _ = [UInt8](capacity: -1, initializingWith: Self.initializeNothing)
                 }
             }
         #endif
     }
 
-    @Suite("Data and [UInt8] from spans")
+    @Suite("[UInt8] from spans")
     struct CopyingInitializers {
         @Test(arguments: [0, 1, 32, 1_000])
         func copyRawSpans(count: Int) {
             let source = (0..<count).map { UInt8(truncatingIfNeeded: $0) }
-            let data = Data(source.span.bytes)
             let array = [UInt8](source.span.bytes)
-            #expect(data == Data(source))
             #expect(array == source)
         }
 
@@ -181,11 +181,11 @@ struct PolyfillTests {
         }
 
         @Test func copiesWhatAnOutputRawSpanHolds() {
-            let data = withTemporaryAllocation(byteCount: 8, alignment: 1) { output in
+            let array = withTemporaryAllocation(byteCount: 8, alignment: 1) { output -> [UInt8] in
                 output.append(contentsOf: [UInt8]([9, 8, 7]))
-                return Data(output)
+                return [UInt8](output)
             }
-            #expect(data == Data([9, 8, 7]))
+            #expect(array == [9, 8, 7])
         }
     }
 }

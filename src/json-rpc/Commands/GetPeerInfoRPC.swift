@@ -1,5 +1,3 @@
-import Foundation
-
 /// Returns a list of peers along with information about them.
 public struct GetPeerInfoRPC: RPCCommand, Sendable {
     public typealias Params = Never

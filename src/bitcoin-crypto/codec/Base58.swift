@@ -1,11 +1,9 @@
 import Crypto
 
-public import struct Foundation.Data
-
 /// Length of checksum appended to Base58Check encoded strings.
 private let checksumLength = 4
 
-private let alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".data(using: .ascii)!
+private let alphabet = Array("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".utf8)
 private let lookup: [Int8] = [
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -33,8 +31,15 @@ public struct Base58Encoder: Sendable {
 
     public let withChecksum: Bool
 
-    public func encode(_ data: Data) -> String {
-        return base58Encode(withChecksum ? data + calculateChecksum(data) : data)
+    public func encode(_ data: Span<UInt8>) -> String {
+        guard withChecksum else { return base58Encode(data) }
+        var checksumed = [UInt8](data.bytes)
+        checksumed.append(contentsOf: calculateChecksum(data))
+        return base58Encode(checksumed.span)
+    }
+
+    public func encode(_ data: [UInt8]) -> String {
+        encode(data.span)
     }
 }
 
@@ -46,25 +51,28 @@ public struct Base58Decoder: Sendable {
 
     public let withChecksum: Bool
 
-    public func decode(_ string: String) -> Data? {
+    public func decode(_ string: String) -> [UInt8]? {
         guard let data = base58Decode(string) else {
             return nil
         }
         guard withChecksum else {
             return data
         }
+        guard data.count >= checksumLength else {
+            return nil
+        }
         let checksum = data.suffix(checksumLength)
-        let payload = data.prefix(upTo: data.count - checksumLength)
-        let expectedChecksum = calculateChecksum(payload)
-        guard checksum == expectedChecksum else {
+        let payload = Array(data.prefix(upTo: data.count - checksumLength))
+        let expectedChecksum = calculateChecksum(payload.span)
+        guard checksum.elementsEqual(expectedChecksum) else {
             return nil
         }
         return payload
     }
 }
 
-private func base58Encode(_ bytes: Data) -> String {
-    var b58 = Data(count: bytes.count * 138 / 100 + 1)
+private func base58Encode(_ bytes: Span<UInt8>) -> String {
+    var b58 = [UInt8](repeating: 0, count: bytes.count * 138 / 100 + 1)
     var length = 0
 
     for byte in bytes {
@@ -82,19 +90,21 @@ private func base58Encode(_ bytes: Data) -> String {
         length = i
     }
 
-    let data = Data(count: bytes.prefix { $0 == 0 }.count) + b58.suffix(length)
-
-    // Force unwrap as the given alphabet will always decode to UTF8.
-    return String(bytes: data.map { alphabet[Int($0)] }, encoding: .utf8)!
+    var leadingZeros = 0
+    while leadingZeros < bytes.count && bytes[leadingZeros] == 0 { leadingZeros += 1 }
+    var data = [UInt8](repeating: alphabet[0], count: leadingZeros)
+    data.append(contentsOf: b58.suffix(length).lazy.map { alphabet[Int($0)] })
+    return String(decoding: data, as: UTF8.self)
 }
 
-private func base58Decode(_ string: String) -> Data? {
-    var b256 = Data(count: string.count * 733 / 1000 + 1)
+private func base58Decode(_ string: String) -> [UInt8]? {
+    var b256 = [UInt8](repeating: 0, count: string.count * 733 / 1000 + 1)
     var length = 0
 
-    guard let byteString = string.data(using: .ascii) else {
+    guard string.allSatisfy(\.isASCII) else {
         return nil
     }
+    let byteString = Array(string.utf8)
 
     for char in byteString {
         let alphabetIndex = lookup[Int(char)]
@@ -117,9 +127,9 @@ private func base58Decode(_ string: String) -> Data? {
     }
 
     let bytes = b256.suffix(length)
-    return .init(count: byteString.prefix { $0 == alphabet[0] }.count) + bytes
+    return [UInt8](repeating: 0, count: byteString.prefix { $0 == alphabet[0] }.count) + bytes
 }
 
-private func calculateChecksum(_ data: Data) -> Data {
-    Data(SHA256d.hash(data: data)).prefix(checksumLength)
+private func calculateChecksum(_ data: Span<UInt8>) -> [UInt8] {
+    Array(SHA256d.hash(bytes: data.bytes).prefix(checksumLength))
 }

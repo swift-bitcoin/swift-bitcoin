@@ -46,13 +46,11 @@ extension GetHeadersMessage: BinaryCodable {
         var locatorHashes = [BlockHash]()
         for _ in 0..<hashCount {
             let hash = try BlockHash(parsing: &input)
-            // let hash = try Data([UInt8](parsing: &input, byteCount: hashLength))
             locatorHashes.append(hash)
         }
         self.locatorHashes = locatorHashes
 
         stopHash = try BlockHash(parsing: &input)
-        // stopHash = try Data([UInt8](parsing: &input, byteCount: hashLength))
     }
 
     public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {

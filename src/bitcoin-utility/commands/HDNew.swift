@@ -2,8 +2,6 @@ import ArgumentParser
 import BitcoinCrypto
 import BitcoinWallet
 
-import struct Foundation.Data
-
 /// Generates a new HD wallet master key from seed.
 struct HDNew: ParsableCommand {
     static let configuration = CommandConfiguration(
@@ -18,7 +16,7 @@ struct HDNew: ParsableCommand {
 
     mutating func run() throws {
         let seedHex = seed
-        guard let seed = Data(hex: seedHex) else {
+        guard let seed = [UInt8](hex: seedHex) else {
             throw ValidationError("Invalid hexadecimal value: seed")
         }
         let extendedKey: ExtendedKey

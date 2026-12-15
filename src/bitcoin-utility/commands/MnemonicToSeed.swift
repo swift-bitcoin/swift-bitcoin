@@ -1,7 +1,7 @@
 import ArgumentParser
+import BitcoinCrypto
 import BitcoinWallet
 import Foundation
-import BitcoinCrypto
 
 /// Create a mnemonic seed (BIP39) from entropy.
 ///

@@ -1,8 +1,6 @@
 import CSECP256K1
 import Crypto
 
-public import struct Foundation.Data
-
 extension ECDSASignature {
     /// Supported ECDSA serialization formats.
     public enum Format: Equatable, Sendable {
@@ -13,17 +11,18 @@ extension ECDSASignature {
 /// Elliptic curve SECP256K1 signature supporting ECDSA algorithms.
 public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
     public init?(message: String, secretKey: SecretKey, format: Format = .full) {
-        guard let messageData = message.data(using: .utf8) else {
-            return nil
-        }
-        self.init(messageData: messageData, secretKey: secretKey, format: format)
+        self.init(messageData: Array(message.utf8), secretKey: secretKey, format: format)
     }
 
-    public init(messageData: Data, secretKey: SecretKey, format: Format = .full) {
+    public init(messageData: Span<UInt8>, secretKey: SecretKey, format: Format = .full) {
         self.init(hash: getMessageHash(messageData: messageData), secretKey: secretKey, format: format)
     }
 
-    public init(hash: Data, secretKey: SecretKey, format: Format = .full) {
+    public init(messageData: [UInt8], secretKey: SecretKey, format: Format = .full) {
+        self.init(messageData: messageData.span, secretKey: secretKey, format: format)
+    }
+
+    public init(hash: Span<UInt8>, secretKey: SecretKey, format: Format = .full) {
         precondition(hash.count == Self.hashLength)
         switch format {
         case .full:
@@ -34,32 +33,42 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
         self.format = format
     }
 
+    public init(hash: [UInt8], secretKey: SecretKey, format: Format = .full) {
+        self.init(hash: hash.span, secretKey: secretKey, format: format)
+    }
+
     public init?(_ hex: String, format: Format = .full) {
-        guard let data = Data(hex: hex) else {
+        guard let data = [UInt8](hex: hex) else {
             return nil
         }
         self.init(data, format: format)
     }
 
-    public init?(_ data: Data, format: Format = .full) {
+    public init?(_ data: [UInt8], format: Format = .full) {
+        self.init(data.span, format: format)
+    }
+
+    public init?(_ data: Span<UInt8>, format: Format = .full) {
         switch format {
         case .full:
             guard data.count >= Self.ecdsaSignatureMinLength && data.count <= Self.ecdsaSignatureMaxLength else {
                 return nil
             }
+            self.data = [UInt8](data.bytes)
         case .compact:
             guard data.count == Self.compactSignatureLength else {
                 return nil // This check covers high R because there would be 1 extra byte.
             }
-            guard internalIsLowS(compactSignatureData: data) else {
+            let bytes = [UInt8](data.bytes)
+            guard internalIsLowS(compactSignatureData: bytes) else {
                 return nil
             }
+            self.data = bytes
         }
-        self.data = data
         self.format = format
     }
 
-    public let data: Data
+    public let data: [UInt8]
     public let format: Format
 
     public var description: String {
@@ -67,30 +76,35 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
     }
 
     public var base64: String {
-        data.base64EncodedString()
+        Base64.encode(data)
     }
 
     public var isLowS: Bool {
         switch format {
         case .full:
-            internalIsLowS(laxSignatureData: data)
+            internalIsLowS(laxSignatureData: data.span)
         case .compact:
             internalIsLowS(compactSignatureData: data)
         }
     }
 
     public func verify(message: String, pubkey: PublicKey) -> Bool {
-        guard let messageData = message.data(using: .utf8) else {
-            return false
-        }
-        return verify(messageData: messageData, pubkey: pubkey)
+        verify(messageData: Array(message.utf8), pubkey: pubkey)
     }
 
-    public func verify(messageData: Data, pubkey: PublicKey) -> Bool {
-        verify(hash: getMessageHash(messageData: messageData), pubkey: pubkey)
+    public func verify(messageData: Span<UInt8>, pubkey: PublicKey) -> Bool {
+        verify(hash: getMessageHash(messageData: messageData).span, pubkey: pubkey)
     }
 
-    public func verify(hash: Data, pubkey: PublicKey) -> Bool {
+    public func verify(messageData: [UInt8], pubkey: PublicKey) -> Bool {
+        verify(messageData: messageData.span, pubkey: pubkey)
+    }
+
+    public func verify(hash: [UInt8], pubkey: PublicKey) -> Bool {
+        verify(hash: hash.span, pubkey: pubkey)
+    }
+
+    public func verify(hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
         assert(hash.count == Self.hashLength)
         switch format {
         case .full:
@@ -189,8 +203,8 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
 
 // MARK: - Some helper functions
 
-private func getMessageHash(messageData: Data) -> Data {
-    Data(SHA256d.hash(data: messageData))
+private func getMessageHash(messageData: Span<UInt8>) -> [UInt8] {
+    Array(SHA256d.hash(bytes: messageData.bytes))
 }
 
 // MARK: - ECDSA Compact
@@ -206,10 +220,10 @@ private func getMessageHash(messageData: Data) -> Data {
 ///   - secretKey: 32-byte secret key data.
 /// - Returns: 64-byte compact signature data.
 ///
-private func signCompact(hash: Data, secretKey: SecretKey, requireLowR: Bool = true) -> Data {
+private func signCompact(hash: Span<UInt8>, secretKey: SecretKey, requireLowR: Bool = true) -> [UInt8] {
     let testCase = UInt32(0) // Private function not being tested currently
 
-    let secretKeyBytes = [UInt8](secretKey.data)
+    let secretKeyBytes = secretKey.data
 
     precondition(hash.count == ECDSASignature.hashLength)
     precondition(secretKeyBytes.count == SecretKey.keyLength)
@@ -228,7 +242,7 @@ private func signCompact(hash: Data, secretKey: SecretKey, requireLowR: Bool = t
         var sigSpan = sig.mutableSpan
         guard
             eccSigningContext.ecdsaSign(
-                &sigSpan, messageHash: hash.span, secretKey: secretKeyBytes.span, nonceFunction: NonceFunction.rfc6979,
+                &sigSpan, messageHash: hash, secretKey: secretKeyBytes.span, nonceFunction: NonceFunction.rfc6979,
                 nonce: counter > 1 || (requireLowR && testCase != 0) ? extraEntropy : nil) != 0
         else {
             preconditionFailure()
@@ -243,7 +257,7 @@ private func signCompact(hash: Data, secretKey: SecretKey, requireLowR: Bool = t
     guard eccSigningContext.ecPubkeyCreate(&pubkeySpan, secretKey: secretKeyBytes.span) != 0 else {
         preconditionFailure()
     }
-    guard SECP256K1Context.shared.ecdsaVerify(sig.span, messageHash: hash.span, publicKey: pubkey.span) != 0 else {
+    guard SECP256K1Context.shared.ecdsaVerify(sig.span, messageHash: hash, publicKey: pubkey.span) != 0 else {
         preconditionFailure()
     }
 
@@ -254,13 +268,11 @@ private func signCompact(hash: Data, secretKey: SecretKey, requireLowR: Bool = t
     }
 
     precondition(sigBytes.count == ECDSASignature.compactSignatureLength)
-    return Data(sigBytes)
+    return sigBytes
 }
 
-private func verifyCompact(sigData: Data, hash: Data, pubkey: PublicKey) -> Bool {
-    let sigBytes = [UInt8](sigData)
-    let hash = [UInt8](hash)
-    let pubkeyBytes = [UInt8](pubkey.data)
+private func verifyCompact(sigData: [UInt8], hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
+    let sigBytes = sigData
 
     precondition(sigData.count == ECDSASignature.compactSignatureLength)
     precondition(hash.count == ECDSASignature.hashLength)
@@ -271,19 +283,19 @@ private func verifyCompact(sigData: Data, hash: Data, pubkey: PublicKey) -> Bool
         preconditionFailure()
     }
 
-    var pubkey = CollectionOfOne(Pubkey())
-    var pubkeySpan = pubkey.mutableSpan
-    guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: pubkeyBytes.span) != 0 else {
+    var parsedPubkey = CollectionOfOne(Pubkey())
+    var parsedPubkeySpan = parsedPubkey.mutableSpan
+    guard SECP256K1Context.shared.ecPubkeyParse(&parsedPubkeySpan, from: pubkey.data.span) != 0 else {
         preconditionFailure()
     }
 
-    return SECP256K1Context.shared.ecdsaVerify(sig.span, messageHash: hash.span, publicKey: pubkey.span) != 0
+    return SECP256K1Context.shared.ecdsaVerify(sig.span, messageHash: hash, publicKey: parsedPubkey.span) != 0
 }
 
 // MARK: - ECDSA
 
 /// Requires global signing context to be initialized.
-private func signECDSA(hash: Data, secretKey: SecretKey, requireLowR: Bool = true) -> Data {
+private func signECDSA(hash: Span<UInt8>, secretKey: SecretKey) -> [UInt8] {
     let testCase = UInt32(0) // Private function not being tested currently
 
     precondition(hash.count == ECDSASignature.hashLength)
@@ -302,13 +314,13 @@ private func signECDSA(hash: Data, secretKey: SecretKey, requireLowR: Bool = tru
         var sigSpan = sig.mutableSpan
         guard
             eccSigningContext.ecdsaSign(
-                &sigSpan, messageHash: hash.span, secretKey: secretKeyBytes.span, nonceFunction: NonceFunction.rfc6979,
-                nonce: counter > 1 || (requireLowR && testCase != 0) ? extraEntropy : nil) != 0
+                &sigSpan, messageHash: hash, secretKey: secretKeyBytes.span, nonceFunction: NonceFunction.rfc6979,
+                nonce: counter > 1 || testCase != 0 ? extraEntropy : nil) != 0
         else {
             preconditionFailure()
         }
         counter += 1
-        done = !requireLowR || isLowR(sig)
+        done = isLowR(sig)
     } while !done
 
     var sigBytes = [UInt8](repeating: 0, count: ECDSASignature.ecdsaSignatureMaxLength)
@@ -324,7 +336,7 @@ private func signECDSA(hash: Data, secretKey: SecretKey, requireLowR: Bool = tru
     }
 
     // Resize (shrink) if necessary
-    let sigShrunken = Data(sigBytes[sigBytes.startIndex..<sigBytes.startIndex.advanced(by: sigBytesCount[0])])
+    let sigShrunken = Array(sigBytes.prefix(sigBytesCount[0]))
 
     // Additional verification step to prevent using a potentially corrupted signature
     var pubkey = CollectionOfOne(Pubkey())
@@ -333,7 +345,7 @@ private func signECDSA(hash: Data, secretKey: SecretKey, requireLowR: Bool = tru
         preconditionFailure()
     }
 
-    guard SECP256K1Context.shared.ecdsaVerify(sig.span, messageHash: hash.span, publicKey: pubkey.span) != 0 else {
+    guard SECP256K1Context.shared.ecdsaVerify(sig.span, messageHash: hash, publicKey: pubkey.span) != 0 else {
         preconditionFailure()
     }
 
@@ -341,14 +353,9 @@ private func signECDSA(hash: Data, secretKey: SecretKey, requireLowR: Bool = tru
 }
 
 /// Verifies a signature using a public key.
-private func verifyECDSA(sigData: Data, hash: Data, pubkey: PublicKey) -> Bool {
+private func verifyECDSA(sigData: [UInt8], hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
     // TODO: Verify the assumption below
     // guard !pubkey.data.isEmpty else { return false }
-
-    let pubkeyBytes = [UInt8](pubkey.data)
-    let hashBytes = [UInt8](hash)
-
-    // var sig = ECDSASignature()
 
     guard let sig = ecdsaSignatureParseDERLax(sigData) else {
         preconditionFailure()
@@ -358,14 +365,13 @@ private func verifyECDSA(sigData: Data, hash: Data, pubkey: PublicKey) -> Bool {
     var sigNormalizedSpan: MutableSpan<CSECP256K1::ECDSASignature>? = sigNormalized.mutableSpan
     _ = SECP256K1Context.shared.ecdsaSignatureNormalize(sigout: &sigNormalizedSpan, sigin: CollectionOfOne(sig).span)
 
-    var pubkey = CollectionOfOne(Pubkey())
-    var pubkeySpan = pubkey.mutableSpan
-    guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: pubkeyBytes.span) != 0 else {
+    var parsedPubkey = CollectionOfOne(Pubkey())
+    var parsedPubkeySpan = parsedPubkey.mutableSpan
+    guard SECP256K1Context.shared.ecPubkeyParse(&parsedPubkeySpan, from: pubkey.data.span) != 0 else {
         preconditionFailure()
     }
 
-    return SECP256K1Context.shared.ecdsaVerify(sigNormalized.span, messageHash: hashBytes.span, publicKey: pubkey.span)
-        != 0
+    return SECP256K1Context.shared.ecdsaVerify(sigNormalized.span, messageHash: hash, publicKey: parsedPubkey.span) != 0
 }
 
 // Check that the sig has a low R value and will be less than 71 bytes
@@ -383,7 +389,7 @@ private func isLowR(_ sig: CollectionOfOne<CSECP256K1::ECDSASignature>) -> Bool 
     return compactSig[0] < 0x80
 }
 
-private func internalIsLowS(compactSignatureData: Data) -> Bool {
+private func internalIsLowS(compactSignatureData: [UInt8]) -> Bool {
     var sig = CollectionOfOne(CSECP256K1::ECDSASignature())
     var sigSpan = sig.mutableSpan
     guard SECP256K1Context.shared.ecdsaSignatureParseCompact(&sigSpan, compact: compactSignatureData.span) != 0 else {
@@ -395,7 +401,7 @@ private func internalIsLowS(compactSignatureData: Data) -> Bool {
     return normalizationOccurred == 0
 }
 
-private func internalIsLowS(laxSignatureData: Data) -> Bool {
+private func internalIsLowS(laxSignatureData: Span<UInt8>) -> Bool {
     guard let sig = ecdsaSignatureParseDERLax(laxSignatureData) else {
         preconditionFailure()
     }

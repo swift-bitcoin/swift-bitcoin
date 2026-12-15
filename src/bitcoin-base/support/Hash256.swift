@@ -3,7 +3,6 @@ public import struct BinaryParsing.ParserSpan
 public import struct BinaryParsing.ParsingError
 public import typealias BitcoinCrypto.SHA256
 public import struct Crypto.SHA256
-public import struct Foundation.Data
 
 /// A 32-byte hash (Bitcoin's double SHA-256, `HASH256`), stored as `InlineArray<32, UInt8>`:
 /// bytes in wire order, alignment 1, no conversion.
@@ -139,9 +138,9 @@ extension Hash256: ExpressibleByParsing {
         output.append(bytes, as: InlineArray<32, UInt8>.self)
     }
 
-    /// The wire encoding as `Data`, encoded straight into the `Data`'s own storage.
-    public var data: Data {
-        Data(capacity: Self.byteCount) { encode(into: &$0) }
+    /// The wire encoding as `[UInt8]`, encoded straight into the array's own storage.
+    public var data: [UInt8] {
+        [UInt8](capacity: Self.byteCount) { encode(into: &$0) }
     }
 }
 
@@ -216,7 +215,7 @@ extension Hash256 {
 
 // MARK: - Hex helpers
 // Every hex conversion in the package goes through `Base16Encoder` and `Base16Decoder` (via
-// `.hex` and `Data(hex:)`); these add the package's rules: an optional `0x` prefix, fixed or
+// `.hex` and `[UInt8](hex:)`); these add the package's rules: an optional `0x` prefix, fixed or
 // maximum widths, and display byte order.
 
 extension Hash256 {
@@ -239,7 +238,7 @@ func hexBytes(_ text: String, byteCount: Int, zeroExtend: Bool) -> [UInt8]? {
     let digits = text.hasPrefix("0x") || text.hasPrefix("0X") ? String(text.dropFirst(2)) : text
     let width = 2 * byteCount
     guard zeroExtend ? digits.count <= width : digits.count == width,
-        let decoded = Data(hex: String(repeating: "0", count: width - digits.count) + digits)
+        let decoded = [UInt8](hex: String(repeating: "0", count: width - digits.count) + digits)
     else { return nil }
-    return [UInt8](decoded)
+    return decoded
 }

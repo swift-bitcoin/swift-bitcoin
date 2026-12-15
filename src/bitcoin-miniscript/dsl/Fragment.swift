@@ -6,7 +6,6 @@ public import struct BitcoinCrypto.PublicKey
 public import typealias BitcoinCrypto.RIPEMD160 // internal
 public import typealias BitcoinCrypto.SHA256 // internal
 public import struct BitcoinCrypto.SHA256d // internal
-public import struct Foundation.Data
 
 /// Semantics: `false`; Miniscript: `0`;  BitcoinScript: `0`
 public struct Zero: ExpB, ModZ, ModU, ModD {
@@ -54,7 +53,7 @@ public struct PK_H: ExpK, ModN, ModD, ModU {
         guard let keyData = key.compressedData else { // For tapscript should be key.xOnlyData
             preconditionFailure()
         }
-        let hash = Data(BitcoinCrypto::Hash160.hash(data: keyData))
+        let hash = [UInt8](BitcoinCrypto::Hash160.hash(data: keyData))
         return [.dup, .hash160, .pushBytes(hash), .equalVerify]
     }
 
@@ -115,11 +114,11 @@ public struct After: ExpB, ModZ {
 
 /// Semantics: `len(x) = 32 and SHA256(x) = h`; Miniscript: `sha256(h)`; BitcoinScript: `SIZE <20> EQUALVERIFY SHA256 <h> EQUAL`.
 public struct SHA256: ExpB, ModO, ModN, ModD, ModU {
-    public init(_ h: Data) {
+    public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::SHA256.Digest.byteCount)
         self.h = h
     }
-    let h: Data
+    let h: [UInt8]
 
     public var compiled: [Script.Operation] {
         [.size, .encodeMinimally(0x20), .equalVerify, .sha256, .pushBytes(h), .equal]
@@ -132,12 +131,12 @@ public struct SHA256: ExpB, ModO, ModN, ModD, ModU {
 
 /// Semantics: `len(x) = 32 and HASH256(x) = h`; Miniscript: `hash256(h)`; BitcoinScript: `SIZE <20> EQUALVERIFY HASH256 <h> EQUAL`.
 public struct Hash256: ExpB, ModO, ModN, ModD, ModU {
-    public init(_ h: Data) {
+    public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::SHA256d.Digest.byteCount)
         self.h = h
     }
 
-    let h: Data
+    let h: [UInt8]
 
     public var compiled: [Script.Operation] {
         [.size, .encodeMinimally(0x20), .equalVerify, .hash256, .pushBytes(h), .equal]
@@ -150,12 +149,12 @@ public struct Hash256: ExpB, ModO, ModN, ModD, ModU {
 
 /// Semantics: `len(x) = 32 and RIPEMD160(x) = h`; Miniscript: `ripemd160(h)`; BitcoinScript: `SIZE <20> EQUALVERIFY RIPEMD160 <h> EQUAL`.
 public struct RIPEMD160: ExpB, ModO, ModN, ModD, ModU {
-    public init(_ h: Data) {
+    public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::RIPEMD160.Digest.byteCount)
         self.h = h
     }
 
-    let h: Data
+    let h: [UInt8]
 
     public var compiled: [Script.Operation] {
         [.size, .encodeMinimally(0x20), .equalVerify, .ripemd160, .pushBytes(h), .equal]
@@ -168,12 +167,12 @@ public struct RIPEMD160: ExpB, ModO, ModN, ModD, ModU {
 
 /// Semantics: `len(x) = 32 and HASH160(x) = h`; Miniscript: `hash160(h)`; BitcoinScript: `SIZE <20> EQUALVERIFY HASH160 <h> EQUAL`.
 public struct Hash160: ExpB, ModO, ModN, ModD, ModU {
-    public init(_ h: Data) {
+    public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::Hash160.Digest.byteCount)
         self.h = h
     }
 
-    let h: Data
+    let h: [UInt8]
 
     public var compiled: [Script.Operation] {
         [.size, .encodeMinimally(0x20), .equalVerify, .hash160, .pushBytes(h), .equal]
@@ -506,9 +505,9 @@ public struct MultiA: ExpB, ModD, ModU {
         let keysPushBytes = keys.dropFirst()
             .map(\.xOnlyData)
             .flatMap {
-                [Script.Operation.pushBytes($0), .checkSigAdd]
+                [Script.Operation.pushBytes(Array($0)), .checkSigAdd]
             }
-        return [.pushBytes(keys[0].xOnlyData), .checkSig] + keysPushBytes + [.checkSigAdd, .constant(k), .numEqual]
+        return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [.checkSigAdd, .constant(k), .numEqual]
     }
 
     public var description: String {

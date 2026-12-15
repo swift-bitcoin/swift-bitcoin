@@ -1,14 +1,12 @@
 public import protocol Crypto.Digest
 
 extension SipHash {
-
     /// A 64-bit (8-byte) SipHash digest.
     ///
     /// As a `Sequence` of `UInt8` it yields the eight bytes in little-endian order, the
     /// byte order used by the reference implementation's test vectors. `value` is the same
     /// number as an integer.
     public struct Digest: Crypto.Digest, Sendable {
-
         public static let byteCount = 8
 
         /// The digest as an integer (the little-endian interpretation of the eight digest bytes).
@@ -40,7 +38,7 @@ extension SipHash {
             return result
         }
 
-        // MARK: Digest / ContiguousBytes
+        // MARK: Digest raw bytes access
 
         /// The eight bytes are always presented little-endian, regardless of the platform.
         @unsafe

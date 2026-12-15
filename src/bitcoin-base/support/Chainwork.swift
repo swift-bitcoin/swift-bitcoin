@@ -103,8 +103,8 @@ extension Chainwork {
     }
 
     /// Creates chain work from its 32 bytes, most significant first, as swift-bitcoin's
-    /// `ConsensusParams` writes `minChainwork`. Accepts `[UInt8]`, `Data` and other byte
-    /// collections. Returns `nil` unless there are exactly 32 bytes.
+    /// `ConsensusParams` writes `minChainwork`. Accepts any 32-byte collection. Returns `nil`
+    /// unless there are exactly 32 bytes.
     public init?(bigEndianBytes bytes: some Collection<UInt8>) {
         let bytes = Array(bytes)
         guard bytes.count == Hash256.byteCount else { return nil }

@@ -9,7 +9,7 @@ struct ValidTxTests {
     @Test("Bitcoin Core Valid Transactions")
     func validTx() throws {
         for vector in testVectors {
-            let tx = try Transaction(Data(vector.serializedTx))
+            let tx = try Transaction(vector.serializedTx)
             let prevouts = vector.prevouts.map { prevout in
                 TransactionOutput(value: prevout.amount, script: Script(prevout.ops))
             }
@@ -1142,7 +1142,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: try! Script(
-                    Data([
+                    [UInt8]([
                         0x21, 0x02, 0x08, 0x5c, 0x66, 0x00, 0x65, 0x75, 0x66, 0xac, 0xc2, 0xd6, 0x38, 0x2a, 0x47, 0xbc,
                         0x3f, 0x32, 0x40, 0x08, 0xd2, 0xaa, 0x10, 0x94, 0x0d, 0xd7, 0x70, 0x5a, 0x48, 0xaa, 0x2a, 0x5a,
                         0x5e, 0x33, 0xac, 0x7c, 0x21, 0x03, 0xf5, 0xd0, 0xfb, 0x95, 0x5f, 0x95, 0xdd, 0x6b, 0xe6, 0x11,
@@ -2032,7 +2032,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x1d, 0xcd, 0x64, 0xff]).reversed())), // 499_999_999
+                    .pushBytes(.init([UInt8]([0x1d, 0xcd, 0x64, 0xff]).reversed())), // 499_999_999
                     .checkLocktimeVerify,
                 ]
             )
@@ -2082,7 +2082,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x1d, 0xcd, 0x65, 0x00]).reversed())), // 500_000_000
+                    .pushBytes(.init([UInt8]([0x1d, 0xcd, 0x65, 0x00]).reversed())), // 500_000_000
                     .checkLocktimeVerify,
                 ]
             )
@@ -2106,7 +2106,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
                     .checkLocktimeVerify,
                 ]
             )
@@ -2130,7 +2130,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x1d, 0xcd, 0x65, 0x00]).reversed())), // 500_000_000
+                    .pushBytes(.init([UInt8]([0x1d, 0xcd, 0x65, 0x00]).reversed())), // 500_000_000
                     .checkLocktimeVerify,
                 ]
             )
@@ -2181,7 +2181,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x1d, 0xcd, 0x64, 0xff]).reversed())), // 499_999_999
+                    .pushBytes(.init([UInt8]([0x1d, 0xcd, 0x64, 0xff]).reversed())), // 499_999_999
                     .oneAdd,
                     .checkLocktimeVerify,
                 ]
@@ -2207,8 +2207,8 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
-                    .pushBytes(.init(Data([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
+                    .pushBytes(.init([UInt8]([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
+                    .pushBytes(.init([UInt8]([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
                     .add,
                     .checkLocktimeVerify,
                 ]
@@ -2380,7 +2380,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff]).reversed())), // 65_535
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff]).reversed())), // 65_535
                     .checkSequenceVerify,
                 ]
             )
@@ -2404,7 +2404,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff]).reversed())), // 65_535
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff]).reversed())), // 65_535
                     .checkSequenceVerify,
                 ]
             )
@@ -2454,7 +2454,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x40, 0x00, 0x00]).reversed())), // 4_194_304
+                    .pushBytes(.init([UInt8]([0x40, 0x00, 0x00]).reversed())), // 4_194_304
                     .checkSequenceVerify,
                 ]
             )
@@ -2478,7 +2478,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x40, 0xff, 0xff]).reversed())), // 4_259_839
+                    .pushBytes(.init([UInt8]([0x40, 0xff, 0xff]).reversed())), // 4_259_839
                     .checkSequenceVerify,
                 ]
             )
@@ -2502,7 +2502,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x40, 0xff, 0xff]).reversed())), // 4_259_839
+                    .pushBytes(.init([UInt8]([0x40, 0xff, 0xff]).reversed())), // 4_259_839
                     .checkSequenceVerify,
                 ]
             )
@@ -2526,7 +2526,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x40, 0x00, 0x00]).reversed())), // 4_194_304
+                    .pushBytes(.init([UInt8]([0x40, 0x00, 0x00]).reversed())), // 4_194_304
                     .checkSequenceVerify,
                 ]
             )
@@ -2551,7 +2551,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
+                    .pushBytes(.init([UInt8]([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
                     .checkSequenceVerify,
                 ]
             )
@@ -2575,7 +2575,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
                     .checkSequenceVerify,
                 ]
             )
@@ -2599,7 +2599,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
+                    .pushBytes(.init([UInt8]([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
                     .checkSequenceVerify,
                 ]
             )
@@ -2623,7 +2623,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
                     .checkSequenceVerify,
                 ]
             )
@@ -2647,7 +2647,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
+                    .pushBytes(.init([UInt8]([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
                     .checkSequenceVerify,
                 ]
             )
@@ -2671,7 +2671,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
                     .checkSequenceVerify,
                 ]
             )
@@ -2696,7 +2696,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
+                    .pushBytes(.init([UInt8]([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
                     .checkSequenceVerify,
                 ]
             )
@@ -2720,7 +2720,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
+                    .pushBytes(.init([UInt8]([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
                     .checkSequenceVerify,
                 ]
             )
@@ -2744,7 +2744,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
+                    .pushBytes(.init([UInt8]([0x00, 0x80, 0x00, 0x00, 0x00]).reversed())), // 2_147_483_648
                     .checkSequenceVerify,
                 ]
             )
@@ -2770,7 +2770,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
                     .checkSequenceVerify,
                 ]
             )
@@ -2794,7 +2794,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
                     .checkSequenceVerify,
                 ]
             )
@@ -2818,7 +2818,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
+                    .pushBytes(.init([UInt8]([0x00, 0xff, 0xff, 0xff, 0xff]).reversed())), // 4_294_967_295
                     .checkSequenceVerify,
                 ]
             )
@@ -2944,7 +2944,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x3f, 0xff, 0xff]).reversed())), // 4_194_303
+                    .pushBytes(.init([UInt8]([0x3f, 0xff, 0xff]).reversed())), // 4_194_303
                     .oneAdd,
                     .checkSequenceVerify,
                 ]
@@ -2969,7 +2969,7 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x40, 0x00, 0x00]).reversed())), // 4_194_304
+                    .pushBytes(.init([UInt8]([0x40, 0x00, 0x00]).reversed())), // 4_194_304
                     .oneSub,
                     .checkSequenceVerify,
                 ]
@@ -2996,8 +2996,8 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
-                    .pushBytes(.init(Data([0x10, 0x000]).reversed())), // 65_536
+                    .pushBytes(.init([UInt8]([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
+                    .pushBytes(.init([UInt8]([0x10, 0x000]).reversed())), // 65_536
                     .add,
                     .checkSequenceVerify,
                 ]
@@ -3022,8 +3022,8 @@ private let testVectors: [TestVector] = [
                 outIndex: 0,
                 amount: 0,
                 ops: [
-                    .pushBytes(.init(Data([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
-                    .pushBytes(.init(Data([0x41, 0x00, 0x00]).reversed())), // 4_259_840
+                    .pushBytes(.init([UInt8]([0x7f, 0xff, 0xff, 0xff]).reversed())), // 2_147_483_647
+                    .pushBytes(.init([UInt8]([0x41, 0x00, 0x00]).reversed())), // 4_259_840
                     .add,
                     .checkSequenceVerify,
                 ]

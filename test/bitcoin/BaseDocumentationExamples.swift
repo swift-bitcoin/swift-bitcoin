@@ -191,7 +191,7 @@ struct BaseDocumentationExamples {
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: sighashType)
 
         // Signatures need to appear in the right order, plus a dummy value
-        spend.ins[input].witness = .init([Data(), sigExt0.data, sigExt1.data, redeemScript.data])
+        spend.ins[input].witness = .init([[], sigExt0.data, sigExt1.data, redeemScript.data])
 
         let result = spend.verifyScripts(prevouts: [prevout])
         #expect(result)
@@ -220,7 +220,7 @@ struct BaseDocumentationExamples {
             ])
 
         let pubkey = sk.pubkey
-        let pubkeyHash = Data(Hash160.hash(data: pubkey.data))
+        let pubkeyHash = [UInt8](Hash160.hash(data: pubkey.data))
         let scriptCode = Script.segwitPKHScriptCode(pubkeyHash).data
 
         // Same sighash for all signatures
@@ -279,7 +279,7 @@ struct BaseDocumentationExamples {
 
         // Signatures need to appear in the right order, plus a dummy value
 
-        spend.ins[input].witness = .init([Data(), sigExt0.data, sigExt1.data, witnessScript.data])
+        spend.ins[input].witness = .init([[], sigExt0.data, sigExt1.data, witnessScript.data])
         spend.ins[input].script = [.encodeMinimally(redeemScript.data)]
 
         let result = spend.verifyScripts(prevouts: [prevout])
@@ -297,11 +297,11 @@ struct BaseDocumentationExamples {
         let pubkey3 = sk3.xOnlyPubkey
 
         let tapscript = Script([
-            .encodeMinimally(pubkey1.xOnlyData),
+            .encodeMinimally(pubkey1.xOnlyData.span),
             .checkSig,
-            .encodeMinimally(pubkey2.xOnlyData),
+            .encodeMinimally(pubkey2.xOnlyData.span),
             .checkSigAdd,
-            .encodeMinimally(pubkey3.xOnlyData),
+            .encodeMinimally(pubkey3.xOnlyData.span),
             .checkSigAdd,
             .constant(2),
             .equal,
@@ -339,7 +339,7 @@ struct BaseDocumentationExamples {
 
         spend.ins[input].witness = .init([
             sigExt3.data,
-            Data(),
+            [],
             sigExt1.data,
             tapscript,
             controlBlocks[0],

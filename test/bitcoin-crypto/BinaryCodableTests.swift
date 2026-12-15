@@ -1,6 +1,5 @@
 import BinaryParsing
 import BitcoinCrypto
-import Foundation
 import Testing
 
 struct BinaryCodableTests {
@@ -9,7 +8,7 @@ struct BinaryCodableTests {
         var counter = BinarySizeCounter()
         counter.count(Int.self)
 
-        let data = Data(capacity: counter.size) { out in
+        let data = [UInt8](capacity: counter.size) { out in
             out.append(Int64(a), as: Int64.self, .littleEndian)
         }
         let a2: Int = try data.withParserSpan { input in
@@ -19,11 +18,11 @@ struct BinaryCodableTests {
     }
 
     @Test func customStructRoundtrip() throws {
-        let s = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: .init([3, 4, 5, 6]), uInt64: .max)
+        let s = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: [3, 4, 5, 6], uInt64: .max)
         var counter = BinarySizeCounter()
         counter.count(s)
 
-        let data = try Data(capacity: counter.size) { out in
+        let data = try [UInt8](capacity: counter.size) { out in
             try s.encode(into: &out)
         }
 
@@ -32,20 +31,20 @@ struct BinaryCodableTests {
         }
         #expect(s.intArray == s2.intArray)
 
-        print("\([UInt8](s.dataField))")
-        print("\([UInt8](s2.dataField))")
+        print("\(s.dataField)")
+        print("\(s2.dataField)")
         print("s v s2")
         #expect(s.dataField == s2.dataField)
         #expect(s == s2)
     }
 
     @Test func nestedStructRoundtrip() throws {
-        let child = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: .init([3, 4, 5, 6]), uInt64: .max)
+        let child = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: [3, 4, 5, 6], uInt64: .max)
         let parent = ParentStruct(
             int1: .max, child: child, int2: .max / 2, children: [child, child, child], int3: .max / 3)
         var counter = BinarySizeCounter()
         counter.count(parent)
-        let data = try Data(capacity: counter.size) { out in
+        let data = try [UInt8](capacity: counter.size) { out in
             try parent.encode(into: &out)
         }
 
@@ -93,7 +92,7 @@ extension ParentStruct: BinaryCodable {
 private struct CustomStruct: Equatable {
     var int: Int
     var intArray: [Int]
-    var dataField: Data
+    var dataField: [UInt8]
     var uInt64: UInt64
 }
 
@@ -108,7 +107,7 @@ extension CustomStruct: BinaryCodable {
         }
 
         let dataCount = try VarInt(parsing: &input)
-        dataField = try Data(parsing: &input, byteCount: dataCount.value)
+        dataField = try [UInt8](parsing: &input, byteCount: dataCount.value)
         uInt64 = try UInt64(parsingLittleEndian: &input)
     }
 

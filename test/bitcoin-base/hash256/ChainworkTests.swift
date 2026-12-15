@@ -1,6 +1,5 @@
 import BinaryParsing
 import BitcoinBase
-import Foundation
 import Testing
 
 private func target(low: UInt128, high: UInt128 = 0) -> Target {
@@ -184,7 +183,7 @@ struct ChainworkTests {
                 let stored = difficultyTargetEncoding(work)
                 #expect(encoded(work) == stored)
                 #expect(try Chainwork(parsing: stored) == work)
-                #expect(try Chainwork(parsing: Data(stored)) == work)
+                #expect(try Chainwork(parsing: stored[...]) == work)
             }
         }
 
@@ -222,8 +221,9 @@ struct ChainworkTests {
         func minimumChainWork(hex: String) throws {
             let work = try #require(Chainwork(hex: hex))
             #expect(work.description == hex)
-            #expect(Chainwork(bigEndianBytes: bytes(fromHex: hex)) == work)
-            #expect(Chainwork(bigEndianBytes: Data(bytes(fromHex: hex))) == work)
+            let bigEndianBytes = bytes(fromHex: hex)
+            #expect(Chainwork(bigEndianBytes: bigEndianBytes) == work)
+            #expect(Chainwork(bigEndianBytes: bigEndianBytes[...]) == work)
         }
 
         @Test func zeroIsValid() {

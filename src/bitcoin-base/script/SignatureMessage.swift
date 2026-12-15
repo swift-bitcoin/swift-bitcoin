@@ -1,11 +1,9 @@
 import BitcoinCrypto
 import Crypto
 
-import struct Foundation.Data
-
 /// Aka `sigMsg`. See https://en.bitcoin.it/wiki/OP_CHECKSIG
 struct SignatureMessage: Equatable, Sendable {
-    init(tx: Transaction, input inputIndex: Int, sighashType: SighashType, scriptCode: Data) {
+    init(tx: Transaction, input inputIndex: Int, sighashType: SighashType, scriptCode: [UInt8]) {
         guard let script = try? Script(scriptCode) else {
             preconditionFailure()
         }
@@ -60,8 +58,13 @@ struct SignatureMessage: Equatable, Sendable {
             ins: newIns,
             outs: newOuts
         )
-        data = txCopy.data + sighashType.data(binaryFormat: .fullLength)
+        let sighashData = sighashType.data(binaryFormat: .fullLength)
+        var data = [UInt8]()
+        data.reserveCapacity(txCopy.binarySize + sighashData.count)
+        data.append(contentsOf: txCopy.data)
+        data.append(contentsOf: sighashData)
+        self.data = data
     }
 
-    let data: Data
+    let data: [UInt8]
 }

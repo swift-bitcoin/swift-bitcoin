@@ -15,8 +15,8 @@ import OTel
 import ProfileRecorderServer
 import ServiceLifecycle
 import SystemMetrics
-import UnixSignals
 import Tracing
+import UnixSignals
 
 /// A top-level actor that composes and orchestrates the node’s services.
 ///
@@ -107,26 +107,30 @@ actor ServerApp {
                 throw .telemetryInitError(error)
             }
             otelLogFactory = otelLoggingBackend.factory
-            telemetryServices.append(.init(service: otelLoggingBackend.service, successTerminationBehavior: .ignore, failureTerminationBehavior: .ignore))
+            telemetryServices.append(
+                .init(
+                    service: otelLoggingBackend.service, successTerminationBehavior: .ignore,
+                    failureTerminationBehavior: .ignore))
         } else {
             otelLogFactory = nil
         }
 
-        let loggerFactory: @Sendable (String) -> any LogHandler = switch (otelLogFactory, logToStdout) {
-        case let (otelLogFactory?, true):
-            { [metadataProvider = OTel.makeLoggingMetadataProvider()] label in
-                MultiplexLogHandler([
-                    StreamLogHandler.standardOutput(label: label, metadataProvider: metadataProvider),
-                    otelLogFactory(label)
-                ])
+        let loggerFactory: @Sendable (String) -> any LogHandler =
+            switch (otelLogFactory, logToStdout) {
+            case (let otelLogFactory?, true):
+                { [metadataProvider = OTel.makeLoggingMetadataProvider()] label in
+                    MultiplexLogHandler([
+                        StreamLogHandler.standardOutput(label: label, metadataProvider: metadataProvider),
+                        otelLogFactory(label),
+                    ])
+                }
+            case (let otelLogFactory?, false):
+                otelLogFactory
+            case (nil, true):
+                StreamLogHandler.standardOutput(label:)
+            case (nil, false):
+                { _ in SwiftLogNoOpLogHandler() }
             }
-        case let (otelLogFactory?, false):
-            otelLogFactory
-        case (nil, true):
-            StreamLogHandler.standardOutput(label:)
-        case (nil, false):
-            { _ in SwiftLogNoOpLogHandler() }
-        }
 
         LoggingSystem.bootstrap(loggerFactory)
 
@@ -170,8 +174,14 @@ actor ServerApp {
                 metricsFactory: otelMetricsBackend.factory,
                 logger: logger
             )
-            telemetryServices.append(.init(service: otelMetricsBackend.service, successTerminationBehavior: .ignore, failureTerminationBehavior: .ignore))
-            telemetryServices.append(.init(service: systemMetricsMonitor, successTerminationBehavior: .ignore, failureTerminationBehavior: .ignore))
+            telemetryServices.append(
+                .init(
+                    service: otelMetricsBackend.service, successTerminationBehavior: .ignore,
+                    failureTerminationBehavior: .ignore))
+            telemetryServices.append(
+                .init(
+                    service: systemMetricsMonitor, successTerminationBehavior: .ignore,
+                    failureTerminationBehavior: .ignore))
         } else {
             metricsFactory = NOOPMetricsHandler.instance
         }
@@ -190,14 +200,17 @@ actor ServerApp {
             }
             tracer = otelTracingBackend.factory
             InstrumentationSystem.bootstrap(otelTracingBackend.factory)
-            telemetryServices.append(.init(service: otelTracingBackend.service, successTerminationBehavior: .ignore, failureTerminationBehavior: .ignore))
+            telemetryServices.append(
+                .init(
+                    service: otelTracingBackend.service, successTerminationBehavior: .ignore,
+                    failureTerminationBehavior: .ignore))
         } else {
             tracer = NoOpTracer()
         }
 
         let challenge: Script?
         if let signetChallenge = config.signetChallenge {
-            guard let parsedChallenge = Data(hex: signetChallenge) else {
+            guard let parsedChallenge = [UInt8](hex: signetChallenge) else {
                 throw .configurationError("signetChallenge - Invalid hex string.")
             }
             do {

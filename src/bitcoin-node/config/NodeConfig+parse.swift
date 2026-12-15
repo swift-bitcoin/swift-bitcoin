@@ -1,11 +1,12 @@
 import NIOCore
-import _NIOFileSystem
 import NIOFoundationEssentialsCompat
-import struct Foundation.URL
+import _NIOFileSystem
+
 import class Foundation.JSONDecoder
+import struct Foundation.URL
 
 #if os(macOS) || os(Linux)
-import struct Foundation.Data
+    import struct Foundation.Data
     import class Foundation.Process
     import class Foundation.Bundle
     import class Foundation.Pipe
@@ -118,7 +119,8 @@ extension NodeConfig {
                 // For Swift we need to put together a Swift source to pass via stdin to the interpreter…
 
                 // First we need the unmodified contents of the actual configuration file
-                guard let contentsAsString = String(data: Data(contents.readableBytesView), encoding: .utf8) else {
+                let contentsBytes = [UInt8](contents.readableBytesView)
+                guard let contentsAsString = String(bytes: contentsBytes, encoding: .utf8) else {
                     throw .swiftConfigError
                 }
 
@@ -126,17 +128,16 @@ extension NodeConfig {
                 guard let resource = Bundle.module.path(forResource: "NodeConfig", ofType: "swift.txt") else {
                     throw .missingInternalResource
                 }
-                let resourceContents: Data
+                let resourceText: String
                 do {
-                    resourceContents = Data(
-                        try await ByteBuffer(
-                            contentsOf: FilePath(resource),
-                            maximumSizeAllowed: .bytes(Int64(maxSize))
-                        ).readableBytesView)
+                    let resourceBuffer = try await ByteBuffer(
+                        contentsOf: FilePath(resource),
+                        maximumSizeAllowed: .bytes(Int64(maxSize))
+                    )
+                    resourceText = String(buffer: resourceBuffer)
                 } catch {
                     throw .internalResourceUnavailable
                 }
-                let resourceText = String(data: resourceContents, encoding: .utf8)!
 
                 // We will now build the Swift source code to pass to the Swift interpreter
                 let configGenerationScript = """
@@ -160,7 +161,11 @@ extension NodeConfig {
 
                 // Set up the input pipe (stdin) to write the script
                 let fileHandle = pipeIn.fileHandleForWriting
-                fileHandle.write(configGenerationScript.data(using: .utf8)!)
+                do {
+                    try fileHandle.write(contentsOf: Array(configGenerationScript.utf8))
+                } catch {
+                    throw .swiftScriptFailure
+                }
                 fileHandle.closeFile()
 
                 // Run the process to obtain the configuration in JSON format

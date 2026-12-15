@@ -20,7 +20,7 @@ extension NodeConfig {
                 throw .conflictingArguments("network=\(network)", "signetChallenge")
             }
             let decoder = Base16Decoder()
-            let signetChallengeData: Data
+            let signetChallengeData: [UInt8]
             do {
                 signetChallengeData = try decoder.decode(signetChallengeHex)
             } catch {

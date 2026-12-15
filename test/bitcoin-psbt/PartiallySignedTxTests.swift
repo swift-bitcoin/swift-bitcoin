@@ -38,13 +38,13 @@ struct PartiallySignedTxTests {
 
     @Test func proprietary() throws {
         let proprietaryInfo = [
-            "satoshi".data(using: .utf8)!: [
-                ProprietaryKey(type: 0, data: .init([0])): Data([0, 0, 0]),
-                ProprietaryKey(type: .max, data: .init([1, 2, 3])): Data([1, 2, 3, 4, 5, 6]),
+            Array("satoshi".utf8): [
+                ProprietaryKey(type: 0, data: .init([0])): [UInt8]([0, 0, 0]),
+                ProprietaryKey(type: .max, data: .init([1, 2, 3])): [UInt8]([1, 2, 3, 4, 5, 6]),
             ],
-            "hal".data(using: .utf8)!: [
-                ProprietaryKey(type: 101, data: .init([0, 0, 0])): Data([1, 0, 1]),
-                ProprietaryKey(type: 1, data: .init([1, 1, 1, 1])): Data([2, 3, 4, 5, 6]),
+            Array("hal".utf8): [
+                ProprietaryKey(type: 101, data: .init([0, 0, 0])): [UInt8]([1, 0, 1]),
+                ProprietaryKey(type: 1, data: .init([1, 1, 1, 1])): [UInt8]([2, 3, 4, 5, 6]),
             ],
         ]
         let fund0 = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 3)])

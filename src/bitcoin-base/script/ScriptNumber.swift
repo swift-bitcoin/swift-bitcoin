@@ -2,8 +2,7 @@ import BinaryParsing
 
 public import protocol BitcoinCrypto.BinaryEncodable
 public import struct BitcoinCrypto.BinarySizeCounter
-public import struct Foundation.Data
-public import func Foundation.pow // Internal
+import func Foundation.pow // Internal
 
 /// A numerical value in the context of a script execution.
 ///
@@ -67,7 +66,11 @@ public struct ScriptNumber: Equatable, Sendable {
 
 extension ScriptNumber: BinaryEncodable {
     /// BIP62 rule 4: Zero-padded number pushes Any time a script opcode consumes a stack value that is interpreted as a number, it must be encoded in its shortest possible form. 'Negative zero' is not allowed.
-    public init(_ data: Data, extendedLength: Bool = false, minimal: Bool = false) throws {
+    public init(_ data: [UInt8], extendedLength: Bool = false, minimal: Bool = false) throws {
+        try self.init(data.span, extendedLength: extendedLength, minimal: minimal)
+    }
+
+    public init(_ data: Span<UInt8>, extendedLength: Bool = false, minimal: Bool = false) throws {
         if data.isEmpty {
             value = 0
             return
@@ -76,13 +79,13 @@ extension ScriptNumber: BinaryEncodable {
         if data.count > countLimit {
             throw ScriptError.numberOverflow
         }
-        let negative = if let last = data.last { last & 0b10000000 != 0 } else { false }
-        var data = data
-        data[data.endIndex - 1] &= 0b01111111 // We make it positive
-        let padded = data + Data(repeating: 0, count: MemoryLayout<Int>.size - data.count)
+        let last = data[data.count - 1]
+        let negative = last & 0b10000000 != 0
 
-        let magnitude = try padded.withParserSpan { input in
-            try Int(parsing: &input, storedAsLittleEndian: Int64.self)
+        var magnitude: Int64 = 0
+        for i in 0..<data.count {
+            let byte = if i == data.count - 1 { data[i] & 0b01111111 } else { data[i] }
+            magnitude |= Int64(byte) << (8 * i)
         }
 
         // Negative zero has a special error code.
@@ -98,18 +101,18 @@ extension ScriptNumber: BinaryEncodable {
             // If the most-significant-byte - excluding the sign bit - is zero
             // then we're not minimal. Note how this test also rejects the
             // negative-zero encoding, 0x80.
-            if data.last! & 0x7f == 0 {
+            if last & 0x7f == 0 {
                 // One exception: if there's more than one byte and the most
                 // significant bit of the second-most-significant-byte is set
                 // it would conflict with the sign bit. An example of this case
                 // is +-255, which encode to 0xff00 and 0xff80 respectively.
                 // (big-endian).
-                if data.count <= 1 || (data[data.endIndex.advanced(by: -2)] & 0x80 == 0) {
+                if data.count <= 1 || (data[data.count - 2] & 0x80 == 0) {
                     throw ScriptError.zeroPaddedNumber
                 }
             }
         }
-        value = (negative ? -1 : 1) * magnitude
+        value = (negative ? -1 : 1) * Int(magnitude)
     }
 
     public func encode(into out: inout OutputRawSpan, format: Never?) throws {

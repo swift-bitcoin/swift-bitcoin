@@ -57,7 +57,7 @@ struct Node: AsyncParsableCommand {
         get throws(ValidationError) {
             let challenge: Script?
             if let signetChallenge {
-                guard let parsedChallenge = Data(hex: signetChallenge) else {
+                guard let parsedChallenge = [UInt8](hex: signetChallenge) else {
                     throw ValidationError("Invalid hexadecimal value: signet-challenge")
                 }
                 do {

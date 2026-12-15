@@ -1,4 +1,3 @@
-public import struct Foundation.Data
 public import protocol Foundation.LocalizedError // Internal
 
 //import Crypto
@@ -6,10 +5,10 @@ public import protocol Foundation.LocalizedError // Internal
 private let gen: [UInt32] = [0x3b6a_57b2, 0x2650_8e6d, 0x1ea1_19fa, 0x3d42_33dd, 0x2a14_62b3]
 
 /// Bech32 checksum delimiter
-private let checksumMarker: String = "1"
+private let checksumMarker: Character = "1"
 
 /// Bech32 character set for encoding
-private let encCharset: Data = "qpzry9x8gf2tvdw0s3jn54khce6mua7l".data(using: .utf8)!
+private let encCharset: [UInt8] = Array("qpzry9x8gf2tvdw0s3jn54khce6mua7l".utf8)
 
 /// Bech32 character set for decoding
 private let decCharset: [Int8] = [
@@ -49,25 +48,26 @@ public struct Bech32Encoder: Sendable {
 
     public let variant: Bech32Variant
 
-    public func encode(_ hrp: String, values: Data) -> String {
+    public func encode(_ hrp: String, values: Span<UInt8>) -> String {
         let checksum = createChecksum(hrp: hrp, values: values)
-        var combined = values
-        combined.append(checksum)
-        let hrpBytes = hrp.data(using: .utf8)!
-        var ret = hrpBytes
-        ret.append("1".data(using: .utf8)!)
-        for i in combined {
-            ret.append(encCharset[Int(i)])
-        }
-        return String(data: ret, encoding: .utf8)!
+        var ret = Array(hrp.utf8)
+        ret.append(UInt8(ascii: "1"))
+        ret.reserveCapacity(ret.count + values.count + checksum.count)
+        for i in values { ret.append(encCharset[Int(i)]) }
+        for i in checksum { ret.append(encCharset[Int(i)]) }
+        return String(decoding: ret, as: UTF8.self)
     }
 
-    private func createChecksum(hrp: String, values: Data) -> Data {
+    public func encode(_ hrp: String, values: [UInt8]) -> String {
+        encode(hrp, values: values.span)
+    }
+
+    private func createChecksum(hrp: String, values: Span<UInt8>) -> [UInt8] {
         var enc = expandHRP(hrp)
-        enc.append(values)
-        enc.append(Data(repeating: 0x00, count: 6))
-        let mod: UInt32 = polymod(enc) ^ variant.constant
-        var ret: Data = Data(repeating: 0x00, count: 6)
+        for v in values { enc.append(v) }
+        enc.append(contentsOf: repeatElement(0x00, count: 6))
+        let mod: UInt32 = polymod(enc.span) ^ variant.constant
+        var ret = [UInt8](repeating: 0x00, count: 6)
         for i in 0..<6 {
             ret[i] = UInt8((mod >> (5 * (5 - i))) & 31)
         }
@@ -84,10 +84,9 @@ public struct Bech32Decoder: Sendable {
     public let variant: Bech32Variant?
 
     /// Decode Bech32 string
-    public func decode(_ str: String) throws(Error) -> (hrp: String, checksum: Data, detectedVariant: Bech32Variant) {
-        guard let strBytes = str.data(using: .utf8) else {
-            throw .nonUTF8String
-        }
+    public func decode(_ str: String) throws(Error) -> (hrp: String, checksum: [UInt8], detectedVariant: Bech32Variant)
+    {
+        let strBytes = Array(str.utf8)
         guard strBytes.count <= 90 else {
             throw .stringLengthExceeded
         }
@@ -110,7 +109,7 @@ public struct Bech32Decoder: Sendable {
         if lower && upper {
             throw .invalidCase
         }
-        guard let pos = str.range(of: checksumMarker, options: .backwards)?.lowerBound else {
+        guard let pos = str.lastIndex(of: checksumMarker) else {
             throw .noChecksumMarker
         }
         let intPos: Int = str.distance(from: str.startIndex, to: pos)
@@ -121,7 +120,7 @@ public struct Bech32Decoder: Sendable {
             throw .incorrectChecksumSize
         }
         let vSize: Int = str.count - 1 - intPos
-        var values: Data = Data(repeating: 0x00, count: vSize)
+        var values = [UInt8](repeating: 0x00, count: vSize)
         for i in 0..<vSize {
             let c = strBytes[i + intPos + 1]
             let decInt = decCharset[Int(c)]
@@ -135,13 +134,15 @@ public struct Bech32Decoder: Sendable {
         guard verificationResult.checksumValid, let detectedVariant = verificationResult.detectedVariant else {
             throw .checksumMismatch
         }
-        return (hrp, values.prefix(vSize - 6), detectedVariant)
+        return (hrp, Array(values.prefix(vSize - 6)), detectedVariant)
     }
 
-    private func verifyChecksum(hrp: String, checksum: Data) -> (checksumValid: Bool, detectedVariant: Bech32Variant?) {
+    private func verifyChecksum(
+        hrp: String, checksum: [UInt8]
+    ) -> (checksumValid: Bool, detectedVariant: Bech32Variant?) {
         var data = expandHRP(hrp)
-        data.append(checksum)
-        let result = polymod(data)
+        data.append(contentsOf: checksum)
+        let result = polymod(data.span)
         guard result == Bech32Variant.bech32.constant || result == Bech32Variant.m.constant else {
             return (false, nil)
         }
@@ -192,7 +193,7 @@ extension Bech32Decoder {
 }
 
 /// Find the polynomial with value coefficients mod the generator as 30-bit.
-private func polymod(_ values: Data) -> UInt32 {
+private func polymod(_ values: Span<UInt8>) -> UInt32 {
     var chk: UInt32 = 1
     for v in values {
         let top = (chk >> 25)
@@ -205,13 +206,13 @@ private func polymod(_ values: Data) -> UInt32 {
 }
 
 /// Expand a HRP for use in checksum computation.
-private func expandHRP(_ hrp: String) -> Data {
-    guard let hrpBytes = hrp.data(using: .utf8) else { return Data() }
-    var result = Data(repeating: 0x00, count: hrpBytes.count * 2 + 1)
+private func expandHRP(_ hrp: String) -> [UInt8] {
+    let hrpBytes = Array(hrp.utf8)
+    var result = [UInt8](repeating: 0x00, count: hrpBytes.count * 2 + 1)
     for (i, c) in hrpBytes.enumerated() {
         result[i] = c >> 5
         result[i + hrpBytes.count + 1] = c & 0x1f
     }
-    result[hrp.count] = 0
+    result[hrpBytes.count] = 0
     return result
 }

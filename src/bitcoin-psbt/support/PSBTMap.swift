@@ -8,7 +8,7 @@ public enum PSBTMapError: Error {
 }
 
 struct PSBTMap: BinaryCodable {
-    init(entries: [Key: Data]) {
+    init(entries: [Key: [UInt8]]) {
         self.entries = entries
     }
 
@@ -23,7 +23,7 @@ struct PSBTMap: BinaryCodable {
             throw .missingDelimiter
         }
 
-        var entries = [Key: Data]()
+        var entries = [Key: [UInt8]]()
         var foundDelimiter = maybeDelimiter == Self.delimiter
         while !foundDelimiter {
             let keypair: Keypair
@@ -59,7 +59,7 @@ struct PSBTMap: BinaryCodable {
         self.entries = entries
     }
 
-    let entries: [Key: Data]
+    let entries: [Key: [UInt8]]
 
     private var keypairs: [Keypair] {
         entries.map { Keypair(key: $0, value: $1) }

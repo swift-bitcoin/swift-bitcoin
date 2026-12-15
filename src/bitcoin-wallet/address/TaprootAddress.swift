@@ -10,7 +10,7 @@ public struct TaprootAddress: AddressProtocol {
     public init?(_ address: String) {
         walletLoop: for network in WalletNetwork.allCases {
             var version: Int
-            var program: Data
+            var program: [UInt8]
             do {
                 (version, program) = try SegwitAddressDecoder(hrp: network.bech32HRP).decode(address)
                 self.network = network
@@ -48,7 +48,7 @@ public struct TaprootAddress: AddressProtocol {
     public let outputKey: PublicKey
 
     public var description: String {
-        try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 1).encode(outputKey.xOnlyData)
+        try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 1).encode(Array(outputKey.xOnlyData))
     }
 
     public var script: Script {

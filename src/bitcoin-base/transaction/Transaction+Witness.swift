@@ -2,22 +2,21 @@ public import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.VarInt // Internal
-public import struct Foundation.Data
 
 extension Transaction {
     /// Witness data associated with a particular ``Transaction/Input``.
     ///
     /// Refer to BIP141 for more information.
     public struct Witness: Equatable, Sendable {
-        public init(_ stack: [Data]) {
+        public init(_ stack: [[UInt8]]) {
             self.stack = stack
         }
 
         /// The list of elements that makes up this witness.
-        public var stack: [Data]
+        public var stack: [[UInt8]]
 
         /// BIP341
-        var taprootAnnex: Data? {
+        var taprootAnnex: [UInt8]? {
             // If there are at least two witness elements, and the first byte of the last element is 0x50, this last element is called annex a
             if stack.count > 1, let maybeAnnex = stack.last, let firstElem = maybeAnnex.first,
                 firstElem == Self.annexTag
@@ -48,7 +47,7 @@ extension Transaction {
 }
 
 extension Transaction.Witness: ExpressibleByArrayLiteral {
-    public init(arrayLiteral stack: Data...) {
+    public init(arrayLiteral stack: [UInt8]...) {
         self.init(stack)
     }
 }
@@ -57,10 +56,10 @@ extension Transaction.Witness: ExpressibleByArrayLiteral {
 extension Transaction.Witness: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         let count = (try VarInt(parsing: &input)).value
-        var stack = [Data]()
+        var stack = [[UInt8]]()
         for _ in 0..<count {
             let elementLength = (try VarInt(parsing: &input)).value
-            let element = try Data(parsing: &input, byteCount: elementLength)
+            let element = try [UInt8](parsing: &input, byteCount: elementLength)
             stack.append(element)
         }
         self.stack = stack

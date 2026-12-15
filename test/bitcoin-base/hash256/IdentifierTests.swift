@@ -1,6 +1,5 @@
 import BinaryParsing
 import BitcoinBase
-import Foundation
 //import BitcoinCrypto
 import Testing
 
@@ -78,7 +77,7 @@ struct IdentifierTests {
                 let wire = encoded(byteCount: 32) { id.encode(into: &$0) }
                 #expect(wire == pattern.bytes)
                 #expect(try ID(parsing: wire) == id)
-                #expect(try ID(parsing: Data(wire)) == id)
+                #expect(try ID(parsing: wire[...]) == id)
             }
             for count in [0, 1, 31] {
                 #expect(throws: ParsingError.self) { try ID(parsing: [UInt8](repeating: 0, count: count)) }

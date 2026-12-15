@@ -218,7 +218,7 @@ actor PersistentBlockStorage: BlockStorage {
         return newLocator
     }
 
-    private func store(_ data: Data, file: Int, offset: Int64, isUndo: Bool = false) async {
+    private func store(_ data: [UInt8], file: Int, offset: Int64, isUndo: Bool = false) async {
         let path = filePath(blocksDir, for: file, undo: isUndo)
         let fs = FileSystem.shared
         do {
@@ -443,7 +443,7 @@ actor PersistentBlockStorage: BlockStorage {
         }
         let block: Block
         do {
-            block = try Block(Data(blockData), binaryFormat: format)
+            block = try Block(blockData, binaryFormat: format)
         } catch {
             logger.error("There was an issue attempting to decode block from file's contents.")
             throw .corruptedBlockData
@@ -487,7 +487,7 @@ actor PersistentBlockStorage: BlockStorage {
 
         let blockUndo: BlockUndo
         do {
-            blockUndo = try BlockUndo(Data(blockUndoData))
+            blockUndo = try BlockUndo(blockUndoData)
         } catch {
             logger.error("There was an issue attempting to decode block revert information from file's contents.")
             throw .corruptedBlockData

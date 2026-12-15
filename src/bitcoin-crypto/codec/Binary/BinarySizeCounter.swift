@@ -1,5 +1,3 @@
-public import struct Foundation.Data
-
 /// Pre-calculates a binary size by accumulating the byte count of values.
 public struct BinarySizeCounter {
     /// Initializes a size counter at zero bytes.
@@ -19,11 +17,15 @@ public struct BinarySizeCounter {
     }
 
     /// Counts the variable length of the data assuming it will be encoded with a variable integer as the element count prefix.
-    public mutating func count(_ data: Data, variable: Bool = false) {
+    public mutating func count(_ data: Span<UInt8>, variable: Bool = false) {
         if variable {
             count(VarInt(data.count))
         }
         countSize(data.count)
+    }
+
+    public mutating func count(_ data: [UInt8], variable: Bool = false) {
+        count(data.span, variable: variable)
     }
 
     public mutating func count<T: BinaryEncodable>(_ value: T) {

@@ -8,7 +8,7 @@ struct TestnetTests {
     func falseNegative41700_4() throws {
         // Pay to anchor not recognized
         let tx = try Transaction(
-            Data([
+            [UInt8]([
                 0x03, 0x00, 0x00, 0x00, 0x01, 0x13, 0xe6, 0xc8, 0x13, 0x03, 0x6b, 0xaf, 0x66, 0xa6, 0x4c, 0xf7, 0xec,
                 0xac, 0x40, 0xaf, 0xa1, 0x90, 0xb4, 0x14, 0xc9, 0xca, 0x77, 0x70, 0xda, 0xc4, 0x28, 0xa3, 0xfb, 0x44,
                 0xdf, 0xdc, 0xce, 0x01, 0x00, 0x00, 0x00, 0x00, 0xfd, 0xff, 0xff, 0xff, 0x01, 0x2c, 0x4c, 0x00, 0x00,
@@ -16,7 +16,7 @@ struct TestnetTests {
                 0xeb, 0x45, 0x94, 0x55, 0x16, 0xda, 0x19, 0xea, 0x77, 0xaa, 0x00, 0x00, 0x00, 0x00,
             ]))
         let prevouts = [
-            TransactionOutput(value: 20000, script: try Script(Data(hex: "51024e73")!))
+            TransactionOutput(value: 20000, script: try Script([UInt8](hex: "51024e73")!))
         ]
         let result = tx.verifyScripts(prevouts: prevouts)
         #expect(result)
@@ -26,7 +26,7 @@ struct TestnetTests {
     func falseNegative43728_1() throws {
         // Falsely reported a malformed if-else
         let tx = try Transaction(
-            Data([
+            [UInt8]([
                 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x4e, 0x43, 0x0c, 0x3d, 0x76, 0xbe, 0xad, 0x91, 0xa2, 0xe9,
                 0x11, 0x8a, 0x61, 0x1f, 0xec, 0xac, 0x25, 0x49, 0x5d, 0x0e, 0x21, 0xfd, 0x73, 0xc0, 0xde, 0x0d, 0x3e,
                 0x45, 0x0c, 0xb1, 0x36, 0xe5, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x1a, 0x04,
@@ -50,7 +50,8 @@ struct TestnetTests {
         let prevouts = [
             TransactionOutput(
                 value: 1200,
-                script: try Script(Data(hex: "0020fa8375812f91904da19c723c231901efbf4e5482f03329e0883a09688ac1267d")!))
+                script: try Script(
+                    [UInt8](hex: "0020fa8375812f91904da19c723c231901efbf4e5482f03329e0883a09688ac1267d")!))
         ]
         let result = tx.verifyScripts(prevouts: prevouts)
         #expect(result)
@@ -59,7 +60,7 @@ struct TestnetTests {
     @Test("False negative Block 46796 tx 3") func falseNegative46796_3() throws {
         // Falsely reported too short (full) ECDSA signature
         let tx = try Transaction(
-            Data([
+            [UInt8]([
                 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0xb5, 0x46, 0x23, 0xdc, 0x2f, 0x67, 0x46, 0xa5, 0xdd, 0x39,
                 0x1b, 0x5c, 0x4b, 0xe2, 0x21, 0xf5, 0xe6, 0x00, 0x02, 0x0e, 0x3a, 0x28, 0xbc, 0xfd, 0x65, 0x7f, 0x62,
                 0x5e, 0x62, 0x60, 0x64, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfd, 0xff, 0xff, 0xff, 0xa5, 0x6e, 0xf6,
@@ -85,9 +86,10 @@ struct TestnetTests {
         let prevouts = [
             TransactionOutput(
                 value: 1300,
-                script: try Script(Data(hex: "0020f67b5efe01c719eba31b617d99e223d9405ead4c0e12638aaec53c77214c5607")!)),
+                script: try Script(
+                    [UInt8](hex: "0020f67b5efe01c719eba31b617d99e223d9405ead4c0e12638aaec53c77214c5607")!)),
             TransactionOutput(
-                value: 5_000_001_869, script: try Script(Data(hex: "0014731938f567b6085cda63eb5101a13cfb5d9cca6a")!)),
+                value: 5_000_001_869, script: try Script([UInt8](hex: "0014731938f567b6085cda63eb5101a13cfb5d9cca6a")!)),
         ]
         let result = tx.verifyScripts(prevouts: prevouts, config: .mandatory)
         #expect(result)

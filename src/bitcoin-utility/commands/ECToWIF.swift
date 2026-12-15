@@ -19,7 +19,7 @@ struct ECToWIF: ParsableCommand {
     var network = WalletNetwork.mainnet
 
     mutating func run() throws {
-        guard let secretKeyData = Data(hex: secretKey) else {
+        guard let secretKeyData = [UInt8](hex: secretKey) else {
             throw ValidationError("Invalid hexadecimal value: secretKey")
         }
         guard let secretKey = SecretKey(secretKeyData) else {

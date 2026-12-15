@@ -21,12 +21,12 @@ struct SegwitAddressEncoder {
     }
 
     /// Encode segwit address
-    func encode(_ program: Data) throws -> String {
-        var enc = Data([UInt8(version)])
+    func encode(_ program: [UInt8]) throws -> String {
+        var enc: [UInt8] = [UInt8(version)]
         guard let conv = convertBits(from: 8, to: 5, pad: true, idata: program) else {
             throw Error.bitsConversionFailed
         }
-        enc.append(conv)
+        enc.append(contentsOf: conv)
         let result = Bech32Encoder(version > 0 ? .m : .bech32).encode(hrp, values: enc)
         guard (try? SegwitAddressDecoder(hrp: hrp).decode(result)) != nil else {
             throw Error.encodingCheckFailed
@@ -74,7 +74,7 @@ struct SegwitAddressDecoder {
     let hrp: String
 
     /// Decode segwit address
-    func decode(_ addr: String) throws -> (version: Int, program: Data) {
+    func decode(_ addr: String) throws -> (version: Int, program: [UInt8]) {
         let decoded = try Bech32Decoder().decode(addr)
         guard decoded.hrp == hrp else {
             throw Error.hrpMismatch(decoded.hrp, hrp)
@@ -82,7 +82,7 @@ struct SegwitAddressDecoder {
         guard !decoded.checksum.isEmpty else {
             throw Error.checksumSizeTooLow
         }
-        guard let conv = convertBits(from: 5, to: 8, pad: false, idata: decoded.checksum.advanced(by: 1)) else {
+        guard let conv = convertBits(from: 5, to: 8, pad: false, idata: Array(decoded.checksum.dropFirst())) else {
             throw Error.bitsConversionFailed
         }
         guard conv.count >= 2 && conv.count <= 40 else {
@@ -106,12 +106,12 @@ struct SegwitAddressDecoder {
 }
 
 /// Convert from one power-of-2 number base to another
-private func convertBits(from: Int, to: Int, pad: Bool, idata: Data) -> Data? {
+private func convertBits(from: Int, to: Int, pad: Bool, idata: [UInt8]) -> [UInt8]? {
     var acc: Int = 0
     var bits: Int = 0
     let maxv: Int = (1 << to) - 1
     let maxAcc: Int = (1 << (from + to - 1)) - 1
-    var odata = Data()
+    var odata: [UInt8] = []
     for ibyte in idata {
         acc = ((acc << from) | Int(ibyte)) & maxAcc
         bits += from

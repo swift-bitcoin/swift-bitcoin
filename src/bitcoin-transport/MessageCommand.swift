@@ -1,7 +1,6 @@
 public import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
-import struct Foundation.Data
 
 /// The message command represents the different kinds of message on the peer-to-peer network.
 public enum MessageCommand: String, RawRepresentable, Sendable {
@@ -116,9 +115,9 @@ extension MessageCommand: BinaryCodable {
     }
 
     public func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        let commandData = rawValue.data(using: .ascii)!
+        let commandData = Array(rawValue.utf8)
         out.append(contentsOf: commandData)
-        let commandPaddingData = Data(repeating: 0, count: fullLength - commandData.count)
+        let commandPaddingData = [UInt8](repeating: 0, count: fullLength - commandData.count)
         out.append(contentsOf: commandPaddingData)
     }
 }

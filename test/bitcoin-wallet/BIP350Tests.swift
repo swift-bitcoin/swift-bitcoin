@@ -114,7 +114,7 @@ struct BIP350Tests {
             ),
         ])
     func validAddress(address: String, script: [UInt8]) throws {
-        let script = Data(script)
+        let script = script
         var hrp = "bc"
 
         var decoded = try? SegwitAddressDecoder(hrp: hrp).decode(address)
@@ -186,7 +186,7 @@ struct BIP350Tests {
         ])
     func invalidAddressEncoding(hrp: String, version: Int, programLen: Int) {
         #expect(throws: SegwitAddressEncoder.Error.self) {
-            let zeroData = Data(repeating: 0x00, count: programLen)
+            let zeroData = [UInt8](repeating: 0x00, count: programLen)
             _ = try SegwitAddressEncoder(hrp: hrp, version: version).encode(zeroData)
         }
     }
@@ -208,16 +208,16 @@ struct BIP350Tests {
     @Test("Script to Addresss")
     func scriptToAddressCommand() throws {
         // Adding 0x02 to the internal public key here to make it a standard public key.
-        let pubkeyData = Data([
+        let pubkeyData: [UInt8] = [
             0x02, 0xf9, 0xf4, 0x00, 0x80, 0x3e, 0x68, 0x37, 0x27, 0xb1, 0x4f, 0x46, 0x38, 0x36, 0xe1, 0xe7, 0x8e, 0x1c,
             0x64, 0x41, 0x76, 0x38, 0xaa, 0x06, 0x69, 0x19, 0x29, 0x1a, 0x22, 0x5f, 0x0e, 0x8d, 0xd8,
-        ])
+        ]
         let pubkey = try #require(PublicKey(compressed: pubkeyData))
-        let script1Data = Data([
+        let script1Data: [UInt8] = [
             0x20, 0x44, 0xb1, 0x78, 0xd6, 0x4c, 0x32, 0xc4, 0xa0, 0x5c, 0xc4, 0xf4, 0xd1, 0x40, 0x72, 0x68, 0xf7, 0x64,
             0xc9, 0x40, 0xd2, 0x0c, 0xe9, 0x7a, 0xbf, 0xd4, 0x4d, 0xb5, 0xc3, 0x59, 0x2b, 0x72, 0xfd, 0xac,
-        ])
-        let script2Data = Data([0x07, 0x54, 0x61, 0x70, 0x72, 0x6f, 0x6f, 0x74])
+        ]
+        let script2Data: [UInt8] = [0x07, 0x54, 0x61, 0x70, 0x72, 0x6f, 0x6f, 0x74]
         let script1 = try Script(script1Data)
         let script2 = try Script(script2Data)
         let address = TaprootAddress(pubkey, scripts: [script1, script2]).description

@@ -5,18 +5,17 @@ public import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.SHA256d // Internal
-public import struct Foundation.Data
 
 /// Any message sent or received by nodes on the peer-to-peer network.
 public struct NetworkMessage: Equatable, Sendable {
-    public init(_ command: MessageCommand, payload: Data = .init(), magicBytes: Int = NodeNetwork.regtest.magicBytes) {
+    public init(_ command: MessageCommand, payload: [UInt8] = [], magicBytes: Int = NodeNetwork.regtest.magicBytes) {
         // TODO: - Remove the detault regtest magic bytes (or make mainnet the default)
 
         self.magicBytes = magicBytes
         self.command = command
-        let payloadHash = Data(SHA256d.hash(data: payload))
-        self.checksum = payloadHash.withParserSpan { input in
-            try! UInt32(parsingLittleEndian: &input)
+        let payloadHash = SHA256d.hash(bytes: payload.span.bytes)
+        self.checksum = unsafe payloadHash.withUnsafeBytes { raw in
+            UInt32(littleEndian: unsafe raw.loadUnaligned(as: UInt32.self))
         }
         self.payload = payload
     }
@@ -28,12 +27,12 @@ public struct NetworkMessage: Equatable, Sendable {
     public let command: MessageCommand
 
     public let checksum: UInt32
-    public let payload: Data
+    public let payload: [UInt8]
 
     public var isChecksumOk: Bool {
-        let hash = Data(SHA256d.hash(data: payload))
-        let realChecksum = hash.withParserSpan { input in
-            try! UInt32(parsingLittleEndian: &input)
+        let hash = SHA256d.hash(bytes: payload.span.bytes)
+        let realChecksum = unsafe hash.withUnsafeBytes { raw in
+            UInt32(littleEndian: unsafe raw.loadUnaligned(as: UInt32.self))
         }
         return checksum == realChecksum
     }
@@ -49,7 +48,7 @@ extension NetworkMessage: BinaryCodable {
         command = try MessageCommand(parsing: &input)
         let payloadSize = Int(try UInt32(parsingLittleEndian: &input))
         checksum = try UInt32(parsingLittleEndian: &input)
-        payload = Data(try [UInt8](parsing: &input, byteCount: payloadSize))
+        payload = try [UInt8](parsing: &input, byteCount: payloadSize)
     }
 
     public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {

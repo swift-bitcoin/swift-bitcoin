@@ -9,7 +9,7 @@ import Testing
 
 @Suite("MessageCoder integration with EmbeddedChannel")
 struct MessageCoderTests {
-    static func makeValidMessage(payload: Data = Data([1, 2, 3])) -> NetworkMessage {
+    static func makeValidMessage(payload: [UInt8] = [1, 2, 3]) -> NetworkMessage {
         NetworkMessage(.version, payload: payload, magicBytes: 0xD9B4_BEF9)
     }
 
@@ -48,14 +48,14 @@ struct MessageCoderTests {
         var written = try channel.readOutbound(as: ByteBuffer.self)
         #expect(written?.readableBytes == msg.data.count)
         let bytes = written?.readBytes(length: msg.data.count)
-        #expect(Data(bytes ?? []) == msg.data)
+        #expect((bytes ?? []) == msg.data)
     }
 
     @Test("decode handles malformed message gracefully")
     func decode_malformedMessage() async throws {
-        let msg = Self.makeValidMessage(payload: Data([1, 2, 3]))
+        let msg = Self.makeValidMessage(payload: [1, 2, 3])
         var data = msg.data
-        data = data.dropLast(2) // Corrupt/truncate
+        data.removeLast(2) // Corrupt/truncate
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
         try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))

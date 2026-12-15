@@ -5,14 +5,13 @@ public import struct BitcoinCrypto.Hash160 // Internal
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.RIPEMD160 // Internal
 public import struct BitcoinCrypto.SecretKey
-public import struct Foundation.Data
 
 /// Witness version 0 Bitcoin address.
 public struct SegwitAddress: AddressProtocol {
     public init?(_ address: String) {
         walletLoop: for network in WalletNetwork.allCases {
             var version: Int
-            var hash: Data
+            var hash: [UInt8]
             do {
                 (version, hash) = try SegwitAddressDecoder(hrp: network.bech32HRP).decode(address)
                 self.network = network
@@ -32,7 +31,7 @@ public struct SegwitAddress: AddressProtocol {
     }
 
     public let network: WalletNetwork
-    public let hash: Data
+    public let hash: [UInt8]
 
     public init(_ secretKey: SecretKey, network: WalletNetwork = .mainnet) {
         self.init(secretKey.pubkey, network: network)
@@ -40,12 +39,12 @@ public struct SegwitAddress: AddressProtocol {
 
     public init(_ pubkey: PublicKey, network: WalletNetwork = .mainnet) {
         self.network = network
-        hash = Data(Hash160.hash(data: pubkey.data))
+        hash = [UInt8](Hash160.hash(data: pubkey.data))
     }
 
     public init(_ script: Script, network: WalletNetwork = .mainnet) {
         self.network = network
-        hash = Data(SHA256.hash(data: script.data))
+        hash = [UInt8](SHA256.hash(data: script.data))
     }
 
     public var description: String {

@@ -28,7 +28,7 @@ public struct Outpoint: Equatable, Hashable, Sendable {
     )
 }
 
-/// Data extensions.
+/// Binary codable extensions.
 extension Outpoint: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         let tx = try TransactionIdentifier(parsing: &input)

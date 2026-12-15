@@ -5,21 +5,21 @@ import Testing
 @testable import BitcoinBase
 
 struct ScriptNumberTests {
-    let zeroData = Data()
-    let oneData = Data([1])
-    let sixteenData = Data([16])
-    let seventeenData = Data([17])
-    let minusOneData = Data([0b10000001])
-    let oneByteMinData = Data([0xff]) // -127
-    let oneByteMaxData = Data([127])
-    let twoByteMinData = Data([0xff, 0xff])
-    let twoByteMaxData = Data([0xff, 0x7f])
-    let threeByteMinData = Data([0xff, 0xff, 0xff])
-    let threeByteMaxData = Data([0xff, 0xff, 0x7f])
-    let fourByteMinData = Data([0xff, 0xff, 0xff, 0xff])
-    let fourByteMaxData = Data([0xff, 0xff, 0xff, 0x7f])
-    let fiveByteMinData = Data([0xff, 0xff, 0xff, 0xff, 0xff])
-    let fiveByteMaxData = Data([0xff, 0xff, 0xff, 0xff, 0x7f])
+    let zeroData: [UInt8] = []
+    let oneData = [UInt8]([1])
+    let sixteenData = [UInt8]([16])
+    let seventeenData = [UInt8]([17])
+    let minusOneData = [UInt8]([0b10000001])
+    let oneByteMinData = [UInt8]([0xff]) // -127
+    let oneByteMaxData = [UInt8]([127])
+    let twoByteMinData = [UInt8]([0xff, 0xff])
+    let twoByteMaxData = [UInt8]([0xff, 0x7f])
+    let threeByteMinData = [UInt8]([0xff, 0xff, 0xff])
+    let threeByteMaxData = [UInt8]([0xff, 0xff, 0x7f])
+    let fourByteMinData = [UInt8]([0xff, 0xff, 0xff, 0xff])
+    let fourByteMaxData = [UInt8]([0xff, 0xff, 0xff, 0x7f])
+    let fiveByteMinData = [UInt8]([0xff, 0xff, 0xff, 0xff, 0xff])
+    let fiveByteMaxData = [UInt8]([0xff, 0xff, 0xff, 0xff, 0x7f])
 
     @Test("Data roundtrips")
     func dataRoundTrips() throws {
@@ -224,101 +224,101 @@ struct ScriptNumberTests {
     func minimalData() throws {
         var number: ScriptNumber = .negativeOne
 
-        let zero = Data([])
+        let zero = [UInt8]()
         number = try ScriptNumber(zero)
         #expect(number == .zero)
         number = try ScriptNumber(zero, minimal: true)
         #expect(number == .zero)
 
-        let explicitZero = Data([0b00000000])
+        let explicitZero = [UInt8]([0b00000000])
         number = try ScriptNumber(explicitZero)
         #expect(number == .zero)
         #expect(throws: ScriptError.zeroPaddedNumber) {
             _ = try ScriptNumber(explicitZero, minimal: true)
         }
 
-        let zeroPaddedZero = Data([0b00000000, 0b00000000])
+        let zeroPaddedZero = [UInt8]([0b00000000, 0b00000000])
         number = try ScriptNumber(zeroPaddedZero)
         #expect(number == .zero)
         #expect(throws: ScriptError.zeroPaddedNumber) {
             _ = try ScriptNumber(zeroPaddedZero, minimal: true)
         }
 
-        let doublePaddedZero = Data([0b00000000, 0b00000000, 0b00000000])
+        let doublePaddedZero = [UInt8]([0b00000000, 0b00000000, 0b00000000])
         number = try ScriptNumber(doublePaddedZero)
         #expect(number == .zero)
         #expect(throws: ScriptError.zeroPaddedNumber) {
             _ = try ScriptNumber(doublePaddedZero, minimal: true)
         }
 
-        let negativeZero = Data([0b10000000])
+        let negativeZero = [UInt8]([0b10000000])
         number = try ScriptNumber(negativeZero)
         #expect(number == .zero)
         #expect(throws: ScriptError.negativeZero) {
             _ = try ScriptNumber(negativeZero, minimal: true)
         }
 
-        let negativeZeroPadded = Data([0b00000000, 0b10000000]) // Little endian
+        let negativeZeroPadded = [UInt8]([0b00000000, 0b10000000]) // Little endian
         number = try ScriptNumber(negativeZeroPadded)
         #expect(number == .zero)
         #expect(throws: ScriptError.negativeZero) {
             _ = try ScriptNumber(negativeZeroPadded, minimal: true)
         }
 
-        let negativeZeroDoublePadded = Data([0b00000000, 0b00000000, 0b10000000])
+        let negativeZeroDoublePadded = [UInt8]([0b00000000, 0b00000000, 0b10000000])
         number = try ScriptNumber(negativeZeroDoublePadded)
         #expect(number == .zero)
         #expect(throws: ScriptError.negativeZero) {
             _ = try ScriptNumber(negativeZeroDoublePadded, minimal: true)
         }
 
-        let negativeOne = Data([0b10000001])
+        let negativeOne = [UInt8]([0b10000001])
         number = try ScriptNumber(negativeOne)
         #expect(number == .negativeOne)
         number = try ScriptNumber(negativeOne, minimal: true)
         #expect(number == .negativeOne)
 
-        let negativeOnePadded = Data([0b00000001, 0b10000000])
+        let negativeOnePadded = [UInt8]([0b00000001, 0b10000000])
         number = try ScriptNumber(negativeOnePadded)
         #expect(number == .negativeOne)
         #expect(throws: ScriptError.zeroPaddedNumber) {
             _ = try ScriptNumber(negativeOnePadded, minimal: true)
         }
 
-        let negativeOneDoublePadded = Data([0b00000001, 0b00000000, 0b10000000])
+        let negativeOneDoublePadded = [UInt8]([0b00000001, 0b00000000, 0b10000000])
         number = try ScriptNumber(negativeOneDoublePadded)
         #expect(number == .negativeOne)
         #expect(throws: ScriptError.zeroPaddedNumber) {
             _ = try ScriptNumber(negativeOneDoublePadded, minimal: true)
         }
 
-        let minus127 = Data([0b11111111])
+        let minus127 = [UInt8]([0b11111111])
         number = try ScriptNumber(minus127)
         #expect(number.value == -127)
         number = try ScriptNumber(minus127, minimal: true)
         #expect(number.value == -127)
 
-        let possitive255 = Data([0b11111111, 0b00000000])
+        let possitive255 = [UInt8]([0b11111111, 0b00000000])
         number = try ScriptNumber(possitive255)
         #expect(number.value == 255)
         number = try ScriptNumber(possitive255, minimal: true)
         #expect(number.value == 255)
 
-        let possitive255Padded = Data([0b11111111, 0b00000000, 0b00000000])
+        let possitive255Padded = [UInt8]([0b11111111, 0b00000000, 0b00000000])
         number = try ScriptNumber(possitive255Padded)
         #expect(number.value == 255)
         #expect(throws: ScriptError.zeroPaddedNumber) {
             _ = try ScriptNumber(possitive255Padded, minimal: true)
         }
 
-        let maxBytesPadded = Data([0b00000000, 0b00000000, 0b00000000, 0b01000000, 0b00000000])
+        let maxBytesPadded = [UInt8]([0b00000000, 0b00000000, 0b00000000, 0b01000000, 0b00000000])
         number = try ScriptNumber(maxBytesPadded, extendedLength: true)
         #expect(number.value == 0x4000_0000)
         #expect(throws: ScriptError.zeroPaddedNumber) {
             _ = try ScriptNumber(maxBytesPadded, extendedLength: true, minimal: true)
         }
 
-        let maxBytesPaddingOk = Data([0b00000000, 0b00000000, 0b00000000, 0b10000000, 0b00000000])
+        let maxBytesPaddingOk = [UInt8]([0b00000000, 0b00000000, 0b00000000, 0b10000000, 0b00000000])
         number = try ScriptNumber(maxBytesPaddingOk, extendedLength: true)
         #expect(number.value == 0x8000_0000)
         number = try ScriptNumber(maxBytesPaddingOk, extendedLength: true, minimal: true)

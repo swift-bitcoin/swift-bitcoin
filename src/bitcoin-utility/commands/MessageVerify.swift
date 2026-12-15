@@ -3,8 +3,6 @@ import BitcoinCrypto
 import BitcoinWallet
 import Crypto
 
-import struct Foundation.Data
-
 /// Verifies a message signatue using the specified Bitcoin address.
 struct MessageVerify: ParsableCommand {
     static let configuration = CommandConfiguration(
@@ -25,10 +23,8 @@ struct MessageVerify: ParsableCommand {
         guard let address = LegacyAddress(address) else {
             throw ValidationError("Invalid P2PKH address: address")
         }
-        guard let messageData = message.data(using: .utf8) else {
-            throw ValidationError("Invalid UTF8-encoded message: message")
-        }
-        guard let sigData = Data(base64Encoded: sig) else {
+        let messageData = Array(message.utf8)
+        guard let sigData = Base64.decode(sig) else {
             throw ValidationError("Invalid Base64-encoded signature: signature")
         }
         guard let sig = RecoverableSignature(sigData) else {
@@ -36,7 +32,7 @@ struct MessageVerify: ParsableCommand {
         }
         let result =
             if let pubkey = sig.recoverPubkey(messageData: messageData) {
-                Data(Hash160.hash(data: pubkey.data)) == address.hash
+                [UInt8](Hash160.hash(data: pubkey.data)).elementsEqual(address.hash)
             } else {
                 false
             }

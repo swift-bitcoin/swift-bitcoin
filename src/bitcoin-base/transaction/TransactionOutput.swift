@@ -22,7 +22,7 @@ public struct TransactionOutput: Equatable, Sendable {
     public var script: Script
 }
 
-/// Data extensions.
+/// Binary codable extensions.
 extension TransactionOutput: BinaryCodable {
     public enum BinaryFormat {
         case valueOnly

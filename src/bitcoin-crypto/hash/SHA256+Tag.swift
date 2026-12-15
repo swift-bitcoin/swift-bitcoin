@@ -1,8 +1,6 @@
-public import protocol Foundation.DataProtocol
 public import struct Crypto.SHA256
 
 extension SHA256 {
-
     /// A BIP340 tag: `SHA256(tag) || SHA256(tag)` already absorbed into a hasher.
     ///
     /// `SHA256(SHA256(tag) || SHA256(tag) || message)` is the *tagged hash* of BIP340 and BIP341.
@@ -12,7 +10,6 @@ extension SHA256 {
     /// The library declares no tags of its own. Declare the ones your protocol uses as static
     /// constants in an extension (see `Examples/BitcoinTags.swift`).
     public struct Tag: Sendable {
-
         private let midstate: SHA256
 
         /// Creates a tag from its UTF-8 name, hashing the prefix once.
@@ -35,11 +32,9 @@ extension SHA256 {
             return hasher.finalize()
         }
 
-        /// The tagged hash of `data`.
-        public func hash<D: DataProtocol>(data: D) -> SHA256.Digest {
-            var hasher = midstate
-            hasher.update(data: data)
-            return hasher.finalize()
+        /// The tagged hash of `bytes`.
+        public func hash(bytes: Span<UInt8>) -> SHA256.Digest {
+            hash(bytes: bytes.bytes)
         }
     }
 
@@ -50,8 +45,8 @@ extension SHA256 {
         self = Tag(tag).makeHasher()
     }
 
-    /// The BIP340 tagged hash of `data`. Prefer a ``Tag`` for repeated use.
-    public static func hash<D: DataProtocol>(data: D, tag: String) -> Digest {
-        Tag(tag).hash(data: data)
+    /// The BIP340 tagged hash of `bytes`. Prefer a ``Tag`` for repeated use.
+    public static func hash(bytes: Span<UInt8>, tag: String) -> Digest {
+        Tag(tag).hash(bytes: bytes)
     }
 }

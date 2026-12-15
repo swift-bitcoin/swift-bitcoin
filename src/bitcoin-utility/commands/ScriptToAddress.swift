@@ -31,7 +31,7 @@ struct ScriptToAddress: ParsableCommand {
         guard scriptsHex.count > 0 else {
             throw ValidationError("A script is needed for all sig version: scripts")
         }
-        let scriptsData = scripts.compactMap { Data(hex: $0) }
+        let scriptsData = scripts.compactMap { [UInt8](hex: $0) }
         guard scriptsData.count == scriptsHex.count else {
             throw ValidationError("Invalid hexadecimal value: scripts")
         }
@@ -51,7 +51,7 @@ struct ScriptToAddress: ParsableCommand {
             guard let pubkeyHex = pubkey else {
                 throw ValidationError("Public key is required for witness V1: pubkey")
             }
-            guard let pubkeyData = Data(hex: pubkeyHex) else {
+            guard let pubkeyData = [UInt8](hex: pubkeyHex) else {
                 throw ValidationError("Invalid hexadecimal value: pubkey")
             }
             guard let pubkey = PublicKey(compressed: pubkeyData) else {

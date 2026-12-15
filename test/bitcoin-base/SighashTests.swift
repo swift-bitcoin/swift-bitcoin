@@ -114,8 +114,8 @@ struct SighashTests {
             ),
         ])
     func allVectors(tx: [UInt8], script: [UInt8], input: Int, hashType: Int32, expected: [UInt8]) throws {
-        let tx = try Transaction(Data(tx))
-        let script = try Script(Data(script))
+        let tx = try Transaction(tx)
+        let script = try Script(script)
 
         var filteredOps = script.ops
         filteredOps.removeAll { $0 == .codeSeparator }
@@ -123,6 +123,6 @@ struct SighashTests {
 
         let sighashType = SighashType(rawValue: hashType)
         let sighash = SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode)
-        #expect(sighash.data == Data(expected.reversed()))
+        #expect(sighash.data == [UInt8](expected.reversed()))
     }
 }

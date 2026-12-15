@@ -1,5 +1,4 @@
 import Crypto
-import Foundation
 import Testing
 
 @testable import BitcoinCrypto
@@ -321,10 +320,10 @@ struct SipHashConformanceTests {
         #expect(result == [0xe5, 0x45, 0xbe, 0x49, 0x61, 0xca, 0x29, 0xa1])
     }
 
-    @Test("update(data:) with Data")
-    func updateData() {
+    @Test("update(bytes:) with a byte array")
+    func updateBytes() {
         var hasher = SipHash(k0: referenceK0, k1: referenceK1)
-        hasher.update(data: Data(Array(0..<15) as [UInt8]))
+        hasher.update(bytes: (Array(0..<15) as [UInt8]).span)
         #expect(hasher.finalize().value == 0xa129_ca61_49be_45e5)
     }
 
@@ -345,10 +344,10 @@ struct SipHashConformanceTests {
         #expect(hasher.finalize() == siphash(message))
     }
 
-    @Test("Data's span feeds the Span API")
-    func dataSpan() {
-        let data = Data(SipHashReferenceVectors.message(length: 777))
-        let viaSpan = SipHash.hash(bytes: data.span, k0: referenceK0, k1: referenceK1)
-        #expect(viaSpan == siphash(SipHashReferenceVectors.message(length: 777)))
+    @Test("Byte array span feeds the Span API")
+    func spanFromArray() {
+        let bytes = SipHashReferenceVectors.message(length: 777)
+        let viaSpan = SipHash.hash(bytes: bytes.span, k0: referenceK0, k1: referenceK1)
+        #expect(viaSpan == siphash(bytes))
     }
 }

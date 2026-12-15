@@ -17,7 +17,7 @@ struct TxTests {
         let TxInfoItems = try decoder.decode([TxInfo].self, from: data)
         for txInfo in TxInfoItems {
             guard
-                let expectedTransactionData = Data(hex: txInfo.hex),
+                let expectedTransactionData = [UInt8](hex: txInfo.hex),
                 let tx = try? Transaction(expectedTransactionData)
             else {
                 Issue.record("Transaction data could not be decoded.")
@@ -32,9 +32,9 @@ struct TxTests {
             let expectedLocktime = txInfo.locktime
             #expect(tx.locktime.locktimeValue == expectedLocktime)
 
-            guard let expectedID = TransactionIdentifier(displayHex: txInfo.txid) /* Data(hex: txInfo.txid) */,
+            guard let expectedID = TransactionIdentifier(displayHex: txInfo.txid) /* [UInt8](hex: txInfo.txid) */,
                 let expectedWitnessID = WitnessTransactionIdentifier(
-                    displayHex: txInfo.hash) /* Data(hex: txInfo.hash) */
+                    displayHex: txInfo.hash) /* [UInt8](hex: txInfo.hash) */
             else {
                 Issue.record("Transaction ID data could not be decoded.")
                 continue
@@ -58,7 +58,7 @@ struct TxTests {
                 #expect(input.sequence.sequenceValue == expectedSequence)
 
                 if let coinbase = vinData.coinbase {
-                    guard let expectedCoinbase = Data(hex: coinbase) else {
+                    guard let expectedCoinbase = [UInt8](hex: coinbase) else {
                         Issue.record("Transaction input \(i) coinbase data could not be decoded.")
                         continue
                     }
@@ -69,7 +69,7 @@ struct TxTests {
                     let expectedScript = try Script(expectedCoinbase)
                     #expect(input.script == expectedScript)
                 } else if let txid = vinData.txid, let expectedOutput = vinData.vout, let scriptSig = vinData.scriptSig,
-                    let expectedScriptData = Data(hex: scriptSig.hex)
+                    let expectedScriptData = [UInt8](hex: scriptSig.hex)
                 {
                     guard let expectedTx = TransactionIdentifier(displayHex: txid) else {
                         Issue.record("Transaction input \(i) transaction ID data could not be decoded.")
@@ -83,7 +83,7 @@ struct TxTests {
                     #expect(input.script == expectedScript)
 
                     if let witness = vinData.txinwitness {
-                        let expectedWitnessData = witness.compactMap { Data(hex: $0) }
+                        let expectedWitnessData = witness.compactMap { [UInt8](hex: $0) }
                         let expectedWitness = Transaction.Witness(expectedWitnessData)
                         #expect(input.witness == expectedWitness)
                     }
@@ -99,7 +99,7 @@ struct TxTests {
                 let expectedValue = voutData.value
                 #expect(Double(out.value) / 100_000_000 == expectedValue)
 
-                guard let expectedScriptData = Data(hex: voutData.scriptPubKey.hex) else {
+                guard let expectedScriptData = [UInt8](hex: voutData.scriptPubKey.hex) else {
                     Issue.record("Transaction out \(i) script data could not be decoded.")
                     continue
                 }

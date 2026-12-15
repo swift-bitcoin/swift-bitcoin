@@ -1,7 +1,7 @@
 import BitcoinCrypto
 import Crypto
 
-public import struct Foundation.Data
+import struct BinaryParsing.ParserSpan
 
 /// Bitcoin SCRIPT execution runtime.
 ///
@@ -37,12 +37,12 @@ public struct ScriptRuntime {
     }
 
     /// BIP341
-    private(set) var tapLeafHash = Data?.none
+    private(set) var tapLeafHash = [UInt8]?.none
     private(set) var leafVersion = UInt8?.none
     let keyVersion: UInt8? = 0
 
     public private(set) var script: Script = .empty
-    public internal(set) var stack: [Data] = []
+    public internal(set) var stack: [[UInt8]] = []
 
     public private(set) var programCounter = 0
     public private(set) var opIndex = 0
@@ -59,7 +59,7 @@ public struct ScriptRuntime {
     var lastCodeSeparatorIndex = Int?.none
 
     /// Support for `OP_TOALTSTACK` and `OP_FROMALTSTACK`.
-    var altStack = [Data]()
+    var altStack = [[UInt8]]()
 
     /// Support for `OP_IF`, `OP_NOTIF`, `OP_ELSE` and `OP_ENDIF`.
     var pendingIfOps = [Bool?]()
@@ -87,13 +87,11 @@ public struct ScriptRuntime {
     }
 
     /// BIP143
-    var segwitScriptCode: Data {
-        var scriptData = script.data
+    var segwitScriptCode: [UInt8] {
+        let scriptData = script.data
         // if the witnessScript contains any OP_CODESEPARATOR, the scriptCode is the witnessScript but removing everything up to and including the last executed OP_CODESEPARATOR before the signature checking opcode being executed, serialized as scripts inside CTxOut.
-        if let codesepOffset = lastCodeSeparatorOffset {
-            scriptData.removeFirst(codesepOffset + 1)
-        }
-        return scriptData
+        guard let codesepOffset = lastCodeSeparatorOffset else { return scriptData }
+        return Array(scriptData.dropFirst(codesepOffset + 1))
     }
 
     /// BIP342
@@ -104,8 +102,8 @@ public struct ScriptRuntime {
 
     /// Evaluates the script with a new stack. All previous mutable state is reset.
     public mutating func run(
-        _ newScript: Script, stack newStack: [Data] = [], sigVersion newSigVersion: SigVersion? = nil,
-        leafVersion: UInt8? = nil, tapLeafHash: Data? = nil
+        _ newScript: Script, stack newStack: [[UInt8]] = [], sigVersion newSigVersion: SigVersion? = nil,
+        leafVersion: UInt8? = nil, tapLeafHash: [UInt8]? = nil
     ) throws {
         reset()
         script = newScript
@@ -187,17 +185,17 @@ public struct ScriptRuntime {
     }
 
     /// Support for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`. Legacy scripts only.
-    func getScriptCode(sigs: [Data]) throws -> Data {
+    func getScriptCode(sigs: [[UInt8]]) throws -> [UInt8] {
         precondition(sigVersion == .base)
-        var scriptData = script.data
-        if let codesepOffset = lastCodeSeparatorOffset {
-            scriptData.removeFirst(codesepOffset + 1)
-        }
+        let scriptData = lastCodeSeparatorOffset.map { Array(script.data.dropFirst($0 + 1)) } ?? script.data
 
-        var scriptCode = Data()
-        var programCounter2 = scriptData.startIndex
-        while programCounter2 < scriptData.endIndex {
-            guard let op = try? Script.Operation(scriptData[programCounter2...]) else {
+        var scriptCode = [UInt8]()
+        scriptCode.reserveCapacity(scriptData.count)
+        let bytes = scriptData.span.bytes
+        var offset = 0
+        while offset < bytes.byteCount {
+            var input = ParserSpan(bytes.extracting(offset..<bytes.byteCount))
+            guard let op = try? Script.Operation(parsing: &input) else {
                 preconditionFailure()
                 // TODO: What happens to scriptCode if script cannot be fully decoded?
             }
@@ -213,11 +211,11 @@ public struct ScriptRuntime {
                 }
             }
 
-            if op != .codeSeparator && !operationContainsSignature // Equivalent to FindAndDelete
+            if op != Script.Operation.codeSeparator && !operationContainsSignature // Equivalent to FindAndDelete
             {
-                scriptCode.append(op.data)
+                scriptCode.append(contentsOf: scriptData[offset..<offset + op.binarySize])
             }
-            programCounter2 += op.binarySize
+            offset += op.binarySize
         }
         return scriptCode
     }
@@ -365,7 +363,7 @@ public struct ScriptRuntime {
         return a
     }
 
-    mutating func getUnaryParam(keep: Bool = false) throws -> Data {
+    mutating func getUnaryParam(keep: Bool = false) throws -> [UInt8] {
         guard let param = stack.last else {
             throw ScriptError.missingStackArgument
         }
@@ -381,7 +379,7 @@ public struct ScriptRuntime {
         return (a, b)
     }
 
-    mutating func getBinaryParams() throws -> (Data, Data) {
+    mutating func getBinaryParams() throws -> ([UInt8], [UInt8]) {
         guard stack.count > 1 else {
             throw ScriptError.missingStackArgument
         }
@@ -399,7 +397,7 @@ public struct ScriptRuntime {
         return (a, b, c)
     }
 
-    mutating func getTernaryParams() throws -> (Data, Data, Data) {
+    mutating func getTernaryParams() throws -> ([UInt8], [UInt8], [UInt8]) {
         guard stack.count > 2 else {
             throw ScriptError.missingStackArgument
         }
@@ -408,7 +406,7 @@ public struct ScriptRuntime {
         return (first, second, third)
     }
 
-    mutating func getQuaternaryParams() throws -> (Data, Data, Data, Data) {
+    mutating func getQuaternaryParams() throws -> ([UInt8], [UInt8], [UInt8], [UInt8]) {
         guard stack.count > 3 else {
             throw ScriptError.missingStackArgument
         }
@@ -417,7 +415,7 @@ public struct ScriptRuntime {
         return (first, second, third, fourth)
     }
 
-    mutating func getSenaryParams() throws -> (Data, Data, Data, Data, Data, Data) {
+    mutating func getSenaryParams() throws -> ([UInt8], [UInt8], [UInt8], [UInt8], [UInt8], [UInt8]) {
         guard stack.count > 5 else {
             throw ScriptError.missingStackArgument
         }

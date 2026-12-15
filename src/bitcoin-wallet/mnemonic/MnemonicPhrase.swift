@@ -2,8 +2,7 @@ import BinaryParsing
 import BitcoinCrypto
 import Crypto
 import CryptoExtras
-
-public import struct Foundation.Data
+import Foundation
 
 private let bitsPerByte = UInt8.bitWidth
 private let bitsPerMnemonicWord = 11
@@ -33,7 +32,12 @@ public struct MnemonicPhrase {
     /// Creates a BIP39 mnemonic phrase. The generated sequence of words, each separated by a space character.
     /// - Parameter entropy: The Base16 entropy from which the mnemonic is created. The length must be evenly divisible by 32 bits.
     /// - Parameter language: Language ISO code (e.g. "en", "es", "jp")
-    public init(entropy: Data, language: String = "en") throws {
+    public init(entropy: [UInt8], language: String = "en") throws {
+        try self.init(entropy: entropy.span, language: language)
+    }
+
+    /// - Parameter entropy: The raw entropy from which the mnemonic is created. The length must be evenly divisible by 32 bits.
+    public init(entropy: Span<UInt8>, language: String = "en") throws {
         self.language = language
         guard let wordlist = mnemonicWordLists[language] else {
             throw Error.languageNotSupported
@@ -42,10 +46,11 @@ public struct MnemonicPhrase {
             entropy.count >= mnemonicEntropyMin && entropy.count <= mnemonicEntropyMax
                 && entropy.count % mnemonicEntropyMultiple == 0)
         let checksumBitCount = entropy.count / mnemonicEntropyMultiple
-        let hashFirstByte = Data(SHA256.hash(data: entropy)).first!
+        let hashFirstByte = Array(SHA256.hash(bytes: entropy.bytes)).first!
         let discardChecksumBits = bitsPerByte - checksumBitCount
         let checksum = (hashFirstByte >> discardChecksumBits) << discardChecksumBits
-        let entropyChecksumed = entropy + Data([checksum])
+        var entropyChecksumed = [UInt8](entropy.bytes)
+        entropyChecksumed.append(checksum)
         let wordCount = (entropy.count * bitsPerByte + checksumBitCount) / bitsPerMnemonicWord
         var wordNumber = 0
         var wordIndices = [Int]()
@@ -60,7 +65,7 @@ public struct MnemonicPhrase {
             let startIndex = entropyChecksumed.startIndex.advanced(by: bitsConsumed / bitsPerByte)
             let endIndex = startIndex.advanced(by: bytes)
             let paddingBytes = MemoryLayout<UInt32>.size - bytes
-            let paddedChunk = Data(repeating: 0x00, count: paddingBytes) + entropyChecksumed[startIndex..<endIndex]
+            let paddedChunk = [UInt8](repeating: 0x00, count: paddingBytes) + entropyChecksumed[startIndex..<endIndex]
 
             let wordWithGarbage = try paddedChunk.withParserSpan { input in
                 try UInt32(parsingBigEndian: &input)
@@ -76,14 +81,11 @@ public struct MnemonicPhrase {
     }
 
     public func toSeed(passphrase: String = "") throws -> [UInt8] {
-        guard
-            let password = mnemonic.decomposedStringWithCompatibilityMapping.data(using: .utf8),
-            let salt = ("mnemonic" + passphrase).decomposedStringWithCompatibilityMapping.data(using: .utf8)
-        else {
-            throw Error.invalidMnemonicOrPassphraseEncoding
-        }
+        let password = Array(mnemonic.decomposedStringWithCompatibilityMapping.utf8)
+        let salt = Array(("mnemonic" + passphrase).decomposedStringWithCompatibilityMapping.utf8)
         do {
-            let key = try KDF.Insecure.PBKDF2.deriveKey(from: password, salt: salt, using: .sha512, outputByteCount: 64, unsafeUncheckedRounds: 2048)
+            let key = try KDF.Insecure.PBKDF2.deriveKey(
+                from: password, salt: salt, using: .sha512, outputByteCount: 64, unsafeUncheckedRounds: 2048)
             return key.withBytes { Array($0) }
         } catch {
             throw Error.invalidMnemonicOrPassphraseEncoding
@@ -112,7 +114,7 @@ public struct MnemonicPhrase {
         // Let's reconstruct the entropy.
         // For convenience lets call the word indices (positions on the master wordlist) simply _words_.
         let words = wordIndices.map { UInt16($0) }
-        var checksumedEntropy = Data()
+        var checksumedEntropy = [UInt8]()
         var bits = 0
         while bits < words.count * bitsPerMnemonicWord {
             var wordIndex = bits / bitsPerMnemonicWord
@@ -133,21 +135,20 @@ public struct MnemonicPhrase {
                     wordBitsIn = 0
                 }
             }
-            checksumedEntropy += Data(capacity: MemoryLayout<UInt16>.size) { out in
-                out.append(buffer, as: UInt16.self, .bigEndian)
-            }
+            checksumedEntropy.append(UInt8(truncatingIfNeeded: buffer >> 8))
+            checksumedEntropy.append(UInt8(truncatingIfNeeded: buffer))
             bits += bufferLevel
         }
         let checksumedEntropyByteCount =
             checksumedEntropyBitCount / bitsPerByte + (checksumedEntropyBitCount % bitsPerByte == 0 ? 0 : 1)
         if checksumedEntropy.count > checksumedEntropyByteCount {
-            checksumedEntropy = checksumedEntropy.dropLast(1)
+            checksumedEntropy = Array(checksumedEntropy.dropLast(1))
         }
         let lastByte = checksumedEntropy.last!
         let checksumBitCount = entropyBitCount / (mnemonicEntropyMultiple * bitsPerByte)
         let checksum = lastByte >> (bitsPerByte - checksumBitCount)
         let entropy = checksumedEntropy.dropLast(1)
-        let hashFirstByte = Data(SHA256.hash(data: entropy)).first!
+        let hashFirstByte = Array(SHA256.hash(bytes: Array(entropy).span.bytes)).first!
         let checksumVerify = hashFirstByte >> (bitsPerByte - checksumBitCount)
         guard checksumVerify == checksum else {
             throw Error.invalidMnemonicChecksum

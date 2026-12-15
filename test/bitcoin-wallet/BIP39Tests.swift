@@ -9,7 +9,7 @@ struct BIP39Tests {
     func allLanguages(language: String) throws {
         let passphrase = "TREZOR"
         for testCase in testVector[language]! {
-            let entropy = try #require(Data(hex: testCase[0]))
+            let entropy = try #require([UInt8](hex: testCase[0]))
             let expectedMnemonic = testCase[1]
             let expectedSeed = testCase[2]
             let expectedXPriv = testCase[3]
@@ -21,7 +21,7 @@ struct BIP39Tests {
             let seed = try mnemonicPhrase.toSeed(passphrase: passphrase).hex
 
             #expect(seed == expectedSeed)
-            let seedData = try #require(Data(hex: seed))
+            let seedData = try #require([UInt8](hex: seed))
             let xpriv = try ExtendedKey(seed: seedData)
             #expect(xpriv.serialized == expectedXPriv)
         }

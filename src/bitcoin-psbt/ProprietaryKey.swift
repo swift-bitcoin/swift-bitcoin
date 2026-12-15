@@ -1,9 +1,7 @@
-public import struct Foundation.Data
-
 public typealias ProprietaryInfo = [ProprietaryID: [ProprietaryKey: ProprietaryValue]]
-public typealias ProprietaryID = Data
+public typealias ProprietaryID = [UInt8]
 public typealias ProprietaryKeyType = Int
-public typealias ProprietaryValue = Data
+public typealias ProprietaryValue = [UInt8]
 
 /// Proprietary key.
 public struct ProprietaryKey: Hashable, Sendable {
@@ -11,7 +9,7 @@ public struct ProprietaryKey: Hashable, Sendable {
     /// - Parameters:
     ///   - type: Key type. Must be greater than 0.
     ///   - data: Ky data. Can be empty.
-    public init(type: ProprietaryKeyType, data: Data) {
+    public init(type: ProprietaryKeyType, data: [UInt8]) {
         precondition(type >= 0)
         self.type = type
         self.data = data
@@ -23,5 +21,5 @@ public struct ProprietaryKey: Hashable, Sendable {
     }
 
     let type: ProprietaryKeyType
-    let data: Data
+    let data: [UInt8]
 }
