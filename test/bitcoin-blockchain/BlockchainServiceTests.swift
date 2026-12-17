@@ -210,24 +210,3 @@ struct BlockchainServiceTests {
         }
     }
 }
-
-private func isApproximatelyEqual(
-    _ value: Double,
-    to other: Double,
-    absoluteTolerance: Double,
-    relativeTolerance: Double = 0
-) -> Bool {
-    precondition(
-        absoluteTolerance >= 0 && absoluteTolerance.isFinite,
-        "absoluteTolerance should be non-negative and finite, " + "but is \(absoluteTolerance)."
-    )
-    precondition(
-        relativeTolerance >= 0 && relativeTolerance <= 1,
-        "relativeTolerance should be non-negative and <= 1, " + "but is \(relativeTolerance)."
-    )
-    if value == other { return true }
-    let delta = value - other
-    let scale = max(value, other)
-    let bound = max(absoluteTolerance, scale * relativeTolerance)
-    return delta.isFinite && delta <= bound
-}

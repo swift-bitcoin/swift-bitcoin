@@ -41,6 +41,7 @@ actor PersistentBlockIndex: BlockIndex {
         var maybeHash = try cursor.first()?.value(as: BlockHash.self)
         while let hash = maybeHash {
             guard var ref = try txn.value(forKey: hash, in: byID, as: BlockRef.self) else {
+                logger.error("Block index is missing a block ref for hash \(hash.displayHex).")
                 throw InitError.missingBlockHash
             }
             ref.skip = _ancestor(of: ref, at: skipHeight(from: ref.height), refs: cache).header.id
@@ -49,6 +50,7 @@ actor PersistentBlockIndex: BlockIndex {
             } else if ref.height == heightsCache.count {
                 heightsCache.append([hash])
             } else {
+                logger.critical("Inconsistent block index: found block at height \(ref.height) but cache only covers \(heightsCache.count) heights.")
                 fatalError("Height higher than cache size")
             }
             cache[hash] = ref
@@ -65,6 +67,7 @@ actor PersistentBlockIndex: BlockIndex {
         self.byHeight = byHeight
         self.cache = cache
         self.heightsCache = heightsCache
+        logger.info("Loaded block index: \(cache.count) blocks, \(heightsCache.count) heights.")
     }
 
     let path: FilePath
@@ -105,15 +108,6 @@ actor PersistentBlockIndex: BlockIndex {
             }
         }
         fatalError("Missing genesis block")
-    }
-
-    var bestHeader2: BlockRef? {
-        for ids in heightsCache.reversed() {
-            if let ref = findActiveRef(ids) {
-                return ref
-            }
-        }
-        return nil
     }
 
     func ancestor(of tip: BlockRef, at height: Int) -> BlockRef {
@@ -191,6 +185,7 @@ actor PersistentBlockIndex: BlockIndex {
             }
 
         guard cache.isEmpty || previous != nil else {
+            logger.warning("Parent block \(block.previous.displayHex) of new block \(block.id.displayHex) not found in the index.")
             throw BlockIndexError.parentMissing
         }
 
@@ -211,6 +206,7 @@ actor PersistentBlockIndex: BlockIndex {
         } else if height == heightsCache.count {
             heightsCache.append([newRef.header.id])
         } else {
+            logger.critical("Inconsistent block index: adding block at height \(height) but cache only covers \(heightsCache.count) heights.")
             fatalError("Height higher than cache size")
         }
         addPersistent(newRef)
@@ -464,28 +460,6 @@ actor PersistentBlockIndex: BlockIndex {
         return forks
     }
 
-    func clear() async {
-        heightsCache = .init()
-        cache = .init()
-        // await clearPersistent()
-    }
-
-    /*
-    private func clearPersistent() async {
-        env = nil // closes env
-
-        // Removes directory
-        let fs = FileSystem.shared
-        do {
-            try await fs.removeItem(at: path)
-        } catch {
-            logger.error("Issue removing block index directory: \(error.localizedDescription)")
-            return // TODO: Probably throw here
-        }
-
-        env = initEnv(path: path)
-    }
-*/
     private func findActiveRef(_ height: Int) -> BlockRef? {
         findActiveRef(heightsCache[height])
     }

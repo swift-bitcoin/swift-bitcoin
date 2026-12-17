@@ -61,13 +61,32 @@ public actor NodeService: Sendable {
             peerOuts[id] = .init()
         }
 
-        // Subscribe to blocks and transactions from the blockchain
+        // Subscribe to blocks and transactions from the blockchain.
+        // The relay task holds the channels but only weak references to `self` so the node can
+        // deinitialize while subscriptions are pending — the deinit finishes the channels which ends the loops below.
         let blocks = await blockchain.subscribeToBlocks()
         let txs = await blockchain.subscribeToTransactions()
         self.blocks = blocks
         self.txs = txs
-        subscriptionsTask = Task {
-            await startSubscriptions()
+        Task { [blocks, txs, weak self, blockchain] in
+            await withDiscardingTaskGroup { group in
+                group.addTask {
+                    for await (block, status, height) in blocks {
+                        guard let self else { return }
+                        await self.handleBlockUpdate(block, status: status, height: height)
+                    }
+                }
+                group.addTask {
+                    for await tx in txs {
+                        guard let self else { return }
+                        await self.handleTx(tx)
+                    }
+                }
+            }
+            // Both loops have ended: the channels were finished by our deinit or the publisher.
+            // Remove them from the publisher's registries — a no-op if already unsubscribed.
+            await blockchain.unsubscribe(blocks)
+            await blockchain.unsubscribe(txs)
         }
     }
 
@@ -130,7 +149,7 @@ public actor NodeService: Sendable {
     /// Subscription to the bitcoin service's transactions channel.
     private var txs: AsyncChannel<Transaction>
 
-    private var subscriptionsTask = Task<Void, Never>?.none
+    //private var subscriptionsTask = Task<Void, Never>?.none
 
     /// IP address as string.
     private var address = IPv6Address?.none
@@ -158,55 +177,8 @@ public actor NodeService: Sendable {
     // Blocks downloaded and being processed
     private var processingBlocks = Set<BlockHash>()
 
-    private func startSubscriptions() async {
-        await withDiscardingTaskGroup { group in
-            group.addTask {
-                for await (block, status, height) in await self.blocks /*.cancelOnGracefulShutdown()*/ {
-                    await self.handleBlockUpdate(block, status: status, height: height)
-                }
-            }
-            group.addTask {
-                for await tx in await self.txs /*.cancelOnGracefulShutdown()*/ {
-                    await self.handleTx(tx)
-                }
-            }
-        }
-    }
-
-    /// Unsubscribe from blockchain block/transaction updates.
-    private func unsubscribeFromBlockchain() async {
-        await withDiscardingTaskGroup { group in
-            group.addTask {
-                await self.blockchain.unsubscribe(self.blocks)
-            }
-            group.addTask {
-                await self.blockchain.unsubscribe(self.txs)
-            }
-        }
-    }
-
-    /// Clears both outgoing and internal subscriptions so that all concurrent tasks complete.
-    public func shutdown() async {
-        // Channels we are subscribed to
-        await unsubscribeFromBlockchain()
-
-        // Our channels others are subscribed to
-        for blockChannel in blockChannels {
-            blockChannel.finish()
-        }
-        for channel in connectionChannels {
-            channel.finish()
-        }
-        for channel in disconnectionChannels {
-            channel.finish()
-        }
-        for continuation in continuations {
-            continuation.finish()
-        }
-        // continuations.removeAll()
-    }
-
-    deinit {
+    /// Finishes the channels others subscribe to so that all concurrent iteration ends.
+    isolated deinit {
         // Channels we are subscribed to
         blocks.finish()
         txs.finish()
@@ -224,7 +196,6 @@ public actor NodeService: Sendable {
         for continuation in continuations {
             continuation.finish()
         }
-        // continuations.removeAll()
     }
 
     /// Called when the peer-to-peer service stops listening for incoming connections.
@@ -629,6 +600,10 @@ public actor NodeService: Sendable {
 
     /// Processes an incoming version message as part of the handshake.
     private func processVersion(_ message: NetworkMessage, from id: PeerID) async throws(Error) {
+        guard let peer = state.peers[id], peer.version == nil else {
+            // Ignore redundant version message.
+            return
+        }
         // Inbound connection sequence:
         // <- version (we receive the first message from the connecting peer)
         // -> version
@@ -641,8 +616,6 @@ public actor NodeService: Sendable {
         // -> getheaders
         // -> feefilter
         // <- pong
-
-        guard let peer = state.peers[id] else { return }
 
         let ourTime = Date.now
 
@@ -669,8 +642,13 @@ public actor NodeService: Sendable {
 
         var peerRef = MutableRef(&state.peers[id]!)
         peerRef.value.version = peerVersion
-        peerRef.value.timeDiff = Int(ourTime.timeIntervalSince1970) - Int(peerVersion.timestamp.timeIntervalSince1970)
         peerRef.value.reportedHeight = peerVersion.startHeight
+
+        // Warn about peers with skewed clocks, similar to Bitcoin Core's 70 minutes tolerance.
+        let timeDiff = Int(ourTime.timeIntervalSince1970) - Int(peerVersion.timestamp.timeIntervalSince1970)
+        if abs(timeDiff) > 70 * 60 {
+            logger.warning("Peer \(id) clock is offset by \(timeDiff) seconds which exceeds the 70 minutes tolerance.")
+        }
 
         // Outbound connection. Version message is a response to our version.
         if peer.outgoing && peerVersion.protocolVersion > config.version {
@@ -697,7 +675,8 @@ public actor NodeService: Sendable {
 
         state.peers[id]!.witnessRelayPreferenceReceived = true
 
-        if peer.v2AddressPreferenceReceived {
+        if peer.v2AddressPreferenceReceived, !peer.versionAckSent {
+            state.peers[id]!.versionAckSent = true
             enqueue(.verack, to: id)
         }
     }
@@ -714,7 +693,8 @@ public actor NodeService: Sendable {
 
         state.peers[id]!.v2AddressPreferenceReceived = true
 
-        if peer.witnessRelayPreferenceReceived {
+        if peer.witnessRelayPreferenceReceived, !peer.versionAckSent {
+            state.peers[id]!.versionAckSent = true
             enqueue(.verack, to: id)
         }
     }

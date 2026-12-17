@@ -2,6 +2,7 @@ public import protocol BinaryParsing.ExpressibleByParsing
 public import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
+public import struct BitcoinCrypto.ECDSASignature
 
 extension Script {
     /// A script operation.
@@ -28,6 +29,13 @@ extension Script {
 }
 
 extension Script.Operation {
+    /// Sighash type annotations as rendered by Bitcoin Core's `ScriptToAsmStr()`.
+    fileprivate static let sighashTypeAnnotations: [UInt8: String] = [
+        0x01: "[ALL]", 0x81: "[ALL|ANYONECANPAY]",
+        0x02: "[NONE]", 0x82: "[NONE|ANYONECANPAY]",
+        0x03: "[SINGLE]", 0x83: "[SINGLE|ANYONECANPAY]",
+    ]
+
     public var pushedData: [UInt8]? {
         switch self {
         case .zero: []
@@ -318,16 +326,33 @@ extension Script.Operation {
         }
     }
 
-    func asm(_ sigVersion: SigVersion = .witnessV1) -> String {
-        if case .pushBytes(let d) = self {
-            return d.hex
-        }
-        return switch self {
+    /// The assembly representation of a single operation, analog to Bitcoin Core's `ScriptToAsmStr()`.
+    ///
+    /// Small data pushes are rendered as script numbers; larger ones as plain hex. Pass `attemptSighashDecode`
+    /// for scripts which may contain signatures (i.e. scriptSigs) to annotate the sighash type of
+    /// strictly-encoded signatures.
+    func asm(_ sigVersion: SigVersion = .witnessV1, attemptSighashDecode: Bool = false) -> String {
+        switch self {
         case .zero:
-            "0"
-        case .pushData1(let d), .pushData2(let d), .pushData4(let d):
-            "\(keyword(sigVersion)) \(d.hex)"
-        default: keyword(sigVersion)
+            return "0"
+        case .oneNegate:
+            return "-1"
+        case .constant(let k):
+            return "\(k)"
+        case .pushBytes(let d), .pushData1(let d), .pushData2(let d), .pushData4(let d):
+            if d.count <= 4, let number = try? ScriptNumber(d) {
+                return "\(number.value)"
+            }
+            if attemptSighashDecode,
+                let extendedSig = ECDSASignature.Extended(d, skipCheck: true),
+                extendedSig.sig.isEncodingValid,
+                let annotation = Self.sighashTypeAnnotations[d.last!]
+            {
+                return Array(d.dropLast()).hex + annotation
+            }
+            return d.hex
+        default:
+            return keyword(sigVersion)
         }
     }
 

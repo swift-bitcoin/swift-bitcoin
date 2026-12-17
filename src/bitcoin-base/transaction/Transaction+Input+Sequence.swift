@@ -61,8 +61,6 @@ extension Transaction.Input.Sequence {
         return (sequenceValue & Self.locktimeMask) << Self.granularity
     }
 
-    var rawValue: UInt32 { UInt32(sequenceValue) }
-
     public static let initial = Self(0)
     public static let secondFinal = Self(0xffff_fffe)
     public static let final = Self(0xffff_ffff)

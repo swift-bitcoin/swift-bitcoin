@@ -153,11 +153,6 @@ public struct Transaction: Equatable, Sendable {
 extension Transaction {
     // MARK: - Computed Properties
 
-    /// BIP141 / BIP144
-    var witnessSize: Int {
-        hasWitness ? Transaction.segwitMarkerAndFlag.count + ins.reduce(0) { $0 + $1.witness.binarySize } : 0
-    }
-
     public static let coinbaseWitnessID = WitnessTransactionIdentifier.zero
 
     /// BIP141

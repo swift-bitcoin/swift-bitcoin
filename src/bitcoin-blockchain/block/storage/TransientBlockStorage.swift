@@ -5,13 +5,10 @@ import Logging
 
 /// Block storage service.
 actor TransientBlockStorage: BlockStorage {
-    init(config: BlockStorageConfig = .init(), logger: Logger) throws(BlockStorageError) {
-        precondition(config.path == nil)
-        self.config = config
+    init(logger: Logger) throws(BlockStorageError) {
         self.logger = logger
     }
 
-    let config: BlockStorageConfig
     let logger: Logger
 
     private var blocks = [Block]()
@@ -75,10 +72,6 @@ actor TransientBlockStorage: BlockStorage {
 
     var iterator: BlockIterator? {
         next(BlockStorageLocator(file: -1, offset: -1, undoOffset: -1), includeUndo: true)
-    }
-
-    func next(_ iterator: BlockIterator) -> BlockIterator? {
-        next(iterator.locator, includeUndo: false)
     }
 
     func next(_ iterator: BlockIterator, includeUndo: Bool) -> BlockIterator? {

@@ -37,16 +37,4 @@ extension SHA256 {
             hash(bytes: bytes.bytes)
         }
     }
-
-    /// Creates a hasher that has absorbed the BIP340 tag prefix for `tag`.
-    ///
-    /// Convenience that recomputes the prefix on every call. Prefer a ``Tag`` for repeated use.
-    public init(tag: String) {
-        self = Tag(tag).makeHasher()
-    }
-
-    /// The BIP340 tagged hash of `bytes`. Prefer a ``Tag`` for repeated use.
-    public static func hash(bytes: Span<UInt8>, tag: String) -> Digest {
-        Tag(tag).hash(bytes: bytes)
-    }
 }

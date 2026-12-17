@@ -9,8 +9,6 @@ public import struct BitcoinCrypto.BinarySizeCounter
 public struct FeeFilterMessage: Equatable {
     /// Satoshis per virtual byte.
     public let feeRate: Amount
-
-    static let size = MemoryLayout<UInt64>.size
 }
 
 extension FeeFilterMessage: BinaryCodable {

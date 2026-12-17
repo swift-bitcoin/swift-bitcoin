@@ -73,16 +73,4 @@ extension Script {
             false
         }
     }
-
-    var isPayToWitnessScriptHash: Bool {
-        if binarySize == SHA256.Digest.byteCount + 2,
-            ops.count == 2,
-            ops[0] == .zero,
-            case .pushBytes(_) = ops[1]
-        {
-            true
-        } else {
-            false
-        }
-    }
 }

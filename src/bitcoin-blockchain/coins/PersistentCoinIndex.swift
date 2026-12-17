@@ -13,10 +13,6 @@ package import struct _NIOFileSystem.FilePath
 
 /// An index plus in-memory storage for coins.
 actor PersistentCoinIndex: CoinIndex {
-    enum Error: Swift.Error {
-        case deletionIssue
-    }
-
     init(path: FilePath, logger: Logger) throws {
         self.path = path.appending("coins")
         self.logger = logger
@@ -39,6 +35,7 @@ actor PersistentCoinIndex: CoinIndex {
         self.env = env
         self.byID = byID
         self.coins = coins
+        logger.info("Loaded coin index: \(coins.count) unspent outputs.")
     }
 
     let path: FilePath
@@ -83,9 +80,11 @@ actor PersistentCoinIndex: CoinIndex {
                         deleted = try txn.delete(forKey: outpoint, in: byID)
                         // deleted = try byID.delete(outpoint.data)
                     } catch {
+                        logger.error("Could not delete coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
                         throw CoinsError.databaseError(error)
                     }
                     if !deleted {
+                        logger.warning("Attempted to spend a coin missing from the index: \(outpoint.txID.displayHex):\(outpoint.out).")
                         throw CoinsError.spentCoinNotFound
                     }
                 }
@@ -94,6 +93,7 @@ actor PersistentCoinIndex: CoinIndex {
                         try txn.put(coin, forKey: outpoint, in: byID)
                         // try byID.put(coin.data, key: outpoint.data)
                     } catch {
+                        logger.error("Could not store coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
                         throw CoinsError.databaseError(error)
                     }
                 }
@@ -103,6 +103,7 @@ actor PersistentCoinIndex: CoinIndex {
             //            case let .handlerIssue(nestedError):
             //                throw nestedError
             //            default:
+            logger.error("Coin index write transaction failed: \(error).")
             throw CoinsError.databaseError(error)
             //            }
         }

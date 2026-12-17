@@ -13,15 +13,7 @@ extension Transaction {
             self.versionValue = versionValue
         }
 
-        init(_ rawValue: UInt32) {
-            self.init(Int(rawValue))
-        }
-
         public let versionValue: Int
-
-        var rawValue: UInt32 {
-            UInt32(versionValue)
-        }
 
         public static func < (lhs: Transaction.Version, rhs: Transaction.Version) -> Bool {
             lhs.versionValue < rhs.versionValue

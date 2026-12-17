@@ -2,6 +2,7 @@ import BitcoinBase
 import BitcoinCrypto
 import Foundation
 import Testing
+@testable import BitcoinWallet
 
 struct TxTests {
     @Test("Deserialization")
@@ -45,6 +46,13 @@ struct TxTests {
             let expectedSize = txInfo.size
             #expect(tx.binarySize == expectedSize)
 
+            let expectedWeight = txInfo.weight
+            #expect(tx.weight == expectedWeight)
+
+            // Bitcoin Core's `getrawtransaction` computes the virtual size as `ceil(weight / witness_scale_factor)`.
+            let expectedVsize = txInfo.vsize
+            #expect((tx.weight + 3) / 4 == expectedVsize)
+
             let expectedInputCount = txInfo.vin.count
             let expectedOutputCount = txInfo.vout.count
             #expect(tx.ins.count == expectedInputCount)
@@ -81,6 +89,8 @@ struct TxTests {
                     #expect(input.outpoint.out == expectedOutput)
                     let expectedScript = try Script(expectedScriptData)
                     #expect(input.script == expectedScript)
+                    // Bitcoin Core annotates the sighash type of strictly-encoded signatures in scriptSigs, i.e. `…[ALL]`.
+                    #expect(expectedScript.asm(.base, attemptSighashDecode: true) == scriptSig.asm)
 
                     if let witness = vinData.txinwitness {
                         let expectedWitnessData = witness.compactMap { [UInt8](hex: $0) }
@@ -105,7 +115,57 @@ struct TxTests {
                 }
                 let expectedScript = try Script(expectedScriptData)
                 #expect(out.script == expectedScript)
+
+                // Bitcoin Core does not attempt sighash decoding on scriptPubKeys.
+                #expect(expectedScript.asm(.base) == voutData.scriptPubKey.asm)
+
+                // Output type parity with Bitcoin Core's `Solver()`.
+                let (expectedType, solutions) = expectedScript.solveOutputType()
+                #expect(coreTypeName(expectedType) == voutData.scriptPubKey.type.rawValue)
+
+                // Address parity with Bitcoin Core's `ExtractDestination()`.
+                #expect(
+                    coreAddress(type: expectedType, solutions: solutions) == voutData.scriptPubKey.address)
+
+                // Descriptor parity with Bitcoin Core's `InferDescriptor()`.
+                #expect(
+                    Descriptor(expectedScript, network: .mainnet).description == voutData.scriptPubKey.desc)
+
+                // Output index.
+                #expect(voutData.n == i)
             }
         }
+    }
+}
+
+/// Output type names as returned by Bitcoin Core's `getrawtransaction` (`GetTxnOutputType`).
+private func coreTypeName(_ type: OutputType) -> String {
+    switch type {
+    case .nonStandard: "nonstandard"
+    case .pubkey: "pubkey"
+    case .pubkeyHash: "pubkeyhash"
+    case .scriptHash: "scripthash"
+    case .multisig: "multisig"
+    case .nullData: "nulldata"
+    case .anchor: "anchor"
+    case .witnessV0KeyHash: "witness_v0_keyhash"
+    case .witnessV0ScriptHash: "witness_v0_scripthash"
+    case .witnessV1Taproot: "witness_v1_taproot"
+    case .witnessUnknown: "witness_unknown"
+    }
+}
+
+/// The address Bitcoin Core reports for an output (`ExtractDestination` + `EncodeDestination`). Core omits
+/// the field for pay-to-pubkey outputs and outputs with no extractable destination.
+private func coreAddress(type: OutputType, solutions: [[UInt8]]) -> String? {
+    switch type {
+    case .scriptHash:
+        LegacyAddress(hash: solutions[0], isScript: true, mainnet: true).description
+    case .witnessV0KeyHash:
+        try? SegwitAddressEncoder(hrp: "bc", version: 0).encode(solutions[0])
+    case .witnessV1Taproot:
+        try? SegwitAddressEncoder(hrp: "bc", version: 1).encode(solutions[0])
+    default:
+        nil
     }
 }

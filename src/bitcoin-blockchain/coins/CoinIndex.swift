@@ -27,8 +27,5 @@ extension CoinIndex {
 enum CoinsError: Error {
     /// When trying to remove spent coins, no unspent output was found for at least on of the provided outpoints.
     case spentCoinNotFound
-
-    case corruptedCoinData
-
     case databaseError(any Error)
 }

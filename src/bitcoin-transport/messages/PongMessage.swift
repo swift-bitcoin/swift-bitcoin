@@ -6,8 +6,6 @@ public import struct BitcoinCrypto.BinarySizeCounter
 
 public struct PongMessage: Equatable, Sendable {
     public let nonce: UInt64
-
-    static let size = MemoryLayout<UInt64>.size
 }
 
 extension PongMessage: BinaryCodable {

@@ -2,8 +2,8 @@ public import struct BitcoinBase.BlockHash
 
 /// A summary of a chain tip – i.e. fork
 public struct ChainTipSummary: Equatable, Sendable {
-    // Mainly for testing
-    package init(tip: BlockHash, height: Int, branchLength: Int, status: ValidationStatus) {
+    /// Creates a chain tip summary from its parts.
+    public init(tip: BlockHash, height: Int, branchLength: Int, status: ValidationStatus) {
         self.tip = tip
         self.height = height
         self.branchLength = branchLength

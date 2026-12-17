@@ -36,8 +36,17 @@ public struct Script: Equatable, Sendable {
     // MARK: - Computed Properties
 
     /// Attempts to parse the script and return its assembly representation. Otherwise returns an empty string.
-    public func asm(_ sigVersion: SigVersion = .witnessV1) -> String {
-        (ops.map { $0.asm(sigVersion) } + [unparsable.hex]).joined(separator: " ")
+    ///
+    /// Analog to Bitcoin Core's `ScriptToAsmStr()`. Pass `attemptSighashDecode` for scripts which may contain
+    /// signatures (i.e. scriptSigs) to annotate the sighash type of strictly-encoded signatures.
+    public func asm(_ sigVersion: SigVersion = .witnessV1, attemptSighashDecode: Bool = false) -> String {
+        // Analog to Bitcoin Core's `ScriptToAsmStr()`: no sighash decoding for unspendable scripts.
+        let decodeSighash = attemptSighashDecode && !isUnspendable
+        var parts = ops.map { $0.asm(sigVersion, attemptSighashDecode: decodeSighash) }
+        if !unparsable.isEmpty {
+            parts.append(unparsable.hex)
+        }
+        return parts.joined(separator: " ")
     }
 
     var isEmpty: Bool {
@@ -52,7 +61,7 @@ public struct Script: Equatable, Sendable {
     /// Whether the script is guaranteed to fail at execution, regardless of the initial stack. This allows outputs to be pruned instantly when entering the UTXO set.
     public var isUnspendable: Bool {
         let size = binarySize
-        return size > 0 && ops[0] == .return || size > Script.maxScriptSize
+        return size > 0 && ops.first == .return || size > Script.maxScriptSize
         //(size() > 0 && *begin() == OP_RETURN) || (size() > MAX_SCRIPT_SIZE);
     }
 

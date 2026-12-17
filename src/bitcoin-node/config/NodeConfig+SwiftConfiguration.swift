@@ -1,6 +1,7 @@
 import ArgumentParser
 import BitcoinBase
 import BitcoinCrypto
+import BitcoinTransport
 import Configuration
 import Foundation
 import _NIOFileSystem
@@ -125,6 +126,49 @@ extension NodeConfig {
             connect: connect, autoConnect: autoConnect, logLevel: logLevel, metrics: metrics,
             enableProfiling: enableProfiling,
             tracing: tracing, logging: logging, feeRate: feeRate)
+    }
+}
+
+extension NodeConfig.DataLocation {
+    init?(_ value: String) {
+        switch value {
+        case "in-memory":
+            self = .inMemory
+        case "default-path":
+            self = .defaultPath
+        default:
+            let regex = #/custom\((.+)\)/#
+            guard let match = try? regex.wholeMatch(in: value) else {
+                return nil
+            }
+            let customPathSubstring = match.1 // Substring
+            let customPath = String(customPathSubstring)
+            self = .custom(path: customPath)
+        }
+    }
+}
+
+extension NodeConfig.BindSettings {
+    init?(_ bind: String) {
+        if let (host, port) = IPv4Address.parse(bind) {
+            self.init(host: host, port: port)
+        } else if let (host, port) = IPv6Address.parse(bind) {
+            self.init(host: host, port: port)
+        } else {
+            return nil
+        }
+    }
+}
+
+extension NodeConfig.RemotePeer {
+    init?(_ bind: String) {
+        if let (host, port) = IPv4Address.parse(bind) {
+            self.init(host: host, port: port)
+        } else if let (host, port) = IPv6Address.parse(bind) {
+            self.init(host: host, port: port)
+        } else {
+            return nil
+        }
     }
 }
 

@@ -28,8 +28,6 @@ extension Transaction {
             return locktimeValue
         }
 
-        var rawValue: UInt32 { UInt32(locktimeValue) }
-
         public static let disabled = Self(0)
         public static let minBlock = Self(1)
         public static let maxBlock = Self(minClock.locktimeValue - 1)
