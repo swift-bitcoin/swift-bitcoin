@@ -26,6 +26,8 @@ public struct ScriptNumber: Equatable, Sendable {
     public static let zero = Self(unsafeValue: 0)
     public static let one = Self(unsafeValue: 1)
     public static let negativeOne = Self(unsafeValue: -1)
+    public static let max = Self(unsafeValue: maxValue)
+    public static let min = Self(unsafeValue: minValue)
 
     private static let maxValue: Int = 0x0000_007f_ffff_ffff
     private static let minValue: Int = -0x0000_007f_ffff_ffff

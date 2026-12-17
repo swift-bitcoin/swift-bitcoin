@@ -20,7 +20,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
     public let depth: Int
     public let keyIndex: Int
 
-    package init(seed: [UInt8], mainnet: Bool = true, derivation: DerivationPath) throws {
+    public init(seed: [UInt8], mainnet: Bool = true, derivation: DerivationPath) throws {
         let key = try Self(seed: seed, mainnet: mainnet)
         self = key.derive(derivation)
     }
@@ -174,7 +174,8 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
         return ret
     }
 
-    package var fingerprint: Int {
+    /// The BIP32 fingerprint of this key — the first 32 bits of the hash of its public key.
+    public var fingerprint: Int {
         if let secretKey {
             PublicKey(secretKey).fingerprint
         } else if let pubkey {
@@ -310,8 +311,6 @@ extension ExtendedKey: BinaryCodable {
             fatalError()
         }
     }
-
-    private static let versionSize = MemoryLayout<UInt32>.size
 }
 
 private let mainHDKeyVersionPrivate = UInt32(0xe4ad_8804) // LE: 0x0488ade4

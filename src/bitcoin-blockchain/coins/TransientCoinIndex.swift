@@ -29,8 +29,4 @@ struct TransientCoinIndex: CoinIndex {
         }
         return removedCoins
     }
-
-    mutating func clear() {
-        _coins = .init()
-    }
 }

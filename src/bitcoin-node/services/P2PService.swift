@@ -31,7 +31,6 @@ actor P2PService: Service {
     private(set) var activeConnections = 0
 
     private var serverChannel: NIOAsyncChannel<NIOAsyncChannel<NetworkMessage, NetworkMessage>, Never>?
-    private var peerIDs = [UUID]()
 
     var status: StatusRPC.Result.P2PService {
         .init(

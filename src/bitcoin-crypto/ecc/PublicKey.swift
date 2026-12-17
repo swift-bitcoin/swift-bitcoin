@@ -180,7 +180,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         body(data.span.extracting(1..<data.count))
     }
 
-    private var xOnlyDataChecked: (x: [UInt8], parity: Bool) {
+    public var xOnlyDataWithParity: (x: [UInt8], parity: Bool) {
         var pubkey = CollectionOfOne(Pubkey())
         var pubkeySpan = pubkey.mutableSpan
         guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: data.span) != 0 else {

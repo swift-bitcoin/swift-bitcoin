@@ -31,7 +31,7 @@ struct MiniscriptTests {
 
         #expect(exp.description == "pk(\(key1Hex))")
         let asm = Script(exp.compiled).asm()
-        #expect(asm == "\(key1Hex) OP_CHECKSIG ")
+        #expect(asm == "\(key1Hex) OP_CHECKSIG")
 
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
@@ -52,7 +52,7 @@ struct MiniscriptTests {
 
         #expect(exp.description == "or_b(pk(\(key1Hex)),s:pk(\(key2Hex)))")
         let asm = Script(exp.compiled).asm()
-        #expect(asm == "\(key1Hex) OP_CHECKSIG OP_SWAP \(key2Hex) OP_CHECKSIG OP_BOOLOR ")
+        #expect(asm == "\(key1Hex) OP_CHECKSIG OP_SWAP \(key2Hex) OP_CHECKSIG OP_BOOLOR")
 
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
@@ -73,7 +73,7 @@ struct MiniscriptTests {
         let asm = Script(exp.compiled).asm()
         #expect(
             asm
-                == "\(key1Hex) OP_CHECKSIG OP_IFDUP OP_NOTIF OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIG OP_ENDIF "
+                == "\(key1Hex) OP_CHECKSIG OP_IFDUP OP_NOTIF OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIG OP_ENDIF"
         )
 
         let miniscript = try Miniscript(exp.description)
@@ -97,7 +97,7 @@ struct MiniscriptTests {
         let asm = Script(exp.compiled).asm()
         #expect(
             asm
-                == "\(key1Hex) OP_CHECKSIGVERIFY \(key2Hex) OP_CHECKSIG OP_IFDUP OP_NOTIF a032 OP_CHECKSEQUENCEVERIFY OP_ENDIF "
+                == "\(key1Hex) OP_CHECKSIGVERIFY \(key2Hex) OP_CHECKSIG OP_IFDUP OP_NOTIF 12960 OP_CHECKSEQUENCEVERIFY OP_ENDIF"
         )
 
         let miniscript = try Miniscript(exp.description)
@@ -118,8 +118,8 @@ struct MiniscriptTests {
         let asm = Script(exp.compiled).asm()
         #expect(
             asm
-                == "\(key1Hex) OP_CHECKSIG OP_SWAP \(key2Hex) OP_CHECKSIG OP_ADD OP_SWAP \(key3Hex) OP_CHECKSIG OP_ADD OP_SWAP OP_IF 0 OP_ELSE a032 OP_CHECKSEQUENCEVERIFY OP_0NOTEQUAL OP_ENDIF OP_ADD OP_3 OP_EQUAL "
-        ) // "3" swapped for "OP_3"
+                == "\(key1Hex) OP_CHECKSIG OP_SWAP \(key2Hex) OP_CHECKSIG OP_ADD OP_SWAP \(key3Hex) OP_CHECKSIG OP_ADD OP_SWAP OP_IF 0 OP_ELSE 12960 OP_CHECKSEQUENCEVERIFY OP_0NOTEQUAL OP_ENDIF OP_ADD 3 OP_EQUAL"
+        )
 
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
@@ -140,7 +140,7 @@ struct MiniscriptTests {
         let asm = Script(exp.compiled).asm()
         #expect(
             asm
-                == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key2Hex) OP_CHECKSIG OP_ELSE f003 OP_CHECKSEQUENCEVERIFY OP_ENDIF "
+                == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key2Hex) OP_CHECKSIG OP_ELSE 1008 OP_CHECKSEQUENCEVERIFY OP_ENDIF"
         )
 
         let miniscript = try Miniscript(exp.description)
@@ -173,7 +173,7 @@ struct MiniscriptTests {
         let asm = Script(exp.compiled).asm()
         #expect(
             asm
-                == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key2Hex) OP_CHECKSIGVERIFY \(key3Hex) OP_CHECKSIG OP_NOTIF OP_SIZE 20 OP_EQUALVERIFY OP_HASH160 \(key2HashData.hex) OP_EQUALVERIFY OP_ENDIF OP_ENDIF OP_1 "
+                == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key2Hex) OP_CHECKSIGVERIFY \(key3Hex) OP_CHECKSIG OP_NOTIF OP_SIZE 32 OP_EQUALVERIFY OP_HASH160 \(key2HashData.hex) OP_EQUALVERIFY OP_ENDIF OP_ENDIF 1"
         )
 
         let miniscript = try Miniscript(exp.description)
@@ -203,7 +203,7 @@ struct MiniscriptTests {
         let asm = Script(exp.compiled).asm()
         #expect(
             asm
-                == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key3Hex) OP_CHECKSIG OP_ELSE OP_IF OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIGVERIFY OP_SIZE 20 OP_EQUALVERIFY OP_HASH160 \(key2Hash) OP_EQUAL OP_ELSE f003 OP_CHECKSEQUENCEVERIFY OP_ENDIF OP_ENDIF "
+                == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key3Hex) OP_CHECKSIG OP_ELSE OP_IF OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIGVERIFY OP_SIZE 32 OP_EQUALVERIFY OP_HASH160 \(key2Hash) OP_EQUAL OP_ELSE 1008 OP_CHECKSEQUENCEVERIFY OP_ENDIF OP_ENDIF"
         )
 
         let miniscript = try Miniscript(exp.description)
@@ -223,7 +223,7 @@ struct MiniscriptTests {
 
         #expect(exp.description == "s:0")
         let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP 0 ")
+        #expect(asm == "OP_SWAP 0")
         #expect(throws: ParseError.invalidWrapperArgument) {
             try Miniscript(exp.description)
         }
@@ -234,7 +234,7 @@ struct MiniscriptTests {
 
         #expect(exp.description == "sc:pk_k(\(key1Hex))")
         let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP \(key1Hex) OP_CHECKSIG ")
+        #expect(asm == "OP_SWAP \(key1Hex) OP_CHECKSIG")
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
 
@@ -253,7 +253,7 @@ struct MiniscriptTests {
 
         #expect(exp.description == "sc:pk_h(\(key2Hex))")
         let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIG ")
+        #expect(asm == "OP_SWAP OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIG")
         #expect(throws: ParseError.invalidWrapperArgumentType) {
             try Miniscript(exp.description)
         }

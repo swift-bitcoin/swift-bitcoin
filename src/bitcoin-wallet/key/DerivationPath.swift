@@ -5,7 +5,8 @@ public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
 public struct DerivationPath: Equatable, Sendable {
-    package init(fingerprint: Int, indices: [Int], harden: [Bool]? = nil) {
+    /// Creates a derivation path from a key fingerprint and its (optionally hardened) step indices.
+    public init(fingerprint: Int, indices: [Int], harden: [Bool]? = nil) {
         let resolvedHarden: [Bool]
         if let harden {
             precondition(harden.count == indices.count)

@@ -7,13 +7,6 @@ import struct BinaryParsing.ParserSpan
 ///
 /// Use a single `ScriptRuntime` instance to run multiple scripts sequentially.
 public struct ScriptRuntime {
-    init?(_ config: ScriptConfig = .standard, tx: Transaction, input: Int = 0, prevout: TransactionOutput) {
-        guard tx.ins.count > 0, input < tx.ins.count else {
-            return nil
-        }
-        self.init(config, tx: tx, input: input, prevouts: [prevout])
-    }
-
     public init(
         _ config: ScriptConfig = .standard, tx: Transaction = .dummy, input: Int = 0, prevouts: [TransactionOutput] = []
     ) {
@@ -38,7 +31,12 @@ public struct ScriptRuntime {
 
     /// BIP341
     private(set) var tapLeafHash = [UInt8]?.none
+
+    /// The tapscript leaf version.
+    ///
+    /// Currently unused but keep it to facilitate future upgrades.
     private(set) var leafVersion = UInt8?.none
+
     let keyVersion: UInt8? = 0
 
     public private(set) var script: Script = .empty

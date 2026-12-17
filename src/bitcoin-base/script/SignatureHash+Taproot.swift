@@ -25,7 +25,7 @@ extension SignatureHash.Taproot {
         tx: Transaction, input: Int, sighashType: SighashType?, prevouts: [TransactionOutput],
         tapscriptExtension: TapscriptExtension? = nil, sighashCache: inout SignatureMessage.Taproot.Cache
     ) {
-        var hasher = SHA256(tag: "TapSighash")
+        var hasher = SHA256.Tag.tapSighash.makeHasher()
 
         let message = SignatureMessage.Taproot(
             tx: tx, input: input, sighashType: sighashType, prevouts: prevouts, tapscriptExtension: tapscriptExtension,

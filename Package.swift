@@ -52,7 +52,7 @@ let package = Package(
         ),
         .package(url: "https://github.com/apple/swift-binary-parsing", .upToNextMinor(from: "0.0.1")),
         .package(url: "https://github.com/apple/swift-collections", from: "1.0.0"),
-        .package(url: "https://github.com/apple/swift-algorithms", from: "1.0.0"),
+        .package(url: "https://github.com/apple/swift-atomics.git", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-async-algorithms", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
         .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.0.0"),
@@ -64,14 +64,14 @@ let package = Package(
         .target(
             name: "Bitcoin",
             dependencies: [
-                "BitcoinRPC", "BitcoinTransport", "BitcoinBlockchain", "BitcoinPSBT", "BitcoinWallet",
+                "BitcoinTransport", "BitcoinBlockchain", "BitcoinPSBT", "BitcoinWallet",
                 "BitcoinMiniscript", "BitcoinBase", "BitcoinCrypto",
             ],
             path: "src/bitcoin", swiftSettings: swiftSettings),
         .target(
             name: "BitcoinRPC",
             dependencies: [
-                "BitcoinTransport", "BitcoinBlockchain", "BitcoinPSBT", "BitcoinWallet", "BitcoinBase", "BitcoinCrypto",
+                "BitcoinTransport", "BitcoinBlockchain", "BitcoinWallet", "BitcoinBase", "BitcoinCrypto",
                 "JSONRPC",
             ], path: "src/bitcoin-rpc", swiftSettings: swiftSettings),
         .target(
@@ -82,6 +82,8 @@ let package = Package(
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "Metrics", package: "swift-metrics"),
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+                .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "src/bitcoin-transport", swiftSettings: swiftSettings),
         .target(
@@ -93,25 +95,36 @@ let package = Package(
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "Metrics", package: "swift-metrics"),
                 .product(name: "Collections", package: "swift-collections"),
-                .product(name: "Algorithms", package: "swift-algorithms"),
+                .product(name: "Atomics", package: "swift-atomics"),
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "_NIOFileSystem", package: "swift-nio"),
             ],
             path: "src/bitcoin-blockchain", swiftSettings: swiftSettings),
         .target(
             name: "BitcoinPSBT",
-            dependencies: ["BitcoinWallet", "BitcoinBase", "BitcoinCrypto"],
+            dependencies: [
+                "BitcoinWallet", "BitcoinBase", "BitcoinCrypto",
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+                .product(name: "Crypto", package: "swift-crypto"),
+            ],
             path: "src/bitcoin-psbt", swiftSettings: swiftSettings),
         .target(
             name: "BitcoinWallet", dependencies: [
                 "BitcoinBase",
                 "BitcoinCrypto",
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "CryptoExtras", package: "swift-crypto")
             ], path: "src/bitcoin-wallet",
             swiftSettings: swiftSettings),
         .target(
-            name: "BitcoinMiniscript", dependencies: ["BitcoinBase", "BitcoinCrypto"], path: "src/bitcoin-miniscript",
+            name: "BitcoinMiniscript", dependencies: [
+                "BitcoinBase", "BitcoinCrypto",
+                .product(name: "Crypto", package: "swift-crypto"),
+            ], path: "src/bitcoin-miniscript",
             swiftSettings: swiftSettings),
         .target(
             name: "BitcoinBase",
@@ -133,7 +146,6 @@ let package = Package(
         .target(
             name: "NIOJSONRPC",
             dependencies: [
-                "JSONRPC",
                 .product(name: "NIOCore", package: "swift-nio"),
             ],
             path: "src/nio-json-rpc",
@@ -143,37 +155,78 @@ let package = Package(
 
         // Tests
         .testTarget(
-            name: "BitcoinUtilityTests", dependencies: ["BitcoinUtility"], path: "test/bitcoin-utility",
+            name: "BitcoinUtilityTests",
+            dependencies: [
+                "BitcoinUtility",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ], path: "test/bitcoin-utility",
             swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinNodeTests", dependencies: ["BitcoinNode"], path: "test/bitcoin-node",
+            name: "BitcoinNodeTests",
+            dependencies: [
+                "BitcoinNode", "BitcoinTransport", "BitcoinCrypto",
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOEmbedded", package: "swift-nio"),
+            ], path: "test/bitcoin-node",
             swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinTests", dependencies: ["Bitcoin"], path: "test/bitcoin",
+            name: "BitcoinTests",
+            dependencies: [
+                "Bitcoin", "BitcoinBase", "BitcoinBlockchain", "BitcoinCrypto", "BitcoinWallet",
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "_NIOFileSystem", package: "swift-nio"),
+            ], path: "test/bitcoin",
             swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinRPCTests", dependencies: ["BitcoinRPC"], path: "test/bitcoin-rpc",
-            swiftSettings: swiftSettings),
+            name: "BitcoinRPCTests",
+            dependencies: ["BitcoinRPC", "BitcoinBlockchain", "BitcoinCrypto", "BitcoinTransport", "JSONRPC"],
+            path: "test/bitcoin-rpc", swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinTransportTests", dependencies: ["BitcoinTransport", "BitcoinWallet"],
+            name: "BitcoinTransportTests",
+            dependencies: [
+                "BitcoinTransport", "BitcoinWallet", "BitcoinBase", "BitcoinBlockchain", "BitcoinCrypto",
+                .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+            ],
             path: "test/bitcoin-transport", swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinBlockchainTests", dependencies: ["BitcoinBlockchain"], path: "test/bitcoin-blockchain",
+            name: "BitcoinBlockchainTests",
+            dependencies: [
+                "BitcoinBlockchain", "BitcoinBase", "BitcoinCrypto",
+                .product(name: "_NIOFileSystem", package: "swift-nio"),
+            ], path: "test/bitcoin-blockchain",
             swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinPSBTTests", dependencies: ["BitcoinPSBT", "BitcoinWallet", "BitcoinBase"],
+            name: "BitcoinPSBTTests",
+            dependencies: [
+                "BitcoinPSBT", "BitcoinWallet", "BitcoinBase", "BitcoinCrypto",
+                .product(name: "Crypto", package: "swift-crypto"),
+            ],
             path: "test/bitcoin-psbt", swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinWalletTests", dependencies: ["BitcoinWallet"], path: "test/bitcoin-wallet",
-            swiftSettings: swiftSettings),
+            name: "BitcoinWalletTests",
+            dependencies: [
+                "BitcoinWallet", "BitcoinBase", "BitcoinCrypto",
+                .product(name: "Crypto", package: "swift-crypto"),
+            ],
+            path: "test/bitcoin-wallet", resources: [.copy("data")], swiftSettings: swiftSettings),
         .testTarget(
             name: "BitcoinMiniscriptTests", dependencies: ["BitcoinMiniscript", "BitcoinBase", "BitcoinCrypto"],
             path: "test/bitcoin-miniscript", swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinCryptoTests", dependencies: ["BitcoinCrypto"], path: "test/bitcoin-crypto",
+            name: "BitcoinCryptoTests",
+            dependencies: [
+                "BitcoinCrypto",
+                .product(name: "Crypto", package: "swift-crypto"),
+            ], path: "test/bitcoin-crypto",
             swiftSettings: swiftSettings),
         .testTarget(
-            name: "BitcoinBaseTests", dependencies: ["BitcoinBase"], path: "test/bitcoin-base",
+            name: "BitcoinBaseTests",
+            dependencies: [
+                "BitcoinBase", "BitcoinCrypto",
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+                .product(name: "Crypto", package: "swift-crypto"),
+            ], path: "test/bitcoin-base",
             resources: [.copy("data")], swiftSettings: swiftSettings),
 
         // Plugins
@@ -226,10 +279,13 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "Configuration", package: "swift-configuration"),
                 .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "UnixSignals", package: "swift-service-lifecycle"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOFoundationCompat", package: "swift-nio"),
+                .product(name: "NIOFoundationEssentialsCompat", package: "swift-nio"),
                 .product(name: "NIOExtras", package: "swift-nio-extras"),
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "_NIOFileSystem", package: "swift-nio"),
             ],
             path: "src/bitcoin-node",
@@ -242,9 +298,12 @@ let package = Package(
                 "JSONRPC",
                 .product(name: "LMDB", package: "swift-lmdb"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "Logging", package: "swift-log"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOFoundationCompat", package: "swift-nio"),
+                .product(name: "NIOFoundationEssentialsCompat", package: "swift-nio"),
                 .product(name: "_NIOFileSystem", package: "swift-nio"),
             ],
             path: "src/bitcoin-utility", swiftSettings: swiftSettings),

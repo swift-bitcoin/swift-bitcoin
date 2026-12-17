@@ -39,27 +39,6 @@ struct TransientBlockIndex: BlockIndex {
         fatalError("Missing genesis block")
     }
 
-    var bestHeader2: BlockRef? {
-        for ids in byHeight.values.reversed() {
-            if let ref = findActiveRef(ids) {
-                return ref
-            }
-        }
-        return nil
-    }
-
-    /// Finds the ancestor of block at a given height.
-    ///
-    /// Naive implementation with no skip list
-    func ancestorNaive(of tip: BlockRef, at height: Int) -> BlockRef {
-        precondition(height <= tip.height)
-        var candidate = tip
-        while candidate.height > height {
-            candidate = byID[candidate.header.previous]!
-        }
-        return candidate
-    }
-
     /// Finds the ancestor of block at a given height.
     ///
     /// Uses skip list for performance.
@@ -328,11 +307,6 @@ struct TransientBlockIndex: BlockIndex {
             }
         }
         return forks
-    }
-
-    mutating func clear() {
-        byHeight = .init()
-        byID = .init()
     }
 
     private func findActiveRef(_ height: Int) -> BlockRef? {

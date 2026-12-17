@@ -32,8 +32,4 @@ extension Array where Element == [UInt8] {
             (try? ScriptNumber($0))?.data ?? .none
         }
     }
-
-    static func withConstants(_ constants: Int...) -> Self {
-        withConstants(constants)
-    }
 }

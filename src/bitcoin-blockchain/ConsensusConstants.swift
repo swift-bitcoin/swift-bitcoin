@@ -36,17 +36,16 @@ enum ConsensusConstants {
     /// `MIN_TRANSACTION_WEIGHT` in Bitcoin Core.
     ///
     /// Typically used in `verifytxoutproof() -> CPartialMerkleTree::ExtractMatches()` in Bitcoin Core.
+    /// 60 is the lower bound for the size of a valid serialized CTransaction
     ///
     /// Unused in Swift Bitcoin as of May 18, 2026
-
-    // 60 is the lower bound for the size of a valid serialized CTransaction
     static let minTransactionWeight = Transaction.witnessScaleFactor * 60
 
     /// `MIN_SERIALIZABLE_TRANSACTION_WEIGHT` in Bitcoin Core.
     ///
+    /// 10 is the lower bound for the size of a serialized CTransaction
+    ///
     /// Unused as of May 18, 2026
-
-    // 10 is the lower bound for the size of a serialized CTransaction
     static let minSerializableTransactionWeight = Transaction.witnessScaleFactor * 10
 
     /// See ``BitcoinBase/Block/maxTimewarp``.

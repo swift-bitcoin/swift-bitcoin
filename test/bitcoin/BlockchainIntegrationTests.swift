@@ -5,7 +5,7 @@ import BitcoinWallet
 import Foundation
 import Testing
 
-import struct NIOFileSystem.FilePath
+import struct _NIOFileSystem.FilePath
 
 struct BlockchainIntegrationTests {
     /// Checks that some of the newly learned block's transaction might already be in our mempool.

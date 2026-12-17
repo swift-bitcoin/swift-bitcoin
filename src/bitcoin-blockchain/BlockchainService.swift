@@ -84,7 +84,7 @@ public actor BlockchainService: Sendable {
         do {
             blockStorage =
                 if dataDir == nil {
-                    try TransientBlockStorage(config: config, logger: logger)
+                    try TransientBlockStorage(logger: logger)
                 } else {
                     try await PersistentBlockStorage(config: config, logger: logger)
                 }
@@ -2361,36 +2361,6 @@ extension BlockchainService {
         guard let tipTarget = Target(compact: tip.header.target) else { return 0 }
         return Chainwork.blockProofEquivalentTime(
             to: to.chainwork, from: from.chainwork, tipTarget: tipTarget, targetSpacing: params.powTargetSpacing)
-        /*
-        var r: DifficultyTarget
-        let sign: Int
-        if to.chainwork > from.chainwork {
-            r = to.chainwork - from.chainwork
-            sign = 1
-        } else {
-            r = from.chainwork - to.chainwork;
-            sign = -1
-        }
-        r = r * UInt32(params.powTargetSpacing) / blockProof(tip)
-        if r.bits > 63 {
-            return sign * Int.max
-        }
-        return sign * Int(r.low64)
-        */
-    }
-
-    private func blockProof(_ block: BlockRef) -> Chainwork {
-        Target(compact: block.header.target)?.work ?? .zero
-        /*
-        var negative = false
-        var overflow = false
-        let target = DifficultyTarget(compact: block.header.target, negative: &negative, overflow: &overflow)
-        if negative || overflow || target.isZero {
-            return DifficultyTarget(0)
-        }
-        // We need to compute 2**256 / (bnTarget+1), but we can't represent 2**256 as it's too large for an arith_uint256. However, as 2**256 is at least as large as bnTarget+1, it is equal to ((2**256 - bnTarget - 1) / (bnTarget+1)) + 1, or ~bnTarget / (bnTarget+1) + 1.
-        return (~target / (target + 1)) + 1
-        */
     }
 
     /// Called by `BlockchainService.connectBlock()`.

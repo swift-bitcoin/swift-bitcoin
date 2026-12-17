@@ -26,10 +26,7 @@ actor P2PClient: Service {
     let peerID: PeerID
 
     // Status
-    private(set) var connected = false
     private(set) var localPort = Int?.none
-
-    private var clientChannel: NIOAsyncChannel<NetworkMessage, NetworkMessage>?
 
     /// Runs the stand-by client service but does not attempt to initiate a peer-to-peer connection.
     func run() async throws {
@@ -38,10 +35,6 @@ actor P2PClient: Service {
         } onGracefulShutdown: { [logger] in
             logger.info("P2P client shutting down gracefully…")
         }
-    }
-
-    func disconnect() async throws {
-        try await clientChannel?.channel.close()
     }
 
     private func connectToPeer() async throws {
@@ -69,8 +62,6 @@ actor P2PClient: Service {
             return
         }
 
-        self.clientChannel = clientChannel
-        connected = true
         localPort = clientChannel.channel.localAddress?.port
         logger.info("P2P client @\(localPort ?? -1) connected to peer @\(remoteHost):\(remotePort) ( …")
 
@@ -122,8 +113,6 @@ actor P2PClient: Service {
 
     private func peerDisconnected() async {
         logger.info("P2P client disconnected from remote peer \(peerID) @ \(remoteHost):\(remotePort)…")
-        clientChannel = nil
-        connected = false
         localPort = nil
     }
 }

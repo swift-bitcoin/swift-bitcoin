@@ -1,6 +1,6 @@
 extension Array where Element == UInt8 {
     /// Creates an array by copying the bytes of `span`.
-    package init(_ span: RawSpan) {
+    public init(_ span: RawSpan) {
         // The bytes a `RawSpan` covers can be bound to any type: a span over an
         // `InlineArray<32, UInt8>` happens to be bound to `UInt8`, but one over a `UInt128`, a
         // tuple, or a struct isn't. Reading memory bound to one type through a typed pointer of
@@ -12,6 +12,13 @@ extension Array where Element == UInt8 {
         // bytes directly, and an empty buffer simply produces an empty array. Covered by
         // `PolyfillTests` (`copyRawSpans` with 0, 1, 32 and 1,000 bytes, and `copiesASlice`).
         self = span.withUnsafeBytes { pointer in unsafe Array(pointer) }
+    }
+
+    /// Creates an array by copying the bytes written into `span`.
+    ///
+    /// Covered by ``PolyfillTests``.
+    public init(_ span: borrowing OutputRawSpan) {
+        self = [UInt8](span.bytes)
     }
 
     /// Allocates exactly `size` bytes, lets `initializer` append into them, then
@@ -46,9 +53,5 @@ extension Array where Element == UInt8 {
             throw caughtError
         }
         precondition(written == size, "declared \(size) bytes but wrote \(written)")
-    }
-
-    package init(_ span: borrowing OutputRawSpan) {
-        self = [UInt8](span.bytes)
     }
 }

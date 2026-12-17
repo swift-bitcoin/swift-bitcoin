@@ -15,12 +15,6 @@ public struct ConnectRPC: RPCCommand, Sendable {
 
     public typealias Result = Int // PeerID
 
-    public init(_ params: Params) {
-        self.params = params
-    }
-
-    public let params: Params
-
     public static let method = "connect"
     public static let params = "<host> [<port>]"
     public static let description = "Connects to a peer. Returns the new peer's ID if successful."

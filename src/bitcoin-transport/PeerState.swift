@@ -18,9 +18,6 @@ public struct PeerState: Sendable {
 
     var outbox = [NetworkMessage]()
 
-    /// Whether our node has already sent the version message to this peer.
-    var versionSent = false
-
     // Information from the version message sent by the peer
     var version = VersionMessage?.none
 
@@ -34,18 +31,15 @@ public struct PeerState: Sendable {
     var allHeadersDownloaded = false
 
     /// BIP339
-    var witnessRelayPreferenceSent = false
-
-    /// BIP339
     var witnessRelayPreferenceReceived = false
 
     /// BIP155
     var v2AddressPreferenceReceived = false
 
-    /// BIP155
-    var v2AddressPreferenceSent = false
-
+    /// Whether we have already sent the version acknowledgment (VERACK) to this peer.
     var versionAckSent = false
+
+    /// Whether we have already received the version acknowledgment (VERACK) from this peer.
     var versionAckReceived = false
 
     /// BIP152
@@ -63,9 +57,6 @@ public struct PeerState: Sendable {
 
     /// BIP152: Holding pong until our compact block version was sent.
     var pongOnHoldUntilCompactBlocksPreference = PongMessage?.none
-
-    /// Difference between the time reported by the peer and our time at the time we receive the version message.
-    var timeDiff = 0
 
     var inTransitBlocks: Set<BlockHash> = []
 

@@ -29,6 +29,13 @@ public struct LegacyAddress: AddressProtocol {
         hash = [UInt8](Hash160.hash(data: script.data))
     }
 
+    /// Creates an address from its parts: the 20-byte hash it encodes and whether it represents a script hash (BIP13) or a public key hash.
+    public init(hash: [UInt8], isScript: Bool, mainnet: Bool = true) {
+        self.isMainnet = mainnet
+        self.isScript = isScript
+        self.hash = hash
+    }
+
     public init?(_ address: String) {
         // Decode P2PKH address
         guard let data = Base58Decoder().decode(address),

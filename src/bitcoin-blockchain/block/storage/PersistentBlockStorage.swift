@@ -130,23 +130,6 @@ actor PersistentBlockStorage: BlockStorage {
         fileSizes.reduce(0, +) + undoFileSizes.reduce(0, +)
     }
 
-    private var lastFileInfo: FileInfo? {
-        get async throws(BlockStorageError) {
-            try await fileInfo(for: lastFileNumber)
-        }
-    }
-
-    private func fileInfo(for number: Int, undo: Bool = false) async throws(BlockStorageError) -> FileInfo? {
-        guard number >= 0 else { return nil }
-        let fs = FileSystem.shared
-        let filePath = filePath(blocksDir, for: number, undo: undo)
-        guard let fileInfo = try? await fs.info(forFileAt: filePath) else {
-            logger.error("Could not get info for file at \(filePath.string).")
-            throw .dataLocationIssue
-        }
-        return fileInfo
-    }
-
     func storeGenesisBlock(_ block: Block, undo: BlockUndo) -> BlockStorageLocator {
         if fileSizes.isEmpty {
             let locator = store(block)
@@ -230,7 +213,6 @@ actor PersistentBlockStorage: BlockStorage {
             }
         } catch {
             logger.error("Could not open block data file \(path) for writing at offset \(offset): \(error).")
-            // throw offset == 0 ? .blockFileCreateIssue : BlockStorageError.blockFileWriteIssue
             fatalError(error.localizedDescription)
         }
         let lastFileSize = (file, Int(offset) + data.count)
@@ -239,12 +221,6 @@ actor PersistentBlockStorage: BlockStorage {
         } else {
             lastStoredBlockFileSize = lastFileSize
         }
-        // Sanity check
-        /*
-        if let info = try await lastFileInfo {
-            logger.debug("Written file \(filePath(blocksDir, for: fileNumber).string) at offset \(offset), file size: \(info.size)")
-        }
-        */
     }
 
     private var isCaughtUp: Bool {
@@ -306,10 +282,6 @@ actor PersistentBlockStorage: BlockStorage {
             }
             return .init(locator: locator, block: block, undo: undo)
         }
-    }
-
-    func next(_ iterator: BlockIterator) async -> BlockIterator? {
-        await next(iterator, includeUndo: false)
     }
 
     func clearUndo() async {

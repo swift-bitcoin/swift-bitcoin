@@ -6,7 +6,7 @@ struct SwiftSnapshot {
 
     enum SwiftSnapshotError: Error {
         case maximumSizeExceeded(size: Int, max: Int)
-        case swiftConfigError, missingInternalResource, internalResourceUnavailable, swiftScriptFailure, decodingError
+        case swiftConfigError, missingInternalResource, internalResourceUnavailable, swiftScriptFailure
     }
 }
 

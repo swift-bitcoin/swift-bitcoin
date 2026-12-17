@@ -323,7 +323,6 @@ actor ServerApp {
         // Execution will only continue here after service group shuts down
         await rpcService.unsetServerApp()
         self.node = nil
-        // await node.shutdown()
         await blockchain.shutdown()
     }
 
