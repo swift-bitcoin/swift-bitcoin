@@ -118,14 +118,15 @@ extension Transaction {
         return fee
     }
 
-    ///
-    ///
     /// Analog to Bitcoin Core's `IsStandardTx()`.
+    ///
+    /// - Parameters:
+    ///   - maxDatacarrierBytes: Total OP_RETURN script bytes permitted; zero disables data carriers.
+    ///   - permitBareMultisig: Whether bare multisig outputs are standard.
+    ///   - dustRelayFeerate: Dust relay rate in satoshis per kilobyte.
     func isStandard(maxDatacarrierBytes: Int, permitBareMultisig: Bool, dustRelayFeerate: Amount)
         throws(PolicyViolation)
     {
-        // TODO: Implement analog to Bitcoin Core's `isStandardTx()`
-        // bool IsStandardTx(const CTransaction& tx, const std::optional<unsigned>& max_datacarrier_bytes, bool permit_bare_multisig, const CFeeRate& dust_relay_fee, std::string& reason)
         guard version >= Transaction.Version.minStandard && version <= Transaction.Version.maxStandard else {
             throw .transactionVersion
         }
@@ -146,7 +147,7 @@ extension Transaction {
             }
         }
 
-        var datacarrierBytesLeft = Script.maxOpReturnRelay
+        var datacarrierBytesLeft = maxDatacarrierBytes
 
         for out in outs {
             guard let whichType = out.script.isStandard() else {
@@ -166,7 +167,7 @@ extension Transaction {
         }
 
         // Only MAX_DUST_OUTPUTS_PER_TX dust is permitted (on otherwise valid ephemeral dust)
-        if getDust(dustRelayRate: Transaction.dustRelayFee).count > Transaction.maxDustOutputs {
+        if getDust(dustRelayRate: dustRelayFeerate).count > Transaction.maxDustOutputs {
             throw .tooManyDustOutputs
         }
     }
