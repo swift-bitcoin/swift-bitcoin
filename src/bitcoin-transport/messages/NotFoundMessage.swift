@@ -37,7 +37,7 @@ extension NotFoundMessage: BinaryCodable {
 
     public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(VarInt(items.count))
-        // TODO: Figure out a protocol for types with a fixed binary encoding size with propagation so we can do optimizations like `counter.countSize(InventoryItem.fixedSize * items.count)`.
+        // TODO-016: Add fixed-size binary encoding protocol for size counting
         for item in items {
             counter.count(item)
         }

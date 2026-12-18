@@ -4,7 +4,7 @@ import Testing
 
 @testable import BitcoinBase
 
-// TODO: Move this test to BitcoinWalletTests module so we can check addresses. Make all necessary interfaces available from BitcoinScript and re-enable address checking. #220
+// TODO-023: Move BIP341 test into wallet module to check addresses (#220)
 /// https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#test-vectors
 /// https://github.com/bitcoin/bips/blob/master/bip-0341/wallet-test-vectors.json
 /// Validation test vectors used in the Bitcoin Core unit [test framework](https://github.com/bitcoin/bitcoin/blob/3820090bd619ac85ab35eff376c03136fe4a9f04/src/test/script_tests.cpp#L1718) can be found [here](https://raw.githubusercontent.com/bitcoin-core/qa-assets/main/unit_test_data/script_assets_test.json).
@@ -475,7 +475,7 @@ struct BIP341Tests {
         let tweakedPubkeyData = Array(internalKey.tweakXOnly(tweak).xOnlyData)
         let scriptPubKey = Script([.constant(1), .pushBytes(tweakedPubkeyData)]).data
 
-        // TODO: Restore address checking for BIP350 after moving this test up in the module hierarchy `guard let bip350Address = try? SegwitAddressEncoder(hrp: WalletNetwork.mainnet.bech32HRP, version: 1).encode(tweakedPubkey) else { Issue.record("Could not encode BIP350 address"); return }` and `#expect(bip350Address == expectedBIP350Address)`.
+        // TODO-024: Restore BIP350 address assertion after module move
 
         #expect(leafHashes == auxLeafHashes)
         #expect(merkleRoot == auxMerkleRoot)
@@ -1167,7 +1167,7 @@ struct BIP341Tests {
             #expect([extSig] == expectedWitness)
         }
 
-        // TODO: Figure out how to sign input 2 (legacy) and 5 (segwit v0)
+        // TODO-025: Cover legacy and segwit-v0 inputs in BIP341 test
         // NOTE: Output script does not actually parse fully.
         // var expectedSignedTx =
         _ = try Transaction(

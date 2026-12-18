@@ -11,7 +11,7 @@ public indirect enum TapscriptTree: Equatable, Sendable {
     case branch(Self, Self)
 
     public init(_ scripts: [[UInt8]], leafVersion v: Int) {
-        // TODO: Implement tapscript for any number of script leafs
+        // TODO-030: Support arbitrary numbers of tapscript leaves
         precondition(!scripts.isEmpty && scripts.count <= 8)
         self =
             switch scripts.count {

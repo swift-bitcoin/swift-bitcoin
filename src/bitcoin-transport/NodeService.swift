@@ -753,7 +753,7 @@ public actor NodeService: Sendable {
 
         await requestHeaders(id)
 
-        // TODO: During IBD set the fee filter to max money. Reset after IBD.
+        // TODO-002: Set fee filter to max money during IBD, reset afterward
         enqueue(.feefilter, payload: FeeFilterMessage(feeRate: state.feeFilterRate).data, to: id)
     }
 
@@ -964,7 +964,7 @@ public actor NodeService: Sendable {
 
         updatePeer(id, with: headerProcessingResult)
 
-        // TODO: Clean up commented out single-peer block download code
+        // TODO-003: Remove dead single-peer block download code
         /*
          // Code for only requesting blocks from the same peer
         if state.peers[id]!.inTransitBlocks == 0 {
@@ -983,7 +983,7 @@ public actor NodeService: Sendable {
             guard let bestKnownHeader = peer.bestKnownHeader, bestKnownHeader.chainwork > currentChainwork else {
                 continue
             }
-            // TODO: temporarilly only use peers with 0 blocks in transit (other wise breaks BlockSyncTests) - also related https://github.com/swift-bitcoin/swift-bitcoin/issues/530 and https://github.com/swift-bitcoin/swift-bitcoin/issues/531
+            // TODO-004: Limit block requests to peers with nothing in transit (#530, #531)
             if inTransitBlocks < lowestInTransitBlocks, inTransitBlocks == 0 {
                 lowestInTransitBlocks = inTransitBlocks
                 selectedPeerID = id
@@ -1126,7 +1126,7 @@ public actor NodeService: Sendable {
             block.txs = txs.compactMap { $0 }
             precondition(block.txs.count == txs.count)
 
-            // TODO: Immediate = false to not block
+            // TODO-005: Make handshake sends non-blocking
             headerProcessingResult = try await blockchain.processBlock(block, isRequested: true, immediate: true)
         } else {
             headerProcessingResult = try await blockchain.processHeader(header)
@@ -1179,7 +1179,7 @@ public actor NodeService: Sendable {
         block.txs = pendingBlockTxs.compactMap { $0 }
         let headerProcessingResult: SingleHeaderProcessingResult
         do {
-            // TODO: Immediate = false to not block
+            // TODO-005: Make handshake sends non-blocking
             headerProcessingResult = try await blockchain.processBlock(block, isRequested: true, immediate: true)
         } catch {
             throw .invalidBlock

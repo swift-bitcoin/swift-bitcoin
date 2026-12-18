@@ -140,7 +140,7 @@ let package = Package(
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
             ], path: "src/bitcoin-crypto",
 
-            // TODO: Enable Strict Memory Safety once all crypto functions and wrappers have been migrated to spans
+            // TODO-001: Enable strict memory safety after crypto span migration
             swiftSettings: swiftSettings + [.enableExperimentalFeature("SafeInteropWrappers")]),
         // Internal libraries
         .target(

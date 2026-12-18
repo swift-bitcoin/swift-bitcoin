@@ -10,7 +10,7 @@ struct RequestDecoder: ByteToMessageDecoder, Sendable {
 
     func decode(context: ChannelHandlerContext, buffer: inout ByteBuffer) throws -> DecodingState {
         guard buffer.readableBytes > 0 else {
-            // TODO: Figure out why we are getting called with 0-length data.
+            // TODO-085: Investigate zero-length RPC decoder callbacks
             return .needMoreData
         }
 

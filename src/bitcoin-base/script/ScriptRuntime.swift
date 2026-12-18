@@ -195,7 +195,7 @@ public struct ScriptRuntime {
             var input = ParserSpan(bytes.extracting(offset..<bytes.byteCount))
             guard let op = try? Script.Operation(parsing: &input) else {
                 preconditionFailure()
-                // TODO: What happens to scriptCode if script cannot be fully decoded?
+                // TODO-027: Define scriptCode behavior for undecodable scripts
             }
 
             var operationContainsSignature = false
@@ -224,7 +224,7 @@ public struct ScriptRuntime {
         if sigopBudget < 0 { throw ScriptError.sigopBudgetExceeded }
     }
 
-    // TODO: A public version of this method should check limits as run() does.
+    // TODO-028: Expose public interpreter that enforces script limits
     private mutating func execute(_ op: Script.Operation) throws {
         op.operationPreconditions()
 

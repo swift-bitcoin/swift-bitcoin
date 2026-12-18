@@ -129,12 +129,12 @@ actor PersistentBlockIndex: BlockIndex {
     func missingBlocks(tip: BlockRef, stop: BlockRef, max: Int, exclude: Set<BlockHash>) -> [BlockHash] {
         precondition(max >= 0)
 
-        // TODO: Test this out:
+        // TODO-037: Exercise block index ancestor tests
         // let max = min(max, tip.height - stop.height)
 
         var current = tip
         var blocks = Deque<BlockHash>(minimumCapacity: max)
-        // TODO: It has occurred in the past that the stop was not an ancestor of the tip for some reason that neeeds to be looked into
+        // TODO-038: Investigate stop block not being an ancestor of tip
         while current.height > stop.height /* current.header.id != stop.header.id */ {
             if current.status == .header, !exclude.contains(current.header.id) {
                 if blocks.count == max {
@@ -259,7 +259,7 @@ actor PersistentBlockIndex: BlockIndex {
         }
     }
 
-    func get(_ id: BlockHash) -> BlockRef? { // TODO: Probably should throw
+    func get(_ id: BlockHash) -> BlockRef? { // TODO-039: Make block index lookups throwing
         cache[id]
     }
 
@@ -312,7 +312,7 @@ actor PersistentBlockIndex: BlockIndex {
             id = ref.header.previous
         } while id != ancestor.header.id
         let refs2 = undoPersistent(from: tip, backTo: ancestor)
-        assert(refs == refs2) // TODO: Remove for efficiency
+        assert(refs == refs2) // TODO-040: Remove redundant index equality assertion
         return refs
     }
 
@@ -347,7 +347,7 @@ actor PersistentBlockIndex: BlockIndex {
             refs.insert(cache[ref.header.id]!, at: 0)
         } while id != ancestor.header.id
         let refs2 = reactivatePersistent(from: tip, backTo: ancestor)
-        assert(refs == refs2) // TODO: Remove for efficiency
+        assert(refs == refs2) // TODO-040: Remove redundant index equality assertion
         return refs
     }
 
@@ -395,7 +395,7 @@ actor PersistentBlockIndex: BlockIndex {
         cache[ref.header.id]!.status = .stale
         let result = cache[ref.header.previous]!
         let result2 = undoLastBlockPersistent()
-        assert(result == result2) // TODO: Remove for efficiency
+        assert(result == result2) // TODO-041: Remove redundant search-result assertion
         return result
     }
 
@@ -528,7 +528,7 @@ private func _lastCommonAncestor(_ blockA: BlockRef, _ blockB: BlockRef, refs: [
     while pa.header.id != pb.header.id {
         // Jump back until pa and pb have a common "skip" ancestor.
         assert(pa.skip != nil && pb.skip != nil)
-        while pa.skip != pb.skip { // TODO: check what happens when skip is null for one of them
+        while pa.skip != pb.skip { // TODO-042: Handle null skip during ancestor walk
             // This logic relies on the property that equal-height blocks have equal-height skip
             // pointers.
             assert(pa.height == pb.height)

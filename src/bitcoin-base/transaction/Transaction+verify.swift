@@ -252,7 +252,7 @@ extension Transaction {
         //let parity = (control[0] & 0x01) != 0
         let hasEvenY = (control[0] & 0x01) == 0
 
-        // TODO: Check if this could fail somehow when witness data contains an invalid public key.
+        // TODO-035: Reject invalid public keys in witness data during verification
         let outputKey = PublicKey(xOnly: outputKeyData, hasEvenY: hasEvenY)!
         guard internalKey.checkTweak(tweak, outputKey: outputKey) else {
             throw ScriptError.invalidTaprootTweak

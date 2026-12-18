@@ -9,7 +9,7 @@ public import struct BitcoinCrypto.SHA256d // Internal
 /// Any message sent or received by nodes on the peer-to-peer network.
 public struct NetworkMessage: Equatable, Sendable {
     public init(_ command: MessageCommand, payload: [UInt8] = [], magicBytes: Int = NodeNetwork.regtest.magicBytes) {
-        // TODO: - Remove the detault regtest magic bytes (or make mainnet the default)
+        // TODO-017: Reconsider default regtest magic bytes
 
         self.magicBytes = magicBytes
         self.command = command

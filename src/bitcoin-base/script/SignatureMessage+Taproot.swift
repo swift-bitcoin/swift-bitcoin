@@ -151,7 +151,7 @@ extension SignatureMessage.Taproot {
         // If an annex is present (the lowest bit of spend_type is set):
         if let annex {
             // sha_annex (32): the SHA256 of (compact_size(size of annex) || annex), where annex includes the mandatory 0x50 prefix.
-            // TODO: Review and make sure it includes the varInt prefix (length)
+            // TODO-022: Confirm VarInt length prefix in taproot sighash
             var hasher = SHA256()
             hasher.update(bytes: annex.span.bytes)
             inputData.append(contentsOf: hasher.finalize())

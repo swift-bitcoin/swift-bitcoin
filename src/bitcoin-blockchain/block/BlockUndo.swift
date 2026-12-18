@@ -9,7 +9,7 @@ struct BlockUndo: Equatable, Sendable {
 
 extension BlockUndo: BinaryCodable {
     init(parsing input: inout ParserSpan, format: Never?) throws {
-        // TODO: - Block undo probably need the netowrk magic bytes (passed in custom binary format) to match block storage.
+        // TODO-073: Include network magic in block undo format
         // let magic = Int(try UInt32(parsingLittleEndian: &input))
         // guard magic == magicBytes else {
         //     throw BinaryDecodingError.invalidMessageStart

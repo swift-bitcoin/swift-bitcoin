@@ -7,7 +7,7 @@ public enum NodeNetwork: Sendable {
 
     /// Also known as block and message header.
     public var magicBytes: Int {
-        // TODO: Signet Genesis Block and Message Header All signet networks share the same genesis block, but have a different message header. The message header is the 4 first bytes of the sha256d-hash of the block challenge, as a single script push operation. I.e. if the block challenge is 37 bytes, the message start would be sha256d(0x25 || challenge)[0..3]. https://en.bitcoin.it/wiki/Signet#Genesis_Block_and_Message_Header
+        // TODO-008: Derive signet genesis block and message header
         params.magicBytes
     }
 

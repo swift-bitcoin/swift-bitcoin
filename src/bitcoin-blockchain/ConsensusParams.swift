@@ -140,7 +140,7 @@ public struct ConsensusParams: Sendable {
     public let assumeValid: BlockHash?
 
     /// Big endian, 32 bytes (256 bit) number.
-    public var minChainwork: Chainwork // [UInt8] // TODO: Change to UInt256 or InlineArray<UInt8, 256>
+    public var minChainwork: Chainwork // [UInt8] // TODO-031: Use a fixed-width type for minChainwork
     let chainData: ChainData
 
     /// The number of blocks needed to be mined until a coinbase output may be spent. Defaults to 100.
@@ -285,7 +285,7 @@ public struct ConsensusParams: Sendable {
                     0x51, 0x89, 0xf2, 0xe6, 0xc4, 0x52, 0xae,
                 ])
 
-            // TODO: - Deal with seeds for all default networks
+            // TODO-032: Define DNS seeds for all networks
             // vFixedSeeds = std::vector<uint8_t>(std::begin(chainparams_seed_signet), std::end(chainparams_seed_signet));
             // vSeeds.emplace_back("seed.signet.bitcoin.sprovoost.nl.");
             // vSeeds.emplace_back("seed.signet.achownodes.xyz."); // Ava Chow, only supports x1, x5, x9, x49, x809, x849, xd, x400, x404, x408, x448, xc08, xc48, x40c
@@ -303,7 +303,7 @@ public struct ConsensusParams: Sendable {
                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0b, 0x46, 0x3e, 0xa0, 0xa4, 0xb8,
             ]
 
-            // TODO: - Figure out what to do with assume blockchain size and assumed chain state size for all networks
+            // TODO-033: Define assumed chain size and state for all networks
             // m_assumed_blockchain_size = 24;
             // m_assumed_chain_state_size = 4;
 
@@ -386,7 +386,7 @@ public struct ConsensusParams: Sendable {
         scriptConfigExceptions: [:]
     )
 
-    // TODO: Define testnet params with magicBytes 0x0709110b (big endian literas; sent/stored as little endian `[0x0b, 0x11, 0x09, 0x07]`)
+    // TODO-034: Add testnet consensus parameters
 }
 
 public struct SignetOptions {

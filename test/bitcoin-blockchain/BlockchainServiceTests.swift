@@ -44,8 +44,7 @@ struct BlockchainServiceTests {
         let bob = try await BlockchainService()
         await bob.generateTo(pubkey)
 
-        // TODO: This block would/should fail if it shares the same timestamp as the previous, as they need to be
-        // strictly newer than the median time
+        // TODO-015: Require strictly increasing timestamps in regtest blocks
         await bob.generateTo(pubkey)
         await bob.generateTo(pubkey)
 

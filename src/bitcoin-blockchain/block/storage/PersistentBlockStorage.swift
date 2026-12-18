@@ -23,7 +23,7 @@ actor PersistentBlockStorage: BlockStorage {
         let fs = FileSystem.shared
         // let currentDir = try! await fs.currentWorkingDirectory
 
-        // TODO: use config.blocksPath instead or centralize "blocks"
+        // TODO-080: Use configured blocks path in storage
         self.blocksDir = path.appending(config.blocksSubdirectoryName)
         logger.info("Will attempt to create \"\(blocksDir.string)\".")
         let blocksDirInfo = try? await fs.info(forFileAt: blocksDir)
@@ -100,11 +100,11 @@ actor PersistentBlockStorage: BlockStorage {
         } // else { lastStoredUndoFileSize = (file: -1, size: -1) }
 
         logger.info("Files: \(fileSizes.count), \(undoFileSizes.count); Total size: \(sizeOnDisk)")
-        // TODO: Prepopulate cache with the last `Self.cacheSize` blocks.
+        // TODO-081: Prepopulate the block cache
     }
 
     deinit {
-        // TODO: Remove our pid lock file once locking is implemented
+        // TODO-082: Drop pid lock file once file locking exists
     }
 
     let config: BlockStorageConfig
@@ -411,7 +411,7 @@ actor PersistentBlockStorage: BlockStorage {
             logger.error(
                 "There was an issue reading the file or attempting to decode block from file's data at \(locator.file):\(locator.offset)"
             )
-            throw .corruptedBlockData // TODO: Differenciate from not being able to open the file for reading.
+            throw .corruptedBlockData // TODO-083: Distinguish corrupt data from file read failures
         }
         let block: Block
         do {
@@ -431,7 +431,7 @@ actor PersistentBlockStorage: BlockStorage {
             return cached
         }
 
-        // TODO: What's the max undo data size?
+        // TODO-084: Document maximum undo data size
         let maxBlockSize = Int64(config.maxBlock + MemoryLayout<UInt32>.size) // Accounts for length prefix
 
         logger.trace(
@@ -454,7 +454,7 @@ actor PersistentBlockStorage: BlockStorage {
             }
         } catch {
             logger.error("There was an issue reading the file or attempting to decode block undo from file's data.")
-            throw .corruptedBlockData // TODO: Differenciate from not being able to open the file for reading.
+            throw .corruptedBlockData // TODO-083: Distinguish corrupt data from file read failures
         }
 
         let blockUndo: BlockUndo

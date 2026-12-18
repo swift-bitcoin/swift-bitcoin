@@ -54,7 +54,7 @@ struct BlockTests {
         #expect(genesisBlock.idHex == expectedBlockHash)
 
         // Short transaction ID
-        // TODO: The following value is taken from the function's output so nothing is being verified until replaced with a known-to-be valid ID.
+        // TODO-018: Replace self-derived block IDs with known-good vectors
         let expectedShortTxID = 0x774F_7D6E_DA21 // 0x00005b073a0c72eb
         #expect(genesisBlock.shortTransactionIDs(nonce: 0, dropIndices: [])[0] == expectedShortTxID)
     }
@@ -62,7 +62,7 @@ struct BlockTests {
     /// Tests one empty block right after the genesis block at height 1. Includes checks for the coinbase transaction.
     @Test("Block 1")
     func block1() async throws {
-        // TODO: Incorporate coinbase transaction and block generation logic into `Bitcoin.TransactionBlock`.
+        // TODO-019: Reuse shared block generation logic in tests
 
         // The following was performed on a new regtest with only the genesis block.
         //
@@ -202,7 +202,7 @@ struct BlockTests {
         #expect(block.idHex == expectedBlockHash)
 
         // Short transaction ID
-        // TODO: The following value is taken from the function's output so nothing is being verified until replaced with a known-to-be valid ID.
+        // TODO-018: Replace self-derived block IDs with known-good vectors
         //let expectedShortTxID = [UInt8]([0x20, 0xb2, 0x36, 0x73, 0x7a, 0xcb])
         // let expectedShortTxID = 0x0000cb7a7336b220
         //XCTAssertEqual(block.makeShortTxID(for: 0, nonce: 0), expectedShortTxID)

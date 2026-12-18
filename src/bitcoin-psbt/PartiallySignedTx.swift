@@ -507,7 +507,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
     ) throws(PartiallySignedTxError) {
         let ins = if let ins { ins } else { [In](repeating: In(), count: tx.ins.count) }
         let outs = if let outs { outs } else { [Out](repeating: Out(), count: tx.outs.count) }
-        // TODO: Maybe extract signatures from signed transaction?
+        // TODO-091: Extract signatures from signed PSBTs
         precondition(tx.ins.allSatisfy { $0.witness.stack.isEmpty })
         precondition(tx.ins.allSatisfy { $0.script == .empty })
         precondition(ins.count == tx.ins.count)
@@ -768,7 +768,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             let outpoint = unsignedTx.ins[i].outpoint
             prevout = prevoutTx.outs[outpoint.out]
         } else {
-            preconditionFailure() // TODO: Should fail signer checks
+            preconditionFailure() // TODO-092: Fail PSBT signer checks instead of preconditioning
         }
         var signer = TransactionSigner(tx: unsignedTx, prevouts: [prevout], sighashType: sighashType)
         if let redeemScript = ins[i].redeemScript, let witnessScript = ins[i].witnessScript {
@@ -818,7 +818,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             }
 
             if prevout.script.isPayToPubkeyHash {
-                // TODO: Check for public key in Hash160 preimages??
+                // TODO-093: Validate pubkeys in Hash160 preimages
                 /*
                 guard case let .pushBytes(hash) = prevout.script.ops[2] else {
                     preconditionFailure()
@@ -853,7 +853,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     return
                 }
 
-                // TODO: Sort only for testing purposes
+                // TODO-094: Remove test-only PSBT ordering
                 let sigs = ins[i].partialSigs.values.map(\.data).sorted(by: {
                     $0.lexicographicallyPrecedes($1)
                 })
@@ -870,7 +870,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 guard ins[i].partialSigs.count == threshold else {
                     return
                 }
-                // TODO: Sort only for testing purposes
+                // TODO-094: Remove test-only PSBT ordering
                 let sigs = ins[i].partialSigs.values.map(\.data).sorted(by: {
                     $0.lexicographicallyPrecedes($1)
                 })

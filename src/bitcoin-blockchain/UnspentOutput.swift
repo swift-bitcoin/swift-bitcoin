@@ -38,7 +38,7 @@ extension UnspentOutput: BinaryCodable {
 
     public func encode(into out: inout OutputRawSpan, format: Never?) throws {
         // Saving isCoinbase first to allow for a null marker (UInt8.max) without possible conflict of values
-        out.append(isCoinbase ? 1 : 0) // TODO: Check this is how encoder was handling boolens (UInt8)
+        out.append(isCoinbase ? 1 : 0) // TODO-044: Confirm boolean encoding matches legacy encoder
         try self.out.encode(into: &out)
         out.append(UInt32(height), as: UInt32.self, .littleEndian)
     }

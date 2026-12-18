@@ -18,7 +18,7 @@ struct BlockStorageLocator: Hashable {
     }
 
     var hasUndoOffset: Bool {
-        undoOffset != -1 // TODO: Change -1 for UInt32.max as fixed value
+        undoOffset != -1 // TODO-072: Use UInt32.max as absent undo offset sentinel
     }
 }
 

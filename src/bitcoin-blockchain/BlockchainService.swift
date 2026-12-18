@@ -54,7 +54,7 @@ public actor BlockchainService: Sendable {
         switch config.dataLocation {
         case .defaultPath:
 
-            // TODO: Centralize this logic. Make async with NIOFileSystem and move to start()?
+            // TODO-049: Centralize filesystem setup in service start
             dataDir = FilePath(URL.homeDirectory.relativePath).appending(".swift-bitcoin/data")
         case .custom(path: let customDataDir):
             let customDataDirPath = FilePath(customDataDir)
@@ -65,7 +65,7 @@ public actor BlockchainService: Sendable {
         }
         self.logger = logger
 
-        let fm = FileManager.default // TODO: Switch for NIOFileSystem
+        let fm = FileManager.default // TODO-050: Migrate filesystem access to NIOFileSystem
         if let dataDir {
             do {
                 try fm.createDirectory(atPath: dataDir.string, withIntermediateDirectories: true)
@@ -117,7 +117,7 @@ public actor BlockchainService: Sendable {
             logger.debug("No good header, seeding genesis block")
             let genesisBlock = Block.genesis(params)
 
-            // TODO: Throw
+            // TODO-051: Throw instead of preconditioning
             let locator = try! await blockStorage.storeGenesisBlock(genesisBlock, undo: BlockUndo(spentCoins: []))
             activeTip = try! await blockIndex.addGenesisBlock(genesisBlock, locator: locator)
             bestHeader = activeTip
@@ -187,7 +187,7 @@ public actor BlockchainService: Sendable {
 
     private var currentlyValidating: BlockHash?
 
-    // TODO: Use custom error once `Swift.Task` supports typed throws
+    // TODO-052: Replace force casts with typed throws when available
     private var validationTask: Task<(), any Swift.Error>? = nil
 
     private var reindexing = false
@@ -306,7 +306,7 @@ public actor BlockchainService: Sendable {
 
     /// Cancels concurrent tasks and removes all subscriptions to block and transaction updates.
     public func shutdown() async {
-        // TODO: - Move to async deinit when available in Swift.
+        // TODO-053: Move teardown into async deinit
 
         // Cancel reindex task and wait for it to fishish
         reindexTask?.cancel()
@@ -342,7 +342,7 @@ public actor BlockchainService: Sendable {
         }
         let nextChildren = nextRefs.filter { $0.header.previous == activeTip.header.id }
         precondition(!nextChildren.isEmpty)
-        // TODO: Failing with multiple connections
+        // TODO-054: Fix validation with multiple connections
 
         let nextRef: BlockRef
         if nextChildren.count == 1 {
@@ -415,7 +415,7 @@ public actor BlockchainService: Sendable {
         guard let ref = await blockIndex.get(id) else {
             return nil
         }
-        // TODO: Get all refs at the next height and find the best child by validation status/chainwork (if at least one child exists)
+        // TODO-055: Choose best child by validation state and chainwork
         let refNext =
             if ref.height < activeTip.height {
                 await blockIndex.get(at: ref.height + 1)
@@ -466,7 +466,7 @@ public actor BlockchainService: Sendable {
 
     /// Finds headers using a discontinuous list of block hashes ordered by descending height.
     public func headers(matching locator: [BlockHash]) async -> [Block] {
-        // TODO: Migrate to traversing by `block.previous` as it would be more robust towards reorgs.
+        // TODO-056: Traverse via block.previous for reorg robustness
         var hitHeight = Int?.none
         for blockID in locator {
             if let ref = await blockIndex.get(blockID) {
@@ -524,7 +524,7 @@ public actor BlockchainService: Sendable {
     }
 
     private func undoCoins(_ ref: BlockRef) async throws {
-        // TODO: Maybe receive block/undo from caller
+        // TODO-057: Let callers supply block and undo data
 
         guard let locator = ref.locator else {
             preconditionFailure("The chain tip block must have a disk locator")
@@ -549,7 +549,7 @@ public actor BlockchainService: Sendable {
     }
 
     private func redoCoins(_ ref: BlockRef) async throws {
-        // TODO: Maybe receive block/undo from caller
+        // TODO-057: Let callers supply block and undo data
 
         guard let locator = ref.locator else {
             preconditionFailure("The chain tip block must have a disk locator")
@@ -628,7 +628,7 @@ public actor BlockchainService: Sendable {
                 try await FileSystem.shared.removeItem(at: path)
             } catch {
                 //logger.error("Issue removing block index directory: \(error.localizedDescription)")
-                //return // TODO: Probably throw here
+                //return // TODO-058: Throw instead of silently returning
                 fatalError("Issue removing coin index directory: \(error.localizedDescription)")
             }
         } else {
@@ -719,7 +719,7 @@ public actor BlockchainService: Sendable {
                 newIDs.removeAll { $0 == tx.id }
             }
         }
-        // TODO: Figure out if we need to look further into confirmed transactions.
+        // TODO-059: Decide whether to inspect confirmed transactions further
         /*
         for locator in await blockIndex.locators {
             guard let (block, _) = try? await blockStorage.retrieve(locator) else {
@@ -885,7 +885,7 @@ public actor BlockchainService: Sendable {
                  return;
                  }*/
 
-                // TODO: Check that block is part of best header chain and that the block reference has the total for all accumulated transactions
+                // TODO-060: Verify block belongs to best header chain
                 if blockRef.status == .merkle || blockRef.status == .active {
                     lastCommonBlock = blockRef
                     continue
@@ -1007,7 +1007,7 @@ public actor BlockchainService: Sendable {
     }
 
     private func checkFeeRate() -> Bool {
-        // TODO: Tie this to the node service state for minimum feeRate
+        // TODO-061: Sync minimum fee rate with node state
         return true
     }
 
@@ -1045,7 +1045,7 @@ extension BlockchainService {
                 throw TransactionValidationError.scriptError
             }
 
-            // TODO: Should pass it some kind of validation cache from the policy script checks
+            // TODO-062: Pass validation cache into policy checks
             if !tx.verifyScripts(prevouts: prevouts, config: .mandatory) {
                 logger.error("Failed script validation")
                 throw TransactionValidationError.scriptError
@@ -1136,7 +1136,7 @@ extension BlockchainService {
         // do all inputs exist?
         var coins = [UnspentOutput]()
         for txIn in tx.ins {
-            // TODO: As an optimization, have the coin index return coins all at once (when coins not from the mempool coins array)
+            // TODO-063: Batch coin index lookups
             guard let coin = try! await coinIndex.get(txIn.outpoint) ?? mempoolCoins[txIn.outpoint],
                 !mempoolExclude.contains(txIn.outpoint)
             else {
@@ -1166,7 +1166,7 @@ extension BlockchainService {
 
         // The mempool holds txs for the next block, so pass height+1 to CheckTxInputs
         do {
-            // TODO: We need to do something with the fees returned (look into
+            // TODO-064: Handle fees reported by input validation
             _ = try await tx.checkInputs(
                 spendHeight: activeTip.height + 1, coinbaseMaturity: params.coinbaseMaturity, coins: coins)
             // Consensus::CheckTxInputs(tx, state, m_view, m_active_chainstate.m_chain.Height() + 1, ws.m_base_fees))
@@ -1227,7 +1227,7 @@ extension BlockchainService {
     private func calculateLockPointsAtTip(_ tx: Transaction, tip: BlockRef) async -> LockPoints {
         var prevHeights = await calculatePrevHeights(tx, tip: tip, excludeCoins: mempoolExclude, auxCoins: mempoolCoins)
 
-        /// TODO: this relies on `BlockIndex.get(count:)` and `BlockIndex.ancestor(at:)` not looking up the tip parameter within the index as it will not be found there, being a dummy placeholder. Possible fix is to pass only the next height and previous block ID to `calculateSequenceLocks()`
+        /// TODO-065: Avoid dummy tip lookups in sequence-lock calculation
         let nextTip = BlockRef(
             .init(previous: tip.header.id, merkleRoot: .zero, time: Date(timeIntervalSince1970: 0), target: 0),
             height: tip.height + 1, chainwork: .zero, chainTxCount: 0)
@@ -1271,7 +1271,7 @@ extension BlockchainService {
     ) async -> [Int] {
         var prevHeights = [Int]() // tx.ins.count
         for txIn in tx.ins {
-            // TODO: Have the coins index return transaction's inputs' previous coins/heights all at once (when coins not from the mempool coins array)
+            // TODO-063: Batch coin index lookups
             guard let coin = try! await coinIndex.get(txIn.outpoint) ?? auxCoins[txIn.outpoint],
                 !excludeCoins.contains(txIn.outpoint)
             else {
@@ -1366,7 +1366,7 @@ extension BlockchainService {
         // checkSequenceLocksAtTip() uses chainActive.Height()+1 to evaluate height based locks because when SequenceLocks() is called within ConnectBlock(), the height of the block *being* evaluated is what is used.
         // Thus if we want to know if a transaction can be part of the *next* block, we need to use one more than chainActive.Height()
 
-        /// TODO: this relies on `BlockIndex.get(count:)` and `BlockIndex.ancestor(at:)` not looking up the tip parameter within the index as it will not be found there, being a dummy placeholder. Possible fix is to pass only the next height and previous block ID to `calculateSequenceLocks()`
+        /// TODO-065: Avoid dummy tip lookups in sequence-lock calculation
         let nextBlockPlaceholder = BlockRef(
             .init(previous: tip.header.id, merkleRoot: .zero, time: Date(timeIntervalSince1970: 0), target: 0),
             height: tip.height + 1, chainwork: .zero, chainTxCount: 0)
@@ -1472,7 +1472,7 @@ extension BlockchainService {
                         do {
                             try await validationTask?.value
                         } catch {
-                            throw error as! Error // TODO: Remove once `Swift.Task` supports typed throws
+                            throw error as! Error // TODO-052: Replace force casts with typed throws when available
                         }
                         // NOTE: At this point the active chain may have been extended but the "best ancestor" (highest active block in best header ancestry) should not change
                         precondition(currentlyValidating == nil)
@@ -1502,7 +1502,7 @@ extension BlockchainService {
             otherHeaders.insert(ref)
             otherHeaders.formUnion(otherOtherHeaders)
             if !h.txs.isEmpty {
-                // TODO: Save original `isRequested` value on `heldBlocks`
+                // TODO-066: Preserve original isRequested flag on held blocks
                 try await acceptBlock(h, ref: ref, previous: newHeader, isRequested: false, locator: loc)
             }
 
@@ -1517,7 +1517,7 @@ extension BlockchainService {
             throw .headerPartOfInvalidChain
         }
 
-        // TODO: this really should be `header.time > getMedianTimePast()` (strict comparison) but with only seconds resolution it makes tests generating blocks too fast simply fail. Solution should be to submit new blocks slightly in the future incrementing time by a second each
+        // TODO-067: Use strict median-time-past comparison
         guard await header.time >= medianTimePast(for: previousHeader) else {
             logger.error("Header \(header.idHex) - timestamp too old \(header.time)")
             throw .headerTooOld
@@ -1586,7 +1586,7 @@ extension BlockchainService {
                 {
                     return proofOfWorkLimit
                 } else {
-                    // TODO: - Traverse back from last header
+                    // TODO-068: Traverse backwards from last header
                     ///
                     /// ```cpp
                     /// const CBlockIndex* pindex = pindexLast;
@@ -1627,7 +1627,7 @@ extension BlockchainService {
 
         let base: BlockRef
         if params.preventBlockStorms {
-            // TODO: - Use `BlockIndex.ancestor(of:at:)` instead of `get(at:)`
+            // TODO-069: Use ancestor lookup instead of get(at:)
             ///
             /// ```cpp
             /// int nHeightFirst = pindexLast->nHeight - (params.DifficultyAdjustmentInterval()-1);
@@ -1715,7 +1715,7 @@ extension BlockchainService {
             do {
                 try await validationTask?.value
             } catch {
-                throw error as! Error // TODO: Remove once `Swift.Task` supports typed throws
+                throw error as! Error // TODO-052: Replace force casts with typed throws when available
             }
         }
         return headerProcessingResult
@@ -1743,7 +1743,7 @@ extension BlockchainService {
             if block.txs.count != 0 {
                 // This is a previously-processed block that was pruned
                 logger.warning("Skipping block \(block.idHex): previously-processed block that was pruned")
-                // TODO: For pruning keep transaction count on index
+                // TODO-070: Track transaction count for pruning
                 return
             }
             let hasMoreOrSameWork = blockRef.chainwork >= activeTip.chainwork
@@ -2328,7 +2328,8 @@ extension BlockchainService {
         mempoolCoins = mpCoins
 
         // Update best block and header
-        let newLocator = try! await blockStorage.store(blockUndo, forBlockAt: blockOnlyLocator) // TODO: throw
+        // TODO-071: Propagate block undo storage errors
+        let newLocator = try! await blockStorage.store(blockUndo, forBlockAt: blockOnlyLocator)
 
         activeTip = await blockIndex.updateBlock(
             blockRef, locator: newLocator, status: .active, chainTxCount: activeTip.chainTxCount + block.txs.count)
