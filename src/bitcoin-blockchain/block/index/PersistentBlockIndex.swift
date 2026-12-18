@@ -50,7 +50,9 @@ actor PersistentBlockIndex: BlockIndex {
             } else if ref.height == heightsCache.count {
                 heightsCache.append([hash])
             } else {
-                logger.critical("Inconsistent block index: found block at height \(ref.height) but cache only covers \(heightsCache.count) heights.")
+                logger.critical(
+                    "Inconsistent block index: found block at height \(ref.height) but cache only covers \(heightsCache.count) heights."
+                )
                 fatalError("Height higher than cache size")
             }
             cache[hash] = ref
@@ -185,7 +187,8 @@ actor PersistentBlockIndex: BlockIndex {
             }
 
         guard cache.isEmpty || previous != nil else {
-            logger.warning("Parent block \(block.previous.displayHex) of new block \(block.id.displayHex) not found in the index.")
+            logger.warning(
+                "Parent block \(block.previous.displayHex) of new block \(block.id.displayHex) not found in the index.")
             throw BlockIndexError.parentMissing
         }
 
@@ -206,7 +209,9 @@ actor PersistentBlockIndex: BlockIndex {
         } else if height == heightsCache.count {
             heightsCache.append([newRef.header.id])
         } else {
-            logger.critical("Inconsistent block index: adding block at height \(height) but cache only covers \(heightsCache.count) heights.")
+            logger.critical(
+                "Inconsistent block index: adding block at height \(height) but cache only covers \(heightsCache.count) heights."
+            )
             fatalError("Height higher than cache size")
         }
         addPersistent(newRef)

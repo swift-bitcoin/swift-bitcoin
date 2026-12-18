@@ -507,7 +507,9 @@ public struct MultiA: ExpB, ModD, ModU {
             .flatMap {
                 [Script.Operation.pushBytes(Array($0)), .checkSigAdd]
             }
-        return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [.checkSigAdd, .constant(k), .numEqual]
+        return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [
+            .checkSigAdd, .constant(k), .numEqual,
+        ]
     }
 
     public var description: String {
