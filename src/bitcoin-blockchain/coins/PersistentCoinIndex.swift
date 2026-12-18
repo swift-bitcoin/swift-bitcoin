@@ -62,10 +62,12 @@ actor PersistentCoinIndex: CoinIndex {
             removedCoins.append(coin)
             coins[outpoint] = nil
         }
-        for (outpoint, coin) in coinsToAdd {
+        // Provably unspendable outputs are never added to the index, analog to Bitcoin Core's `CCoinsViewCache::AddCoin()`.
+        let spendableCoins = coinsToAdd.filter { !$0.value.isUnspendable }
+        for (outpoint, coin) in spendableCoins {
             coins[outpoint] = coin
         }
-        try! updatePersistent(remove: removedOutpoints, add: coinsToAdd)
+        try! updatePersistent(remove: removedOutpoints, add: spendableCoins)
         return removedCoins
     }
 

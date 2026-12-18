@@ -130,8 +130,7 @@ struct BlockchainIntegrationTests {
         let utxoSet1 = await blockchain.unspentOutputs
 
         let expectedUTXOSet1 = [
-            coinbaseTx1.outpoint(0): UnspentOutput(coinbaseTx1.outs[0], height: 1, isCoinbase: true),
-            coinbaseTx1.outpoint(1): UnspentOutput(coinbaseTx1.outs[1], height: 1, isCoinbase: true),
+            coinbaseTx1.outpoint(0): UnspentOutput(coinbaseTx1.outs[0], height: 1, isCoinbase: true)
         ]
 
         #expect(utxoSet1 == expectedUTXOSet1)
@@ -178,9 +177,7 @@ struct BlockchainIntegrationTests {
         let utxoSet2 = await blockchain.unspentOutputs
 
         let expectedUTXOSet2 = [
-            coinbaseTx1.outpoint(1): UnspentOutput(coinbaseTx1.outs[1], height: 1, isCoinbase: true),
             coinbaseTx2.outpoint(0): UnspentOutput(coinbaseTx2.outs[0], height: 2, isCoinbase: true),
-            coinbaseTx2.outpoint(1): UnspentOutput(coinbaseTx2.outs[1], height: 2, isCoinbase: true),
             tx1.outpoint(0): UnspentOutput(tx1.outs[0], height: 2),
             tx1.outpoint(1): UnspentOutput(tx1.outs[1], height: 2),
             tx1.outpoint(2): UnspentOutput(tx1.outs[2], height: 2),
@@ -311,8 +308,7 @@ struct BlockchainIntegrationTests {
         let coinbaseTxA = blockA.txs[0]
 
         let expectedUTXOSetA = [
-            coinbaseTxA.outpoint(0): UnspentOutput(coinbaseTxA.outs[0], height: 1, isCoinbase: true),
-            coinbaseTxA.outpoint(1): UnspentOutput(coinbaseTxA.outs[1], height: 1, isCoinbase: true),
+            coinbaseTxA.outpoint(0): UnspentOutput(coinbaseTxA.outs[0], height: 1, isCoinbase: true)
         ]
 
         #expect(await satoshi.unspentOutputs == expectedUTXOSetA)
@@ -341,9 +337,7 @@ struct BlockchainIntegrationTests {
         let coinbaseTxB = blockB.txs[0]
 
         let expectedUTXOSetB = [
-            coinbaseTxA.outpoint(1): UnspentOutput(coinbaseTxA.outs[1], height: 1, isCoinbase: true),
             coinbaseTxB.outpoint(0): UnspentOutput(coinbaseTxB.outs[0], height: 2, isCoinbase: true),
-            coinbaseTxB.outpoint(1): UnspentOutput(coinbaseTxB.outs[1], height: 2, isCoinbase: true),
             tx1.outpoint(0): UnspentOutput(tx1.outs[0], height: 2, isCoinbase: false),
             tx1.outpoint(1): UnspentOutput(tx1.outs[1], height: 2, isCoinbase: false),
         ]
@@ -369,9 +363,7 @@ struct BlockchainIntegrationTests {
         let coinbaseTxBB = blockBB.txs[0]
 
         let expectedUTXOSetBB = [
-            coinbaseTxA.outpoint(1): UnspentOutput(coinbaseTxA.outs[1], height: 1, isCoinbase: true),
             coinbaseTxBB.outpoint(0): UnspentOutput(coinbaseTxBB.outs[0], height: 2, isCoinbase: true),
-            coinbaseTxBB.outpoint(1): UnspentOutput(coinbaseTxBB.outs[1], height: 2, isCoinbase: true),
             tx11.outpoint(0): UnspentOutput(tx11.outs[0], height: 2, isCoinbase: false),
             tx11.outpoint(1): UnspentOutput(tx11.outs[1], height: 2, isCoinbase: false),
         ]
@@ -416,11 +408,8 @@ struct BlockchainIntegrationTests {
         #expect(await bob.mempool.count == 0)
 
         let expectedUTXOSetCC = [
-            coinbaseTxA.outpoint(1): UnspentOutput(coinbaseTxA.outs[1], height: 1, isCoinbase: true),
             coinbaseTxBB.outpoint(0): UnspentOutput(coinbaseTxBB.outs[0], height: 2, isCoinbase: true),
-            coinbaseTxBB.outpoint(1): UnspentOutput(coinbaseTxBB.outs[1], height: 2, isCoinbase: true),
             coinbaseTxCC.outpoint(0): UnspentOutput(coinbaseTxCC.outs[0], height: 3, isCoinbase: true),
-            coinbaseTxCC.outpoint(1): UnspentOutput(coinbaseTxCC.outs[1], height: 3, isCoinbase: true),
             tx11.outpoint(0): UnspentOutput(tx11.outs[0], height: 2, isCoinbase: false),
             tx22.outpoint(0): UnspentOutput(tx22.outs[0], height: 3, isCoinbase: false),
             tx22.outpoint(1): UnspentOutput(tx22.outs[1], height: 3, isCoinbase: false),
@@ -446,13 +435,9 @@ struct BlockchainIntegrationTests {
         let coinbaseTxD = blockD.txs[0]
 
         let expectedUTXOSetD = [
-            coinbaseTxA.outpoint(1): UnspentOutput(coinbaseTxA.outs[1], height: 1, isCoinbase: true),
             coinbaseTxB.outpoint(0): UnspentOutput(coinbaseTxB.outs[0], height: 2, isCoinbase: true),
-            coinbaseTxB.outpoint(1): UnspentOutput(coinbaseTxB.outs[1], height: 2, isCoinbase: true),
             coinbaseTxC.outpoint(0): UnspentOutput(coinbaseTxC.outs[0], height: 3, isCoinbase: true),
-            coinbaseTxC.outpoint(1): UnspentOutput(coinbaseTxC.outs[1], height: 3, isCoinbase: true),
             coinbaseTxD.outpoint(0): UnspentOutput(coinbaseTxD.outs[0], height: 4, isCoinbase: true),
-            coinbaseTxD.outpoint(1): UnspentOutput(coinbaseTxD.outs[1], height: 4, isCoinbase: true),
             tx1.outpoint(1): UnspentOutput(tx1.outs[1], height: 2, isCoinbase: false),
             tx2.outpoint(0): UnspentOutput(tx2.outs[0], height: 3, isCoinbase: false),
             tx2.outpoint(1): UnspentOutput(tx2.outs[1], height: 3, isCoinbase: false),
