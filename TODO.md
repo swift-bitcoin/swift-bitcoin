@@ -19,7 +19,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 | ID | Task | Where |
 | --- | --- | --- |
-| TODO-001 | Enable strict memory safety after crypto span migration | Package.swift:143 |
+| TODO-001 | Enable strict memory safety after crypto span migration | Package.swift:353 |
 | TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:756 |
 | TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:967 |
 | TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:986 |
@@ -55,12 +55,12 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-034 | Add testnet consensus parameters | src/bitcoin-blockchain/ConsensusParams.swift:389 |
 | TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
 | TODO-036 | Validate UInt32 height conversion on decode | src/bitcoin-blockchain/block/index/BlockRef.swift:67 |
-| TODO-037 | Exercise block index ancestor tests | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:132, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:64 |
-| TODO-038 | Investigate stop block not being an ancestor of tip | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:137, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:69 |
-| TODO-039 | Make block index lookups throwing | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:262, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:170 |
-| TODO-040 | Remove redundant index equality assertion | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:315, src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:350 |
-| TODO-041 | Remove redundant search-result assertion | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:398 |
-| TODO-042 | Handle null skip during ancestor walk | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:531, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:380 |
+| TODO-037 | Exercise block index ancestor tests | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:134, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:64 |
+| TODO-038 | Investigate stop block not being an ancestor of tip | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:139, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:69 |
+| TODO-039 | Make block index lookups throwing | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:267, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:170 |
+| TODO-040 | Remove redundant index equality assertion | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:320, src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:355 |
+| TODO-041 | Remove redundant search-result assertion | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:403 |
+| TODO-042 | Handle null skip during ancestor walk | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:536, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:380 |
 | TODO-043 | Model signet explicitly in address/network handling | src/bitcoin-wallet/address/Address.swift:52 |
 | TODO-044 | Confirm boolean encoding matches legacy encoder | src/bitcoin-blockchain/UnspentOutput.swift:41 |
 | TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript/dsl/Wrapper.swift:114 |
@@ -119,7 +119,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-001 — Enable strict memory safety after crypto span migration
 
-**Where:** `Package.swift:143`
+**Where:** `Package.swift:353`
 
 **What:** The `BitcoinCrypto` target currently enables only the `SafeInteropWrappers` experimental Swift feature. The TODO indicates the intent to turn on stricter memory-safety checking for this target once the crypto code has been migrated to use Swift span-based APIs. This is a build-configuration change gated on that migration work being completed.
 
@@ -535,7 +535,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-037 — Exercise block index ancestor tests
 
-**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:132`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:64`
+**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:134`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:64`
 
 **What:** Both persistent and transient block indexes contain `missingBlocks(tip:stop:max:exclude:)` logic with a commented-out cap (`min(max, tip.height - stop.height)`) and a TODO noting ancestor-related tests need to be exercised.
 
@@ -547,7 +547,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-038 — Investigate stop block not being an ancestor of tip
 
-**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:137`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:69`
+**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:139`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:69`
 
 **What:** `missingBlocks` walks backward while `current.height > stop.height` (with an equality-by-id check commented out) and carries a TODO questioning cases where the stop block is not an ancestor of the tip. As written, the function assumes the stop is on the same active/ancestral line.
 
@@ -559,7 +559,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-039 — Make block index lookups throwing
 
-**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:262`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:170`
+**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:267`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:170`
 
 **What:** `get(_ id: BlockHash) -> BlockRef?` returns an optional in both index implementations. The TODO suggests making lookups throwing instead.
 
@@ -571,7 +571,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-040 — Remove redundant index equality assertion
 
-**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:315`, `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:350`
+**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:320`, `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:355`
 
 **What:** In `undo(from:backTo:)` and `reactivate(from:backTo:)`, the persistent index computes an in-memory `refs` result, performs the persistent mutation to get `refs2`, then asserts `refs == refs2`. The TODO marks these equality assertions as redundant.
 
@@ -583,7 +583,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-041 — Remove redundant search-result assertion
 
-**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:398`
+**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:403`
 
 **What:** `undoLastBlock()` computes the new best result from in-memory cache (`result`) and from persistent storage (`result2`) then asserts equality before returning. The TODO marks this assertion as redundant.
 
@@ -595,7 +595,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-042 — Handle null skip during ancestor walk
 
-**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:531`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:380`
+**Where:** `src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:536`, `src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:380`
 
 **What:** The shared ancestor-walk logic (`_lastCommonAncestor`) asserts both refs have non-nil `skip` pointers and then force-unwraps `skip` while jumping back. The TODO notes null skip during ancestor walk is not handled.
 
