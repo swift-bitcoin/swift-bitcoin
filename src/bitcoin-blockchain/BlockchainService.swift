@@ -774,7 +774,7 @@ public actor BlockchainService: Sendable {
     /// Checks mempool for missing transactions.
     public func mempoolTransactions(shortIDs: [UInt64], header: Block, nonce: UInt64) -> [Transaction?] {
         let (first, second) = header.shortTransactionIDParams(nonce: nonce)
-        let mempoolShortIDs = mempool.map { tx in tx.shortID(nonce: nonce, first: first, second: second) }
+        let mempoolShortIDs = mempool.map { tx in tx.shortID(first: first, second: second) }
         return shortIDs.map { id in
             guard let i = mempoolShortIDs.firstIndex(of: id) else {
                 return nil

@@ -51,6 +51,6 @@ extension Block {
         let txs = txs.enumerated().compactMap { i, tx in
             dropIndices.contains(i) ? nil : tx
         }
-        return txs.map { tx in tx.shortID(nonce: nonce, first: first, second: second) }
+        return txs.map { tx in tx.shortID(first: first, second: second) }
     }
 }
