@@ -20,7 +20,7 @@ extension SecretKey {
         precondition(metadata == nil)
 
         guard var secretKeyData = Base58Decoder().decode(wif) else {
-            // TODO: throw WalletError.invalidSecretKeyEncoding
+            // TODO-075: Throw typed wallet error for malformed secret key
             return nil
         }
 

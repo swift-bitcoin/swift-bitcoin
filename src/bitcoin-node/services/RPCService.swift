@@ -79,7 +79,7 @@ actor RPCService: Service {
                             do {
                                 try await connectionChannel.executeThenClose {
                                     for try await request in $0.cancelOnGracefulShutdown() {
-                                        try await self.handleRequest(request, $0, $1)
+                                        try await self.handleRequest(request, $1)
                                     }
                                 }
                             } catch {
@@ -125,8 +125,7 @@ actor RPCService: Service {
     }
 
     private func handleRequest(
-        _ request: JSONRPCRequest, _ inbound: NIOAsyncChannelInboundStream<JSONRPCRequest>,
-        _ outbound: NIOAsyncChannelOutboundWriter<JSONRPCResponse>
+        _ request: JSONRPCRequest, _ outbound: NIOAsyncChannelOutboundWriter<JSONRPCResponse>
     ) async throws {
         do {
             switch request.params {

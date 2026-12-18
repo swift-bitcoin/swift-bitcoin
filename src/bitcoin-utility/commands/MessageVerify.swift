@@ -32,7 +32,7 @@ struct MessageVerify: ParsableCommand {
         }
         let result =
             if let pubkey = sig.recoverPubkey(messageData: messageData) {
-                [UInt8](Hash160.hash(data: pubkey.data)).elementsEqual(address.hash)
+                Hash160.hash(data: pubkey.data).elementsEqual(address.hash)
             } else {
                 false
             }

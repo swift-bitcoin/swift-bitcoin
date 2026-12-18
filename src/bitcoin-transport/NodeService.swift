@@ -71,9 +71,9 @@ public actor NodeService: Sendable {
         Task { [blocks, txs, weak self, blockchain] in
             await withDiscardingTaskGroup { group in
                 group.addTask {
-                    for await (block, status, height) in blocks {
+                    for await (block, status, _) in blocks {
                         guard let self else { return }
-                        await self.handleBlockUpdate(block, status: status, height: height)
+                        await self.handleBlockUpdate(block, status: status)
                     }
                 }
                 group.addTask {
@@ -385,11 +385,11 @@ public actor NodeService: Sendable {
         case .version:
             try await processVersion(message, from: id)
         case .wtxidrelay:
-            try processWTXIDRelay(message, from: id)
+            try processWTXIDRelay(from: id)
         case .sendaddrv2:
-            try processSendAddrV2(message, from: id)
+            try processSendAddrV2(from: id)
         case .verack:
-            try await processVerack(message, from: id)
+            try await processVerack(from: id)
         case .sendcmpct:
             try processSendCompact(message, from: id)
         case .feefilter:
@@ -403,7 +403,7 @@ public actor NodeService: Sendable {
         case .headers:
             try await processHeaders(message, from: id)
         case .sendheaders:
-            try await processSendHeaders(message, from: id)
+            try await processSendHeaders(from: id)
         case .block:
             try await processBlock(message, from: id)
         case .getdata:
@@ -518,7 +518,7 @@ public actor NodeService: Sendable {
     }
      */
 
-    private func handleBlockUpdate(_ block: Block, status: ValidationStatus, height: Int) async {
+    private func handleBlockUpdate(_ block: Block, status: ValidationStatus) async {
         // The following line causes `findNextBlocksToDownload()` to request the same block twice
         // if status == .merkle { processingBlocks.remove(block.id) }
 
@@ -527,7 +527,7 @@ public actor NodeService: Sendable {
 
             let ibd = await blockchain.isInitialBlockDownload
             if !ibd {
-                await handleBlockRelay(block, height: height)
+                await handleBlockRelay(block)
             }
             // Notify subscribers of new tip
             Task {
@@ -543,7 +543,7 @@ public actor NodeService: Sendable {
     }
 
     /// Called when the blockchain notifies us that a new block has been found. Relays blocks to peers.
-    private func handleBlockRelay(_ block: Block, height: Int) async {
+    private func handleBlockRelay(_ block: Block) async {
         await withDiscardingTaskGroup {
             for (id, peer) in state.peers {
                 guard !peer.knownBlocks.contains(block.id) else {
@@ -664,7 +664,7 @@ public actor NodeService: Sendable {
     }
 
     /// BIP339
-    private func processWTXIDRelay(_ message: NetworkMessage, from id: PeerID) throws {
+    private func processWTXIDRelay(from id: PeerID) throws {
         guard let peer = state.peers[id] else { return }
 
         // Disconnect state.peers that send a WTXIDRELAY message after VERACK.
@@ -682,7 +682,7 @@ public actor NodeService: Sendable {
     }
 
     /// BIP155
-    private func processSendAddrV2(_ message: NetworkMessage, from id: PeerID) throws {
+    private func processSendAddrV2(from id: PeerID) throws {
         guard let peer = state.peers[id] else { return }
 
         // Disconnect state.peers that send a SENDADDRV2 message after VERACK.
@@ -699,7 +699,7 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processVerack(_ message: NetworkMessage, from id: PeerID) async throws {
+    private func processVerack(from id: PeerID) async throws {
         guard let peer = state.peers[id] else { return }
 
         if peer.versionAckReceived {
@@ -753,7 +753,7 @@ public actor NodeService: Sendable {
 
         await requestHeaders(id)
 
-        // TODO: During IBD set the fee filter to max money. Reset after IBD.
+        // TODO-002: Set fee filter to max money during IBD, reset afterward
         enqueue(.feefilter, payload: FeeFilterMessage(feeRate: state.feeFilterRate).data, to: id)
     }
 
@@ -941,7 +941,7 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processSendHeaders(_ message: NetworkMessage, from id: PeerID) async throws {
+    private func processSendHeaders(from id: PeerID) async throws {
         guard state.peers[id] != nil else { return }
         state.peers[id]!.prefersHeaders = true
     }
@@ -964,7 +964,7 @@ public actor NodeService: Sendable {
 
         updatePeer(id, with: headerProcessingResult)
 
-        // TODO: Clean up commented out single-peer block download code
+        // TODO-003: Remove dead single-peer block download code
         /*
          // Code for only requesting blocks from the same peer
         if state.peers[id]!.inTransitBlocks == 0 {
@@ -983,7 +983,7 @@ public actor NodeService: Sendable {
             guard let bestKnownHeader = peer.bestKnownHeader, bestKnownHeader.chainwork > currentChainwork else {
                 continue
             }
-            // TODO: temporarilly only use peers with 0 blocks in transit (other wise breaks BlockSyncTests) - also related https://github.com/swift-bitcoin/swift-bitcoin/issues/530 and https://github.com/swift-bitcoin/swift-bitcoin/issues/531
+            // TODO-004: Limit block requests to peers with nothing in transit (#530, #531)
             if inTransitBlocks < lowestInTransitBlocks, inTransitBlocks == 0 {
                 lowestInTransitBlocks = inTransitBlocks
                 selectedPeerID = id
@@ -1126,7 +1126,7 @@ public actor NodeService: Sendable {
             block.txs = txs.compactMap { $0 }
             precondition(block.txs.count == txs.count)
 
-            // TODO: Immediate = false to not block
+            // TODO-005: Make handshake sends non-blocking
             headerProcessingResult = try await blockchain.processBlock(block, isRequested: true, immediate: true)
         } else {
             headerProcessingResult = try await blockchain.processHeader(header)
@@ -1179,7 +1179,7 @@ public actor NodeService: Sendable {
         block.txs = pendingBlockTxs.compactMap { $0 }
         let headerProcessingResult: SingleHeaderProcessingResult
         do {
-            // TODO: Immediate = false to not block
+            // TODO-005: Make handshake sends non-blocking
             headerProcessingResult = try await blockchain.processBlock(block, isRequested: true, immediate: true)
         } catch {
             throw .invalidBlock

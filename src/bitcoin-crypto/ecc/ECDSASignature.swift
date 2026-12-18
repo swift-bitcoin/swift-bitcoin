@@ -354,7 +354,7 @@ private func signECDSA(hash: Span<UInt8>, secretKey: SecretKey) -> [UInt8] {
 
 /// Verifies a signature using a public key.
 private func verifyECDSA(sigData: [UInt8], hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
-    // TODO: Verify the assumption below
+    // TODO-090: Verify public key normalization assumption
     // guard !pubkey.data.isEmpty else { return false }
 
     guard let sig = ecdsaSignatureParseDERLax(sigData) else {

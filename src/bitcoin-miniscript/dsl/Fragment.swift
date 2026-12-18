@@ -218,7 +218,7 @@ extension AndOr: ExpV where Y: ExpV, Z: ExpV {
 
 extension AndOr: ModZ where X: ModZ, Y: ModZ, Z: ModZ {}
 extension AndOr: ModO where X: ModZ, Y: ModO, Z: ModO {}
-// TODO: Work around conflicting conformances :(
+// TODO-046: Resolve conflicting miniscript protocol conformances
 // extension AndOr: ModO where X: ModO, Y: ModZ, Z: ModZ { }
 extension AndOr: ModU where Y: ModU, Z: ModU {}
 extension AndOr: ModD where Z: ModD {}
@@ -246,10 +246,10 @@ extension AndV: ExpV where Y: ExpV {}
 
 extension AndV: ModZ where X: ModZ, Y: ModZ {}
 extension AndV: ModO where X: ModZ, Y: ModO {}
-// TODO: Work around conflicting conformances :(
+// TODO-046: Resolve conflicting miniscript protocol conformances
 // extension AndV: ModO where X: ModO, Y: ModZ { }
 extension AndV: ModN where X: ModN {}
-// TODO: Work around conflicting conformances :(
+// TODO-046: Resolve conflicting miniscript protocol conformances
 // extension AndV: ModN where X: ModZ, Y: ModN { }
 extension AndV: ModU where Y: ModU {}
 
@@ -272,10 +272,10 @@ public struct AndB<X: ExpB, Y: ExpW>: ExpB, ModU {
 
 extension AndB: ModZ where X: ModZ, Y: ModZ {}
 extension AndB: ModO where X: ModZ, Y: ModO {}
-// TODO: Work around conflicting conformances :(
+// TODO-046: Resolve conflicting miniscript protocol conformances
 // extension AndB: ModO where X: ModO, Y: ModZ { }
 extension AndB: ModN where X: ModN {}
-// TODO: Work around conflicting conformances :(
+// TODO-046: Resolve conflicting miniscript protocol conformances
 // extension AndB: ModN where X: ModZ, Y: ModN { }
 extension AndB: ModD where X: ModD, Y: ModD {}
 
@@ -342,7 +342,7 @@ public struct OrB<X: ExpB & ModD, X_: ExpB & ModD_, Z: ExpW & ModD, Z_: ExpW & M
 
 extension OrB: ModZ where X: ModZ, Z: ModZ {}
 extension OrB: ModO where X: ModZ, Z: ModO {}
-// TODO: Work around conflicting conformances :(
+// TODO-046: Resolve conflicting miniscript protocol conformances
 // extension OrB: ModO where X: ModO, Z: ModZ { }
 
 /// Semantics: `X or Z`; Miniscript: `or_c(X,Z)`; BitcoinScript: `[X] NOTIF [Z] ENDIF`.
@@ -420,12 +420,12 @@ extension OrI: ExpV where X: ExpV, Z: ExpV {
 extension OrI: ModO where X: ModZ, Z: ModZ {}
 extension OrI: ModU where X: ModU, Z: ModU {}
 extension OrI: ModD where X: ModD {}
-// TODO: Work around conflicting conformances :(
+// TODO-046: Resolve conflicting miniscript protocol conformances
 extension OrI: ModD_ where Z: ModD {}
 
 /// Semantics: `X1 + ... + Xn = k`; Miniscript: `thresh(k,X1,...,Xn)`; BitcoinScript: `[X1] [X2] ADD ... [Xn] ADD ... <k> EQUAL`.
 public struct Thresh<X0: ExpB, X1: ExpW, X2: ExpW, X3: ExpW>: ExpB, ModD, ModU {
-    // TODO: Use paremeter packs!
+    // TODO-047: Replace variadic overloads with parameter packs
 
     public init(_ k: Int, _ x0: X0, _ x1: X1, _ x2: X2, _ x3: X3) {
         precondition(k >= 1 && k <= 4)
@@ -453,7 +453,7 @@ public struct Thresh<X0: ExpB, X1: ExpW, X2: ExpW, X3: ExpW>: ExpB, ModD, ModU {
 }
 
 extension Thresh: ModZ where X0: ModZ, X1: ModZ, X2: ModZ, X3: ModZ {}
-// TODO: Figure out conformance for ModO when _all are z except one is o_.
+// TODO-048: Add ModO conformance for tapscript fragments
 
 /// Semantics: `check(key1) + ... + check(keyn) = k (P2WSH only)`; Miniscript: `multi(k,key1,...,keyn)`; BitcoinScript: `<k> <key1> ... <keyn> <n> CHECKMULTISIG`.
 public struct Multi: ExpB, ModN, ModD, ModU {
@@ -507,7 +507,9 @@ public struct MultiA: ExpB, ModD, ModU {
             .flatMap {
                 [Script.Operation.pushBytes(Array($0)), .checkSigAdd]
             }
-        return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [.checkSigAdd, .constant(k), .numEqual]
+        return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [
+            .checkSigAdd, .constant(k), .numEqual,
+        ]
     }
 
     public var description: String {

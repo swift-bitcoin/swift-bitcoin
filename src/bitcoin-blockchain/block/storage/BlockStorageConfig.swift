@@ -1,7 +1,7 @@
 import _NIOFileSystem
 
 struct BlockStorageConfig {
-    // TODO: change default maxFileSize to 0 and let blockchain service determine it.
+    // TODO-074: Let blockchain service choose default max file size
     init(
         path: FilePath? = nil,
         magic: Int = 0, // Default 0 for transient storage

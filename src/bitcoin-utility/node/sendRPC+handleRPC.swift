@@ -34,13 +34,11 @@ public func sendRPC(host: String, port: Int, request: JSONRPCRequest) async thro
 
     try await clientChannel.executeThenClose {
         try await $1.write(request)
-        try await handleRPC($0, $1)
+        try await handleRPC($0)
     }
 }
 
-private func handleRPC(
-    _ inbound: NIOAsyncChannelInboundStream<JSONRPCResponse>, _ outbound: NIOAsyncChannelOutboundWriter<JSONRPCRequest>
-) async throws {
+private func handleRPC(_ inbound: NIOAsyncChannelInboundStream<JSONRPCResponse>) async throws {
     for try await response in inbound {
         if let result = response.result {
             let encoder = JSONEncoder()

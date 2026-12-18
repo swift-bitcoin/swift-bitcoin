@@ -2,14 +2,15 @@ import CSECP256K1
 import Crypto
 
 /// Elliptic curve SECP256K1 signature supporting ECDSA algorithms.
+///
+/// Signing uses deterministic RFC6979 nonce generation.
 public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible {
     public init?(message: String, secretKey: SecretKey, recoverCompressedKeys: Bool = true) {
         self.init(messageData: Array(message.utf8), secretKey: secretKey, recoverCompressedKeys: recoverCompressedKeys)
     }
 
     public init(
-        messageData: Span<UInt8>, secretKey: SecretKey, additionalEntropy: [UInt8]? = nil,
-        recoverCompressedKeys: Bool = true
+        messageData: Span<UInt8>, secretKey: SecretKey, recoverCompressedKeys: Bool = true
     ) {
         self.init(
             hash: getMessageHash(messageData: messageData), secretKey: secretKey,
@@ -17,28 +18,21 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
     }
 
     public init(
-        messageData: [UInt8], secretKey: SecretKey, additionalEntropy: [UInt8]? = nil,
-        recoverCompressedKeys: Bool = true
+        messageData: [UInt8], secretKey: SecretKey, recoverCompressedKeys: Bool = true
     ) {
         self.init(
-            messageData: messageData.span, secretKey: secretKey, additionalEntropy: additionalEntropy,
+            messageData: messageData.span, secretKey: secretKey,
             recoverCompressedKeys: recoverCompressedKeys)
     }
 
-    public init(
-        hash: Span<UInt8>, secretKey: SecretKey, additionalEntropy: [UInt8]? = nil, recoverCompressedKeys: Bool = true
-    ) {
+    public init(hash: Span<UInt8>, secretKey: SecretKey, recoverCompressedKeys: Bool = true) {
         precondition(hash.count == Self.hashLength)
         data = signRecoverable(hash: hash, secretKey: secretKey, compressedPubkeys: recoverCompressedKeys)
         assert(data.count == Self.recoverableSignatureLength)
     }
 
-    public init(
-        hash: [UInt8], secretKey: SecretKey, additionalEntropy: [UInt8]? = nil, recoverCompressedKeys: Bool = true
-    ) {
-        self.init(
-            hash: hash.span, secretKey: secretKey, additionalEntropy: additionalEntropy,
-            recoverCompressedKeys: recoverCompressedKeys)
+    public init(hash: [UInt8], secretKey: SecretKey, recoverCompressedKeys: Bool = true) {
+        self.init(hash: hash.span, secretKey: secretKey, recoverCompressedKeys: recoverCompressedKeys)
     }
 
     public init?(_ hex: String) {
@@ -85,9 +79,14 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
         verify(hash: hash.span, pubkey: pubkey)
     }
 
+    /// Verifies that this recoverable signature was produced for `hash` by `pubkey`.
+    ///
+    /// The signature's recovery header commits to the public key encoding (compressed or uncompressed),
+    /// so verification compares the recovered key's serialized form to `pubkey` exactly.
     public func verify(hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
         assert(hash.count == Self.hashLength)
-        return internalRecoverPubkey(sigData: data, hash: hash) != nil
+        guard let recovered = internalRecoverPubkey(sigData: data, hash: hash) else { return false }
+        return recovered == pubkey.data
     }
 
     public func recoverPubkey(from message: String) -> PublicKey? {

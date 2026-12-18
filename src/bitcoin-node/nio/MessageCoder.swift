@@ -29,11 +29,11 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
 
         guard let message = try? NetworkMessage(messageData) else {
             print("Malformed message")
-            // TODO: Throw corresponding errors.
+            // TODO-088: Throw coder errors instead of fatalError
             return .continue
         }
         guard message.isChecksumOk else {
-            fatalError() // TODO: Throw corresponding errors.
+            fatalError() // TODO-088: Throw coder errors instead of fatalError
             // context.fireErrorCaught(T##error: Error##Error)
         }
 

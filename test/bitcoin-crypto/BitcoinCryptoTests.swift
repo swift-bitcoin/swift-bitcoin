@@ -130,6 +130,17 @@ struct BitcoinCryptoTests {
 
         let pubkey = secretKey.pubkey
         #expect(pubkey == recovered)
+
+        let otherKey = SecretKey().pubkey
+        #expect(!sig.verify(message: message, pubkey: otherKey))
+        #expect(!otherKey.verify(sig, for: message))
+
+        // Recovery header commits to compressed/uncompressed form.
+        let uncompressedSig = try #require(secretKey.signRecoverable(message, recoverCompressedKeys: false))
+        let recoveredUncompressed = try #require(uncompressedSig.recoverPubkey(from: message))
+        #expect(recoveredUncompressed.data.count == PublicKey.uncompressedLength)
+        #expect(uncompressedSig.verify(message: message, pubkey: recoveredUncompressed))
+        #expect(!uncompressedSig.verify(message: message, pubkey: secretKey.pubkey))
     }
 
     @Test func secretKeyDeserialization() async throws {

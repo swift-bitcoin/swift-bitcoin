@@ -8,7 +8,7 @@ public struct VarInt: Equatable, Sendable {
         rawValue = .init(value)
     }
 
-    // TODO: Currently only for transport messges, evaluate if ok to lower the upper bount to just Int64.max for those values.
+    // TODO-095: Narrow VarInt bound for transport messages
     package init(rawValue: UInt64) {
         self.rawValue = rawValue
     }

@@ -20,7 +20,7 @@ struct VerifyRecoverableSignature: ParsableCommand {
         let messageData = Array(message.utf8)
         let result =
             if let publicKey = signature.recoverPubkey(messageData: messageData) {
-                [UInt8](Hash160.hash(data: publicKey.data)) == hash
+                Hash160.hash(data: publicKey.data).elementsEqual(hash)
             } else {
                 false
             }

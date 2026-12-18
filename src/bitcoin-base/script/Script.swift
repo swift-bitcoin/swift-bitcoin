@@ -324,7 +324,7 @@ extension Script {
         {
             return subScript.sigopCount(accurate: true)
         }
-        // TODO: Return 0? check Bitcoin Core
+        // TODO-029: Confirm script numeric-return semantics against Bitcoin Core
         fatalError()
     }
 }

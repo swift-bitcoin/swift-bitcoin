@@ -42,9 +42,7 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     /// The BIP340 x-only public key of this secret key — i.e. requiring an even Y coordinate.
     public var xOnlyPubkey: PublicKey { .init(self, requireEvenY: true) }
 
-    public func sign(
-        _ message: String, signatureFormat: ECDSASignature.Format = .full, recoverCompressedKeys: Bool = true
-    ) -> ECDSASignature? {
+    public func sign(_ message: String, signatureFormat: ECDSASignature.Format = .full) -> ECDSASignature? {
         .init(message: message, secretKey: self, format: signatureFormat)
     }
 

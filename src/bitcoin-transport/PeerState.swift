@@ -77,7 +77,7 @@ public struct PeerState: Sendable {
 
     /// BIP133
 
-    // TODO: Honor when relaying transacions (inv) to this peer, #188
+    // TODO-007: Apply peer fee filter when relaying inventory (#188)
     public internal(set) var feeFilterRate = Amount?.none
 
     var outgoing: Bool { !incoming }

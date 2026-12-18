@@ -380,7 +380,7 @@ extension Script.Operation {
         switch data.count {
         case 0: .zero
         case 1:
-            // TODO: Test this logic
+            // TODO-026: Add coverage for script operation parsing
             if data == ScriptNumber.negativeOne.data {
                 encodeMinimally(-1)
             } else if data[0] >= 1 && data[0] <= 16 {

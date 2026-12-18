@@ -34,7 +34,7 @@ struct NodeConfig: Encodable {
     let network: Network
     let signetChallenge: String? // Hex string
 
-    // TODO: - Consider `[UInt8]` type for the signet challenge (would need to include hex string encoding/decoding in this file for the script to use it).
+    // TODO-089: Use byte arrays for signet challenge config
 
     let rpc: RPCSettings
     let dataLocation: DataLocation

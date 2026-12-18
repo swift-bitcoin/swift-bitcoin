@@ -111,7 +111,7 @@ public func D<X: ExpV>(_ x: X) -> D_<X> { D_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `d:X`; BitcoinScript: `DUP IF [X] ENDIF`.
 public struct D_<X: ExpV>: ExpB, ModO, ModN, ModD, ModU {
-    // TODO: ModU conformance should be tapscript only. Potential solution: duplicate struct definition?
+    // TODO-045: Restrict ModU wrapper to tapscript
 
     public init(_ x: X) { self.x = x }
     let x: X

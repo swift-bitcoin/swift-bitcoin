@@ -9,7 +9,7 @@ import Testing
 struct CommandTests {
     @Test("Blockchain Info")
     func blockchainInfo() async throws {
-        // TODO: Enable tmp storage to get valid sizeOnDisk readings.
+        // TODO-014: Enable temp storage for sizeOnDisk assertions
 
         let satoshiChain = try await BlockchainService(params: .swiftTesting)
         let pubkey = try #require(

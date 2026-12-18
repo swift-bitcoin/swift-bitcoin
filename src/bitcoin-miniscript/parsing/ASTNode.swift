@@ -40,13 +40,13 @@ indirect enum ASTNode {
         case .fragment(let name, let args):
             switch name {
             case "pk":
-                // TODO: Throw if args.isEmpty?
+                // TODO-076: Reject empty miniscript argument lists
                 .wrapper("c", .fragment("pk_k", [args[0].desugared]))
             case "pkh":
-                // TODO: Throw if args.isEmpty?
+                // TODO-076: Reject empty miniscript argument lists
                 .wrapper("c", .fragment("pk_h", [args[0].desugared]))
             case "and_n":
-                // TODO: Throw if args.count < 2
+                // TODO-077: Reject undersized miniscript argument lists
                 .fragment("andor", [args[0].desugared, args[1].desugared, .arg("0")])
             default:
                 .fragment(name, args.map(\.desugared))
@@ -155,7 +155,7 @@ indirect enum ASTNode {
                         throw .invalidWrapperArgumentType
                     }
                     let aux = Set([TypeModifier.o, .n, .d])
-                    // TODO: Have `tapscript` as parameter
+                    // TODO-078: Parameterize tapscript mode in the AST
                     //if tapscript { mods.append(.u) }
                     type = .B
                     mods = aux
@@ -450,7 +450,7 @@ indirect enum ASTNode {
                         fatalError("invalid arg")
                     }
 
-                    // TODO: For tapscript should be key.xOnlyData
+                    // TODO-079: Use x-only key data for tapscript keys
                     let hash = [UInt8](BitcoinCrypto::Hash160.hash(data: key.compressedData!))
                     return [.dup, .hash160, .pushBytes(hash), .equalVerify]
                 case "older":

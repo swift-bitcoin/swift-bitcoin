@@ -64,7 +64,7 @@ extension BlockRef: BinaryCodable {
         guard header.txs.isEmpty else {
             throw BinaryDecodingError.invalidData("Block header cannot contain transactions")
         }
-        height = try Int(UInt32(parsingLittleEndian: &input)) // TODO: Verify conversion to UInt32
+        height = try Int(UInt32(parsingLittleEndian: &input)) // TODO-036: Validate UInt32 height conversion on decode
         chainwork = try Chainwork(parsing: &input)
         chainTxCount = try Int(UInt32(parsingLittleEndian: &input))
         let statusRaw = try UInt8(parsing: &input)

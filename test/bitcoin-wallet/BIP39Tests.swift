@@ -17,7 +17,7 @@ struct BIP39Tests {
             let mnemonicPhrase = try MnemonicPhrase(entropy: entropy, language: language)
             #expect(mnemonicPhrase.mnemonic == expectedMnemonic)
 
-            // TODO: Replace test vectors with [UInt8] seeds to make checking faster
+            // TODO-020: Use byte-array seeds in BIP39 vectors
             let seed = try mnemonicPhrase.toSeed(passphrase: passphrase).hex
 
             #expect(seed == expectedSeed)
@@ -37,7 +37,7 @@ struct BIP39Tests {
     }
 }
 
-// TODO: Replace hex strings with byte array literals
+// TODO-021: Replace hex strings with byte arrays in BIP39 vectors
 let testVector: [String: [[String]]] = [
     "cs": [
         [

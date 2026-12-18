@@ -94,7 +94,7 @@ actor ServerApp {
 
         // Resolve Logger (OTel, Stdout, Multiplexed, or NoOp)
 
-        // TODO: Add an option for stdout logging explicitly (defaults to true)
+        // TODO-086: Add explicit stdout logging option
         let logToStdout = config.logging != nil || config.logging == nil
 
         let otelLogFactory: (@Sendable (String) -> any LogHandler)?
@@ -401,7 +401,7 @@ actor ServerApp {
             port: params.port ?? network.defaultP2PPort)
         let config = ServiceGroupConfiguration.ServiceConfiguration(
 
-            // TODO: Maybe do not shut down when we timeout on an outgoing peer?
+            // TODO-087: Avoid shutting down on peer connection timeouts
             service: service, successTerminationBehavior: .ignore, failureTerminationBehavior: .gracefullyShutdownGroup)
         await serviceGroup.addServiceUnlessShutdown(config)
         return service.peerID

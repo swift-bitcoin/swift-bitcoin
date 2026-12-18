@@ -49,7 +49,7 @@ public enum Address: AddressProtocol {
         case .taproot(let a):
             network = a.network
         }
-        // TODO: What about signet? Should all non-identified chains be linked to regtest network type? Should we add a network type param to ConsensusParams on top of the chain ID?
+        // TODO-043: Model signet explicitly in address/network handling
         return network == .mainnet && chain == "mainnet"
             || (network == .testnet && (chain == "testnet" || chain == "testnet4"))
             || (network == .regtest && !["mainnet", "testnet", "testnet4"].contains(chain))

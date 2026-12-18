@@ -947,7 +947,8 @@ struct BIP174Tests {
         #expect(psbt.ins[0].finalScriptSig == nil)
         #expect(psbt.ins[0].sighashType != nil)
         let out = psbt.unsignedTx.ins[0].outpoint.out
-        #expect(psbt.ins[0].prevoutTx?.outs[out].script.ops.count == 5) // TODO: Verify P2PKH
+        // TODO-009: Assert full P2PKH scripts in PSBT tests
+        #expect(psbt.ins[0].prevoutTx?.outs[out].script.ops.count == 5)
         #expect(psbt.outs.allSatisfy { $0.isEmpty })
     }
 
@@ -1000,12 +1001,13 @@ struct BIP174Tests {
         #expect(psbt.ins[0].finalScriptSig == nil)
         #expect(psbt.ins[0].sighashType == nil)
         let out0 = psbt.unsignedTx.ins[0].outpoint.out
-        #expect(psbt.ins[0].prevoutTx?.outs[out0].script.ops.count == 5) // TODO: Verify P2PKH
+        // TODO-009: Assert full P2PKH scripts in PSBT tests
+        #expect(psbt.ins[0].prevoutTx?.outs[out0].script.ops.count == 5)
         #expect(psbt.ins[1].finalScriptSig == nil)
         let witnessPrevout = try #require(psbt.ins[1].witnessPrevout)
         #expect(witnessPrevout.script.isPayToScriptHash)
         let redeemScript = try #require(psbt.ins[1].redeemScript)
-        #expect(redeemScript.isSegwit) // TODO: Verify P2WPKH
+        #expect(redeemScript.isSegwit) // TODO-010: Assert full P2WPKH script in PSBT test
         #expect(psbt.outs.allSatisfy { !$0.isEmpty })
     }
 
@@ -1053,11 +1055,11 @@ struct BIP174Tests {
         let witnessPrevout = try #require(psbt.ins[0].witnessPrevout)
         #expect(witnessPrevout.script.isPayToScriptHash)
         let redeemScript = try #require(psbt.ins[0].redeemScript)
-        #expect(redeemScript.isSegwit) // TODO: Verify P2WPSH
+        #expect(redeemScript.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
         let witnessScript = try #require(psbt.ins[0].witnessScript)
         #expect(
             witnessScript.ops[0] == .constant(2) && witnessScript.ops[3] == .constant(2)
-                && witnessScript.ops[4] == .checkMultisig) // TODO: Verify 2 of 2 multisig
+                && witnessScript.ops[4] == .checkMultisig) // TODO-012: Assert full 2-of-2 multisig script in PSBT tests
         guard case .pushBytes(let keyData0) = witnessScript.ops[1], let pubkey0 = PublicKey(keyData0) else {
             Issue.record()
             return
@@ -1137,11 +1139,11 @@ struct BIP174Tests {
         #expect(psbt.ins.count == 1)
         #expect(psbt.ins[0].finalScriptSig == nil)
         let witnessPrevout = try #require(psbt.ins[0].witnessPrevout)
-        #expect(witnessPrevout.script.isSegwit) // TODO: Verify P2WPSH
+        #expect(witnessPrevout.script.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
         let witnessScript = try #require(psbt.ins[0].witnessScript)
         #expect(
             witnessScript.ops[0] == .constant(2) && witnessScript.ops[3] == .constant(2)
-                && witnessScript.ops[4] == .checkMultisig) // TODO: Verify 2 of 2 multisig
+                && witnessScript.ops[4] == .checkMultisig) // TODO-012: Assert full 2-of-2 multisig script in PSBT tests
         guard case .pushBytes(let keyData0) = witnessScript.ops[1], let pubkey0 = PublicKey(keyData0) else {
             Issue.record()
             return
