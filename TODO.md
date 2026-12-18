@@ -19,7 +19,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 | ID | Task | Where |
 | --- | --- | --- |
-| TODO-001 | Enable strict memory safety after crypto span migration | Package.swift:353 |
 | TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:756 |
 | TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:967 |
 | TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:986 |
@@ -116,17 +115,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-095 | Narrow VarInt bound for transport messages | src/bitcoin-crypto/codec/Binary/VarInt.swift:11 |
 
 ## Entries
-
-### TODO-001 — Enable strict memory safety after crypto span migration
-
-**Where:** `Package.swift:353`
-
-**What:** The `BitcoinCrypto` target currently enables only the `SafeInteropWrappers` experimental Swift feature. The TODO indicates the intent to turn on stricter memory-safety checking for this target once the crypto code has been migrated to use Swift span-based APIs. This is a build-configuration change gated on that migration work being completed.
-
-**Context:** `BitcoinCrypto` wraps low-level cryptographic primitives (including C secp256k1 interop) and is a sensitive target for memory-safety guarantees. The comment is brief and does not specify which exact compiler flags or feature set "strict memory safety" refers to beyond the migration prerequisite.
-
-**Done when:**
-- The intended strict memory-safety compiler setting is enabled for the `BitcoinCrypto` target (or an equivalent project-wide decision is documented) after the span migration is complete.
 
 ### TODO-002 — Set fee filter to max money during IBD, reset afterward
 
