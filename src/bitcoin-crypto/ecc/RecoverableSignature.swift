@@ -85,9 +85,14 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
         verify(hash: hash.span, pubkey: pubkey)
     }
 
+    /// Verifies that this recoverable signature was produced for `hash` by `pubkey`.
+    ///
+    /// The signature's recovery header commits to the public key encoding (compressed or uncompressed),
+    /// so verification compares the recovered key's serialized form to `pubkey` exactly.
     public func verify(hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
         assert(hash.count == Self.hashLength)
-        return internalRecoverPubkey(sigData: data, hash: hash) != nil
+        guard let recovered = internalRecoverPubkey(sigData: data, hash: hash) else { return false }
+        return recovered == pubkey.data
     }
 
     public func recoverPubkey(from message: String) -> PublicKey? {

@@ -158,7 +158,7 @@ extension Transaction {
             }
 
             // SHA256 of the witnessScript must match the 32-byte witness program.
-            guard [UInt8](SHA256.hash(data: witnessScriptRaw)) == witnessProgram else {
+            guard SHA256.hash(data: witnessScriptRaw).elementsEqual(witnessProgram) else {
                 throw ScriptError.wrongWitnessScriptHash
             }
 

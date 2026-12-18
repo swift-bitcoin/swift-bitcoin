@@ -193,28 +193,28 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 case PSBTInputKeyType.ripemd160Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard [UInt8](RIPEMD160.hash(data: preimage)) == hash else {
+                    guard RIPEMD160.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     ripemd160Preimages.insert(preimage)
                 case PSBTInputKeyType.sha256Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard [UInt8](SHA256.hash(data: preimage)) == hash else {
+                    guard SHA256.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     sha256Preimages.insert(preimage)
                 case PSBTInputKeyType.hash160Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard [UInt8](Hash160.hash(data: preimage)) == hash else {
+                    guard Hash160.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     hash160Preimages.insert(preimage)
                 case PSBTInputKeyType.hash256Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
-                    guard [UInt8](SHA256d.hash(data: preimage)) == hash else {
+                    guard SHA256d.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     hash256Preimages.insert(preimage)
@@ -698,8 +698,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard case .pushBytes(let hash) = witnessPrevout.script.ops[1] else {
                         preconditionFailure()
                     }
-                    let hash2 = [UInt8](Hash160.hash(data: redeemScript.data))
-                    guard hash == hash2 else {
+                    guard Hash160.hash(data: redeemScript.data).elementsEqual(hash) else {
                         throw .wrongRedeemScript
                     }
                 } else {
@@ -716,8 +715,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard case .pushBytes(let hashWitness) = witnessProgram.ops[1] else {
                         preconditionFailure()
                     }
-                    let hashWitness2 = [UInt8](SHA256.hash(data: witnessScript.data))
-                    guard hashWitness == hashWitness2 else {
+                    guard SHA256.hash(data: witnessScript.data).elementsEqual(hashWitness) else {
                         throw .wrongWitnessScript
                     }
                 }
@@ -748,8 +746,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard case .pushBytes(let hash) = prevout.script.ops[1] else {
                         preconditionFailure()
                     }
-                    let hash2 = [UInt8](Hash160.hash(data: redeemScript.data))
-                    guard hash == hash2 else {
+                    guard Hash160.hash(data: redeemScript.data).elementsEqual(hash) else {
                         throw .wrongRedeemScript
                     }
                 }
@@ -828,8 +825,8 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 }
                 var key = [UInt8]?.none
                 for preimage in ins[i].hash160Preimages {
-                    let hashB = [UInt8](Hash160.hash(data: preimage))
-                    if hash == hashB {
+                    let hashB = Hash160.hash(data: preimage)
+                    if hashB.elementsEqual(hash) {
                         key = preimage
                         break
                     }
