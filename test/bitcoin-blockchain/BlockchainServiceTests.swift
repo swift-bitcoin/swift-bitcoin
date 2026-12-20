@@ -155,6 +155,30 @@ struct BlockchainServiceTests {
         #expect(lastBlock.txs[1] == signedTx)
     }
 
+    /// Tests that provably unspendable outputs such as the coinbase witness commitment data carrier are left out of the coin index.
+    @Test("Coin index excludes provably unspendable outputs")
+    func coinIndexExcludesUnspendableOutputs() async throws {
+        let secretKey = SecretKey()
+        let pubkey = secretKey.pubkey
+
+        let blockchain = try await BlockchainService()
+        let block = try #require(await blockchain.generateTo(pubkey))
+        let coinbaseTx = block.txs[0]
+
+        // The coinbase transaction includes a BIP141 witness commitment which is an OP_RETURN data carrier output.
+        let commitmentOut = coinbaseTx.outs[1]
+        #expect(commitmentOut.script.isUnspendable)
+
+        let unspentOutputs = await blockchain.unspentOutputs
+        #expect(unspentOutputs[coinbaseTx.outpoint(0)] != nil)
+        #expect(unspentOutputs[coinbaseTx.outpoint(1)] == nil)
+        #expect(unspentOutputs.values.allSatisfy { !$0.out.script.isUnspendable })
+
+        // Undoing the block must not fail for the outputs which were never indexed.
+        try await blockchain.undoLastBlock()
+        #expect(await blockchain.unspentOutputs.isEmpty)
+    }
+
     @Test("Difficulty Adjustment")
     func difficultyAdjustment() async throws {
         let consensusParams = ConsensusParams(

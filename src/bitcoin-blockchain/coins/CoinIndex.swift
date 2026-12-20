@@ -4,7 +4,7 @@ import struct _NIOFileSystem.FilePath
 
 /// Coins index, also known as chain state.
 ///
-/// A list of unspent outputs (coins) indexed by outpoint (transaction ID plus offset).
+/// A list of unspent outputs (coins) indexed by outpoint (transaction ID plus offset). Provably unspendable outputs, such as data carriers (`OP_RETURN`), are never added.
 protocol CoinIndex: Sendable {
     var path: FilePath? { get async }
 
@@ -22,6 +22,13 @@ protocol CoinIndex: Sendable {
 
 extension CoinIndex {
     var path: FilePath? { nil }
+}
+
+extension UnspentOutput {
+    /// Whether the coin is provably unspendable and can therefore be left out of the index.
+    ///
+    /// Analog to Bitcoin Core's `CCoinsViewCache::AddCoin()` which skips coins whose script `IsUnspendable()`.
+    var isUnspendable: Bool { out.script.isUnspendable }
 }
 
 enum CoinsError: Error {

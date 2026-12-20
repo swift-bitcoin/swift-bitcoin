@@ -25,6 +25,8 @@ struct TransientCoinIndex: CoinIndex {
             _coins[outpoint] = nil
         }
         for (outpoint, coin) in coinsToAdd {
+            // Provably unspendable outputs are never added to the index, analog to Bitcoin Core's `CCoinsViewCache::AddCoin()`.
+            guard !coin.isUnspendable else { continue }
             _coins[outpoint] = coin
         }
         return removedCoins
