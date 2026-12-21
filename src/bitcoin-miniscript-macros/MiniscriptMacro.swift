@@ -333,6 +333,7 @@ struct Generator {
         case .invalidTopLevelType: "the top-level expression must be of type B"
         case .missingProperty(let mod): "missing property '\(mod)'"
         case .invalidContext(let fragment): "'\(fragment)' isn't available in this script context"
+        case .invalidScript, .unknownKeyHash: "not a Miniscript script"  // Only from decoding scripts.
         }
     }
 }

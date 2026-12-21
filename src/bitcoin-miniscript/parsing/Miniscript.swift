@@ -43,8 +43,10 @@ public struct Miniscript: Sendable, CustomStringConvertible {
     /// `and_v(X,1)` and so on.
     public var description: String {
         let sugared = tree.root.resugared
-        defer { (consume sugared).tearDown() }
-        return sugared.description
+        let text = sugared.description
+        // Not in a `defer`: a `consume` there leaves the local to be released recursively.
+        (consume sugared).tearDown()
+        return text
     }
 
     /// Reasons this expression isn't safe or practical to use as a spending policy; empty when it is sane. See

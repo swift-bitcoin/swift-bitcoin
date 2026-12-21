@@ -15,4 +15,9 @@ public enum ParseError: Error, Equatable {
     case missingProperty(TypeModifier)
     /// A fragment that isn't available in the script context, such as `multi` in Tapscript.
     case invalidContext(fragment: String)
+    // Decoding scripts
+    /// The script isn't the encoding of any Miniscript expression in its context, or not the canonical one.
+    case invalidScript
+    /// The script has a `pk_h` whose key hash matches none of the keys given to the decoder.
+    case unknownKeyHash([UInt8])
 }

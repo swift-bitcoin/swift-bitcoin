@@ -131,6 +131,28 @@ let exp = P2WSH.miniscript(OrI(PK(key1), Older(144)))
 
 Resource limits use worst-case costs that follow the compiled script, as Bitcoin Core does, including that nobody can produce a hash dissatisfaction (a value known not to be the preimage).
 
+## Satisfaction
+
+``Miniscript/satisfaction(using:allowMalleable:)`` builds the witness that spends an expression, following Bitcoin Core's algorithm: of the ways to satisfy each subexpression with what is available, it keeps the non-malleable ones, then the smallest. Provide signatures, preimages and the spending transaction's timelocks with ``Satisfier``, or conform your own type to ``MiniscriptSatisfier`` to sign on demand.
+
+```swift
+let miniscript = try Miniscript("or_d(pk(\(key1Hex)),and_v(v:pk(\(key2Hex)),older(144)))")
+let satisfier = Satisfier(signatures: [key2: signature2], sequence: 144)
+let satisfaction = try miniscript.satisfaction(using: satisfier)
+// `satisfaction.witness`, bottom element first, followed by the witness script, spends the P2WSH output.
+```
+
+The result is a ``Satisfaction``; the call throws ``SatisfactionError/malleable`` when every available satisfaction is one a third party could change, unless you pass `allowMalleable`.
+
+## Decoding scripts
+
+``Miniscript/init(decoding:context:keys:)`` recovers the expression from a script, for example a witness script found in a transaction. Only the canonical encoding of an expression decodes. A `pkh` script contains only the hash of its key, so pass the keys that might appear in `keys`:
+
+```swift
+let decoded = try Miniscript(decoding: Script(miniscript.evaluated), keys: [key1, key2])
+#expect(decoded.description == miniscript.description)
+```
+
 <!-- links -->
 
 [bitcoin]: /documentation/bitcoin
