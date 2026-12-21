@@ -112,4 +112,27 @@ struct SchnorrSignatureExtendedTests {
         }
         try verify(leaf: leaf, input: 0, outputs: 1, sighashType: .single, suffix: [SighashType.single.value])
     }
+
+    @Test(
+        "Spends of an output key that is not on the curve fail",
+        // x = 5 has no point on secp256k1; 0xff…ff is not below the field size.
+        arguments: [[UInt8](repeating: 0, count: 31) + [5], [UInt8](repeating: 0xff, count: 32)])
+    func offCurveOutputKey(_ outputKey: [UInt8]) throws {
+        let prevout = TransactionOutput(value: 100_000, script: [.constant(1), .pushBytes(outputKey)])
+        let funding = Transaction(ins: [], outs: [prevout])
+        var tx = Transaction(ins: [.init(outpoint: .init(tx: funding.id, out: 0))], outs: [.init(value: 90_000)])
+
+        // Key path: any well-formed signature.
+        let sighash = SignatureHash.Taproot(tx: tx, input: 0, prevouts: [prevout])
+        tx.ins[0].witness = .init([SchnorrSignature(hash: sighash.data, secretKey: secretKey).data])
+        var runtime = ScriptRuntime(.standard, tx: tx, input: 0, prevouts: [prevout])
+        #expect(throws: ScriptError.invalidSchnorrSignature) { try tx.verifyScript(&runtime) }
+
+        // Script path: a valid internal key and leaf can never commit to it.
+        let tree = TapscriptTree([[0x51]], leafVersion: 0xc0)  // OP_TRUE
+        let (_, _, controlBlocks) = secretKey.taprootInternalKey.computeControlBlocks(tree)
+        tx.ins[0].witness = .init([[0x51], controlBlocks[0]])
+        runtime = ScriptRuntime(.standard, tx: tx, input: 0, prevouts: [prevout])
+        #expect(throws: ScriptError.invalidTaprootTweak) { try tx.verifyScript(&runtime) }
+    }
 }

@@ -2,6 +2,7 @@ import BitcoinBase
 
 public import class BitcoinBlockchain.BlockchainService
 import struct Foundation.FloatingPointFormatStyle
+import struct Foundation.Locale
 public import struct JSONRPC.GetBlockchainInfoRPC
 
 extension GetBlockchainInfoRPC {
@@ -11,8 +12,9 @@ extension GetBlockchainInfoRPC {
         let headerHeight = await blockchain.headers
         let bestBlockHash = await blockchain.chainTip
 
-        // .locale(US)
-        let formatter = FloatingPointFormatStyle<Double>().notation(.scientific).precision(.fractionLength(15))
+        // Fixed locale: Bitcoin Core always writes a decimal point, whatever the system locale.
+        let formatter = FloatingPointFormatStyle<Double>(locale: Locale(identifier: "en_US_POSIX"))
+            .notation(.scientific).precision(.fractionLength(15))
         // To output `4.656542373906925e-1` instead of 4.6565423739069247e-10
         let difficulty = await blockchain.difficulty
 
