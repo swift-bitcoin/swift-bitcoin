@@ -281,3 +281,63 @@ public struct U_<X: ExpB>: ExpB, ModD {
 
 extension U_: ModO where X: ModZ {}
 extension U_: ModU where X: ModU {}
+
+extension A_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("a", x.properties) }
+    }
+}
+
+extension S_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("s", x.properties) }
+    }
+}
+
+extension C_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("c", x.properties) }
+    }
+}
+
+extension T_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("t", x.properties) }
+    }
+}
+
+extension D_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("d", x.properties) }
+    }
+}
+
+extension V_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("v", x.properties) }
+    }
+}
+
+extension J_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("j", x.properties) }
+    }
+}
+
+extension N_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("n", x.properties) }
+    }
+}
+
+extension L_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("l", x.properties) }
+    }
+}
+
+extension U_ {
+    public var properties: MiniscriptProperties {
+        derive { () throws(ParseError) in try .wrapper("u", x.properties) }
+    }
+}

@@ -1,7 +1,6 @@
 import Crypto
 
 import struct BitcoinBase.Script
-import struct BitcoinBase.Transaction
 import struct BitcoinCrypto.Hash160
 import struct BitcoinCrypto.PublicKey
 import typealias BitcoinCrypto.RIPEMD160
@@ -54,373 +53,74 @@ indirect enum ASTNode {
         }
     }
 
+    /// Type and properties, derived with the shared rules in ``MiniscriptProperties``. Call on a desugared tree.
     var properties: MiniscriptProperties {
         get throws(ParseError) {
-            let olderBlocks: Bool
-            let olderSeconds: Bool
-            let afterBlocks: Bool
-            let afterSeconds: Bool
-            var noTimelockMixing = true
-            switch self {
-            case .wrapper(_, let x):
-                let xProps = try x.properties
-                olderBlocks = xProps.olderBlocks
-                olderSeconds = xProps.olderSeconds
-                afterBlocks = xProps.afterBlocks
-                afterSeconds = xProps.afterSeconds
-                noTimelockMixing = xProps.noTimelockMixing
-            case .fragment(let name, let args):
-                let props = try args.map { arg throws(ParseError) in try arg.properties }
-                switch name {
-                case "older":
-                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
-                    guard case .arg(let val) = args[0], let n = Int(val), Older.range.contains(n) else {
-                        throw .invalidArgumentValue
-                    }
-                    // Bit 22 (the BIP 68 type flag) selects time-based relative locks.
-                    olderBlocks = Transaction.Input.Sequence(n).isLocktimeBlocks
-                    olderSeconds = !olderBlocks
-                    afterBlocks = false
-                    afterSeconds = false
-                case "after":
-                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
-                    guard case .arg(let val) = args[0], let n = Int(val), After.range.contains(n) else {
-                        throw .invalidArgumentValue
-                    }
-                    // Values from 500000000 are UNIX timestamps.
-                    afterBlocks = n < Transaction.Locktime.minClock.locktimeValue
-                    afterSeconds = !afterBlocks
-                    olderBlocks = false
-                    olderSeconds = false
-                default:
-                    olderBlocks = !props.allSatisfy { !$0.olderBlocks }
-                    olderSeconds = !props.allSatisfy { !$0.olderSeconds }
-                    afterBlocks = !props.allSatisfy { !$0.afterBlocks }
-                    afterSeconds = !props.allSatisfy { !$0.afterSeconds }
-                    noTimelockMixing = props.allSatisfy(\.noTimelockMixing)
-                    // Mixing is only illegal between subexpressions that must all be satisfied together.
-                    switch name {
-                    case "and_v", "and_b", "andor":
-                        // For `andor(X,Y,Z)` only X and Y are satisfied together.
-                        if props.count >= 2, props[0].timelocksConflict(with: props[1]) {
-                            noTimelockMixing = false
-                        }
-                    case "thresh":
-                        if case .arg(let val) = args.first, let k = Int(val), k >= 2 {
-                            let subs = Array(props.dropFirst())
-                            for i in subs.indices {
-                                for j in subs.indices where j > i && subs[i].timelocksConflict(with: subs[j]) {
-                                    noTimelockMixing = false
-                                }
-                            }
-                        }
-                    default: break
-                    }
-                }
-            default:
-                olderBlocks = false
-                olderSeconds = false
-                afterBlocks = false
-                afterSeconds = false
-            }
-
-            let type: ExpressionType
-            let mods: Set<TypeModifier>
             switch self {
             case .wrapper(let name, let x):
-                let xProps = try x.properties
-                switch name {
-                case "a":
-                    guard xProps.type == .B else {
-                        throw .invalidWrapperArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.d) { aux.insert(.d) }
-                    if xProps.mods.contains(.u) { aux.insert(.u) }
-                    type = .W
-                    mods = aux
-                case "s":
-                    guard xProps.type == .B, xProps.mods.contains(.o) else {
-                        throw .invalidWrapperArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.d) { aux.insert(.d) }
-                    if xProps.mods.contains(.u) { aux.insert(.u) }
-                    type = .W
-                    mods = aux
-                case "c":
-                    guard xProps.type == .K else {
-                        throw .invalidWrapperArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.o) { aux.insert(.o) }
-                    if xProps.mods.contains(.n) { aux.insert(.n) }
-                    if xProps.mods.contains(.d) { aux.insert(.d) }
-                    aux.insert(.u)
-                    type = .B
-                    mods = aux
-                case "d":
-                    guard xProps.type == .V, xProps.mods.contains(.z) else {
-                        throw .invalidWrapperArgumentType
-                    }
-                    let aux = Set([TypeModifier.o, .n, .d])
-                    // TODO-078: Parameterize tapscript mode in the AST
-                    //if tapscript { mods.append(.u) }
-                    type = .B
-                    mods = aux
-                case "v":
-                    guard xProps.type == .B else {
-                        throw .invalidWrapperArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) { aux.insert(.z) }
-                    if xProps.mods.contains(.o) { aux.insert(.o) }
-                    if xProps.mods.contains(.n) { aux.insert(.n) }
-                    type = .V
-                    mods = aux
-                case "j":
-                    guard xProps.type == .B, xProps.mods.contains(.n) else {
-                        throw .invalidWrapperArgumentType
-                    }
-                    var aux = Set([TypeModifier.n, .d])
-                    if xProps.mods.contains(.o) { aux.insert(.o) }
-                    if xProps.mods.contains(.u) { aux.insert(.u) }
-                    type = .B
-                    mods = aux
-                case "n":
-                    guard xProps.type == .B else {
-                        throw .invalidWrapperArgumentType
-                    }
-                    var aux = Set([TypeModifier.u])
-                    if xProps.mods.contains(.z) { aux.insert(.z) }
-                    if xProps.mods.contains(.o) { aux.insert(.o) }
-                    if xProps.mods.contains(.n) { aux.insert(.n) }
-                    if xProps.mods.contains(.d) { aux.insert(.d) }
-                    type = .B
-                    mods = aux
-                default: throw .unrecognizedWrapper(name)
-                }
+                return try .wrapper(name, x.properties)
             case .fragment(let name, let args):
+                func count(_ n: Int) throws(ParseError) {
+                    guard args.count == n else { throw .wrongArgumentCount(fragment: name) }
+                }
+                func sub(_ i: Int) throws(ParseError) -> MiniscriptProperties { try args[i].properties }
+                func number(_ i: Int) throws(ParseError) -> Int {
+                    guard case .arg(let val) = args[i], let n = Int(val) else { throw .invalidArgumentValue }
+                    return n
+                }
                 switch name {
                 case "pk_k":
-                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
-                    type = .K
-                    mods = [.o, .n, .d, .u]
+                    try count(1)
+                    return .pkK
                 case "pk_h":
-                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
-                    type = .K
-                    mods = [.n, .d, .u]
-                case "older", "after":
-                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
-                    type = .B
-                    mods = [.z]
+                    try count(1)
+                    return .pkH
                 case "sha256", "ripemd160", "hash256", "hash160":
-                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
-                    type = .B
-                    mods = [.o, .n, .d, .u]
+                    try count(1)
+                    return .hash
+                case "older":
+                    try count(1)
+                    return try .older(number(0))
+                case "after":
+                    try count(1)
+                    return try .after(number(0))
                 case "andor":
-                    guard args.count == 3 else { throw .wrongArgumentCount(fragment: name) }
-                    let x = args[0]
-                    let y = args[1]
-                    let z = args[2]
-                    let xProps = try x.properties
-                    let yProps = try y.properties
-                    let zProps = try z.properties
-                    guard xProps.type == .B && xProps.mods.contains(.d) && xProps.mods.contains(.u) else {
-                        throw .invalidFragmentArgumentType
+                    try count(3)
+                    return try .andOr(sub(0), sub(1), sub(2))
+                case "and_v", "and_b", "or_b", "or_c", "or_d", "or_i":
+                    try count(2)
+                    let (x, y) = (try sub(0), try sub(1))
+                    return switch name {
+                    case "and_v": try .andV(x, y)
+                    case "and_b": try .andB(x, y)
+                    case "or_b": try .orB(x, y)
+                    case "or_c": try .orC(x, y)
+                    case "or_d": try .orD(x, y)
+                    default: try .orI(x, y)
                     }
-                    type =
-                        switch (yProps.type, zProps.type) {
-                        case (.B, .B): .B
-                        case (.K, .K): .K
-                        case (.V, .V): .V
-                        default: throw .invalidFragmentArgumentType
-                        }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) && yProps.mods.contains(.z) && zProps.mods.contains(.z) {
-                        aux.insert(.z)
-                    }
-                    if xProps.mods.contains(.z) && yProps.mods.contains(.o) && zProps.mods.contains(.o)
-                        || (xProps.mods.contains(.o) && yProps.mods.contains(.z) && zProps.mods.contains(.z))
-                    {
-                        aux.insert(.o)
-                    }
-                    if yProps.mods.contains(.u) && zProps.mods.contains(.u) { aux.insert(.u) }
-                    if zProps.mods.contains(.d) { aux.insert(.d) }
-                    mods = aux
-                case "and_v":
-                    guard args.count == 2 else { throw .wrongArgumentCount(fragment: name) }
-                    let x = args[0]
-                    let y = args[1]
-                    let xProps = try x.properties
-                    let yProps = try y.properties
-                    guard xProps.type == .V && (yProps.type == .B || yProps.type == .K || yProps.type == .V) else {
-                        throw .invalidFragmentArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) && yProps.mods.contains(.z) { aux.insert(.z) }
-                    if xProps.mods.contains(.z) && yProps.mods.contains(.o)
-                        || (xProps.mods.contains(.o) && yProps.mods.contains(.z))
-                    {
-                        aux.insert(.o)
-                    }
-                    if xProps.mods.contains(.n) || (xProps.mods.contains(.z) && yProps.mods.contains(.n)) {
-                        aux.insert(.n)
-                    }
-                    if yProps.mods.contains(.u) { aux.insert(.u) }
-                    type = yProps.type
-                    mods = aux
-                case "and_b":
-                    guard args.count == 2 else { throw .wrongArgumentCount(fragment: name) }
-                    let x = args[0]
-                    let y = args[1]
-                    let xProps = try x.properties
-                    let yProps = try y.properties
-                    guard xProps.type == .B && yProps.type == .W else {
-                        throw .invalidFragmentArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) && yProps.mods.contains(.z) { aux.insert(.z) }
-                    if xProps.mods.contains(.z) && yProps.mods.contains(.o)
-                        || (xProps.mods.contains(.o) && yProps.mods.contains(.z))
-                    {
-                        aux.insert(.o)
-                    }
-                    if xProps.mods.contains(.n) || (xProps.mods.contains(.z) && yProps.mods.contains(.n)) {
-                        aux.insert(.n)
-                    }
-                    if xProps.mods.contains(.d) && yProps.mods.contains(.d) { aux.insert(.d) }
-                    type = .B
-                    mods = aux.union([.u])
-                case "or_b":
-                    guard args.count == 2 else { throw .wrongArgumentCount(fragment: name) }
-                    let x = args[0]
-                    let z = args[1]
-                    let xProps = try x.properties
-                    let zProps = try z.properties
-                    guard xProps.type == .B, zProps.type == .W, xProps.mods.contains(.d), zProps.mods.contains(.d)
-                    else {
-                        throw .invalidFragmentArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) && zProps.mods.contains(.z) { aux.insert(.z) }
-                    if xProps.mods.contains(.z) && zProps.mods.contains(.o)
-                        || (xProps.mods.contains(.o) && zProps.mods.contains(.z))
-                    {
-                        aux.insert(.o)
-                    }
-                    type = .B
-                    mods = aux.union([.d, .u])
-                case "or_c":
-                    guard args.count == 2 else { throw .wrongArgumentCount(fragment: name) }
-                    let x = args[0]
-                    let z = args[1]
-                    let xProps = try x.properties
-                    let zProps = try z.properties
-                    guard xProps.type == .B, zProps.type == .V, xProps.mods.contains(.d), xProps.mods.contains(.u)
-                    else {
-                        throw .invalidFragmentArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) && zProps.mods.contains(.z) { aux.insert(.z) }
-                    if xProps.mods.contains(.o) && zProps.mods.contains(.z) { aux.insert(.o) }
-                    type = .V
-                    mods = aux
-                case "or_d":
-                    guard args.count == 2 else { throw .wrongArgumentCount(fragment: name) }
-                    let x = args[0]
-                    let z = args[1]
-                    let xProps = try x.properties
-                    let zProps = try z.properties
-                    guard xProps.type == .B, zProps.type == .B, xProps.mods.contains(.d), xProps.mods.contains(.u)
-                    else {
-                        throw .invalidFragmentArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) && zProps.mods.contains(.z) { aux.insert(.z) }
-                    if xProps.mods.contains(.o) && zProps.mods.contains(.z) { aux.insert(.o) }
-                    if zProps.mods.contains(.d) { aux.insert(.d) }
-                    if zProps.mods.contains(.u) { aux.insert(.u) }
-                    type = .B
-                    mods = aux
-                case "or_i":
-                    guard args.count == 2 else { throw .wrongArgumentCount(fragment: name) }
-                    let x = args[0]
-                    let z = args[1]
-                    let xProps = try x.properties
-                    let zProps = try z.properties
-                    guard [.B, .K, .V].contains(xProps.type) && zProps.type == xProps.type else {
-                        throw .invalidFragmentArgumentType
-                    }
-                    var aux = Set<TypeModifier>()
-                    if xProps.mods.contains(.z) && zProps.mods.contains(.z) { aux.insert(.o) }
-                    if xProps.mods.contains(.u) && zProps.mods.contains(.u) { aux.insert(.u) }
-                    if xProps.mods.contains(.d) || zProps.mods.contains(.d) { aux.insert(.d) }
-                    type = xProps.type
-                    mods = aux
                 case "thresh":
-                    guard args.count >= 2, case .arg(let val) = args[0], let k = Int(val), k >= 1, k <= args.count - 1
-                    else {
-                        throw .invalidArgumentValue
-                    }
-                    let props = try args.dropFirst().map { arg throws(ParseError) in try arg.properties }
-                    guard props[0].type == .B && props[0].mods.contains(.d) && props[0].mods.contains(.u) else {
-                        throw .invalidFragmentArgumentType
-                    }
-                    for prop in props.dropFirst() {
-                        guard prop.type == .W && prop.mods.contains(.d) && prop.mods.contains(.u) else {
-                            throw .invalidFragmentArgumentType
-                        }
-                    }
-                    var aux = Set<TypeModifier>()
-                    if props.allSatisfy({ $0.mods.contains(.z) }) {
-                        aux.insert(.z)
-                    }
-                    var zCount = 0
-                    var oNonZCount = 0
-                    for prop in props {
-                        if prop.mods.contains(.z) {
-                            zCount += 1
-                        }
-                        if !prop.mods.contains(.z) && prop.mods.contains(.o) {
-                            oNonZCount += 1
-                        }
-                    }
-                    if zCount == props.count - 1 && oNonZCount == 1 {
-                        aux.insert(.o)
-                    }
-                    type = .B
-                    mods = aux.union([.d, .u])
+                    guard args.count >= 2 else { throw .invalidArgumentValue }
+                    let k = try number(0)
+                    let subs = try args.dropFirst().map { arg throws(ParseError) in try arg.properties }
+                    return try .thresh(k: k, subs)
+                case "multi", "multi_a":
+                    guard args.count >= 2 else { throw .invalidArgumentValue }
+                    let k = try number(0)
+                    return name == "multi"
+                        ? try .multi(k: k, keyCount: args.count - 1) : try .multiA(k: k, keyCount: args.count - 1)
                 case "pk", "pkh", "and_n":
                     // Only reached when desugaring skipped them because of a wrong argument count.
                     throw .wrongArgumentCount(fragment: name)
-                case "multi", "multi_a":
-                    // `multi` is limited to 20 keys by `CHECKMULTISIG`.
-                    guard args.count >= 2, case .arg(let val) = args[0], let k = Int(val), k >= 1,
-                        k <= args.count - 1, name == "multi_a" || args.count - 1 <= Multi.maxKeys
-                    else {
-                        throw .invalidArgumentValue
-                    }
-                    type = .B
-                    mods = name == "multi" ? [.n, .d, .u] : [.d, .u]
-                default: throw .unrecognizedFragment(name)
+                default:
+                    throw .unrecognizedFragment(name)
                 }
             case .arg(let value):
-                switch value {
-                case "0":
-                    type = .B
-                    mods = [.z, .u, .d]
-                case "1":
-                    type = .B
-                    mods = [.z, .u]
-                default:
-                    type = .constant
-                    mods = []
+                return switch value {
+                case "0": .zero
+                case "1": .one
+                default: .constant
                 }
             }
-            return .init(
-                type, mods, olderBlocks: olderBlocks, olderSeconds: olderSeconds, afterBlocks: afterBlocks,
-                afterSeconds: afterSeconds, noTimelockMixing: noTimelockMixing)
         }
     }
 
@@ -616,7 +316,8 @@ private func parseRecursive(_ tokens: inout [Token]) throws(ParseError) -> ASTNo
             next = nextNext
         }
         switch next {
-        case .wrapper(_), .fragment(_): break
+        // `0` and `1` are expressions too, e.g. `v:1` or `a:0`.
+        case .wrapper(_), .fragment(_), .argument("0"), .argument("1"): break
         default: throw .invalidWrapperArgument
         }
         return .wrapper(name, try parseRecursive(&tokens))

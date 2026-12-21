@@ -11,4 +11,6 @@ public enum ParseError: Error, Equatable {
     case invalidArgumentValue
     /// The top-level expression must be of type `B`.
     case invalidTopLevelType
+    /// A ``VerifiedO``, ``VerifiedN`` or ``VerifiedD`` claim that doesn't hold.
+    case missingProperty(TypeModifier)
 }

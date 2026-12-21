@@ -1,3 +1,3 @@
-public enum TypeModifier {
+public enum TypeModifier: Sendable {
     case z, o, n, d, u
 }

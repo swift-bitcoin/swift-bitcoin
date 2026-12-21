@@ -218,9 +218,13 @@ struct MiniscriptTests {
 
     @Test("Invalid Wrapper") func invalidWrapper() {
         // `s:X` requires `X` is `Bo`
-        // `0` is of type `B`, but doesn't have the `o` property, so `S ¦ Zero()` no longer compiles in the DSL.
-        #expect(throws: ParseError.invalidWrapperArgument) {
+        // `0` is of type `B`, but doesn't have the `o` property, so `S ¦ Zero()` doesn't compile in the DSL.
+        #expect(throws: ParseError.invalidWrapperArgumentType) {
             try Miniscript("s:0")
+        }
+        // Wrappers only apply to expressions.
+        #expect(throws: ParseError.invalidWrapperArgument) {
+            try Miniscript("s:abc")
         }
     }
 

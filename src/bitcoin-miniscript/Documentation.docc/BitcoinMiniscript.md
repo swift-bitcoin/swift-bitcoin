@@ -5,31 +5,61 @@
     @TitleHeading("Swift Bitcoin framework")
 }
 
-_Miniscript_ is a language for writing (a subset of) Bitcoin Scripts in a structured way, enabling analysis, composition, generic signing and more. Bitcoin Miniscript provides a DSL with all the checks and guarantees of Miniscript performed at compile-time.
+_Miniscript_ is a language for writing (a subset of) Bitcoin Scripts in a structured way, enabling analysis, composition, generic signing and more. _BitcoinMiniscript_ implements the [Miniscript specification](https://bitcoin.sipa.be/miniscript/) ([BIP 379](https://github.com/bitcoin/bips/blob/master/bip-0379.md)) as a type-safe Swift DSL and as a parser for Miniscript strings.
 
 ## Overview
 
 > Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | [Crypto][crypto] | [Base][base] | Miniscript | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
-_BitcoinMiniscript_ example:
+The BOLT #3 received HTLC policy, written with the DSL:
 
 ```swift
+import BitcoinBase
 import BitcoinMiniscript
 
-// The BOLT #3 received HTLC policy
-
-let key1 = …, key 2…, key3…
-
 // Remote key: key1; Local key: key2; Revocation: key3
+let exp = AndOr(PK(key1), OrI(AndV(V ¦ PKH(key2), Hash160(paymentHash)), Older(1008)), PK(key3))
 
-// The Miniscript
-let exp = AndOr(PK(key1), OrI(AndV(Vx(PKH(key2)), Hash160(key2HashData)), Older(1008)), PK(key3))
+#expect(exp.description == "andor(pk(\(key1Hex)),or_i(and_v(v:pkh(\(key2Hex)),hash160(\(paymentHashHex))),older(1008)),pk(\(key3Hex)))")
 
-#expect(exp.description == "andor(pk(\(key1Hex)),or_i(and_v(v:pkh(\(key2Hex)),hash160(\(key2Hash))),older(1008)),pk(\(key3Hex)))")
-let asm = BitcoinScript(exp.compiled).asm()
-#expect(asm == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key3Hex) OP_CHECKSIG OP_ELSE OP_IF OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIGVERIFY OP_SIZE 20 OP_EQUALVERIFY OP_HASH160 \(key2Hash) OP_EQUAL OP_ELSE f003 OP_CHECKSEQUENCEVERIFY OP_ENDIF OP_ENDIF ")
+let asm = Script(exp.compiled).asm()
+#expect(asm == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key3Hex) OP_CHECKSIG OP_ELSE OP_IF OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIGVERIFY OP_SIZE 32 OP_EQUALVERIFY OP_HASH160 \(paymentHashHex) OP_EQUAL OP_ELSE 1008 OP_CHECKSEQUENCEVERIFY OP_ENDIF OP_ENDIF")
 
+#expect(exp.properties.type == .B)
+#expect(exp.properties.mods.contains(.d))
+#expect(exp.properties.k) // No timelock mixing
 ```
+
+The same policy can be parsed from its string form with ``Miniscript``, which checks it against the full type system and compiles it to script operations:
+
+```swift
+let miniscript = try Miniscript(exp.description)
+#expect(miniscript.evaluated == exp.compiled)
+#expect(miniscript.properties == exp.properties)
+```
+
+## Type checking
+
+Every Miniscript expression has a basic type (`B`, `K`, `V` or `W`) and a set of properties (`z`, `o`, `n`, `d`, `u`), and every fragment and wrapper places requirements on its arguments. For example `s:X` requires `X` to be `Bo`, and the first argument of `andor` must be `Bdu`.
+
+In the DSL:
+
+- **Basic types and argument requirements are checked at compile time.** Each basic type is a protocol (``ExpB``, ``ExpK``, ``ExpV``, ``ExpW``), and each property is a marker protocol (``ModZ``, ``ModO``, ``ModN``, ``ModD``, ``ModU``). An expression that breaks a requirement, such as `S ¦ Zero()` (`0` is not `o`), does not compile.
+- **Every expression also reports its complete type and properties at runtime** through ``MiniscriptExp/properties``, using the same rules as the parser. This includes the "k" property (no mixing of height- and time-based timelocks within one satisfaction), which depends on argument values and so cannot be a compile-time check.
+- **Some valid expressions need an explicit claim.** Swift allows only one conditional conformance per protocol, but some Miniscript rules give a property under one of several conditions: `and_v(X,Y)` is `o` if `X` is `z` and `Y` is `o`, *or* if `X` is `o` and `Y` is `z`. The DSL declares one condition as a conformance. For the others, ``VerifiedO``, ``VerifiedN`` and ``VerifiedD`` check the property when constructed and then provide the marker, without changing the Miniscript or the script:
+
+```swift
+// and_v(v:pk(key),0) is `o` because `v:pk(key)` is `o` and `0` is `z`.
+let exp = AndB(PK(key1), S ¦ (try VerifiedO(AndV(V ¦ PK(key2), Zero()))))
+```
+
+The compile-time markers are conservative: an expression never conforms to a marker for a property it does not have, and ``MiniscriptExp/properties`` is always the complete answer.
+
+``Miniscript`` applies all checks at runtime and throws a ``ParseError`` for invalid input, including a top-level expression that is not of type `B`.
+
+## Script context
+
+Keys are encoded as 33-byte compressed public keys, as required for P2WSH, except in `multi_a`, which uses 32-byte x-only keys. Types follow the P2WSH rules (for example `d:X` is not `u`). Tapscript as a context, malleability analysis and the resource limits of the "sane" checks are not implemented yet.
 
 <!-- links -->
 
