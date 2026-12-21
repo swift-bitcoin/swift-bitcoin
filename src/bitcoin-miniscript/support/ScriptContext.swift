@@ -42,7 +42,7 @@ extension ScriptContext {
     /// Fixes the context of `exp`, so that its leaves don't need to name it.
     ///
     /// ```swift
-    /// let exp = Tapscript.miniscript(AndV(V ¦ PK(key1), OrD(PK(key2), Older(12960))))
+    /// let exp = Tapscript.miniscript(AndV(V∶PK(key1), OrD(PK(key2), Older(12960))))
     /// ```
     public static func miniscript<E: MiniscriptExp>(_ exp: E) -> E where E.Context == Self { exp }
 }

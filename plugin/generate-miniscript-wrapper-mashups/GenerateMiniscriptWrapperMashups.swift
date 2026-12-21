@@ -76,14 +76,14 @@ struct GenerateMiniscriptWrapperMashups: CommandPlugin {
         let constraint = (["Exp\(innermost.requires)"] + requirements.map { "Mod\($0.rawValue.uppercased())" })
             .joined(separator: " & ")
         let typeName = "\(innermost.requires)" + requirements.map(\.rawValue).joined()
-        let body = chain.map(\.wrapper).joined(separator: " ¦ ") + "(x)"
+        let body = chain.map(\.wrapper).joined(separator: "∶") + "(x)"
         return """
             /// Apply the `\(name):` Miniscript wrapper mashup to a `\(typeName)` expression.
             /// - Parameters:
             ///   - lhs: The ``\(function)(_:)`` wrapper function.
             ///   - rhs: The input ``Exp\(innermost.requires)`` expression.
             /// - Returns: The wrapped expression.
-            public func ¦ <X: \(constraint)>(lhs: @escaping (_ x: X) -> \(resultType), rhs: X) -> \(resultType) { lhs(rhs) }
+            public func ∶ <X: \(constraint)>(lhs: @escaping (_ x: X) -> \(resultType), rhs: X) -> \(resultType) { lhs(rhs) }
             /// The `\(name):` Miniscript wrapper mashup.
             /// - Parameter x: The input ``Exp\(innermost.requires)`` expression.
             /// - Returns: The wrapped expression.

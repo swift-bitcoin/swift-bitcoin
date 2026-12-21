@@ -20,7 +20,7 @@ struct Parser {
     }
 
     @Test func mixedTimeHeightInAnd() throws {
-        let exp = P2WSH.miniscript(AndV(V ¦ Older(1), Older(0x0040_ffff)))
+        let exp = P2WSH.miniscript(AndV(V∶Older(1), Older(0x0040_ffff)))
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
         #expect(!miniscript.properties.k)
@@ -107,7 +107,7 @@ struct Parser {
         #expect(try mods("and_v(v:pk(\(keyHex)),1)") == [.o, .n, .u])
 
         // The DSL agrees.
-        let t: Any = P2WSH.miniscript(T ¦ V ¦ PK(SecretKey().pubkey))
+        let t: Any = P2WSH.miniscript(T∶V∶PK(SecretKey().pubkey))
         #expect(!(t is any ModD))
         #expect(t is any ModO & ModN & ModU)
     }
@@ -115,7 +115,7 @@ struct Parser {
     @Test func dWrapperIsNotUnitInP2WSH() throws {
         // d:X has `u` only in Tapscript.
         #expect(try mods("dv:older(1)") == [.o, .n, .d])
-        let d: Any = P2WSH.miniscript(D ¦ V ¦ Older(1))
+        let d: Any = P2WSH.miniscript(D∶V∶Older(1))
         #expect(!(d is any ModU))
         #expect(d is any ModO & ModN & ModD)
         // So it cannot be the `X` of `andor`, which requires `Bdu`.

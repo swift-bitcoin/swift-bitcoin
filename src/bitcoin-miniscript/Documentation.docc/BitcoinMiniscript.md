@@ -18,7 +18,7 @@ import BitcoinBase
 import BitcoinMiniscript
 
 // Remote key: key1; Local key: key2; Revocation: key3
-let exp = P2WSH.miniscript(AndOr(PK(key1), OrI(AndV(V ¦ PKH(key2), Hash160(paymentHash)), Older(1008)), PK(key3)))
+let exp = P2WSH.miniscript(AndOr(PK(key1), OrI(AndV(V∶PKH(key2), Hash160(paymentHash)), Older(1008)), PK(key3)))
 
 #expect(exp.description == "andor(pk(\(key1Hex)),or_i(and_v(v:pkh(\(key2Hex)),hash160(\(paymentHashHex))),older(1008)),pk(\(key3Hex)))")
 
@@ -44,13 +44,13 @@ Every Miniscript expression has a basic type (`B`, `K`, `V` or `W`) and a set of
 
 In the DSL:
 
-- **Basic types and argument requirements are checked at compile time.** Each basic type is a protocol (``ExpB``, ``ExpK``, ``ExpV``, ``ExpW``), and each property is a marker protocol (``ModZ``, ``ModO``, ``ModN``, ``ModD``, ``ModU``). An expression that breaks a requirement, such as `S ¦ Zero()` (`0` is not `o`), does not compile.
+- **Basic types and argument requirements are checked at compile time.** Each basic type is a protocol (``ExpB``, ``ExpK``, ``ExpV``, ``ExpW``), and each property is a marker protocol (``ModZ``, ``ModO``, ``ModN``, ``ModD``, ``ModU``). An expression that breaks a requirement, such as `S∶Zero()` (`0` is not `o`), does not compile.
 - **Every expression also reports its complete type and properties at runtime** through ``MiniscriptExp/properties``, using the same rules as the parser. This includes the "k" property (no mixing of height- and time-based timelocks within one satisfaction), which depends on argument values and so cannot be a compile-time check.
 - **Some valid expressions need an explicit claim.** Swift allows only one conditional conformance per protocol, but some Miniscript rules give a property under one of several conditions: `and_v(X,Y)` is `o` if `X` is `z` and `Y` is `o`, *or* if `X` is `o` and `Y` is `z`. The DSL declares one condition as a conformance. For the others, ``VerifiedO``, ``VerifiedN`` and ``VerifiedD`` check the property when constructed and then provide the marker, without changing the Miniscript or the script:
 
 ```swift
 // and_v(v:pk(key),0) is `o` because `v:pk(key)` is `o` and `0` is `z`.
-let exp = P2WSH.miniscript(AndB(PK(key1), S ¦ (try VerifiedO(AndV(V ¦ PK(key2), Zero())))))
+let exp = P2WSH.miniscript(AndB(PK(key1), S∶(try VerifiedO(AndV(V∶PK(key2), Zero())))))
 ```
 
 The compile-time markers are conservative: an expression never conforms to a marker for a property it does not have, and ``MiniscriptExp/properties`` is always the complete answer.
@@ -73,8 +73,8 @@ In the DSL the context is part of every expression's type, ``MiniscriptExp/Conte
 Leaves take the context as a generic parameter, which Swift infers from the rest of the expression. Name it on one leaf, or for the whole expression with ``ScriptContext/miniscript(_:)``:
 
 ```swift
-let a = AndV(V ¦ Tapscript.PK(key1), OrD(PK(key2), Older(12960)))
-let b = Tapscript.miniscript(AndV(V ¦ PK(key1), OrD(PK(key2), Older(12960))))
+let a = AndV(V∶Tapscript.PK(key1), OrD(PK(key2), Older(12960)))
+let b = Tapscript.miniscript(AndV(V∶PK(key1), OrD(PK(key2), Older(12960))))
 #expect(a.description == b.description)
 ```
 

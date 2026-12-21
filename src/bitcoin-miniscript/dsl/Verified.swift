@@ -9,7 +9,7 @@ public import struct BitcoinBase.Script
 ///
 /// For example `and_v(v:pk(key),0)` is `o` because `oX·zY`, but ``AndV`` only declares `zX·oY`:
 /// ```swift
-/// let exp = P2WSH.miniscript(S ¦ (try VerifiedO(AndV(V ¦ PK(key), Zero()))))
+/// let exp = P2WSH.miniscript(S∶(try VerifiedO(AndV(V∶PK(key), Zero()))))
 /// ```
 public struct VerifiedO<X: MiniscriptExp>: MiniscriptExp, ModO {
     public typealias Context = X.Context
