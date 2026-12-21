@@ -298,9 +298,25 @@ struct SanityTests {
         let deep = try Miniscript(String(repeating: "n:", count: depth) + "pk(\(key))", context: .tapscript)
         #expect(deep.evaluated.count == depth + 2)
         #expect(deep.isSane)
+        #expect(deep.description == String(repeating: "n", count: depth) + ":pk(\(key))")
         // An error deep inside releases the partly parsed expression too.
         let unclosed = String(repeating: "and_v(v:1,", count: depth) + "1" + String(repeating: ")", count: depth - 1)
         #expect(throws: ParseError.invalidFragmentArguments) { try Miniscript(unclosed) }
+    }
+
+    /// The same at a depth only a Tapscript of several hundred kilobytes reaches, through every operation on the tree:
+    /// parsing, type checking, compiling, printing, sanity, satisfying and decoding.
+    @Test(.tags(.expensive), .expensive)
+    func veryDeepExpressions() throws {
+        let depth = 200_000
+        let key = Self.keys[1]
+        let deep = try Miniscript(String(repeating: "n:", count: depth) + "pk(\(key.xOnlyData.hex))", context: .tapscript)
+        #expect(deep.isSane)
+        let satisfaction = try deep.satisfaction(using: Satisfier(signatures: [key: [1]]))
+        #expect(satisfaction.witness == [[1]])
+        let decoded = try Miniscript(decoding: Script(deep.evaluated), context: .tapscript)
+        #expect(decoded.evaluated == deep.evaluated)
+        #expect(decoded.description == deep.description)
     }
 
     @Test func tapscriptSizeLimitFollowsBitcoinCore() {

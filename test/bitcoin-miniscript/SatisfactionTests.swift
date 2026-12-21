@@ -178,8 +178,11 @@ struct SatisfactionTests {
             let exp = try Self.miniscript(vector.miniscript)
             let olders = Self.numbers("older", in: exp.description).filter { $0 & (1 << 22) == 0 }
             let afters = Self.numbers("after", in: exp.description).filter { $0 < 500_000_000 }
+            // Signing is the slow part: only sign with the keys the expression uses.
+            let source = exp.description
+            let signers = Self.secrets.filter { source.contains($0.pubkey.compressedData!.hex) }
             let spend = Spend(
-                signers: Self.secrets, preimages: [Self.preimage], sequence: olders.max() ?? 0xffff_fffe,
+                signers: signers, preimages: [Self.preimage], sequence: olders.max() ?? 0xffff_fffe,
                 lockTime: afters.max() ?? 0, allowMalleable: true)
             if (try? Self.spend(exp, spend)) != nil { spent += 1 }
         }
