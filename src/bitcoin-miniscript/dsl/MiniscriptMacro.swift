@@ -18,7 +18,7 @@ public import struct BitcoinCrypto.PublicKey
 /// Resource limits depend on the compiled script; check `sanityIssues` for those.
 ///
 /// Expressions nested beyond what Swift compiles (about 256 levels) are an error; parse those at run time with
-/// ``Miniscript/init(_:context:)``.
+/// ``Miniscript/init(_:context:allowRawKeyHashes:)``.
 ///
 /// The expansion is the DSL expression you would write by hand. Swift can't give a macro a result type that depends
 /// on its expansion, so it is returned as `any ExpB`; the value is still the DSL type (`exp as? AndV<…>` succeeds).

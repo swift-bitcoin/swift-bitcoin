@@ -188,6 +188,13 @@ extension ASTNode {
                 let key = key(args[0])
                 let keyData = Candidate(context.keyData(key))
                 return (.zero + keyData, signature(key) + keyData)
+            case "expr_raw_pk_h":
+                // Both need the key, which only the satisfier can find from its hash.
+                guard case .arg(let hex) = args[0], let hash = [UInt8](hex: hex),
+                    let key = satisfier.publicKey(forKeyHash: hash, in: context)
+                else { return (.invalid, .invalid) }
+                let keyData = Candidate(context.keyData(key))
+                return (.zero + keyData, signature(key) + keyData)
             case "older":
                 return (.invalid, satisfier.checkOlder(number(args[0])) ? .empty : .invalid)
             case "after":

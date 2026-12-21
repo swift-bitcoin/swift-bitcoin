@@ -20,4 +20,7 @@ public enum ParseError: Error, Equatable {
     case invalidScript
     /// The script has a `pk_h` whose key hash matches none of the keys given to the decoder.
     case unknownKeyHash([UInt8])
+    /// `expr_raw_pkh(H)`, a key known only by its hash, where raw key hashes weren't allowed. They aren't part of the
+    /// Miniscript specification; see `allowRawKeyHashes`.
+    case rawKeyHashNotAllowed
 }

@@ -78,6 +78,21 @@ package indirect enum ASTNode: Sendable {
         return keys
     }
 
+    /// Whether a desugared expression has an `expr_raw_pk_h`: a key known only by its hash, which isn't part of the
+    /// Miniscript specification (rust-miniscript's extension).
+    package var containsRawKeyHash: Bool {
+        var pending = [self]
+        while let node = pending.popLast() {
+            switch node {
+            case .fragment("expr_raw_pk_h", _): return true
+            case .wrapper(_, let x): pending.append(x)
+            case .fragment(_, let args): pending.append(contentsOf: args)
+            case .arg: break
+            }
+        }
+        return false
+    }
+
     private var argument: String? {
         if case .arg(let value) = self { value } else { nil }
     }
@@ -98,6 +113,7 @@ package indirect enum ASTNode: Sendable {
                 // Sugar with the wrong argument count is left as is, and rejected by `properties`.
                 case "pk" where children.count == 1: .wrapper("c", .fragment("pk_k", children))
                 case "pkh" where children.count == 1: .wrapper("c", .fragment("pk_h", children))
+                case "expr_raw_pkh" where children.count == 1: .wrapper("c", .fragment("expr_raw_pk_h", children))
                 case "and_n" where children.count == 2: .fragment("andor", children + [.arg("0")])
                 default: .fragment(name, children)
                 }
@@ -117,6 +133,7 @@ package indirect enum ASTNode: Sendable {
             switch node {
             case .wrapper("c", .fragment("pk_k", _)): return .fragment("pk", children[0].children)
             case .wrapper("c", .fragment("pk_h", _)): return .fragment("pkh", children[0].children)
+            case .wrapper("c", .fragment("expr_raw_pk_h", _)): return .fragment("expr_raw_pkh", children[0].children)
             case .wrapper(let name, _): return .wrapper(name, children[0])
             case .fragment(let name, let args):
                 if name == "and_v", args.count == 2, isArg(args[1], "1") { return .wrapper("t", children[0]) }
@@ -182,7 +199,8 @@ package indirect enum ASTNode: Sendable {
         case .arg: 0..<0
         case .fragment(let name, let args):
             switch name {
-            case "pk_k", "pk_h", "sha256", "hash256", "ripemd160", "hash160", "older", "after", "multi", "multi_a":
+            case "pk_k", "pk_h", "expr_raw_pk_h", "sha256", "hash256", "ripemd160", "hash160", "older", "after", "multi",
+                "multi_a":
                 0..<0
             case "thresh": 1..<args.count
             default: 0..<args.count
@@ -201,7 +219,8 @@ package indirect enum ASTNode: Sendable {
         }
     }
 
-    private static func nodeProperties(
+    /// The properties of `node`, given those of its children (arguments included), by the type rules.
+    package static func nodeProperties(
         _ node: ASTNode, _ children: [MiniscriptProperties], context: MiniscriptContext
     ) throws(ParseError) -> MiniscriptProperties {
         switch node {
@@ -231,7 +250,7 @@ package indirect enum ASTNode: Sendable {
         case "pk_k":
             try count(1)
             return .pkK(in: context)
-        case "pk_h":
+        case "pk_h", "expr_raw_pk_h":
             try count(1)
             return .pkH(in: context)
         case "sha256", "ripemd160", "hash256", "hash160":

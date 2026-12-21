@@ -49,6 +49,8 @@ public struct MiniscriptMacro: ExpressionMacro {
         let properties: MiniscriptProperties
         do {
             guard let parsed = try ASTNode(source) else { throw ParseError.emptyExpression }
+            // rust-miniscript's extension, which the DSL has no type for.
+            guard !parsed.desugared.containsRawKeyHash else { throw ParseError.rawKeyHashNotAllowed }
             // Code generation recurses; check the depth first, without recursion.
             let depth = try parsed.fold { (_, children: [Int]) in 1 + (children.max() ?? 0) }
             guard depth <= maxNesting else {
@@ -400,6 +402,7 @@ struct Generator {
         case .missingProperty(let mod): "missing property '\(mod)'"
         case .invalidContext(let fragment): "'\(fragment)' isn't available in this script context"
         case .invalidScript, .unknownKeyHash: "not a Miniscript script"  // Only from decoding scripts.
+        case .rawKeyHashNotAllowed: "raw key hashes (expr_raw_pkh) aren't supported"
         }
     }
 }

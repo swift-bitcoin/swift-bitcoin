@@ -14,13 +14,20 @@ public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
     ///   - source: The Miniscript, such as `and_v(v:pk(K),older(144))`. Keys are compressed (33-byte) in P2WSH and
     ///     x-only (32-byte) in Tapscript.
     ///   - context: The script context the Miniscript is used in.
-    public init(_ source: String, context: Context = .p2wsh) throws(ParseError) {
+    ///   - allowRawKeyHashes: Accept `expr_raw_pkh(H)`, a key known only by its 20-byte hash, as rust-miniscript
+    ///     does where it allows it. It isn't part of the Miniscript specification. Such an expression can't be
+    ///     lifted, and satisfying it needs a satisfier that finds the key by its hash.
+    public init(_ source: String, context: Context = .p2wsh, allowRawKeyHashes: Bool = false) throws(ParseError) {
         guard let root = try ASTNode(source) else {
             throw .emptyExpression
         }
         // Deep trees must not be released recursively; see `ASTNode.tearDown()`.
         let desugared = root.desugared
         (consume root).tearDown()
+        if !allowRawKeyHashes && desugared.containsRawKeyHash {
+            (consume desugared).tearDown()
+            throw .rawKeyHashNotAllowed
+        }
         try self.init(desugared: desugared, context: context)
     }
 

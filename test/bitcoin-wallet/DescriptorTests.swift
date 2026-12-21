@@ -169,6 +169,8 @@ struct DescriptorTests {
         ("multi(1,00)", .invalidKey), ("addr(bc1notanaddress)", .invalidAddress), ("rawtr(\(bipKey))", .invalidKey),
         ("raw(abc)", .invalidSyntax), ("wsh(pk(\(bipKey)),pk(\(bipKey)))", .invalidSyntax), ("pk(\(bipKey)", .invalidSyntax),
         ("tr(\(bipXOnlyKey),pk(\(bipXOnlyKey)),pk(\(bipXOnlyKey)))", .invalidSyntax), ("sh(\(bipKey))", .invalidSyntax),
+        // rust-miniscript's extension isn't part of descriptors.
+        ("wsh(expr_raw_pkh(\(String(repeating: "ab", count: 20))))", .invalidMiniscript(.rawKeyHashNotAllowed)),
     ])
     func invalidArguments(_ descriptor: String, _ error: DescriptorError) {
         #expect(throws: error) { try Descriptor(parsing: descriptor) }

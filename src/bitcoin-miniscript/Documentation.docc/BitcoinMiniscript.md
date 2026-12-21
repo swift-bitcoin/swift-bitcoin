@@ -78,7 +78,7 @@ let b = Tapscript.miniscript(AndV(V∶PK(key1), OrD(PK(key2), Older(12960))))
 #expect(a.description == b.description)
 ```
 
-When parsing, pass the context to ``Miniscript/init(_:context:)``; it defaults to P2WSH.
+When parsing, pass the context to ``Miniscript/init(_:context:allowRawKeyHashes:)``; it defaults to P2WSH.
 
 ## Wrappers
 
@@ -166,12 +166,40 @@ The result is a ``Satisfaction``; the call throws ``SatisfactionError/malleable`
 
 ## Decoding scripts
 
-``Miniscript/init(decoding:context:keys:)`` recovers the expression from a script, for example a witness script found in a transaction. Only the canonical encoding of an expression decodes. A `pkh` script contains only the hash of its key, so pass the keys that might appear in `keys`:
+``Miniscript/init(decoding:context:keys:allowRawKeyHashes:)`` recovers the expression from a script, for example a witness script found in a transaction. Only the canonical encoding of an expression decodes. A `pkh` script contains only the hash of its key, so pass the keys that might appear in `keys`:
 
 ```swift
 let decoded = try Miniscript(decoding: Script(miniscript.evaluated), keys: [key1, key2])
 #expect(decoded.description == miniscript.description)
 ```
+
+To decode a `pkh` whose key you don't know, pass `allowRawKeyHashes`: the key hash then appears as `expr_raw_pkh(H)`, rust-miniscript's extension for it. Such an expression is satisfiable by a ``MiniscriptSatisfier`` that finds the key for the hash with ``MiniscriptSatisfier/publicKey(forKeyHash:in:)``, as ``Satisfier`` does from its signatures. It isn't part of the specification, so ``Miniscript/init(_:context:allowRawKeyHashes:)`` parses it only with the same flag, and descriptors and the macro never accept it.
+
+## Policies
+
+A ``Policy`` states the spending conditions without choosing the script, in the [policy language][policy]: `pk`, `after`, `older`, the hash conditions, `and`, `or` and `thresh`, with `UNSATISFIABLE` and `TRIVIAL`. In `or`, a weight `N@` before a branch says how likely it is to be used. ``Policy/compile(context:)`` finds the cheapest non-malleable Miniscript expression for it, with rust-miniscript's compiler: of the fragments and wrappers that implement each part, it keeps those that minimize the script size plus the expected size of the witness.
+
+```swift
+let policy = try Policy("or(99@pk(\(key1Hex)),1@and(pk(\(key2Hex)),older(144)))")
+let miniscript = try policy.compile()
+#expect(miniscript.description == "or_d(pk(\(key1Hex)),and_v(v:pkh(\(key2Hex)),older(144)))")
+```
+
+The compiler throws a ``PolicyError`` for a policy that some satisfaction needs no signature for, that repeats a key, mixes heights and times, or doesn't fit the context's resource limits. Its cost grows quickly with the nesting of `or`s: compile policies of the size of real spending conditions.
+
+## Lifting
+
+``Miniscript/lifted()`` and ``Policy/lifted`` give the ``SemanticPolicy`` of an expression: what can spend it, as thresholds of keys, timelocks and hashes, whichever script implements it. Compare the ``SemanticPolicy/normalized`` forms to check that a script does what a policy says, and analyze it:
+
+```swift
+let lifted = try Miniscript("andor(pk(\(key1Hex)),older(144),pk(\(key2Hex)))").lifted()
+#expect(lifted.description == "or(and(pk(\(key1Hex)),older(144)),pk(\(key2Hex)))")
+#expect(lifted.minimumKeys == 1)
+#expect(lifted.relativeTimelocks == [144])
+#expect(lifted.at(sequence: 10).description == "pk(\(key2Hex))") // before 144 blocks, only key2
+```
+
+Lifting fails for expressions that mix timelocks or exceed the resource limits, whose conditions their scripts don't enforce.
 
 <!-- links -->
 
@@ -186,3 +214,4 @@ let decoded = try Miniscript(decoding: Script(miniscript.evaluated), keys: [key1
 [rpc]: /documentation/bitcoinrpc
 [bcnode]: /documentation/bitcoinnode
 [bcutil]: /documentation/bitcoinutility
+[policy]: https://bitcoin.sipa.be/miniscript/

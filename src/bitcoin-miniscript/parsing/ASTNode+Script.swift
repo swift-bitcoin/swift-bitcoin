@@ -103,6 +103,11 @@ extension ASTNode {
             }
             let hash = [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData(key)))
             return [.dup, .hash160, .pushBytes(hash), .equalVerify]
+        case "expr_raw_pk_h":
+            guard case .arg(let val) = args[0], let hash = [UInt8](hex: val), hash.count == 20 else {
+                throw .invalidArgumentValue
+            }
+            return [.dup, .hash160, .pushBytes(hash), .equalVerify]
         case "older", "after":
             guard case .arg(let val) = args[0], let n = Int(val) else {
                 throw .invalidArgumentValue

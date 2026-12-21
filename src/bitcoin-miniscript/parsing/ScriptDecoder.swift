@@ -6,7 +6,7 @@ import Crypto
 /// Decoding a script back into a Miniscript expression.
 ///
 /// The decoder reads the script from its end, since most fragments are recognized by their last operation
-/// (`CHECKSIG`, `BOOLAND`, `ENDIF`…). It is lenient about encodings: ``Miniscript/init(decoding:context:keys:)``
+/// (`CHECKSIG`, `BOOLAND`, `ENDIF`…). It is lenient about encodings: ``Miniscript/init(decoding:context:keys:allowRawKeyHashes:)``
 /// compiles the result again and requires the same script, which rejects non-minimal pushes, `CHECKSIG VERIFY`
 /// where `CHECKSIGVERIFY` belongs, and any other non-canonical encoding.
 ///
@@ -16,7 +16,7 @@ import Crypto
 ///
 /// Like everything over expression trees here, it uses explicit stacks rather than recursion.
 struct ScriptDecoder {
-    init(_ ops: [Script.Operation], context: Miniscript.Context, keys: [PublicKey]) {
+    init(_ ops: [Script.Operation], context: Miniscript.Context, keys: [PublicKey], allowRawKeyHashes: Bool) {
         // Split the VERIFY forms, so `v:` is decoded the same way after every fragment.
         self.ops = ops.flatMap { op -> [Script.Operation] in
             switch op {
@@ -29,6 +29,7 @@ struct ScriptDecoder {
         }
         self.context = context
         self.keys = keys
+        self.allowRawKeyHashes = allowRawKeyHashes
         position = self.ops.count
     }
 
@@ -36,6 +37,8 @@ struct ScriptDecoder {
     private let context: Miniscript.Context
     /// Candidates for the keys of `pk_h`, of which the script only has the hash.
     private let keys: [PublicKey]
+    /// Whether a `pk_h` of an unknown key decodes as `expr_raw_pk_h`.
+    private let allowRawKeyHashes: Bool
     /// Operations before this index are still to decode.
     private var position: Int
 
@@ -169,7 +172,13 @@ struct ScriptDecoder {
                 peek(3) == .dup
             {
                 position -= 4
-                built.append(.fragment("pk_h", [.arg(try key(hash: hash))]))
+                if let key = key(hash: hash) {
+                    built.append(.fragment("pk_h", [.arg(key)]))
+                } else if allowRawKeyHashes {
+                    built.append(.fragment("expr_raw_pk_h", [.arg(hash.hex)]))
+                } else {
+                    throw .unknownKeyHash(hash)
+                }
             } else {
                 tasks += [.make(.wrapper("v")), .single]
             }
@@ -273,11 +282,10 @@ struct ScriptDecoder {
     }
 
     /// The Miniscript argument for the key of a `pk_h`, found by its hash among the known keys.
-    private func key(hash: [UInt8]) throws(ParseError) -> String {
-        guard let key = keys.first(where: { [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData($0))) == hash }) else {
-            throw .unknownKeyHash(hash)
+    private func key(hash: [UInt8]) -> String? {
+        keys.first { [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData($0))) == hash }.map {
+            context.keyData($0).hex
         }
-        return context.keyData(key).hex
     }
 
     private static func hashFragment(_ op: Script.Operation) -> (String, Int)? {
@@ -298,11 +306,16 @@ extension Miniscript {
     ///   - script: A witness script (P2WSH) or leaf script (Tapscript).
     ///   - context: The script context the script is used in.
     ///   - keys: Keys the script may use in `pk_h` (or `pkh`), where it only contains their hashes.
+    ///   - allowRawKeyHashes: Decode a `pk_h` whose key isn't in `keys` as `expr_raw_pkh(H)`, with the key's hash,
+    ///     as rust-miniscript does. Raw key hashes aren't part of the Miniscript specification.
     /// - Throws: ``ParseError/invalidScript`` if the script isn't the canonical encoding of a valid expression of
-    ///   type `B`, ``ParseError/unknownKeyHash(_:)`` for a `pk_h` key not in `keys`, and the errors of type checking.
-    public init(decoding script: Script, context: Context = .p2wsh, keys: [PublicKey] = []) throws(ParseError) {
+    ///   type `B`, ``ParseError/unknownKeyHash(_:)`` for a `pk_h` key not in `keys` (unless `allowRawKeyHashes`), and
+    ///   the errors of type checking.
+    public init(
+        decoding script: Script, context: Context = .p2wsh, keys: [PublicKey] = [], allowRawKeyHashes: Bool = false
+    ) throws(ParseError) {
         guard script.unparsable.isEmpty else { throw .invalidScript }
-        var decoder = ScriptDecoder(script.ops, context: context, keys: keys)
+        var decoder = ScriptDecoder(script.ops, context: context, keys: keys, allowRawKeyHashes: allowRawKeyHashes)
         try self.init(desugared: decoder.decode(), context: context)
         // Only the canonical encoding decodes.
         guard evaluated == script.ops else { throw .invalidScript }

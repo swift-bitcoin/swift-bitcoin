@@ -41,6 +41,8 @@ public protocol MiniscriptSatisfier {
     func checkOlder(_ n: Int) -> Bool
     /// Whether the spending transaction's lock time satisfies `after(n)`.
     func checkAfter(_ n: Int) -> Bool
+    /// The key whose HASH160 (of its encoding in `context`) is `hash`, for `expr_raw_pkh(H)`.
+    func publicKey(forKeyHash hash: [UInt8], in context: Miniscript.Context) -> PublicKey?
 }
 
 extension MiniscriptSatisfier {
@@ -48,6 +50,7 @@ extension MiniscriptSatisfier {
     public func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]> { .unavailable }
     public func checkOlder(_ n: Int) -> Bool { false }
     public func checkAfter(_ n: Int) -> Bool { false }
+    public func publicKey(forKeyHash hash: [UInt8], in context: Miniscript.Context) -> PublicKey? { nil }
 }
 
 /// A satisfier from known signatures, preimages and the spending transaction's timelock fields.
@@ -81,6 +84,11 @@ public struct Satisfier: MiniscriptSatisfier, Sendable {
             case .tapscript: signatures.first { $0.key.xOnlyData == key.xOnlyData }?.value
             }
         return signature.map { .available($0) } ?? .unavailable
+    }
+
+    /// One of the keys with a signature.
+    public func publicKey(forKeyHash hash: [UInt8], in context: Miniscript.Context) -> PublicKey? {
+        signatures.keys.first { [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData($0))) == hash }
     }
 
     public func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]> {
