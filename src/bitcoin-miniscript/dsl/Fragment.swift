@@ -51,7 +51,7 @@ public struct PK_K<Context: ScriptContext>: ExpK, ModO, ModN, ModD, ModU {
         "pk_k(\(context.keyData(key).hex))"
     }
 
-    public var properties: MiniscriptProperties { .pkK }
+    public var properties: MiniscriptProperties { .pkK(in: context) }
 }
 
 /// Semantics: `check(key)`; Miniscript: `pk_h(key)`; BitcoinScript: `DUP HASH160 <HASH160(key)> EQUALVERIFY`.
@@ -68,7 +68,7 @@ public struct PK_H<Context: ScriptContext>: ExpK, ModN, ModD, ModU {
         "pk_h(\(context.keyData(key).hex))"
     }
 
-    public var properties: MiniscriptProperties { .pkH }
+    public var properties: MiniscriptProperties { .pkH(in: context) }
 }
 
 /// Semantics: `check(key)`; Miniscript: `pk(key) = c:pk_k(key)`; BitcoinScript: `<key> CHECKSIG`.

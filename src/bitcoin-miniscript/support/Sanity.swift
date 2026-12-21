@@ -24,10 +24,19 @@ extension ExpB {
 
 extension [SanityIssue] {
     init(_ properties: MiniscriptProperties, _ ops: [Script.Operation], keys: [String], context: Miniscript.Context) {
-        self = properties.sanityIssues(
-            context: context, scriptSize: Script(ops).binarySize, nonPushOperations: ops.count { !$0.isPush },
-            keys: keys)
+        self = properties.sanityIssues(context: context, resources: .init(properties, ops), keys: keys)
     }
+}
+
+extension ResourceUsage {
+    init(_ properties: MiniscriptProperties, _ ops: [Script.Operation]) {
+        self.init(properties, scriptSize: Script(ops).binarySize, nonPushOperations: ops.count { !$0.isPush })
+    }
+}
+
+extension ExpB {
+    /// Worst-case resources spending the expression uses.
+    public var resources: ResourceUsage { .init(properties, compiled) }
 }
 
 extension ExpB {

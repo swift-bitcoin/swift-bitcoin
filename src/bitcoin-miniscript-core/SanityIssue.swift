@@ -46,13 +46,8 @@ extension MiniscriptProperties {
 
     /// The sanity checks for a top-level expression with these properties.
     ///
-    /// - Parameters:
-    ///   - scriptSize: The size of the compiled script in bytes.
-    ///   - nonPushOperations: The number of operations in the compiled script that aren't pushes.
-    ///   - keys: Every key argument of the expression, as written.
-    package func sanityIssues(
-        context: MiniscriptContext, scriptSize: Int, nonPushOperations: Int, keys: [String]
-    ) -> [SanityIssue] {
+    /// - Parameter keys: Every key argument of the expression, as written.
+    package func sanityIssues(context: MiniscriptContext, resources: ResourceUsage, keys: [String]) -> [SanityIssue] {
         var issues = [SanityIssue]()
         if !isNonMalleable { issues.append(.malleable) }
         if !needsSignature { issues.append(.noSignatureRequired) }
@@ -60,22 +55,22 @@ extension MiniscriptProperties {
         if Set(keys.map { $0.lowercased() }).count < keys.count { issues.append(.duplicateKey) }
 
         let sizeLimit = context == .p2wsh ? Self.maxP2WSHScriptSize : Self.maxTapscriptSize
-        if scriptSize > sizeLimit { issues.append(.scriptTooLarge(size: scriptSize, limit: sizeLimit)) }
-        if let satisfaction {
+        if resources.scriptSize > sizeLimit {
+            issues.append(.scriptTooLarge(size: resources.scriptSize, limit: sizeLimit))
+        }
+        if let satisfaction = resources.satisfaction {
             if context == .p2wsh {
-                // Every operation counts, executed or not, plus the keys of each executed CHECKMULTISIG.
-                let operations = nonPushOperations + satisfaction.multisigKeys
-                if operations > Self.maxOperations {
-                    issues.append(.tooManyOperations(count: operations, limit: Self.maxOperations))
+                if satisfaction.operations > Self.maxOperations {
+                    issues.append(.tooManyOperations(count: satisfaction.operations, limit: Self.maxOperations))
                 }
-                if satisfaction.witness > Self.maxP2WSHWitnessElements {
+                if satisfaction.elements > Self.maxP2WSHWitnessElements {
                     issues.append(
-                        .tooManyWitnessElements(count: satisfaction.witness, limit: Self.maxP2WSHWitnessElements))
+                        .tooManyWitnessElements(count: satisfaction.elements, limit: Self.maxP2WSHWitnessElements))
                 }
             }
-            // The witness is the initial stack.
-            let stack = satisfaction.witness + satisfaction.peak
-            if stack > Self.maxStackSize { issues.append(.stackTooLarge(size: stack, limit: Self.maxStackSize)) }
+            if satisfaction.stack > Self.maxStackSize {
+                issues.append(.stackTooLarge(size: satisfaction.stack, limit: Self.maxStackSize))
+            }
         }
         return issues
     }

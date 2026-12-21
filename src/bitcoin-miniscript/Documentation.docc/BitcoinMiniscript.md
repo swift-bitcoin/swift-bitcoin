@@ -131,6 +131,24 @@ let exp = P2WSH.miniscript(OrI(PK(key1), Older(144)))
 
 Resource limits use worst-case costs that follow the compiled script, as Bitcoin Core does, including that nobody can produce a hash dissatisfaction (a value known not to be the preimage).
 
+## Analysis
+
+``Miniscript/resources`` (and ``ExpB/resources``) gives the worst-case cost of spending: for the largest satisfaction and dissatisfaction, the number of witness elements, their size in bytes with signatures at their largest (as Bitcoin Core estimates fees), the stack size and the operation count. ``Miniscript/analysis`` adds the type and properties of every subexpression, and prints as a report:
+
+```swift
+print(try Miniscript("or_i(pk(\(key1Hex)),older(144))").analysis)
+// Script: 42 bytes
+// Satisfaction: 2 elements, 75 bytes; stack 2; 5 operations
+// Dissatisfaction: 2 elements, 3 bytes; stack 2; 5 operations
+// Not sane: noSignatureRequired
+// [Bdemk] or_i
+//   [Bondusemk] c:
+//     [Kondusemk] pk_k(…)
+//   [Bzfmk] older(144)
+```
+
+Properties print in the specification's notation, with `m` for non-malleable and `k` for no timelock mixing.
+
 ## Satisfaction
 
 ``Miniscript/satisfaction(using:allowMalleable:)`` builds the witness that spends an expression, following Bitcoin Core's algorithm: of the ways to satisfy each subexpression with what is available, it keeps the non-malleable ones, then the smallest. Provide signatures, preimages and the spending transaction's timelocks with ``Satisfier``, or conform your own type to ``MiniscriptSatisfier`` to sign on demand.

@@ -134,15 +134,84 @@ package indirect enum ASTNode: Sendable {
     /// Type and properties, derived with the shared rules in ``MiniscriptProperties``. Call on a desugared tree.
     package func properties(in context: MiniscriptContext) throws(ParseError) -> MiniscriptProperties {
         try fold { (node, children: [MiniscriptProperties]) throws(ParseError) in
-            switch node {
-            case .wrapper(let name, _): try .wrapper(name, children[0], context: context)
-            case .fragment(let name, let args): try Self.fragmentProperties(name, args, children, context: context)
-            case .arg(let value):
-                switch value {
-                case "0": .zero
-                case "1": .one
-                default: .constant
+            try Self.nodeProperties(node, children, context: context)
+        }
+    }
+
+    /// A subexpression of an analyzed expression.
+    package struct Analyzed: Sendable {
+        /// How many levels below the top-level expression it is.
+        package let depth: Int
+        /// The fragment with its non-expression arguments (`pk_k(K)`, `thresh(2)`, `and_v`), or the wrapper (`v:`).
+        package let label: String
+        package fileprivate(set) var properties: MiniscriptProperties
+    }
+
+    /// The properties of every subexpression of a desugared tree, top-level expression first, each followed by its
+    /// subexpressions. Arguments that aren't expressions (keys, hashes, numbers) are part of their fragment's label.
+    package func analyzed(in context: MiniscriptContext) throws(ParseError) -> [Analyzed] {
+        var nodes = [Analyzed]()
+        // Nodes to visit, whether each is a subexpression, and its `index` into `nodes` once its children have been
+        // pushed.
+        var pending: [(node: ASTNode, depth: Int, isExpression: Bool, index: Int?)] = [(self, 0, true, nil)]
+        var results = [MiniscriptProperties]()
+        while let (node, depth, isExpression, index) = pending.popLast() {
+            let children = node.children
+            if index == nil, isExpression {
+                nodes.append(Analyzed(depth: depth, label: node.label, properties: .constant))
+                pending.append((node, depth, true, nodes.count - 1))
+                let expressions = node.expressionArguments
+                for (i, child) in children.enumerated().reversed() {
+                    pending.append((child, depth + 1, expressions.contains(i), nil))
                 }
+            } else {
+                let start = results.count - (index == nil ? 0 : children.count)
+                let properties = try Self.nodeProperties(node, Array(results[start...]), context: context)
+                results.removeSubrange(start...)
+                results.append(properties)
+                if let index { nodes[index].properties = properties }
+            }
+        }
+        return nodes
+    }
+
+    /// The positions of the children that are subexpressions rather than keys, hashes or numbers.
+    private var expressionArguments: Range<Int> {
+        switch self {
+        case .wrapper: 0..<1
+        case .arg: 0..<0
+        case .fragment(let name, let args):
+            switch name {
+            case "pk_k", "pk_h", "sha256", "hash256", "ripemd160", "hash160", "older", "after", "multi", "multi_a":
+                0..<0
+            case "thresh": 1..<args.count
+            default: 0..<args.count
+            }
+        }
+    }
+
+    private var label: String {
+        switch self {
+        case .wrapper(let name, _): return "\(name):"
+        case .arg(let value): return value
+        case .fragment(let name, let args):
+            let expressions = expressionArguments
+            let constants = args.indices.filter { !expressions.contains($0) }.compactMap { args[$0].argument }
+            return constants.isEmpty ? name : "\(name)(\(constants.joined(separator: ",")))"
+        }
+    }
+
+    private static func nodeProperties(
+        _ node: ASTNode, _ children: [MiniscriptProperties], context: MiniscriptContext
+    ) throws(ParseError) -> MiniscriptProperties {
+        switch node {
+        case .wrapper(let name, _): try .wrapper(name, children[0], context: context)
+        case .fragment(let name, let args): try Self.fragmentProperties(name, args, children, context: context)
+        case .arg(let value):
+            switch value {
+            case "0": .zero
+            case "1": .one
+            default: .constant
             }
         }
     }
@@ -161,10 +230,10 @@ package indirect enum ASTNode: Sendable {
         switch name {
         case "pk_k":
             try count(1)
-            return .pkK
+            return .pkK(in: context)
         case "pk_h":
             try count(1)
-            return .pkH
+            return .pkH(in: context)
         case "sha256", "ripemd160", "hash256", "hash160":
             try count(1)
             return .hash

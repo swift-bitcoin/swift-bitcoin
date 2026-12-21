@@ -83,6 +83,16 @@ extension MiniscriptProperties {
     /// A non-expression argument such as a key, hash or number.
     package static let constant = Self(.constant, [], satisfaction: nil, dissatisfaction: nil)
 
+    // Serialized witness element sizes, length prefix included.
+    /// An empty element.
+    private static let emptySize = 1
+    /// The element `1`.
+    private static let oneSize = 2
+    /// The largest signature: DER-encoded ECDSA with a sighash byte in P2WSH, Schnorr with a sighash byte in Tapscript.
+    private static func signatureSize(_ context: MiniscriptContext) -> Int { context == .tapscript ? 1 + 65 : 1 + 72 }
+    /// A public key: compressed in P2WSH, x-only in Tapscript.
+    private static func keySize(_ context: MiniscriptContext) -> Int { context == .tapscript ? 1 + 32 : 1 + 33 }
+
     // MARK: Leaves
 
     /// `0`: `0 [+1]`. Never satisfied; dissatisfied with nothing.
@@ -90,19 +100,27 @@ extension MiniscriptProperties {
     /// `1`: `1 [+1]`. Satisfied with nothing; never dissatisfied.
     package static let one = Self(.B, [.z, .u, .f], satisfaction: .op(1), dissatisfaction: nil)
     /// `pk_k(key)`: `<key> [+1]`, with a signature (or an empty one) below it.
-    package static let pkK = Self(
-        .K, [.o, .n, .d, .u, .s, .e], satisfaction: .witness(1).then(.op(1)), dissatisfaction: .witness(1).then(.op(1)))
+    package static func pkK(in context: MiniscriptContext) -> Self {
+        let push = Cost.op(1)
+        return Self(
+            .K, [.o, .n, .d, .u, .s, .e], satisfaction: .witness(1, size: signatureSize(context)).then(push),
+            dissatisfaction: .witness(1, size: emptySize).then(push))
+    }
     /// `pk_h(key)`: `DUP [+1] HASH160 <h> [+1] EQUALVERIFY [-2]`, with the key on top of a signature (or an empty one).
-    package static let pkH = Self(
-        .K, [.n, .d, .u, .s, .e], satisfaction: pkHCost, dissatisfaction: pkHCost)
-    private static let pkHCost = Cost.witness(2).then(.op(1)).then(.op(1)).then(.op(-2))
+    package static func pkH(in context: MiniscriptContext) -> Self {
+        let ops = Cost.op(1).then(.op(1)).then(.op(-2))
+        let key = keySize(context)
+        return Self(
+            .K, [.n, .d, .u, .s, .e], satisfaction: .witness(2, size: signatureSize(context) + key).then(ops),
+            dissatisfaction: .witness(2, size: emptySize + key).then(ops))
+    }
     /// `sha256(h)`, `hash256(h)`, `ripemd160(h)`, `hash160(h)`:
     /// `SIZE [+1] <32> [+1] EQUALVERIFY [-2] SHA256 <h> [+1] EQUAL [-1]`, with the preimage.
     ///
     /// The type system counts a 32-byte value that isn't the preimage as a dissatisfaction (`d`), but nobody can
     /// produce one that is known not to be the preimage, so, as in Bitcoin Core, resource costs leave it out.
     package static let hash = Self(.B, [.o, .n, .d, .u], satisfaction: hashCost, dissatisfaction: nil)
-    private static let hashCost = Cost.witness(1).then(.op(1)).then(.op(1)).then(.op(-2)).then(.op(1)).then(.op(-1))
+    private static let hashCost = Cost.witness(1, size: 1 + 32).then(.op(1)).then(.op(1)).then(.op(-2)).then(.op(1)).then(.op(-1))
 
     /// `older(n)`: `1 ≤ n < 2^31`. Bit 22 (the BIP 68 type flag) selects time-based locks.
     package static func older(_ n: Int) throws(ParseError) -> Self {
@@ -127,10 +145,11 @@ extension MiniscriptProperties {
         guard context == .p2wsh else { throw .invalidContext(fragment: "multi") }
         guard k >= 1, k <= n, n <= maxMultiKeys else { throw .invalidArgumentValue }
         // A dummy element and k signatures (or empty ones); `<k> <key1> … <keyn> <n> [+n+2] CHECKMULTISIG [-(n+k+2)]`.
-        let cost = Cost.witness(k + 1).then(Cost(net: n + 2, peak: n + 2)).then(.op(-(n + k + 2)))
-        var withKeys = cost
-        withKeys.multisigKeys = n
-        return Self(.B, [.n, .d, .u, .s, .e], satisfaction: withKeys, dissatisfaction: withKeys)
+        var ops = Cost(net: n + 2, peak: n + 2).then(.op(-(n + k + 2)))
+        ops.multisigKeys = n
+        let sat = Cost.witness(k + 1, size: emptySize + k * signatureSize(context))
+        let dsat = Cost.witness(k + 1, size: (k + 1) * emptySize)
+        return Self(.B, [.n, .d, .u, .s, .e], satisfaction: sat.then(ops), dissatisfaction: dsat.then(ops))
     }
 
     /// `multi_a(k,key1,...,keyn)`: `1 ≤ k ≤ n`, Tapscript only.
@@ -139,10 +158,12 @@ extension MiniscriptProperties {
         guard k >= 1, k <= n else { throw .invalidArgumentValue }
         // n signatures (or empty ones); `<key1> [+1] CHECKSIG [-1]`, then `<keyi> [+1] CHECKSIGADD [-2]` for each other
         // key, then `<k> [+1] NUMEQUAL [-1]`.
-        var cost = Cost.witness(n).then(.op(1)).then(.op(-1))
-        for _ in 1..<n { cost = cost.then(.op(1)).then(.op(-2)) }
-        cost = cost.then(.op(1)).then(.op(-1))
-        return Self(.B, [.d, .u, .s, .e], satisfaction: cost, dissatisfaction: cost)
+        var ops = Cost.op(1).then(.op(-1))
+        for _ in 1..<n { ops = ops.then(.op(1)).then(.op(-2)) }
+        ops = ops.then(.op(1)).then(.op(-1))
+        let sat = Cost.witness(n, size: k * signatureSize(context) + (n - k) * emptySize)
+        let dsat = Cost.witness(n, size: n * emptySize)
+        return Self(.B, [.d, .u, .s, .e], satisfaction: sat.then(ops), dissatisfaction: dsat.then(ops))
     }
 
     // MARK: Wrappers
@@ -181,10 +202,12 @@ extension MiniscriptProperties {
         case "d":
             // `DUP [+1] IF [-1] [X] ENDIF`, with 1 (satisfied) or an empty element (dissatisfied).
             try require(.V, .z)
-            let dupIf = Cost.witness(1).then(.op(1)).then(branch)
+            let dupIf = Cost.op(1).then(branch)
             // `u` only in Tapscript, where `IF` requires its argument to be exactly empty or 1 (MINIMALIF).
             let mods: Set<TypeModifier> = context == .tapscript ? [.o, .n, .d, .u, .e] : [.o, .n, .d, .e]
-            return make(.B, mods.union(keep(.s)), dupIf.then(x.satisfaction), dupIf)
+            return make(
+                .B, mods.union(keep(.s)), Cost.witness(1, size: oneSize).then(dupIf).then(x.satisfaction),
+                Cost.witness(1, size: emptySize).then(dupIf))
         case "v":
             // `[X] VERIFY [-1]`, or X's last operation in its VERIFY form, which has the same effect.
             try require(.B)
@@ -195,7 +218,7 @@ extension MiniscriptProperties {
             let sizeIf = Cost.op(1).then(branch)
             var mods = keep(.o, .u, .s).union([.n, .d])
             if x.has(.f) { mods.insert(.e) }
-            return make(.B, mods, sizeIf.then(x.satisfaction), Cost.witness(1).then(sizeIf))
+            return make(.B, mods, sizeIf.then(x.satisfaction), Cost.witness(1, size: emptySize).then(sizeIf))
         case "n":
             // `[X] 0NOTEQUAL`
             try require(.B)
@@ -324,9 +347,11 @@ extension MiniscriptProperties {
         if x.has(.f) && z.has(.f) { mods.insert(.f) }
         if (x.has(.e) && z.has(.f)) || (z.has(.e) && x.has(.f)) { mods.insert(.e) }
         let nonMalleable = all(x, z) && (x.has(.s) || z.has(.s))
-        let condition = Cost.witness(1).then(.op(-1))
-        let sat = condition.then(Cost.worst(x.satisfaction, z.satisfaction))
-        let dsat = condition.then(Cost.worst(x.dissatisfaction, z.dissatisfaction))
+        // 1 selects X, an empty element Z.
+        let first = Cost.witness(1, size: oneSize).then(.op(-1))
+        let second = Cost.witness(1, size: emptySize).then(.op(-1))
+        let sat = Cost.worst(first.then(x.satisfaction), second.then(z.satisfaction))
+        let dsat = Cost.worst(first.then(x.dissatisfaction), second.then(z.dissatisfaction))
         return combined(x.type, mods, nonMalleable, sat, dsat, [x, z])
     }
 
