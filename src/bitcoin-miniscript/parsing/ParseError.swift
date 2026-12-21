@@ -13,4 +13,6 @@ public enum ParseError: Error, Equatable {
     case invalidTopLevelType
     /// A ``VerifiedO``, ``VerifiedN`` or ``VerifiedD`` claim that doesn't hold.
     case missingProperty(TypeModifier)
+    /// A fragment that isn't available in the script context, such as `multi` in Tapscript.
+    case invalidContext(fragment: String)
 }

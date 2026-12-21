@@ -13,14 +13,14 @@ struct Parser {
 
     @Test func mixedTimeHeightInOrIsAllowed() throws {
         // Different `or` branches may use different timelock kinds.
-        let exp = OrI(Older(1), Older(0x0040_ffff))
+        let exp = P2WSH.miniscript(OrI(Older(1), Older(0x0040_ffff)))
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
         #expect(miniscript.properties.k)
     }
 
     @Test func mixedTimeHeightInAnd() throws {
-        let exp = AndV(V ¦ Older(1), Older(0x0040_ffff))
+        let exp = P2WSH.miniscript(AndV(V ¦ Older(1), Older(0x0040_ffff)))
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
         #expect(!miniscript.properties.k)
@@ -47,7 +47,7 @@ struct Parser {
         #expect(throws: ParseError.invalidFragmentArgumentType) {
             try Miniscript("or_i(pk_k(\(k1)),v:pk(\(k1)))")
         }
-        #expect(try #require(try ASTNode("or_i(pk_k(\(k1)),pk_k(\(k1)))")).desugared.properties.type == .K)
+        #expect(try #require(try ASTNode("or_i(pk_k(\(k1)),pk_k(\(k1)))")).desugared.properties(in: .p2wsh).type == .K)
         #expect(try Miniscript("c:or_i(pk_k(\(k1)),pk_k(\(k1)))").properties.type == .B)
     }
 
@@ -57,7 +57,7 @@ struct Parser {
         let exp = MultiA(2, keys[0], keys[1], keys[2])
         let expected = "\(hex[0]) OP_CHECKSIG \(hex[1]) OP_CHECKSIGADD \(hex[2]) OP_CHECKSIGADD 2 OP_NUMEQUAL"
         #expect(Script(exp.compiled).asm() == expected)
-        let miniscript = try Miniscript(exp.description)
+        let miniscript = try Miniscript(exp.description, context: .tapscript)
         #expect(miniscript.evaluated == exp.compiled)
         #expect(Script(miniscript.evaluated).asm() == expected)
     }
@@ -89,7 +89,7 @@ struct Parser {
     }
 
     @Test func mixedTimeHeightValid() throws {
-        let exp = OrI(After(1), Older(0x0040_ffff))
+        let exp = P2WSH.miniscript(OrI(After(1), Older(0x0040_ffff)))
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
         #expect(miniscript.properties.k)
@@ -98,7 +98,7 @@ struct Parser {
     let keyHex = SecretKey().pubkey.compressedData!.hex
 
     func mods(_ source: String) throws -> Set<TypeModifier> {
-        try #require(try ASTNode(source)).desugared.properties.mods
+        try #require(try ASTNode(source)).desugared.properties(in: .p2wsh).mods
     }
 
     @Test func tWrapperIsNotDissatisfiable() throws {
@@ -107,7 +107,7 @@ struct Parser {
         #expect(try mods("and_v(v:pk(\(keyHex)),1)") == [.o, .n, .u])
 
         // The DSL agrees.
-        let t: Any = T ¦ V ¦ PK(SecretKey().pubkey)
+        let t: Any = P2WSH.miniscript(T ¦ V ¦ PK(SecretKey().pubkey))
         #expect(!(t is any ModD))
         #expect(t is any ModO & ModN & ModU)
     }
@@ -115,7 +115,7 @@ struct Parser {
     @Test func dWrapperIsNotUnitInP2WSH() throws {
         // d:X has `u` only in Tapscript.
         #expect(try mods("dv:older(1)") == [.o, .n, .d])
-        let d: Any = D ¦ V ¦ Older(1)
+        let d: Any = P2WSH.miniscript(D ¦ V ¦ Older(1))
         #expect(!(d is any ModU))
         #expect(d is any ModO & ModN & ModD)
         // So it cannot be the `X` of `andor`, which requires `Bdu`.
@@ -151,7 +151,7 @@ struct Parser {
             #expect(throws: ParseError.invalidTopLevelType) { try Miniscript(source) }
         }
         // The same `W` expression is fine below the top level.
-        let w = try #require(try ASTNode("sc:pk_k(\(keyHex))")).desugared.properties
+        let w = try #require(try ASTNode("sc:pk_k(\(keyHex))")).desugared.properties(in: .p2wsh)
         #expect(w.type == .W)
         #expect(w.mods == [.d, .u])
     }

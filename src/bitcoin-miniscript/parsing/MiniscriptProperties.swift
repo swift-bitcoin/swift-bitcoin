@@ -44,6 +44,9 @@ public struct MiniscriptProperties: Equatable, Sendable {
 // MARK: - Rules
 
 extension MiniscriptProperties {
+    /// Valid values of `n` in `older(n)` and `after(n)`: `1 ≤ n < 2^31`.
+    public static let timelockRange = 1..<0x8000_0000
+
     /// A non-expression argument such as a key, hash or number.
     static let constant = Self(.constant, [])
 
@@ -62,25 +65,27 @@ extension MiniscriptProperties {
 
     /// `older(n)`: `1 ≤ n < 2^31`. Bit 22 (the BIP 68 type flag) selects time-based locks.
     static func older(_ n: Int) throws(ParseError) -> Self {
-        guard Older.range.contains(n) else { throw .invalidArgumentValue }
+        guard timelockRange.contains(n) else { throw .invalidArgumentValue }
         return Self(.B, [.z], timelocks: Transaction.Input.Sequence(n).isLocktimeBlocks ? .olderHeight : .olderTime)
     }
 
     /// `after(n)`: `1 ≤ n < 2^31`. Values from 500000000 are UNIX timestamps.
     static func after(_ n: Int) throws(ParseError) -> Self {
-        guard After.range.contains(n) else { throw .invalidArgumentValue }
+        guard timelockRange.contains(n) else { throw .invalidArgumentValue }
         return Self(
             .B, [.z], timelocks: n < Transaction.Locktime.minClock.locktimeValue ? .afterHeight : .afterTime)
     }
 
-    /// `multi(k,key1,...,keyn)`: `1 ≤ k ≤ n ≤ 20`.
-    static func multi(k: Int, keyCount n: Int) throws(ParseError) -> Self {
+    /// `multi(k,key1,...,keyn)`: `1 ≤ k ≤ n ≤ 20`, P2WSH only.
+    static func multi(k: Int, keyCount n: Int, context: Miniscript.Context) throws(ParseError) -> Self {
+        guard context == .p2wsh else { throw .invalidContext(fragment: "multi") }
         guard k >= 1, k <= n, n <= Multi.maxKeys else { throw .invalidArgumentValue }
         return Self(.B, [.n, .d, .u])
     }
 
-    /// `multi_a(k,key1,...,keyn)`: `1 ≤ k ≤ n`.
-    static func multiA(k: Int, keyCount n: Int) throws(ParseError) -> Self {
+    /// `multi_a(k,key1,...,keyn)`: `1 ≤ k ≤ n`, Tapscript only.
+    static func multiA(k: Int, keyCount n: Int, context: Miniscript.Context) throws(ParseError) -> Self {
+        guard context == .tapscript else { throw .invalidContext(fragment: "multi_a") }
         guard k >= 1, k <= n else { throw .invalidArgumentValue }
         return Self(.B, [.d, .u])
     }
@@ -88,7 +93,7 @@ extension MiniscriptProperties {
     // MARK: Wrappers
 
     /// A single wrapper (`a`, `s`, `c`, `t`, `d`, `v`, `j`, `n`, `l` or `u`) applied to `x`.
-    static func wrapper(_ name: String, _ x: Self) throws(ParseError) -> Self {
+    static func wrapper(_ name: String, _ x: Self, context: Miniscript.Context) throws(ParseError) -> Self {
         func require(_ type: ExpressionType, _ mods: TypeModifier...) throws(ParseError) {
             guard x.type == type, mods.allSatisfy(x.has) else { throw .invalidWrapperArgumentType }
         }
@@ -106,8 +111,8 @@ extension MiniscriptProperties {
             result = (.B, keep(.o, .n, .d).union([.u]))
         case "d":
             try require(.V, .z)
-            // `u` only in Tapscript.
-            result = (.B, [.o, .n, .d])
+            // `u` only in Tapscript, where `IF` requires its argument to be exactly empty or 1 (MINIMALIF).
+            result = (.B, context == .tapscript ? [.o, .n, .d, .u] : [.o, .n, .d])
         case "v":
             try require(.B)
             result = (.V, keep(.z, .o, .n))

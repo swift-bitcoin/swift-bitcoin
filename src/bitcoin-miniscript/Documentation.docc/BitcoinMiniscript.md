@@ -18,7 +18,7 @@ import BitcoinBase
 import BitcoinMiniscript
 
 // Remote key: key1; Local key: key2; Revocation: key3
-let exp = AndOr(PK(key1), OrI(AndV(V ¦ PKH(key2), Hash160(paymentHash)), Older(1008)), PK(key3))
+let exp = P2WSH.miniscript(AndOr(PK(key1), OrI(AndV(V ¦ PKH(key2), Hash160(paymentHash)), Older(1008)), PK(key3)))
 
 #expect(exp.description == "andor(pk(\(key1Hex)),or_i(and_v(v:pkh(\(key2Hex)),hash160(\(paymentHashHex))),older(1008)),pk(\(key3Hex)))")
 
@@ -50,7 +50,7 @@ In the DSL:
 
 ```swift
 // and_v(v:pk(key),0) is `o` because `v:pk(key)` is `o` and `0` is `z`.
-let exp = AndB(PK(key1), S ¦ (try VerifiedO(AndV(V ¦ PK(key2), Zero()))))
+let exp = P2WSH.miniscript(AndB(PK(key1), S ¦ (try VerifiedO(AndV(V ¦ PK(key2), Zero())))))
 ```
 
 The compile-time markers are conservative: an expression never conforms to a marker for a property it does not have, and ``MiniscriptExp/properties`` is always the complete answer.
@@ -59,7 +59,28 @@ The compile-time markers are conservative: an expression never conforms to a mar
 
 ## Script context
 
-Keys are encoded as 33-byte compressed public keys, as required for P2WSH, except in `multi_a`, which uses 32-byte x-only keys. Types follow the P2WSH rules (for example `d:X` is not `u`). Tapscript as a context, malleability analysis and the resource limits of the "sane" checks are not implemented yet.
+Miniscript is defined for two script contexts, P2WSH (`wsh()` descriptors) and Tapscript (`tr()` descriptors), which differ in a few rules:
+
+| | P2WSH | Tapscript |
+| --- | --- | --- |
+| Keys | 33-byte compressed | 32-byte x-only |
+| `multi` | ✓ | — |
+| `multi_a` | — | ✓ |
+| `d:X` has `u` | — | ✓ |
+
+In the DSL the context is part of every expression's type, ``MiniscriptExp/Context``, either ``P2WSH`` or ``Tapscript``. All subexpressions of a combinator must share it, so the rules above are checked at compile time: `multi` doesn't compile in a Tapscript expression, and `d:X` conforms to ``ModU`` only in Tapscript. Keys are encoded for the context automatically.
+
+Leaves take the context as a generic parameter, which Swift infers from the rest of the expression. Name it on one leaf, or for the whole expression with ``ScriptContext/miniscript(_:)``:
+
+```swift
+let a = AndV(V ¦ Tapscript.PK(key1), OrD(PK(key2), Older(12960)))
+let b = Tapscript.miniscript(AndV(V ¦ PK(key1), OrD(PK(key2), Older(12960))))
+#expect(a.description == b.description)
+```
+
+When parsing, pass the context to ``Miniscript/init(_:context:)``; it defaults to P2WSH.
+
+Malleability analysis and the resource limits of the "sane" checks are not implemented yet.
 
 <!-- links -->
 

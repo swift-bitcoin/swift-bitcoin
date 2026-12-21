@@ -299,6 +299,7 @@ let package = Package(
                 "BitcoinMiniscript",
                 "BitcoinBase",
                 "BitcoinCrypto",
+                .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "test/bitcoin-miniscript",
             swiftSettings: swiftSettings

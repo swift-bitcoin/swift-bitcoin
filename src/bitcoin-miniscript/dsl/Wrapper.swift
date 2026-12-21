@@ -9,6 +9,8 @@ public func A<X: ExpB>(_ x: X) -> A_<X> { A_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `a:X`; BitcoinScript: `TOALTSTACK [X] FROMALTSTACK`.
 public struct A_<X: ExpB>: ExpW {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
 
@@ -31,6 +33,8 @@ public func S<X: ExpB & ModO>(_ x: X) -> S_<X> { S_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `s:X`; BitcoinScript: `SWAP [X]`.
 public struct S_<X: ExpB & ModO>: ExpW {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
 
@@ -60,9 +64,11 @@ public func T<X: ExpV>(_ x: X) -> T_<X> { T_(x) }
 ///
 /// Like any `and_v`, `t:X` is never dissatisfiable.
 public struct T_<X: ExpV>: ExpB, ModU {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
-    public var compiled: [Script.Operation] { AndV(x, One()).compiled }
+    public var compiled: [Script.Operation] { AndV(x, One<Context>()).compiled }
 
     public var description: String {
         let xDescription = x.description
@@ -85,6 +91,8 @@ public func C<X: ExpK>(_ x: X) -> C_<X> { C_(x) }
 
 /// Semantics: `C (identities)`; Miniscript: `c:X`; BitcoinScript: `[X] CHECKSIG`.
 public struct C_<X: ExpK>: ExpB, ModU {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
 
@@ -113,9 +121,10 @@ public func D<X: ExpV & ModZ>(_ x: X) -> D_<X> { D_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `d:X`; BitcoinScript: `DUP IF [X] ENDIF`.
 ///
-/// `d:X` has the `u` property only in Tapscript (where `IF` requires an exact 1 or empty input). The DSL targets
-/// P2WSH, like its compressed key encoding, so `d:X` is not `u` here.
+/// `d:X` has the `u` property only in Tapscript, where `IF` requires its argument to be exactly empty or 1.
 public struct D_<X: ExpV & ModZ>: ExpB, ModO, ModN, ModD {
+    public typealias Context = X.Context
+
 
     public init(_ x: X) { self.x = x }
     let x: X
@@ -134,6 +143,8 @@ public struct D_<X: ExpV & ModZ>: ExpB, ModO, ModN, ModD {
     }
 }
 
+extension D_: ModU where X.Context == Tapscript {}
+
 // MARK: - Identity V
 
 public func ¦ <X: ExpB>(lhs: @escaping (_ x: X) -> V_<X>, rhs: X) -> V_<X> { lhs(rhs) }
@@ -141,6 +152,8 @@ public func V<X: ExpB>(_ x: X) -> V_<X> { V_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `v:X`; BitcoinScript: `[X] VERIFY (or VERIFY version of last opcode in [X])`.
 public struct V_<X: ExpB>: ExpV {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
 
@@ -185,6 +198,8 @@ public func J<X: ExpB & ModN>(_ x: X) -> J_<X> { J_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `j:X`; BitcoinScript: `SIZE 0NOTEQUAL IF [X] ENDIF`.
 public struct J_<X: ExpB & ModN>: ExpB, ModN, ModD {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
 
@@ -212,6 +227,8 @@ public func N<X: ExpB>(_ x: X) -> N_<X> { N_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `n:X`; BitcoinScript: `[X] 0NOTEQUAL`.
 public struct N_<X: ExpB>: ExpB, ModU {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
 
@@ -241,9 +258,11 @@ public func L<X: ExpB>(_ x: X) -> L_<X> { L_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `l:X = or_i(0,X)`; BitcoinScript: `IF 0 ELSE [X] ENDIF`.
 public struct L_<X: ExpB>: ExpB, ModD {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
-    public var compiled: [Script.Operation] { OrI(Zero(), x).compiled }
+    public var compiled: [Script.Operation] { OrI(Zero<Context>(), x).compiled }
 
     public var description: String {
         let xDescription = x.description
@@ -265,9 +284,11 @@ public func U<X: ExpB>(_ x: X) -> U_<X> { U_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `u:X = or_i(X,0)`; BitcoinScript: `IF [X] ELSE 0 ENDIF`.
 public struct U_<X: ExpB>: ExpB, ModD {
+    public typealias Context = X.Context
+
     public init(_ x: X) { self.x = x }
     let x: X
-    public var compiled: [Script.Operation] { OrI(x, Zero()).compiled }
+    public var compiled: [Script.Operation] { OrI(x, Zero<Context>()).compiled }
 
     public var description: String {
         let xDescription = x.description
@@ -284,60 +305,60 @@ extension U_: ModU where X: ModU {}
 
 extension A_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("a", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("a", x.properties, context: context) }
     }
 }
 
 extension S_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("s", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("s", x.properties, context: context) }
     }
 }
 
 extension C_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("c", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("c", x.properties, context: context) }
     }
 }
 
 extension T_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("t", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("t", x.properties, context: context) }
     }
 }
 
 extension D_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("d", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("d", x.properties, context: context) }
     }
 }
 
 extension V_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("v", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("v", x.properties, context: context) }
     }
 }
 
 extension J_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("j", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("j", x.properties, context: context) }
     }
 }
 
 extension N_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("n", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("n", x.properties, context: context) }
     }
 }
 
 extension L_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("l", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("l", x.properties, context: context) }
     }
 }
 
 extension U_ {
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .wrapper("u", x.properties) }
+        derive { () throws(ParseError) in try .wrapper("u", x.properties, context: context) }
     }
 }

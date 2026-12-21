@@ -10,6 +10,9 @@ public import struct BitcoinBase.Script
 /// the type system as conformances, so ``properties`` always reports the complete set, and ``VerifiedO``,
 /// ``VerifiedN`` and ``VerifiedD`` turn a property that only ``properties`` knows about into a marker.
 public protocol MiniscriptExp: Sendable, CustomStringConvertible {
+    /// The script context, ``P2WSH`` or ``Tapscript``. All subexpressions share it.
+    associatedtype Context: ScriptContext
+
     var compiled: [Script.Operation] { get }
 
     /// The complete type and properties of this expression, including the "k" (no timelock mixing) property.
@@ -17,6 +20,9 @@ public protocol MiniscriptExp: Sendable, CustomStringConvertible {
 }
 
 extension MiniscriptExp {
+    /// The script context of this expression, as a value.
+    public var context: Miniscript.Context { Context.context }
+
     /// Applies a Miniscript type rule. The DSL's generic constraints guarantee the rule's requirements, so a failure
     /// is a bug in the DSL.
     func derive(_ rule: () throws(ParseError) -> MiniscriptProperties) -> MiniscriptProperties {

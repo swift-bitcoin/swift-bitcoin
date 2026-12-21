@@ -9,9 +9,11 @@ public import struct BitcoinBase.Script
 ///
 /// For example `and_v(v:pk(key),0)` is `o` because `oX·zY`, but ``AndV`` only declares `zX·oY`:
 /// ```swift
-/// let exp = S ¦ (try VerifiedO(AndV(V ¦ PK(key), Zero())))
+/// let exp = P2WSH.miniscript(S ¦ (try VerifiedO(AndV(V ¦ PK(key), Zero()))))
 /// ```
 public struct VerifiedO<X: MiniscriptExp>: MiniscriptExp, ModO {
+    public typealias Context = X.Context
+
     /// - Throws: ``ParseError/missingProperty(_:)`` if `x` is not `o`.
     public init(_ x: X) throws(ParseError) {
         guard x.properties.mods.contains(.o) else { throw .missingProperty(.o) }
@@ -38,6 +40,8 @@ extension VerifiedO: ModU where X: ModU {}
 ///
 /// For example `and_v(v:1,pk(key))` is `n` because `zX·nY`, but ``AndV`` only declares `nX`.
 public struct VerifiedN<X: MiniscriptExp>: MiniscriptExp, ModN {
+    public typealias Context = X.Context
+
     /// - Throws: ``ParseError/missingProperty(_:)`` if `x` is not `n`.
     public init(_ x: X) throws(ParseError) {
         guard x.properties.mods.contains(.n) else { throw .missingProperty(.n) }
@@ -64,6 +68,8 @@ extension VerifiedN: ModU where X: ModU {}
 ///
 /// For example `or_i(pk(key),0)` is `d` because `dZ`, but ``OrI`` only declares `dX`.
 public struct VerifiedD<X: MiniscriptExp>: MiniscriptExp, ModD {
+    public typealias Context = X.Context
+
     /// - Throws: ``ParseError/missingProperty(_:)`` if `x` is not `d`.
     public init(_ x: X) throws(ParseError) {
         guard x.properties.mods.contains(.d) else { throw .missingProperty(.d) }

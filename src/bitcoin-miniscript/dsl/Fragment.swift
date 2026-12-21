@@ -13,7 +13,7 @@ public import struct BitcoinCrypto.SHA256d // internal
 // `properties`. Use ``VerifiedO``, ``VerifiedN`` or ``VerifiedD`` to claim such a property.
 
 /// Semantics: `false`; Miniscript: `0`;  BitcoinScript: `0`
-public struct Zero: ExpB, ModZ, ModU, ModD {
+public struct Zero<Context: ScriptContext>: ExpB, ModZ, ModU, ModD {
     public init() {}
 
     public var compiled: [Script.Operation] {
@@ -26,7 +26,7 @@ public struct Zero: ExpB, ModZ, ModU, ModD {
 }
 
 /// Semantics: `true`; Miniscript: `1`; BitcoinScript: `1`.
-public struct One: ExpB, ModZ, ModU {
+public struct One<Context: ScriptContext>: ExpB, ModZ, ModU {
     public init() {}
 
     public var compiled: [Script.Operation] {
@@ -39,75 +39,69 @@ public struct One: ExpB, ModZ, ModU {
 }
 
 /// Semantics: `check(key)`; Miniscript: `pk_k(key)`; BitcoinScript: `<key>`.
-public struct PK_K: ExpK, ModO, ModN, ModD, ModU {
+public struct PK_K<Context: ScriptContext>: ExpK, ModO, ModN, ModD, ModU {
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
 
     public var compiled: [Script.Operation] {
-        // For tapscript should be key.xOnlyData
-        [.pushBytes(key.compressedData!)]
+        [.pushBytes(context.keyData(key))]
     }
 
     public var description: String {
-        "pk_k(\(key.compressedData!.hex))"
+        "pk_k(\(context.keyData(key).hex))"
     }
 
     public var properties: MiniscriptProperties { .pkK }
 }
 
 /// Semantics: `check(key)`; Miniscript: `pk_h(key)`; BitcoinScript: `DUP HASH160 <HASH160(key)> EQUALVERIFY`.
-public struct PK_H: ExpK, ModN, ModD, ModU {
+public struct PK_H<Context: ScriptContext>: ExpK, ModN, ModD, ModU {
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
 
     public var compiled: [Script.Operation] {
-        guard let keyData = key.compressedData else { // For tapscript should be key.xOnlyData
-            preconditionFailure()
-        }
-        let hash = [UInt8](BitcoinCrypto::Hash160.hash(data: keyData))
+        let hash = [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData(key)))
         return [.dup, .hash160, .pushBytes(hash), .equalVerify]
     }
 
     public var description: String {
-        "pk_h(\(key.compressedData!.hex))"
+        "pk_h(\(context.keyData(key).hex))"
     }
 
     public var properties: MiniscriptProperties { .pkH }
 }
 
 /// Semantics: `check(key)`; Miniscript: `pk(key) = c:pk_k(key)`; BitcoinScript: `<key> CHECKSIG`.
-public struct PK: ExpB, ModO, ModN, ModD, ModU {
+public struct PK<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
-    public var compiled: [Script.Operation] { C_(PK_K(key)).compiled }
+    public var compiled: [Script.Operation] { C_(PK_K<Context>(key)).compiled }
 
     public var description: String {
-        "pk(\(key.compressedData!.hex))"
+        "pk(\(context.keyData(key).hex))"
     }
 
-    public var properties: MiniscriptProperties { C_(PK_K(key)).properties }
+    public var properties: MiniscriptProperties { C_(PK_K<Context>(key)).properties }
 }
 
 /// Semantics: `check(key)`; Miniscript: `pkh(key) = c:pk_h(key)`; BitcoinScript: `DUP HASH160 <HASH160(key)> EQUALVERIFY CHECKSIG`.
-public struct PKH: ExpB, ModN, ModD, ModU {
+public struct PKH<Context: ScriptContext>: ExpB, ModN, ModD, ModU {
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
-    public var compiled: [Script.Operation] { C_(PK_H(key)).compiled }
+    public var compiled: [Script.Operation] { C_(PK_H<Context>(key)).compiled }
 
     public var description: String {
-        "pkh(\(key.compressedData!.hex))"
+        "pkh(\(context.keyData(key).hex))"
     }
 
-    public var properties: MiniscriptProperties { C_(PK_H(key)).properties }
+    public var properties: MiniscriptProperties { C_(PK_H<Context>(key)).properties }
 }
 
 /// Semantics: `nSequence ≥ n (and compatible)`; Miniscript: `older(n)`; BitcoinScript: `<n> CHECKSEQUENCEVERIFY`.
-public struct Older: ExpB, ModZ {
-    /// Valid values of `n`: `1 ≤ n < 2^31`.
-    public static let range = 1..<0x8000_0000
-
+public struct Older<Context: ScriptContext>: ExpB, ModZ {
+    /// - Precondition: `1 ≤ n < 2^31`.
     public init(_ n: Int) {
-        precondition(Self.range.contains(n))
+        precondition(MiniscriptProperties.timelockRange.contains(n))
         self.n = n
     }
     let n: Int
@@ -124,12 +118,10 @@ public struct Older: ExpB, ModZ {
 }
 
 /// Semantics: `nLockTime ≥ n (and compatible)`; Miniscript: `after(n)`; BitcoinScript: `<n> CHECKLOCKTIMEVERIFY`.
-public struct After: ExpB, ModZ {
-    /// Valid values of `n`: `1 ≤ n < 2^31`.
-    public static let range = 1..<0x8000_0000
-
+public struct After<Context: ScriptContext>: ExpB, ModZ {
+    /// - Precondition: `1 ≤ n < 2^31`.
     public init(_ n: Int) {
-        precondition(Self.range.contains(n))
+        precondition(MiniscriptProperties.timelockRange.contains(n))
         self.n = n
     }
     let n: Int
@@ -146,7 +138,7 @@ public struct After: ExpB, ModZ {
 }
 
 /// Semantics: `len(x) = 32 and SHA256(x) = h`; Miniscript: `sha256(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY SHA256 <h> EQUAL`.
-public struct SHA256: ExpB, ModO, ModN, ModD, ModU {
+public struct SHA256<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::SHA256.Digest.byteCount)
         self.h = h
@@ -165,7 +157,7 @@ public struct SHA256: ExpB, ModO, ModN, ModD, ModU {
 }
 
 /// Semantics: `len(x) = 32 and HASH256(x) = h`; Miniscript: `hash256(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY HASH256 <h> EQUAL`.
-public struct Hash256: ExpB, ModO, ModN, ModD, ModU {
+public struct Hash256<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::SHA256d.Digest.byteCount)
         self.h = h
@@ -185,7 +177,7 @@ public struct Hash256: ExpB, ModO, ModN, ModD, ModU {
 }
 
 /// Semantics: `len(x) = 32 and RIPEMD160(x) = h`; Miniscript: `ripemd160(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY RIPEMD160 <h> EQUAL`.
-public struct RIPEMD160: ExpB, ModO, ModN, ModD, ModU {
+public struct RIPEMD160<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::RIPEMD160.Digest.byteCount)
         self.h = h
@@ -205,7 +197,7 @@ public struct RIPEMD160: ExpB, ModO, ModN, ModD, ModU {
 }
 
 /// Semantics: `len(x) = 32 and HASH160(x) = h`; Miniscript: `hash160(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY HASH160 <h> EQUAL`.
-public struct Hash160: ExpB, ModO, ModN, ModD, ModU {
+public struct Hash160<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::Hash160.Digest.byteCount)
         self.h = h
@@ -227,7 +219,10 @@ public struct Hash160: ExpB, ModO, ModN, ModD, ModU {
 /// Semantics: `(X and Y) or Z`; Miniscript: `andor(X,Y,Z)`; BitcoinScript: `[X] NOTIF [Z] ELSE [Y] ENDIF`.
 ///
 /// `o` when `zX·oY·oZ` (declared) or `oX·zY·zZ` (use ``VerifiedO``).
-public struct AndOr<X: ExpB & ModD & ModU, Y: ExpBKV, Z: ExpBKV>: ExpBKV {
+public struct AndOr<X: ExpB & ModD & ModU, Y: ExpBKV, Z: ExpBKV>: ExpBKV
+where Y.Context == X.Context, Z.Context == X.Context {
+    public typealias Context = X.Context
+
     private init(x: X, y: Y, z: Z) {
         self.x = x
         self.y = y
@@ -271,7 +266,9 @@ extension AndOr: ModD where Z: ModD {}
 /// Semantics: `X and Y`; Miniscript: `and_v(X,Y)`; Bitcoin Script: `[X] [Y]`.
 ///
 /// `o` when `zX·oY` (declared) or `oX·zY` (use ``VerifiedO``); `n` when `nX` (declared) or `zX·nY` (use ``VerifiedN``).
-public struct AndV<X: ExpV, Y: ExpBKV>: ExpBKV {
+public struct AndV<X: ExpV, Y: ExpBKV>: ExpBKV where Y.Context == X.Context {
+    public typealias Context = X.Context
+
     public init(_ x: X, _ y: Y) {
         self.x = x
         self.y = y
@@ -303,7 +300,9 @@ extension AndV: ModU where Y: ModU {}
 /// Semantics: `X and Y`; Miniscript: `and_b(X,Y)`; Bitcoin Script: `[X] [Y] BOOLAND`.
 ///
 /// `o` when `zX·oY` (declared) or `oX·zY` (use ``VerifiedO``); `n` when `nX` (declared) or `zX·nY` (use ``VerifiedN``).
-public struct AndB<X: ExpB, Y: ExpW>: ExpB, ModU {
+public struct AndB<X: ExpB, Y: ExpW>: ExpB, ModU where Y.Context == X.Context {
+    public typealias Context = X.Context
+
     public init(_ x: X, _ y: Y) {
         self.x = x
         self.y = y
@@ -329,13 +328,15 @@ extension AndB: ModN where X: ModN {}
 extension AndB: ModD where X: ModD, Y: ModD {}
 
 /// Semantics: `X and Y`; Miniscript: `and_n(X,Y) = andor(X,Y,0)`; Bitcoin Script: `[X] NOTIF 0 ELSE [Y] ENDIF`.
-public struct AndN<X: ExpB & ModD & ModU, Y: ExpB>: ExpB, ModD {
+public struct AndN<X: ExpB & ModD & ModU, Y: ExpB>: ExpB, ModD where Y.Context == X.Context {
+    public typealias Context = X.Context
+
     public init(_ x: X, _ y: Y) {
         self.x = x
         self.y = y
     }
     let x: X, y: Y
-    public var compiled: [Script.Operation] { AndOr(x, y, Zero()).compiled }
+    public var compiled: [Script.Operation] { AndOr(x, y, Zero<Context>()).compiled }
 
     public var description: String {
         "and_n(\(x),\(y))"
@@ -354,7 +355,9 @@ extension AndN: ModU where Y: ModU {}
 /// Semantics: `X or Z`; Miniscript: `or_b(X,Z)`; BitcoinScript: `[X] [Z] BOOLOR`.
 ///
 /// `o` when `zX·oZ` (declared) or `oX·zZ` (use ``VerifiedO``).
-public struct OrB<X: ExpB & ModD, Z: ExpW & ModD>: ExpB, ModD, ModU {
+public struct OrB<X: ExpB & ModD, Z: ExpW & ModD>: ExpB, ModD, ModU where Z.Context == X.Context {
+    public typealias Context = X.Context
+
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -378,7 +381,9 @@ extension OrB: ModZ where X: ModZ, Z: ModZ {}
 extension OrB: ModO where X: ModZ, Z: ModO {}
 
 /// Semantics: `X or Z`; Miniscript: `or_c(X,Z)`; BitcoinScript: `[X] NOTIF [Z] ENDIF`.
-public struct OrC<X: ExpB & ModD & ModU, Z: ExpV>: ExpV {
+public struct OrC<X: ExpB & ModD & ModU, Z: ExpV>: ExpV where Z.Context == X.Context {
+    public typealias Context = X.Context
+
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -402,7 +407,9 @@ extension OrC: ModZ where X: ModZ, Z: ModZ {}
 extension OrC: ModO where X: ModO, Z: ModZ {}
 
 /// Semantics: `X or Z`; Miniscript: `or_d(X,Z)`; BitcoinScript: `[X] IFDUP NOTIF [Z] ENDIF`.
-public struct OrD<X: ExpB & ModD & ModU, Z: ExpB>: ExpB {
+public struct OrD<X: ExpB & ModD & ModU, Z: ExpB>: ExpB where Z.Context == X.Context {
+    public typealias Context = X.Context
+
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -430,7 +437,9 @@ extension OrD: ModU where Z: ModU {}
 /// Semantics: `X or Z`; Miniscript: `or_i(X,Z)`; BitcoinScript: `IF [X] ELSE [Z] ENDIF`.
 ///
 /// `d` when `dX` (declared) or `dZ` (use ``VerifiedD``).
-public struct OrI<X: ExpBKV, Z: ExpBKV>: ExpBKV {
+public struct OrI<X: ExpBKV, Z: ExpBKV>: ExpBKV where Z.Context == X.Context {
+    public typealias Context = X.Context
+
     private init(x: X, z: Z) {
         self.x = x
         self.z = z
@@ -470,13 +479,21 @@ extension OrI: ModD where X: ModD {}
 /// Semantics: `X1 + ... + Xn = k`; Miniscript: `thresh(k,X1,...,Xn)`; BitcoinScript: `[X1] [X2] ADD ... [Xn] ADD ... <k> EQUAL`.
 ///
 /// `o` when all subexpressions but one are `z` and that one is `o` (use ``VerifiedO``).
-public struct Thresh<X1: ExpB & ModD & ModU, each X: ExpW & ModD & ModU>: ExpB, ModD, ModU {
-    /// - Precondition: `1 ≤ k ≤ n`, where `n` is the number of subexpressions.
+///
+/// Build it with the `Thresh(k, x1, …)` functions, which check at compile time that all subexpressions share the
+/// script context, for up to 20 subexpressions. Swift can't yet require that of a parameter pack (same-element
+/// requirements), so this type's own initializer checks it at runtime and serves any number of subexpressions.
+public struct Thresh_<X1: ExpB & ModD & ModU, each X: ExpW & ModD & ModU>: ExpB, ModD, ModU {
+    public typealias Context = X1.Context
+
+    /// - Precondition: `1 ≤ k ≤ n`, where `n` is the number of subexpressions, and all subexpressions share the
+    ///   script context of `x1`.
     public init(_ k: Int, _ x1: X1, _ xs: repeat each X) {
         self.k = k
         self.x1 = x1
         self.xs = (repeat each xs)
         precondition(k >= 1 && k <= subexpressions.count)
+        precondition(subexpressions.allSatisfy { $0.context == X1.Context.context })
     }
 
     let k: Int
@@ -504,10 +521,12 @@ public struct Thresh<X1: ExpB & ModD & ModU, each X: ExpW & ModD & ModU>: ExpB, 
     }
 }
 
-extension Thresh: ModZ where X1: ModZ, repeat each X: ModZ {}
+extension Thresh_: ModZ where X1: ModZ, repeat each X: ModZ {}
 
 /// Semantics: `check(key1) + ... + check(keyn) = k (P2WSH only)`; Miniscript: `multi(k,key1,...,keyn)`; BitcoinScript: `<k> <key1> ... <keyn> <n> CHECKMULTISIG`.
 public struct Multi: ExpB, ModN, ModD, ModU {
+    public typealias Context = P2WSH
+
     /// Maximum number of keys in `multi` (`CHECKMULTISIG` limit).
     public static let maxKeys = 20
 
@@ -539,12 +558,14 @@ public struct Multi: ExpB, ModN, ModD, ModU {
     }
 
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .multi(k: k, keyCount: keys.count) }
+        derive { () throws(ParseError) in try .multi(k: k, keyCount: keys.count, context: context) }
     }
 }
 
 /// Semantics: `check(key1) + ... + check(keyn) = k (Tapscript only)`; Miniscript: `multi_a(k,key1,...,keyn)`; BitcoinScript: `<key1> CHECKSIG <key2> CHECKSIGADD ... <keyn> CHECKSIGADD <k> NUMEQUAL`.
 public struct MultiA: ExpB, ModD, ModU {
+    public typealias Context = Tapscript
+
     public init(_ k: Int, _ keys: PublicKey...) {
         precondition(keys.count >= 1 && keys.count <= UInt8.max)
         precondition(k >= 1)
@@ -571,6 +592,6 @@ public struct MultiA: ExpB, ModD, ModU {
     }
 
     public var properties: MiniscriptProperties {
-        derive { () throws(ParseError) in try .multiA(k: k, keyCount: keys.count) }
+        derive { () throws(ParseError) in try .multiA(k: k, keyCount: keys.count, context: context) }
     }
 }

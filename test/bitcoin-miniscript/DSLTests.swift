@@ -9,30 +9,35 @@ struct DSLTests {
     static let hash20 = [UInt8](repeating: 0xab, count: 20)
     static let hash32 = [UInt8](repeating: 0xcd, count: 32)
 
-    /// DSL expressions of every basic type, covering every fragment and wrapper.
-    static let corpus: [any MiniscriptExp] = {
+    /// DSL expressions of every basic type in context `Ctx`, covering every fragment and wrapper.
+    static func corpus<Ctx: ScriptContext>(_: Ctx.Type) -> [any MiniscriptExp] {
         let key = Self.key
-        return [
-            Zero(), One(), PK_K(key), PK_H(key), PK(key), PKH(key), Older(1), Older(0x40_0001), After(500_000_000),
-            SHA256(hash32), Hash256(hash32), RIPEMD160(hash20), Hash160(hash20),
-            A ¦ PK(key), S ¦ PK(key), C ¦ PK_H(key), T ¦ V ¦ PK(key), D ¦ V ¦ Older(1), V ¦ PK(key),
-            J ¦ PK(key), N ¦ Older(1), L ¦ PK(key), U ¦ Older(1), SLN ¦ Older(144), AJC ¦ PK_K(key),
-            AndOr(PK(key), Older(1), PK(key)), AndOr(PK(key), PK_K(key), PK_H(key)),
-            AndOr(PK(key), V ¦ PK(key), V ¦ Older(1)), AndOr(Zero(), One(), Zero()),
-            AndV(V ¦ PK(key), PK(key)), AndV(V ¦ One(), PK_K(key)), AndV(V ¦ Older(1), V ¦ After(1)),
-            AndB(PK(key), S ¦ PK(key)), AndB(One(), A ¦ PK(key)),
-            AndN(PK(key), Older(1)), AndN(Zero(), One()),
-            OrB(PK(key), S ¦ PK(key)), OrB(Zero(), A ¦ Zero()),
-            OrC(PK(key), V ¦ PK(key)), OrD(PK(key), PKH(key)), OrD(Zero(), One()),
-            OrI(PK(key), Older(1)), OrI(PK_K(key), PK_H(key)), OrI(V ¦ PK(key), V ¦ Older(1)), OrI(Zero(), Zero()),
-            Thresh(1, PK(key)), Thresh(1, Zero()),
-            Thresh(2, PK(key), S ¦ PK(key), SLN ¦ Older(1)),
-            Thresh(3, PK(key), S ¦ PK(key), A ¦ PK(key), S ¦ PK(key), SLN ¦ After(1)),
-            Multi(1, key), Multi(2, key, key, key), MultiA(1, key, key),
-            try! VerifiedO(AndV(V ¦ PK(key), Zero())), try! VerifiedN(AndV(V ¦ One(), PK(key))),
-            try! VerifiedD(OrI(Older(1), Zero())),
-        ]
-    }()
+        func e<E: MiniscriptExp>(_ exp: E) -> any MiniscriptExp where E.Context == Ctx { exp }
+        let contextual: [any MiniscriptExp] =
+            Ctx.context == .p2wsh ? [Multi(1, key), Multi(2, key, key, key)] : [MultiA(1, key), MultiA(2, key, key, key)]
+        var all = contextual
+        all += [e(Zero()), e(One()), e(PK_K(key)), e(PK_H(key)), e(PK(key)), e(PKH(key)), e(Older(1)), e(Older(0x40_0001))]
+        all += [e(After(500_000_000)), e(SHA256(hash32)), e(Hash256(hash32)), e(RIPEMD160(hash20)), e(Hash160(hash20))]
+        all += [e(A ¦ PK(key)), e(S ¦ PK(key)), e(C ¦ PK_H(key)), e(T ¦ V ¦ PK(key)), e(D ¦ V ¦ Older(1)), e(V ¦ PK(key))]
+        all += [e(J ¦ PK(key)), e(N ¦ Older(1)), e(L ¦ PK(key)), e(U ¦ Older(1)), e(SLN ¦ Older(144)), e(AJC ¦ PK_K(key))]
+        all += [e(AndOr(PK(key), Older(1), PK(key))), e(AndOr(PK(key), PK_K(key), PK_H(key)))]
+        all += [e(AndOr(PK(key), V ¦ PK(key), V ¦ Older(1))), e(AndOr(Zero(), One(), Zero()))]
+        all += [e(AndV(V ¦ PK(key), PK(key))), e(AndV(V ¦ One(), PK_K(key))), e(AndV(V ¦ Older(1), V ¦ After(1)))]
+        all += [e(AndB(PK(key), S ¦ PK(key))), e(AndB(One(), A ¦ PK(key)))]
+        all += [e(AndN(PK(key), Older(1))), e(AndN(Zero(), One()))]
+        all += [e(OrB(PK(key), S ¦ PK(key))), e(OrB(Zero(), A ¦ Zero()))]
+        all += [e(OrC(PK(key), V ¦ PK(key))), e(OrD(PK(key), PKH(key))), e(OrD(Zero(), One()))]
+        all += [e(OrI(PK(key), Older(1))), e(OrI(PK_K(key), PK_H(key))), e(OrI(V ¦ PK(key), V ¦ Older(1)))]
+        all += [e(OrI(Zero(), Zero()))]
+        all += [e(Thresh(1, PK(key))), e(Thresh(1, Zero()))]
+        all += [e(Thresh(2, PK(key), S ¦ PK(key), SLN ¦ Older(1)))]
+        all += [e(Thresh(3, PK(key), S ¦ PK(key), A ¦ PK(key), S ¦ PK(key), SLN ¦ After(1)))]
+        all += [e(try! VerifiedO(AndV(V ¦ PK(key), Zero()))), e(try! VerifiedN(AndV(V ¦ One(), PK(key))))]
+        all += [e(try! VerifiedD(OrI(Older(1), Zero())))]
+        return all
+    }
+
+    static let corpus = corpus(P2WSH.self) + corpus(Tapscript.self)
 
     /// The properties the DSL declares at compile time through marker conformances.
     static func markers(_ exp: Any) -> Set<TypeModifier> {
@@ -58,8 +63,8 @@ struct DSLTests {
     @Test(arguments: corpus.indices) func matchesParser(_ i: Int) throws {
         let exp = Self.corpus[i]
         let ast = try #require(try ASTNode(exp.description)).desugared
-        #expect(try ast.properties == exp.properties, "\(exp)")
-        #expect(try ast.evaluated == exp.compiled, "\(exp)")
+        #expect(try ast.properties(in: exp.context) == exp.properties, "\(exp)")
+        #expect(try ast.evaluated(in: exp.context) == exp.compiled, "\(exp)")
         #expect(Self.basicType(exp) == exp.properties.type, "\(exp)")
     }
 
@@ -71,40 +76,40 @@ struct DSLTests {
     @Test func verifiedUnlocksDisjunctiveProperties() throws {
         let key = Self.key
         // and_v(v:pk,0) is `o` through oX·zY, so `s:` accepts it.
-        let o = S ¦ (try VerifiedO(AndV(V ¦ PK(key), Zero())))
+        let o = P2WSH.miniscript(S ¦ (try VerifiedO(AndV(V ¦ PK(key), Zero()))))
         #expect(try Miniscript("and_b(pk(\(key.compressedData!.hex)),\(o))").properties.type == .B)
         // and_v(v:1,pk) is `n` through zX·nY, so `j:` accepts it.
-        let n = J ¦ (try VerifiedN(AndV(V ¦ One(), PK(key))))
+        let n = P2WSH.miniscript(J ¦ (try VerifiedN(AndV(V ¦ One(), PK(key)))))
         #expect(try Miniscript(n.description).properties == n.properties)
         // or_i(older(1),0) is `d` through dZ, so `or_b` accepts it.
-        let d = OrB(try VerifiedD(OrI(Older(1), Zero())), S ¦ PK(key))
+        let d = P2WSH.miniscript(OrB(try VerifiedD(OrI(Older(1), Zero())), S ¦ PK(key)))
         #expect(try Miniscript(d.description).properties == d.properties)
         // thresh with a single `o` subexpression is `o`.
-        let t = S ¦ (try VerifiedO(Thresh(1, PK(key))))
+        let t = P2WSH.miniscript(S ¦ (try VerifiedO(Thresh(1, PK(key)))))
         #expect(t.properties.type == .W)
         // Verified adds nothing to the Miniscript or the script.
         #expect(o.description == "s:and_v(v:pk(\(key.compressedData!.hex)),0)")
-        #expect(o.compiled == [.swap] + (V ¦ PK(key)).compiled + [.zero])
+        #expect(o.compiled == [.swap] + P2WSH.miniscript(V ¦ PK(key)).compiled + [.zero])
     }
 
     @Test func verifiedRejectsMissingProperties() {
         let key = Self.key
-        #expect(throws: ParseError.missingProperty(.o)) { try VerifiedO(AndV(V ¦ PK(key), PK(key))) }
-        #expect(throws: ParseError.missingProperty(.n)) { try VerifiedN(Older(1)) }
-        #expect(throws: ParseError.missingProperty(.d)) { try VerifiedD(OrI(Older(1), Older(2))) }
+        #expect(throws: ParseError.missingProperty(.o)) { try VerifiedO(P2WSH.miniscript(AndV(V ¦ PK(key), PK(key)))) }
+        #expect(throws: ParseError.missingProperty(.n)) { try VerifiedN(P2WSH.Older(1)) }
+        #expect(throws: ParseError.missingProperty(.d)) { try VerifiedD(P2WSH.miniscript(OrI(Older(1), Older(2)))) }
     }
 
     @Test func andNIsDissatisfiable() {
         let key = Self.key
         // and_n(X,Y) = andor(X,Y,0) is always `d`, so it can be the X of or_b.
-        let exp = OrB(AndN(PK(key), PK(key)), S ¦ PK(key))
+        let exp = P2WSH.miniscript(OrB(AndN(PK(key), PK(key)), S ¦ PK(key)))
         #expect(exp.properties.mods.contains(.d))
-        #expect(Self.markers(AndN(PK(key), PK(key))) == [.d, .u])
+        #expect(Self.markers(P2WSH.miniscript(AndN(PK(key), PK(key)))) == [.d, .u])
     }
 
     @Test func threshTakesAnyNumberOfSubexpressions() throws {
         let key = Self.key
-        let exp = Thresh(4, PK(key), S ¦ PK(key), S ¦ PK(key), S ¦ PK(key), S ¦ PK(key), SLN ¦ Older(1))
+        let exp = P2WSH.miniscript(Thresh(4, PK(key), S ¦ PK(key), S ¦ PK(key), S ¦ PK(key), S ¦ PK(key), SLN ¦ Older(1)))
         let hex = key.compressedData!.hex
         #expect(exp.description == "thresh(4,pk(\(hex)),s:pk(\(hex)),s:pk(\(hex)),s:pk(\(hex)),s:pk(\(hex)),sln:older(1))")
         #expect(exp.compiled.suffix(3) == [.add, .constant(4), .equal])
@@ -113,9 +118,9 @@ struct DSLTests {
     }
 
     @Test func timelockMixing() {
-        #expect(!AndV(V ¦ Older(1), Older(0x40_0001)).properties.k)
-        #expect(OrI(Older(1), Older(0x40_0001)).properties.k)
-        #expect(!Thresh(2, PK(Self.key), SLN ¦ After(1), SLN ¦ After(500_000_000)).properties.k)
-        #expect(Thresh(1, PK(Self.key), SLN ¦ After(1), SLN ¦ After(500_000_000)).properties.k)
+        #expect(!P2WSH.miniscript(AndV(V ¦ Older(1), Older(0x40_0001))).properties.k)
+        #expect(P2WSH.miniscript(OrI(Older(1), Older(0x40_0001))).properties.k)
+        #expect(!P2WSH.miniscript(Thresh(2, PK(Self.key), SLN ¦ After(1), SLN ¦ After(500_000_000))).properties.k)
+        #expect(P2WSH.miniscript(Thresh(1, PK(Self.key), SLN ¦ After(1), SLN ¦ After(500_000_000))).properties.k)
     }
 }
