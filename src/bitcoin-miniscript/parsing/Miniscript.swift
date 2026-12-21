@@ -1,9 +1,14 @@
 public import struct BitcoinBase.Script
-public import struct BitcoinCrypto.PublicKey
 import BitcoinMiniscriptCore
 
 /// A type-checked Miniscript expression, parsed from text or decoded from a script.
-public struct Miniscript: Sendable, CustomStringConvertible {
+public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
+    /// Expressions are equal when they compile to the same script in the same context: Miniscript's encoding is
+    /// unambiguous, so they are the same expression.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.context == rhs.context && lhs.evaluated == rhs.evaluated
+    }
+
     /// Parses and type-checks a Miniscript string.
     /// - Parameters:
     ///   - source: The Miniscript, such as `and_v(v:pk(K),older(144))`. Keys are compressed (33-byte) in P2WSH and

@@ -145,6 +145,7 @@ let package = Package(
             name: "BitcoinWallet",
             dependencies: [
                 "BitcoinBase",
+                "BitcoinMiniscript",
                 "BitcoinCrypto",
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "Crypto", package: "swift-crypto"),
@@ -308,6 +309,7 @@ let package = Package(
             name: "BitcoinWalletTests",
             dependencies: [
                 "BitcoinWallet",
+                "BitcoinMiniscript",
                 "BitcoinBase",
                 "BitcoinCrypto",
                 .product(name: "Crypto", package: "swift-crypto"),

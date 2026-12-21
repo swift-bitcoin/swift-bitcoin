@@ -1,4 +1,4 @@
-public import struct BitcoinCrypto.PublicKey
+import struct BitcoinCrypto.PublicKey
 public import BitcoinMiniscriptCore
 
 extension Miniscript {

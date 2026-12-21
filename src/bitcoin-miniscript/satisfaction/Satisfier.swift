@@ -1,8 +1,4 @@
-public import struct BitcoinCrypto.PublicKey
-import struct BitcoinCrypto.Hash160
-import typealias BitcoinCrypto.RIPEMD160
-import typealias BitcoinCrypto.SHA256
-import struct BitcoinCrypto.SHA256d
+public import BitcoinCrypto
 import Crypto
 
 /// Whether a satisfier can provide a value: a signature or a preimage.

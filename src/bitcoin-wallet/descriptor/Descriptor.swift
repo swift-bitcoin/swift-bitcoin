@@ -1,11 +1,11 @@
-import BitcoinCrypto
-
 public import enum BitcoinBase.OutputType
 public import struct BitcoinBase.Script
+public import BitcoinCrypto
+public import struct BitcoinMiniscript.Miniscript
 
 /// An output script descriptor.
 ///
-/// Analog to Bitcoin Core's output descriptors, see `doc/descriptors.md` in Bitcoin Core and [BIP380](https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki). This initial implementation covers the subset of the descriptor language which can be inferred from a standalone output script — the forms Bitcoin Core's `InferDescriptor()` produces without a signing provider: `pk(K)`, `addr(A)`, `multi(...)`, `rawtr(K)` and `raw(H)`.
+/// Analog to Bitcoin Core's output descriptors, see `doc/descriptors.md` in Bitcoin Core and [BIP380](https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki). Covers the forms Bitcoin Core's `InferDescriptor()` produces from a standalone output script — `pk(K)`, `addr(A)`, `multi(...)`, `rawtr(K)` and `raw(H)` — and Miniscript descriptors: `wsh(MINISCRIPT)` ([BIP382](https://github.com/bitcoin/bips/blob/master/bip-0382.mediawiki)) and `tr(KEY)` or `tr(KEY,TREE)` ([BIP386](https://github.com/bitcoin/bips/blob/master/bip-0386.mediawiki)). Keys are hex public keys; extended keys and key origins aren't supported yet.
 public enum Descriptor: Equatable, Sendable {
     /// Pay-to-pubkey output: `pk(K)` where `K` is a hex encoded public key.
     case pk([UInt8])
@@ -21,6 +21,13 @@ public enum Descriptor: Equatable, Sendable {
 
     /// Any other script: `raw(H)`.
     case raw([UInt8])
+
+    /// Pay to witness script hash of a Miniscript expression: `wsh(MINISCRIPT)`.
+    case wsh(Miniscript)
+
+    /// A taproot output, spendable with `internalKey` (x-only, even Y) or any leaf of `tree`: `tr(KEY)` or
+    /// `tr(KEY,TREE)`.
+    case tr(internalKey: PublicKey, tree: TapTree?)
 
     /// Infers the descriptor of an output script. Analog to Bitcoin Core's `InferDescriptor()`.
     ///
@@ -60,6 +67,10 @@ public enum Descriptor: Equatable, Sendable {
             "rawtr(\(outputKey.hex))"
         case .raw(let script):
             "raw(\(script.hex))"
+        case .wsh(let miniscript):
+            "wsh(\(miniscript))"
+        case .tr(let internalKey, let tree):
+            if let tree { "tr(\(internalKey.xOnlyData.hex),\(tree))" } else { "tr(\(internalKey.xOnlyData.hex))" }
         }
     }
 

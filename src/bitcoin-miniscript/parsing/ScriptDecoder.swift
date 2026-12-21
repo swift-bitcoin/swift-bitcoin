@@ -1,7 +1,5 @@
-public import struct BitcoinBase.Script
-public import struct BitcoinCrypto.PublicKey
-import BitcoinBase
-import BitcoinCrypto
+public import BitcoinBase
+public import BitcoinCrypto
 import BitcoinMiniscriptCore
 import Crypto
 

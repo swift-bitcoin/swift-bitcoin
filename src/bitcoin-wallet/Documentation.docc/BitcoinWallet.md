@@ -53,6 +53,19 @@ let result = signedTx.verifyScript(prevouts: prevouts)
 #expect(result)
 ```
 
+## Miniscript descriptors
+
+``Descriptor`` parses output descriptors, including Miniscript ones: `wsh(MINISCRIPT)` and `tr(KEY,TREE)`, where each leaf of the tree is a Tapscript Miniscript expression and `{A,B}` is a branch. A descriptor gives its output script and address, the largest witness spending it can need, and the witness itself:
+
+```swift
+let descriptor = try Descriptor(parsing: "wsh(or_d(pk(\(key1Hex)),and_v(v:pk(\(key2Hex)),older(144))))")
+let output = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
+let fee = descriptor.maxWitnessSize! // weight units for the witness, at most
+tx.ins[0].witness = .init(try descriptor.witness(using: Satisfier(signatures: [key1: signature1])))
+```
+
+Tapscript signatures commit to the leaf they are made for, so `tr()` descriptors take a satisfier per leaf: ``Descriptor/witness(allowMalleable:using:)`` gives each ``Descriptor/TapLeaf``, with its leaf hash and control block, and spends through the leaf with the smallest witness. Keys are hex public keys; extended keys and key origins aren't supported yet.
+
 ## Topics
 
 ### Addresses
@@ -62,6 +75,11 @@ let result = signedTx.verifyScript(prevouts: prevouts)
 - ``SegwitAddress``
 - ``TaprootAddress``
 - ``AddressProtocol``
+
+### Descriptors
+
+- ``Descriptor``
+- ``DescriptorError``
 
 ### Hierarchically Deterministic (HD) extended keys
 
