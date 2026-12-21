@@ -71,8 +71,10 @@ public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
 
     /// The smallest non-malleable witness that satisfies the expression with what `satisfier` provides.
     ///
-    /// - Parameter allowMalleable: Also return a satisfaction that a third party could change, or that needs no
-    ///   signature, when there is no other.
+    /// - Parameters:
+    ///   - satisfier: The signatures, preimages and timelocks available to satisfy the expression.
+    ///   - allowMalleable: Also return a satisfaction that a third party could change, or that needs no signature,
+    ///     when there is no other.
     /// - Throws: ``SatisfactionError``.
     public func satisfaction(
         using satisfier: some MiniscriptSatisfier, allowMalleable: Bool = false

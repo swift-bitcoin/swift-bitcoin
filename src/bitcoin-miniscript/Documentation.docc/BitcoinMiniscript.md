@@ -98,6 +98,8 @@ let exp = Tapscript.miniscript(Thresh(3) {
 
 Both forms check at compile time that the first subexpression is `Bdu`, the rest are `Wdu`, and all share the script context, which leaves infer inside the block, loop bodies included.
 
+The 20-subexpression limit exists because Swift's release compilers can't yet require every element of a parameter pack to share a script context. <doc:ThresholdsWithParameterPacks> shows what `thresh` would look like if they could.
+
 ## The miniscript macro
 
 `#miniscript` takes Miniscript source and expands it, at compile time, to the DSL expression you would write by hand. Keys, hashes and numbers can be interpolated or written as hex and decimal literals:
