@@ -13,7 +13,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 1. Take the next unused `TODO-NNN`.
 2. Rewrite the source comment as `// TODO-NNN: <one-line summary>`; use the same ID at every site for a repeated note.
 3. Add an entry below with the same ID, its `path:line`, an expanded explanation, completion criteria, and any related GitHub issue number.
-4. When the work lands, delete the source comment **and** its entry here.
+4. When the work lands, delete the source comment and move its entry to the **Resolved** section at the bottom of this file: keep both the index row and the full entry as a historical record. The `Where` paths in resolved entries refer to the location at the time the item was resolved.
 
 ## Index
 
@@ -52,7 +52,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-032 | Define DNS seeds for all networks | src/bitcoin-blockchain/ConsensusParams.swift:288 |
 | TODO-033 | Define assumed chain size and state for all networks | src/bitcoin-blockchain/ConsensusParams.swift:306 |
 | TODO-034 | Add testnet consensus parameters | src/bitcoin-blockchain/ConsensusParams.swift:389 |
-| TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
 | TODO-036 | Validate UInt32 height conversion on decode | src/bitcoin-blockchain/block/index/BlockRef.swift:67 |
 | TODO-037 | Exercise block index ancestor tests | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:134, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:64 |
 | TODO-038 | Investigate stop block not being an ancestor of tip | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:139, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:69 |
@@ -62,10 +61,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-042 | Handle null skip during ancestor walk | src/bitcoin-blockchain/block/index/PersistentBlockIndex.swift:536, src/bitcoin-blockchain/block/index/TransientBlockIndex.swift:380 |
 | TODO-043 | Model signet explicitly in address/network handling | src/bitcoin-wallet/address/Address.swift:52 |
 | TODO-044 | Confirm boolean encoding matches legacy encoder | src/bitcoin-blockchain/UnspentOutput.swift:41 |
-| TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript/dsl/Wrapper.swift:114 |
-| TODO-046 | Resolve conflicting miniscript protocol conformances | src/bitcoin-miniscript/dsl/Fragment.swift:221, src/bitcoin-miniscript/dsl/Fragment.swift:249, src/bitcoin-miniscript/dsl/Fragment.swift:252, src/bitcoin-miniscript/dsl/Fragment.swift:275, src/bitcoin-miniscript/dsl/Fragment.swift:278, src/bitcoin-miniscript/dsl/Fragment.swift:345, src/bitcoin-miniscript/dsl/Fragment.swift:423 |
-| TODO-047 | Replace variadic overloads with parameter packs | src/bitcoin-miniscript/dsl/Fragment.swift:428 |
-| TODO-048 | Add ModO conformance for tapscript fragments | src/bitcoin-miniscript/dsl/Fragment.swift:456 |
 | TODO-049 | Centralize filesystem setup in service start | src/bitcoin-blockchain/BlockchainService.swift:57 |
 | TODO-050 | Migrate filesystem access to NIOFileSystem | src/bitcoin-blockchain/BlockchainService.swift:68 |
 | TODO-051 | Throw instead of preconditioning | src/bitcoin-blockchain/BlockchainService.swift:120 |
@@ -93,10 +88,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-073 | Include network magic in block undo format | src/bitcoin-blockchain/block/BlockUndo.swift:12 |
 | TODO-074 | Let blockchain service choose default max file size | src/bitcoin-blockchain/block/storage/BlockStorageConfig.swift:4 |
 | TODO-075 | Throw typed wallet error for malformed secret key | src/bitcoin-wallet/support/SecretKey+.swift:23 |
-| TODO-076 | Reject empty miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:43, src/bitcoin-miniscript/parsing/ASTNode.swift:46 |
-| TODO-077 | Reject undersized miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:49 |
-| TODO-078 | Parameterize tapscript mode in the AST | src/bitcoin-miniscript/parsing/ASTNode.swift:158 |
-| TODO-079 | Use x-only key data for tapscript keys | src/bitcoin-miniscript/parsing/ASTNode.swift:453 |
 | TODO-080 | Use configured blocks path in storage | src/bitcoin-blockchain/block/storage/PersistentBlockStorage.swift:26 |
 | TODO-081 | Prepopulate the block cache | src/bitcoin-blockchain/block/storage/PersistentBlockStorage.swift:103 |
 | TODO-082 | Drop pid lock file once file locking exists | src/bitcoin-blockchain/block/storage/PersistentBlockStorage.swift:107 |
@@ -110,8 +101,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-090 | Verify public key normalization assumption | src/bitcoin-crypto/ecc/ECDSASignature.swift:357 |
 | TODO-091 | Extract signatures from signed PSBTs | src/bitcoin-psbt/PartiallySignedTx.swift:510 |
 | TODO-092 | Fail PSBT signer checks instead of preconditioning | src/bitcoin-psbt/PartiallySignedTx.swift:771 |
-| TODO-093 | Validate pubkeys in Hash160 preimages | src/bitcoin-psbt/PartiallySignedTx.swift:821 |
-| TODO-094 | Remove test-only PSBT ordering | src/bitcoin-psbt/PartiallySignedTx.swift:856, src/bitcoin-psbt/PartiallySignedTx.swift:873 |
 | TODO-095 | Narrow VarInt bound for transport messages | src/bitcoin-crypto/codec/Binary/VarInt.swift:11 |
 
 ## Entries
@@ -497,18 +486,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 - Testnet consensus parameters are added and selectable.
 - Basic chain identification/validation paths work against known testnet values.
 
-### TODO-035 — Reject invalid public keys in witness data during verification
-
-**Where:** `src/bitcoin-base/transaction/Transaction+verify.swift:255`
-
-**What:** During taproot (BIP341) script-path verification, the code derives `outputKey` from witness control-block data using `PublicKey(xOnly:hasEvenY:)!` and force-unwraps the result. The TODO indicates invalid public keys in witness data should be rejected gracefully.
-
-**Context:** Witness data is untrusted input; malformed x-only/public-key encodings must cause script/transaction verification failure, not a runtime trap. This is a consensus-safety/robustness issue.
-
-**Done when:**
-- Invalid witness-derived public keys are detected and produce a verification/script error.
-- A test covers a taproot spend with invalid witness key data that fails without crashing.
-
 ### TODO-036 — Validate UInt32 height conversion on decode
 
 **Where:** `src/bitcoin-blockchain/block/index/BlockRef.swift:67`
@@ -616,73 +593,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 **Done when:**
 - Boolean encoding is verified against the legacy/expected format and documented in code/tests.
 - Round-trip (and, if applicable, legacy fixture) tests confirm compatibility.
-
-### TODO-045 — Restrict ModU wrapper to tapscript
-
-**Where:** `src/bitcoin-miniscript/dsl/Wrapper.swift:114`
-
-**What:** The `D_` miniscript wrapper (`d:` / `DUP IF [X] ENDIF`) is currently declared as conforming to `ModU` unconditionally. The TODO states `ModU` should be restricted to tapscript contexts.
-
-**Context:** Miniscript correctness properties depend on script context (legacy P2WSH vs tapscript); some wrappers/fragments have different type/modifier validity under tapscript rules. Over-broad `ModU` conformance can allow DSL compositions that are invalid for the intended script version.
-
-**Done when:**
-- `ModU` conformance for the `d:` wrapper is restricted to the correct tapscript-only condition/type.
-- DSL/type-level or unit tests demonstrate invalid non-tapscript compositions are rejected.
-
-### TODO-046 — Resolve conflicting miniscript protocol conformances
-
-**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:221`, `src/bitcoin-miniscript/dsl/Fragment.swift:249`, `src/bitcoin-miniscript/dsl/Fragment.swift:252`, `src/bitcoin-miniscript/dsl/Fragment.swift:275`, `src/bitcoin-miniscript/dsl/Fragment.swift:278`, `src/bitcoin-miniscript/dsl/Fragment.swift:345`, `src/bitcoin-miniscript/dsl/Fragment.swift:423`
-
-**What:** Several miniscript fragment types (`AndOr`, `AndV`, `AndB`, `AndN`/related commented sites, and `OrI`) contain commented-out conditional conformances (notably `ModO`/`ModN`/`ModD` variants) marked as conflicting. The DSL currently keeps only a subset of conformances enabled to avoid Swift protocol-conformance conflicts.
-
-**Context:** Miniscript's type/modifier system allows multiple valid property combinations depending on child fragment properties. Swift cannot express overlapping conditional conformances for the same protocol, so the current workaround can make valid miniscript expressions inexpressible in the DSL.
-
-**Done when:**
-- The conflicting-conformance design is resolved (e.g., via type restructuring/newtype wrappers) so the intended modifier combinations are representable.
-- Tests cover miniscript compositions that were previously blocked by the commented-out conformances.
-
-```swift
-// Example of the current conflict pattern (simplified):
-extension AndOr: ModO where X: ModZ, Y: ModO, Z: ModO {}
-// TODO-046: Resolve conflicting miniscript protocol conformances
-// extension AndOr: ModO where X: ModO, Y: ModZ, Z: ModZ { }
-```
-
-### TODO-047 — Replace variadic overloads with parameter packs
-
-**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:428`
-
-**What:** `Thresh` is implemented as a fixed-arity generic struct (`Thresh<X0, X1, X2, X3>`) taking exactly four child expressions plus `k`, with a TODO to replace variadic overloads/arity-specific types with Swift parameter packs.
-
-**Context:** Miniscript `thresh(k, X1, ..., Xn)` is naturally variadic. Fixed-arity generics force duplication and limit expressible policies; parameter packs would allow one generic definition over a variable number of child fragments while preserving type-level constraints.
-
-**Done when:**
-- `Thresh` (and related API surface) uses parameter packs/variadic generics instead of fixed-arity overloads.
-- Existing thresh constructions still compile and new arities are supported by the same type.
-
-```swift
-// Sketch of intended direction:
-public struct Thresh<each X: ExpB /* + W constraints as needed */>: ExpB {
-    public init(_ k: Int, _ children: repeat each X) { /* ... */ }
-}
-```
-
-### TODO-048 — Add ModO conformance for tapscript fragments
-
-**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:456`
-
-**What:** `Thresh` currently has `ModZ` conditional conformance when all children are `ModZ`, but no `ModO` conformance. The TODO indicates `ModO` conformance should be added for tapscript fragments.
-
-**Context:** In miniscript, `o` (one-arg satisfaction) and related modifiers affect which compositions are valid in tapscript-specific policies. Missing `ModO` conformance can prevent valid tapscript miniscript expressions using `thresh` from type-checking in the DSL.
-
-**Done when:**
-- `Thresh` gains the correct `ModO` conformance(s) for tapscript-compatible child combinations.
-- Type-level/tests cover a tapscript miniscript expression that requires `Thresh: ModO`.
-
-```swift
-// Sketch (actual constraints depend on miniscript rules):
-extension Thresh: ModO /* where appropriate child modifiers hold */ {}
-```
 
 ### TODO-049 — Centralize filesystem setup in service start
 
@@ -984,54 +894,6 @@ guard await header.time > medianTimePast(for: previousHeader) else {
 - WIF parsing reports failure via a typed wallet error (or an equivalent typed throwing API).
 - Call sites are updated to handle the specific malformed-input cases.
 
-### TODO-076 — Reject empty miniscript argument lists
-
-**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:43`, `src/bitcoin-miniscript/parsing/ASTNode.swift:46`
-
-**What:** During miniscript desugaring, `pk` and `pkh` fragments index `args[0]` directly. The TODO marks that empty argument lists should be rejected explicitly instead of trapping or indexing out of bounds.
-
-**Context:** Miniscript parsing/desugaring should fail with a parse error for malformed expressions. `pk` and `pkh` require a key argument; malformed input must be reported deterministically, especially for untrusted descriptor/miniscript strings.
-
-**Done when:**
-- `pk` and `pkh` desugaring validates argument count before access.
-- Empty/missing-argument cases produce a defined parse/validation error rather than a runtime crash.
-
-### TODO-077 — Reject undersized miniscript argument lists
-
-**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:49`
-
-**What:** The `and_n` desugaring branch assumes two arguments (`args[0]` and `args[1]`) without validating the list size. The code should reject undersized argument lists explicitly.
-
-**Context:** `and_n(X,Y)` is a two-argument miniscript fragment. As with other malformed miniscript input, argument-count validation should surface a normal parse/typing failure instead of an out-of-bounds trap.
-
-**Done when:**
-- `and_n` checks that at least two arguments are present before desugaring.
-- Undersized argument lists return a clear parse/validation error.
-
-### TODO-078 — Parameterize tapscript mode in the AST
-
-**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:158`
-
-**What:** In wrapper-property computation for `d:` (`d` wrapper), the code contains commented logic for adding the `u` modifier when in tapscript mode (`if tapscript { mods.append(.u) }`). The AST/property logic currently has no tapscript-mode parameter to make this decision.
-
-**Context:** Miniscript type/modifier rules differ slightly between legacy/script contexts and tapscript. Hardcoding or omitting tapscript-specific behavior can make property analysis incorrect for tapscript miniscript.
-
-**Done when:**
-- The AST/property evaluation path carries an explicit tapscript-mode flag or equivalent context.
-- The `d:` wrapper applies tapscript-specific modifier rules based on that context, with tests covering both modes.
-
-### TODO-079 — Use x-only key data for tapscript keys
-
-**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:453`
-
-**What:** When compiling `pk_h` to script operations, the code hashes `key.compressedData!` and emits a legacy-style `DUP HASH160 <hash> EQUALVERIFY` construction. The TODO indicates tapscript key handling should use x-only key data instead.
-
-**Context:** Tapscript/miniscript-in-tapscript uses x-only public keys (32-byte) rather than compressed SEC1 pubkeys (33-byte). Using compressed-key hashing in a tapscript path would produce the wrong script bytes and wrong key commitment.
-
-**Done when:**
-- Tapscript `pk_h`/key handling uses x-only key representation where required.
-- Script compilation for tapscript key fragments matches the intended tapscript miniscript semantics.
-
 ### TODO-080 — Use configured blocks path in storage
 
 **Where:** `src/bitcoin-blockchain/block/storage/PersistentBlockStorage.swift:26`
@@ -1197,30 +1059,6 @@ guard message.isChecksumOk else {
 - Missing-prevout signing cases throw a typed `PartiallySignedTxError`.
 - The precondition failure is removed from the signing path.
 
-### TODO-093 — Validate pubkeys in Hash160 preimages
-
-**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:821`
-
-**What:** In `finalize()`, the P2PKH branch contains commented-out logic intended to match `hash160Preimages` against the script's pubkey hash. The current code does not validate that a provided preimage/pubkey corresponds to the prevout script.
-
-**Context:** PSBT inputs may include hash preimages; for P2PKH finalization, using an incorrect preimage/pubkey would produce an invalid final scriptSig. The commented code suggests the intended check, but it is incomplete and currently inactive.
-
-**Done when:**
-- P2PKH finalization validates hash160 preimages/pubkeys against the prevout script's hash.
-- Invalid or missing matching preimage data is handled deterministically (error or non-finalization path, as appropriate).
-
-### TODO-094 — Remove test-only PSBT ordering
-
-**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:856`, `src/bitcoin-psbt/PartiallySignedTx.swift:873`
-
-**What:** When finalizing P2SH-multisig and P2SH-P2WSH-multisig inputs, partial signatures are sorted lexicographically by raw signature bytes before building the final script/witness. The TODO marks this ordering as test-only.
-
-**Context:** Bitcoin script multisig signature ordering is governed by script semantics and signer/pubkey expectations, not lexical byte sorting of DER signatures. Sorting may make tests deterministic but can produce invalid finalization for real multisig inputs where signatures must match key order.
-
-**Done when:**
-- Finalization uses the correct signature ordering rule for the multisig script context.
-- Test fixtures are updated so production code no longer depends on lexicographic signature sorting.
-
 ### TODO-095 — Narrow VarInt bound for transport messages
 
 **Where:** `src/bitcoin-crypto/codec/Binary/VarInt.swift:11`
@@ -1239,3 +1077,176 @@ package init(rawValue: UInt64, max: UInt64 = .max) throws {
     self.rawValue = rawValue
 }
 ```
+
+## Resolved
+
+Completed items, kept for history instead of being deleted. The `Where` paths refer to the location at the time the item was resolved.
+
+### Resolved index
+
+| ID | Task | Where |
+| --- | --- | --- |
+| TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
+| TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript/dsl/Wrapper.swift:114 |
+| TODO-046 | Resolve conflicting miniscript protocol conformances | src/bitcoin-miniscript/dsl/Fragment.swift:221, src/bitcoin-miniscript/dsl/Fragment.swift:249, src/bitcoin-miniscript/dsl/Fragment.swift:252, src/bitcoin-miniscript/dsl/Fragment.swift:275, src/bitcoin-miniscript/dsl/Fragment.swift:278, src/bitcoin-miniscript/dsl/Fragment.swift:345, src/bitcoin-miniscript/dsl/Fragment.swift:423 |
+| TODO-047 | Replace variadic overloads with parameter packs | src/bitcoin-miniscript/dsl/Fragment.swift:428 |
+| TODO-048 | Add ModO conformance for tapscript fragments | src/bitcoin-miniscript/dsl/Fragment.swift:456 |
+| TODO-076 | Reject empty miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:43, src/bitcoin-miniscript/parsing/ASTNode.swift:46 |
+| TODO-077 | Reject undersized miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:49 |
+| TODO-078 | Parameterize tapscript mode in the AST | src/bitcoin-miniscript/parsing/ASTNode.swift:158 |
+| TODO-079 | Use x-only key data for tapscript keys | src/bitcoin-miniscript/parsing/ASTNode.swift:453 |
+| TODO-093 | Validate pubkeys in Hash160 preimages | src/bitcoin-psbt/PartiallySignedTx.swift:821 |
+| TODO-094 | Remove test-only PSBT ordering | src/bitcoin-psbt/PartiallySignedTx.swift:856, src/bitcoin-psbt/PartiallySignedTx.swift:873 |
+
+### Resolved entries
+
+#### TODO-035 — Reject invalid public keys in witness data during verification
+
+**Where:** `src/bitcoin-base/transaction/Transaction+verify.swift:255`
+
+**What:** During taproot (BIP341) script-path verification, the code derives `outputKey` from witness control-block data using `PublicKey(xOnly:hasEvenY:)!` and force-unwraps the result. The TODO indicates invalid public keys in witness data should be rejected gracefully.
+
+**Context:** Witness data is untrusted input; malformed x-only/public-key encodings must cause script/transaction verification failure, not a runtime trap. This is a consensus-safety/robustness issue.
+
+**Done when:**
+- Invalid witness-derived public keys are detected and produce a verification/script error.
+- A test covers a taproot spend with invalid witness key data that fails without crashing.
+
+#### TODO-045 — Restrict ModU wrapper to tapscript
+
+**Where:** `src/bitcoin-miniscript/dsl/Wrapper.swift:114`
+
+**What:** The `D_` miniscript wrapper (`d:` / `DUP IF [X] ENDIF`) is currently declared as conforming to `ModU` unconditionally. The TODO states `ModU` should be restricted to tapscript contexts.
+
+**Context:** Miniscript correctness properties depend on script context (legacy P2WSH vs tapscript); some wrappers/fragments have different type/modifier validity under tapscript rules. Over-broad `ModU` conformance can allow DSL compositions that are invalid for the intended script version.
+
+**Done when:**
+- `ModU` conformance for the `d:` wrapper is restricted to the correct tapscript-only condition/type.
+- DSL/type-level or unit tests demonstrate invalid non-tapscript compositions are rejected.
+
+#### TODO-046 — Resolve conflicting miniscript protocol conformances
+
+**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:221`, `src/bitcoin-miniscript/dsl/Fragment.swift:249`, `src/bitcoin-miniscript/dsl/Fragment.swift:252`, `src/bitcoin-miniscript/dsl/Fragment.swift:275`, `src/bitcoin-miniscript/dsl/Fragment.swift:278`, `src/bitcoin-miniscript/dsl/Fragment.swift:345`, `src/bitcoin-miniscript/dsl/Fragment.swift:423`
+
+**What:** Several miniscript fragment types (`AndOr`, `AndV`, `AndB`, `AndN`/related commented sites, and `OrI`) contain commented-out conditional conformances (notably `ModO`/`ModN`/`ModD` variants) marked as conflicting. The DSL currently keeps only a subset of conformances enabled to avoid Swift protocol-conformance conflicts.
+
+**Context:** Miniscript's type/modifier system allows multiple valid property combinations depending on child fragment properties. Swift cannot express overlapping conditional conformances for the same protocol, so the current workaround can make valid miniscript expressions inexpressible in the DSL.
+
+**Done when:**
+- The conflicting-conformance design is resolved (e.g., via type restructuring/newtype wrappers) so the intended modifier combinations are representable.
+- Tests cover miniscript compositions that were previously blocked by the commented-out conformances.
+
+```swift
+// Example of the current conflict pattern (simplified):
+extension AndOr: ModO where X: ModZ, Y: ModO, Z: ModO {}
+// TODO-046: Resolve conflicting miniscript protocol conformances
+// extension AndOr: ModO where X: ModO, Y: ModZ, Z: ModZ { }
+```
+
+#### TODO-047 — Replace variadic overloads with parameter packs
+
+**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:428`
+
+**What:** `Thresh` is implemented as a fixed-arity generic struct (`Thresh<X0, X1, X2, X3>`) taking exactly four child expressions plus `k`, with a TODO to replace variadic overloads/arity-specific types with Swift parameter packs.
+
+**Context:** Miniscript `thresh(k, X1, ..., Xn)` is naturally variadic. Fixed-arity generics force duplication and limit expressible policies; parameter packs would allow one generic definition over a variable number of child fragments while preserving type-level constraints.
+
+**Done when:**
+- `Thresh` (and related API surface) uses parameter packs/variadic generics instead of fixed-arity overloads.
+- Existing thresh constructions still compile and new arities are supported by the same type.
+
+```swift
+// Sketch of intended direction:
+public struct Thresh<each X: ExpB /* + W constraints as needed */>: ExpB {
+    public init(_ k: Int, _ children: repeat each X) { /* ... */ }
+}
+```
+
+#### TODO-048 — Add ModO conformance for tapscript fragments
+
+**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:456`
+
+**What:** `Thresh` currently has `ModZ` conditional conformance when all children are `ModZ`, but no `ModO` conformance. The TODO indicates `ModO` conformance should be added for tapscript fragments.
+
+**Context:** In miniscript, `o` (one-arg satisfaction) and related modifiers affect which compositions are valid in tapscript-specific policies. Missing `ModO` conformance can prevent valid tapscript miniscript expressions using `thresh` from type-checking in the DSL.
+
+**Done when:**
+- `Thresh` gains the correct `ModO` conformance(s) for tapscript-compatible child combinations.
+- Type-level/tests cover a tapscript miniscript expression that requires `Thresh: ModO`.
+
+```swift
+// Sketch (actual constraints depend on miniscript rules):
+extension Thresh: ModO /* where appropriate child modifiers hold */ {}
+```
+
+#### TODO-076 — Reject empty miniscript argument lists
+
+**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:43`, `src/bitcoin-miniscript/parsing/ASTNode.swift:46`
+
+**What:** During miniscript desugaring, `pk` and `pkh` fragments index `args[0]` directly. The TODO marks that empty argument lists should be rejected explicitly instead of trapping or indexing out of bounds.
+
+**Context:** Miniscript parsing/desugaring should fail with a parse error for malformed expressions. `pk` and `pkh` require a key argument; malformed input must be reported deterministically, especially for untrusted descriptor/miniscript strings.
+
+**Done when:**
+- `pk` and `pkh` desugaring validates argument count before access.
+- Empty/missing-argument cases produce a defined parse/validation error rather than a runtime crash.
+
+#### TODO-077 — Reject undersized miniscript argument lists
+
+**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:49`
+
+**What:** The `and_n` desugaring branch assumes two arguments (`args[0]` and `args[1]`) without validating the list size. The code should reject undersized argument lists explicitly.
+
+**Context:** `and_n(X,Y)` is a two-argument miniscript fragment. As with other malformed miniscript input, argument-count validation should surface a normal parse/typing failure instead of an out-of-bounds trap.
+
+**Done when:**
+- `and_n` checks that at least two arguments are present before desugaring.
+- Undersized argument lists return a clear parse/validation error.
+
+#### TODO-078 — Parameterize tapscript mode in the AST
+
+**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:158`
+
+**What:** In wrapper-property computation for `d:` (`d` wrapper), the code contains commented logic for adding the `u` modifier when in tapscript mode (`if tapscript { mods.append(.u) }`). The AST/property logic currently has no tapscript-mode parameter to make this decision.
+
+**Context:** Miniscript type/modifier rules differ slightly between legacy/script contexts and tapscript. Hardcoding or omitting tapscript-specific behavior can make property analysis incorrect for tapscript miniscript.
+
+**Done when:**
+- The AST/property evaluation path carries an explicit tapscript-mode flag or equivalent context.
+- The `d:` wrapper applies tapscript-specific modifier rules based on that context, with tests covering both modes.
+
+#### TODO-079 — Use x-only key data for tapscript keys
+
+**Where:** `src/bitcoin-miniscript/parsing/ASTNode.swift:453`
+
+**What:** When compiling `pk_h` to script operations, the code hashes `key.compressedData!` and emits a legacy-style `DUP HASH160 <hash> EQUALVERIFY` construction. The TODO indicates tapscript key handling should use x-only key data instead.
+
+**Context:** Tapscript/miniscript-in-tapscript uses x-only public keys (32-byte) rather than compressed SEC1 pubkeys (33-byte). Using compressed-key hashing in a tapscript path would produce the wrong script bytes and wrong key commitment.
+
+**Done when:**
+- Tapscript `pk_h`/key handling uses x-only key representation where required.
+- Script compilation for tapscript key fragments matches the intended tapscript miniscript semantics.
+
+#### TODO-093 — Validate pubkeys in Hash160 preimages
+
+**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:821`
+
+**What:** In `finalize()`, the P2PKH branch contains commented-out logic intended to match `hash160Preimages` against the script's pubkey hash. The current code does not validate that a provided preimage/pubkey corresponds to the prevout script.
+
+**Context:** PSBT inputs may include hash preimages; for P2PKH finalization, using an incorrect preimage/pubkey would produce an invalid final scriptSig. The commented code suggests the intended check, but it is incomplete and currently inactive.
+
+**Done when:**
+- P2PKH finalization validates hash160 preimages/pubkeys against the prevout script's hash.
+- Invalid or missing matching preimage data is handled deterministically (error or non-finalization path, as appropriate).
+
+#### TODO-094 — Remove test-only PSBT ordering
+
+**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:856`, `src/bitcoin-psbt/PartiallySignedTx.swift:873`
+
+**What:** When finalizing P2SH-multisig and P2SH-P2WSH-multisig inputs, partial signatures are sorted lexicographically by raw signature bytes before building the final script/witness. The TODO marks this ordering as test-only.
+
+**Context:** Bitcoin script multisig signature ordering is governed by script semantics and signer/pubkey expectations, not lexical byte sorting of DER signatures. Sorting may make tests deterministic but can produce invalid finalization for real multisig inputs where signatures must match key order.
+
+**Done when:**
+- Finalization uses the correct signature ordering rule for the multisig script context.
+- Test fixtures are updated so production code no longer depends on lexicographic signature sorting.
