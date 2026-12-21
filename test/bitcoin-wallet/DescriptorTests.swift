@@ -143,4 +143,50 @@ struct DescriptorTests {
         #expect(smallest.count == 1 + 2)
         #expect(throws: SatisfactionError.unavailable) { try Self.spend(descriptor, signers: [Self.secrets[2]]) }
     }
+
+    // MARK: Other descriptors
+
+    /// The descriptors inferred from output scripts parse back to themselves and give the same script.
+    @Test func inferredDescriptorsRoundTrip() throws {
+        let keys = (0..<2).map { _ in SecretKey().pubkey }
+        for script in [
+            Script.payToPubkey(keys[0]), .payToMultisig(1, of: keys[0], keys[1]), .payToPubkeyHash(keys[0]),
+            .payToTaproot(internalKey: SecretKey().taprootInternalKey), .dataCarrier("hello"),
+        ] {
+            let inferred = Descriptor(script)
+            let parsed = try Descriptor(parsing: inferred.description)
+            #expect(parsed == inferred)
+            #expect(parsed.outputScript == script, "\(inferred)")
+            #expect(parsed.maxWitnessSize == nil)
+            #expect(throws: SatisfactionError.unavailable) { try parsed.witness(using: Satisfier()) }
+        }
+        #expect(Descriptor(.payToPubkeyHash(keys[0])).address() != nil)
+        #expect(Descriptor(.payToPubkey(keys[0])).address() == nil)
+    }
+
+    @Test(arguments: [
+        ("pk(00)", DescriptorError.invalidKey), ("multi(3,\(bipKey),\(bipKey))", .invalidSyntax),
+        ("multi(1,00)", .invalidKey), ("addr(bc1notanaddress)", .invalidAddress), ("rawtr(\(bipKey))", .invalidKey),
+        ("raw(abc)", .invalidSyntax), ("wsh(pk(\(bipKey)),pk(\(bipKey)))", .invalidSyntax), ("pk(\(bipKey)", .invalidSyntax),
+        ("tr(\(bipXOnlyKey),pk(\(bipXOnlyKey)),pk(\(bipXOnlyKey)))", .invalidSyntax), ("sh(\(bipKey))", .invalidSyntax),
+    ])
+    func invalidArguments(_ descriptor: String, _ error: DescriptorError) {
+        #expect(throws: error) { try Descriptor(parsing: descriptor) }
+    }
+
+    @Test func treeDepthIsLimited() throws {
+        let leaf = "pk(\(Self.bipXOnlyKey))"
+        func tree(_ depth: Int) -> String { depth == 0 ? leaf : "{\(tree(depth - 1)),\(leaf)}" }
+        #expect(try Descriptor(parsing: "tr(\(Self.bipXOnlyKey),\(tree(128)))").tapLeaves.count == 129)
+        #expect(throws: DescriptorError.treeTooDeep) { try Descriptor(parsing: "tr(\(Self.bipXOnlyKey),\(tree(129)))") }
+    }
+
+    /// One satisfier for every leaf is enough to estimate: signatures here are placeholders.
+    @Test func oneSatisfierForEveryLeaf() throws {
+        let keys = (0..<2).map { _ in SecretKey().pubkey }
+        let descriptor = try Descriptor(
+            parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0].xOnlyData.hex)),pk(\(keys[1].xOnlyData.hex))})")
+        let witness = try descriptor.witness(using: Satisfier(signatures: [keys[1]: [1]]))
+        #expect(witness == [[1], descriptor.tapLeaves[1].script.data, descriptor.tapLeaves[1].controlBlock])
+    }
 }

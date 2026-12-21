@@ -163,4 +163,32 @@ struct Parser {
         #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("pkh(zz)") }
         #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("pk(zz)") }
     }
+
+    @Test func malformedSource() throws {
+        let key = SanityTests.source("K1", .p2wsh)
+        #expect(throws: ParseError.emptyExpression) { try Miniscript("") }
+        #expect(throws: ParseError.unrecognizedSymbol) { try Miniscript(")") }
+        // Expressions must be separated by commas, and nothing may follow the top-level expression.
+        #expect(throws: ParseError.invalidFragmentArguments) { try Miniscript("and_v(v:pk(\(key)) pk(\(key)))") }
+        #expect(throws: ParseError.unrecognizedSymbolsAtEnd) { try Miniscript("pk(\(key)))") }
+        #expect(throws: ParseError.unrecognizedSymbolsAtEnd) { try Miniscript("pk(\(key))pk(\(key))") }
+    }
+
+    /// A satisfier that only implements what it has gets the defaults for the rest: nothing available.
+    @Test func satisfierDefaults() throws {
+        struct OnlySignatures: MiniscriptSatisfier {
+            let key: PublicKey
+            func signature(for key: PublicKey, in context: Miniscript.Context) -> Availability<[UInt8]> {
+                key == self.key ? .available([1]) : .unavailable
+            }
+        }
+        let keys = SanityTests.keys
+        let source = "or_d(pk(\(keys[1].compressedData!.hex)),and_v(v:sha256(\(String(repeating: "ab", count: 32))),after(1)))"
+        let miniscript = try Miniscript(source)
+        #expect(try miniscript.satisfaction(using: OnlySignatures(key: keys[1])).witness == [[1]])
+        #expect(throws: SatisfactionError.unavailable) { try miniscript.satisfaction(using: OnlySignatures(key: keys[2])) }
+        #expect(Script(miniscript) == Script(miniscript.evaluated))
+        let exp = P2WSH.miniscript(PK(keys[1]))
+        #expect(Script(exp) == Script(exp.compiled))
+    }
 }

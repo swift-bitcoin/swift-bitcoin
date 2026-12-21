@@ -1,3 +1,4 @@
+import BitcoinMiniscriptCore
 import SwiftDiagnostics
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacrosGenericTestSupport
@@ -85,6 +86,45 @@ struct MacroExpansionTests {
             "BitcoinMiniscript.P2WSH.miniscript(BitcoinMiniscript.OrI(\(pk)((a)), \(older)))", [])
     }
 
+    /// The generated DSL types declare only properties the expression has, and every fragment and wrapper generates.
+    @Test(arguments: [
+        "andor(pk(K),j:pk(K),and_n(pk(K),older(1)))", "t:or_c(pk(K),v:pkh(K))", "or_d(pk(K),d:v:older(1))",
+        "l:pk(K)", "u:pk(K)", "t:v:pk(K)", "and_b(pk(K),a:pk(K))", "or_b(pk(K),s:pk(K))", "or_i(pk(K),pk(K))",
+        "thresh(2,pk(K),s:pk(K),sln:older(1))", "multi(1,K,K)", "c:pk_k(K)", "c:pk_h(K)", "n:after(1)",
+        "and_v(v:sha256(H),and_v(v:hash256(H),and_v(v:ripemd160(h),hash160(h))))",
+    ])
+    func markersNeverOverclaim(_ template: String) throws {
+        let key = "02" + String(repeating: "11", count: 32)
+        let source = template.replacing("K", with: key).replacing("H", with: String(repeating: "ab", count: 32))
+            .replacing("(h)", with: "(" + String(repeating: "cd", count: 20) + ")")
+        let generator = Generator(context: .p2wsh, interpolations: [])
+        let ast = try #require(try ASTNode(source))
+        let generated = try generator.generate(ast)
+        #expect(generated.markers.isSubset(of: generated.properties.mods), "\(source)")
+        #expect(generated.properties.type == .B)
+    }
+
+    @Test func multiAInTapscript() {
+        let key = String(repeating: "11", count: 32)
+        let bytes = Array(repeating: "0x11", count: 32).joined(separator: ", ")
+        let keyCode = "BitcoinMiniscript.MiniscriptMacroSupport.key([\(bytes)], .tapscript)"
+        expand(
+            #"#miniscript("multi_a(1,\#(key),\(k))", context: .tapscript)"#,
+            "BitcoinMiniscript.Tapscript.miniscript(BitcoinMiniscript.MultiA(1, \(keyCode), (k)))")
+    }
+
+    @Test func malleableWarning() {
+        let one = "BitcoinMiniscript.One<BitcoinMiniscript.P2WSH>()"
+        warns(
+            #"#miniscript("or_i(1,1)", checkSanity: true)"#,
+            "BitcoinMiniscript.P2WSH.miniscript(BitcoinMiniscript.OrI(\(one), \(one)))",
+            [
+                "Not sane: a third party could change some satisfactions (the expression is malleable)",
+                "Not sane: it can be satisfied without a signature",
+            ])
+        fails(#"#miniscript("pk(\(k))", checkSanity: maybe)"#, "#miniscript checkSanity must be written as true or false")
+    }
+
     @Test func refusesWhatSwiftCantCompile() {
         let message =
             "Too deeply nested for Swift code, which allows 256 levels: parse it at run time with Miniscript(_:context:)"
@@ -106,5 +146,7 @@ struct MacroExpansionTests {
         fails(#"#miniscript("thresh(\(k),pk(\(a)))")"#, "Invalid Miniscript: k in thresh must be a literal number")
         fails(#"#miniscript("pk(abcd)")"#, "Expected a 33-byte compressed public key in hex, or an interpolated PublicKey")
         fails(#"#miniscript(source)"#, "#miniscript expects a string literal")
+        fails(#"#miniscript("sha256(abcd)")"#, "Expected a 32-byte hash in hex, or an interpolated [UInt8]")
+        fails(#"#miniscript("pk(\(a: k))")"#, "#miniscript interpolations take a single unlabeled value")
     }
 }

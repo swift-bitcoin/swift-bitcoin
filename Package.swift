@@ -334,6 +334,7 @@ let package = Package(
             name: "BitcoinMiniscriptMacrosTests",
             dependencies: [
                 "BitcoinMiniscriptMacros",
+                "BitcoinMiniscriptCore",
                 .product(name: "SwiftDiagnostics", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),

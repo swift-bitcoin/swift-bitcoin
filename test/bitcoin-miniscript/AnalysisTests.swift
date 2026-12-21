@@ -67,6 +67,13 @@ struct AnalysisTests {
         #expect(exp.resources.satisfaction?.size == 1 + 73 + 34)
     }
 
+    @Test func impossibleDissatisfaction() throws {
+        let analysis = try Self.miniscript("and_v(v:pk(K1),pk(K2))").analysis
+        #expect(analysis.resources.dissatisfaction == nil)
+        #expect("\(analysis)".contains("Dissatisfaction: impossible"))
+        #expect("\(analysis)".contains("Sane"))
+    }
+
     @Test func subexpressions() throws {
         let analysis = try Self.miniscript("and_v(v:pk(K1),thresh(1,pk(K2),s:pk(K3)))").analysis
         let key1 = SanityTests.source("K1", .p2wsh), key2 = SanityTests.source("K2", .p2wsh)
