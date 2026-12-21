@@ -22,6 +22,15 @@ enum PSBTOutputKeyType: Int, KeyType {
     /// Optional for v0 and v2.
     case derivationPath = 0x02
 
+    /// Taproot internal key. `PSBT_OUT_TAP_INTERNAL_KEY` in BIP371.
+    case tapInternalKey = 0x05
+
+    /// Taproot script tree, as depth, leaf version and script of each leaf. `PSBT_OUT_TAP_TREE` in BIP371.
+    case tapTree = 0x06
+
+    /// Taproot key origin, with the leaves the key is used in. `PSBT_OUT_TAP_BIP32_DERIVATION` in BIP371.
+    case tapDerivationPath = 0x07
+
     /// Proprietary Use Type. `PSBT_OUT_PROPRIETARY` in BIP174.
     ///
     /// Any value data as defined by the proprietary type user.

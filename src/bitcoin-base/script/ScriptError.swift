@@ -40,6 +40,7 @@ enum ScriptError: Error {
         tapscriptCheckMultisigDisabled,
         invalidSchnorrSignature,
         invalidSchnorrSignatureFormat,
+        invalidSchnorrSighashType,
         invalidTapscriptControlBlock,
         invalidTaprootPublicKey,
         invalidTaprootTweak,

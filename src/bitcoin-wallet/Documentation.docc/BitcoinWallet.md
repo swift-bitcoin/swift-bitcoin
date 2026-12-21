@@ -53,6 +53,31 @@ let result = signedTx.verifyScript(prevouts: prevouts)
 #expect(result)
 ```
 
+## Miniscript descriptors
+
+``Descriptor`` parses output descriptors, including Miniscript ones: `wsh(MINISCRIPT)` and `tr(KEY,TREE)`, where each leaf of the tree is a Tapscript Miniscript expression and `{A,B}` is a branch. A descriptor gives its output script and address, the largest witness spending it can need, and the witness itself:
+
+```swift
+let descriptor = try Descriptor(parsing: "wsh(or_d(pk(\(key1Hex)),and_v(v:pk(\(key2Hex)),older(144))))")
+let output = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
+let fee = descriptor.maxWitnessSize! // weight units for the witness, at most
+tx.ins[0].witness = .init(try descriptor.witness(using: Satisfier(signatures: [key1: signature1])))
+```
+
+Tapscript signatures commit to the leaf they are made for, so `tr()` descriptors take a satisfier per leaf: ``Descriptor/witness(allowMalleable:using:)`` gives each ``Descriptor/TapLeaf``, with its leaf hash and control block, and spends through the leaf with the smallest witness. 
+
+## Key expressions and ranged descriptors
+
+Keys in descriptors are key expressions ([BIP380][bip380]), ``DescriptorKey``: hex or WIF keys, or extended keys followed by derivation steps, optionally with the origin they were derived from. An extended key may end with a wildcard, `/*`, for every child: such a descriptor is *ranged*, and ``Descriptor/derived(at:)`` gives the one at an index. A `/<0;1>` step ([BIP389][bip389]) packs the receiving and change descriptors into one, which ``Descriptor/singlePathDescriptors`` gives:
+
+```swift
+let wallet = try Descriptor(parsing: "wpkh([d34db33f/84h/0h/0h]\(accountXpub)/<0;1>/*)")
+let (receive, change) = (wallet.singlePathDescriptors[0], wallet.singlePathDescriptors[1])
+let address = receive.derived(at: 0).address()
+```
+
+Miniscript under `wsh()` and in `tr()` leaves takes key expressions too (``DescriptorMiniscript``): `wsh(and_v(v:pk([d34db33f/48h/0h/0h/2h]xpub…/<0;1>/*),older(144)))`. It is type-checked when parsed, and compiles to a `Miniscript` with hex keys once every key stands for a single public key. Scripts, addresses and witnesses need that: they are `nil`, or throw, for a ranged descriptor until it is derived. ``DescriptorKey/keySource`` gives the BIP32 origin of a derived key, as PSBTs record it.
+
 ## Topics
 
 ### Addresses
@@ -62,6 +87,13 @@ let result = signedTx.verifyScript(prevouts: prevouts)
 - ``SegwitAddress``
 - ``TaprootAddress``
 - ``AddressProtocol``
+
+### Descriptors
+
+- ``Descriptor``
+- ``DescriptorKey``
+- ``DescriptorMiniscript``
+- ``DescriptorError``
 
 ### Hierarchically Deterministic (HD) extended keys
 
@@ -73,6 +105,9 @@ let result = signedTx.verifyScript(prevouts: prevouts)
 - ``MnemonicPhrase``
 
 <!-- links -->
+
+[bip380]: https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki
+[bip389]: https://github.com/bitcoin/bips/blob/master/bip-0389.mediawiki
 
 [bitcoin]: /documentation/bitcoin
 [crypto]: /documentation/bitcoincrypto

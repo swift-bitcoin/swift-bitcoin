@@ -36,7 +36,9 @@ public struct MnemonicPhrase {
         try self.init(entropy: entropy.span, language: language)
     }
 
+    /// Creates a BIP39 mnemonic phrase from raw entropy.
     /// - Parameter entropy: The raw entropy from which the mnemonic is created. The length must be evenly divisible by 32 bits.
+    /// - Parameter language: Language ISO code (e.g. "en", "es", "jp")
     public init(entropy: Span<UInt8>, language: String = "en") throws {
         self.language = language
         guard let wordlist = mnemonicWordLists[language] else {

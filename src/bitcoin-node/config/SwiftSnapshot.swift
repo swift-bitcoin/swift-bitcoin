@@ -1,5 +1,7 @@
 import BitcoinCrypto
 import Configuration
+import struct Foundation.Data
+import struct Foundation.URL
 
 struct SwiftSnapshot {
     let jsonSnapshot: JSONSnapshot
@@ -7,12 +9,11 @@ struct SwiftSnapshot {
     enum SwiftSnapshotError: Error {
         case maximumSizeExceeded(size: Int, max: Int)
         case swiftConfigError, missingInternalResource, internalResourceUnavailable, swiftScriptFailure
+        case unsupportedPlatform
     }
 }
 
 #if os(macOS) || os(Linux)
-    import struct Foundation.Data
-    import struct Foundation.URL
     import class Foundation.Process
     import class Foundation.Bundle
     import class Foundation.Pipe
@@ -20,19 +21,23 @@ struct SwiftSnapshot {
 
 extension SwiftSnapshot: FileConfigSnapshot {
     public init(data: RawSpan, providerName: String, parsingOptions: JSONSnapshot.ParsingOptions) throws {
-        #if os(macOS) || os(Linux)
-            // Limit the file's size
-            let maxSize = 1024 * 1024 // 1MB
-            guard data.byteCount <= maxSize else {
-                throw SwiftSnapshotError.maximumSizeExceeded(size: Int(data.byteCount), max: maxSize)
-            }
+        // Limit the file's size
+        let maxSize = 1024 * 1024 // 1MB
+        guard data.byteCount <= maxSize else {
+            throw SwiftSnapshotError.maximumSizeExceeded(size: Int(data.byteCount), max: maxSize)
+        }
 
+        // The configuration file must contain UTF-8 text.
+        let fileBytes = [UInt8](data)
+        guard String(bytes: fileBytes, encoding: .utf8) != nil else {
+            throw SwiftSnapshotError.swiftConfigError
+        }
+
+        #if os(macOS) || os(Linux)
             // For Swift we need to put together a Swift source to pass via stdin to the interpreter…
 
             // First we need the unmodified contents of the actual configuration file
-            guard let contentsAsString = String(bytes: [UInt8](data), encoding: .utf8) else {
-                throw SwiftSnapshotError.swiftConfigError
-            }
+            let contentsAsString = String(decoding: fileBytes, as: UTF8.self)
 
             // We'll also need a copy of the NodeConfig struct and dependencies. This resource is produced by the CopyConfigSources package plugin
             guard let resource = Bundle.module.path(forResource: "NodeConfig", ofType: "swift.txt") else {
@@ -87,7 +92,8 @@ extension SwiftSnapshot: FileConfigSnapshot {
             jsonSnapshot = try .init(
                 data: output.span.bytes, providerName: providerName, parsingOptions: parsingOptions)
         #else
-            fatalError("Swift script-based configuration is only available on macOS and Linux.")
+            // Evaluating `.swift` configuration files requires spawning the Swift interpreter.
+            throw SwiftSnapshotError.unsupportedPlatform
         #endif
     }
 }

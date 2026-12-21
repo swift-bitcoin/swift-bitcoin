@@ -196,10 +196,15 @@ extension Transaction {
 
         // If there is exactly one element left in the witness stack, key path spending is used:
         if stack.count == 1 {
-            guard let pubkey = PublicKey(xOnly: witnessProgram) else {
-                fatalError()
-            }
             let extendedSig = try SchnorrSignature.Extended(stack[0])
+            // An output key that is not on the curve fails signature verification (as in Bitcoin Core).
+            guard let pubkey = PublicKey(xOnly: witnessProgram) else {
+                throw ScriptError.invalidSchnorrSignature
+            }
+            // SIGHASH_SINGLE without a corresponding output has no signature hash (BIP341).
+            if let type = extendedSig.sighashType, type.isSingle, input >= outs.count {
+                throw ScriptError.invalidSchnorrSighashType
+            }
             let sighash = SignatureHash.Taproot(
                 tx: self, input: input, sighashType: extendedSig.sighashType, prevouts: prevouts,
                 sighashCache: &runtime.sighashCache
@@ -252,9 +257,11 @@ extension Transaction {
         //let parity = (control[0] & 0x01) != 0
         let hasEvenY = (control[0] & 0x01) == 0
 
-        // TODO-035: Reject invalid public keys in witness data during verification
-        let outputKey = PublicKey(xOnly: outputKeyData, hasEvenY: hasEvenY)!
-        guard internalKey.checkTweak(tweak, outputKey: outputKey) else {
+        // An output key that is not on the curve never matches the tweaked internal key.
+        guard
+            let outputKey = PublicKey(xOnly: outputKeyData, hasEvenY: hasEvenY),
+            internalKey.checkTweak(tweak, outputKey: outputKey)
+        else {
             throw ScriptError.invalidTaprootTweak
         }
 

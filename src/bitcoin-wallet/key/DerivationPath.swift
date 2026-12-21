@@ -4,7 +4,7 @@ public import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
-public struct DerivationPath: Equatable, Sendable {
+public struct DerivationPath: Hashable, Sendable {
     /// Creates a derivation path from a key fingerprint and its (optionally hardened) step indices.
     public init(fingerprint: Int, indices: [Int], harden: [Bool]? = nil) {
         let resolvedHarden: [Bool]

@@ -27,7 +27,7 @@ struct MiniscriptTests {
 
     @Test("A single key") func singleKey() throws {
         // The Miniscript
-        let exp = PK(key1)
+        let exp = P2WSH.miniscript(PK(key1))
 
         #expect(exp.description == "pk(\(key1Hex))")
         let asm = Script(exp.compiled).asm()
@@ -48,7 +48,7 @@ struct MiniscriptTests {
 
     @Test("One of two keys (equally likely)") func oneOfTwoLikely() throws {
         // The Miniscript
-        let exp = OrB(PK(key1), S ¦ PK(key2))
+        let exp = P2WSH.miniscript(OrB(PK(key1), S∶PK(key2)))
 
         #expect(exp.description == "or_b(pk(\(key1Hex)),s:pk(\(key2Hex)))")
         let asm = Script(exp.compiled).asm()
@@ -67,7 +67,7 @@ struct MiniscriptTests {
 
     @Test("One of two keys (one likely, one unlikely)") func oneOfTwoUnlikely() throws {
         // The Miniscript
-        let exp = OrD(PK(key1), PKH(key2))
+        let exp = P2WSH.miniscript(OrD(PK(key1), PKH(key2)))
 
         #expect(exp.description == "or_d(pk(\(key1Hex)),pkh(\(key2Hex)))")
         let asm = Script(exp.compiled).asm()
@@ -91,7 +91,7 @@ struct MiniscriptTests {
         throws
     {
         // The Miniscript
-        let exp = AndV(V ¦ PK(key1), OrD(PK(key2), Older(12960)))
+        let exp = P2WSH.miniscript(AndV(V∶PK(key1), OrD(PK(key2), Older(12960))))
 
         #expect(exp.description == "and_v(v:pk(\(key1Hex)),or_d(pk(\(key2Hex)),older(12960)))")
         let asm = Script(exp.compiled).asm()
@@ -112,7 +112,7 @@ struct MiniscriptTests {
 
     @Test("A 3-of-3 that turns into a 2-of-3 after 90 days") func threeOfThree() throws {
         // The Miniscript
-        let exp = Thresh(3, PK(key1), S ¦ PK(key2), S ¦ PK(key3), SLN ¦ Older(12960))
+        let exp = P2WSH.miniscript(Thresh(3, PK(key1), S∶PK(key2), S∶PK(key3), SLN∶Older(12960)))
 
         #expect(exp.description == "thresh(3,pk(\(key1Hex)),s:pk(\(key2Hex)),s:pk(\(key3Hex)),sln:older(12960))")
         let asm = Script(exp.compiled).asm()
@@ -134,7 +134,7 @@ struct MiniscriptTests {
 
     @Test("The BOLT #3 to_local policy") func boltToLocalPolicy() throws {
         // The Miniscript
-        let exp = AndOr(PK(key1), Older(1008), PK(key2)) // key1: local; key2: revokation
+        let exp = P2WSH.miniscript(AndOr(PK(key1), Older(1008), PK(key2))) // key1: local; key2: revokation
 
         #expect(exp.description == "andor(pk(\(key1Hex)),older(1008),pk(\(key2Hex)))")
         let asm = Script(exp.compiled).asm()
@@ -165,7 +165,7 @@ struct MiniscriptTests {
         // H = hash key2
 
         // The Miniscript
-        let exp = T ¦ OrC(PK(key1), AndV(V ¦ PK(key2), OrC(PK(key3), V ¦ Hash160(key2HashData))))
+        let exp = P2WSH.miniscript(T∶OrC(PK(key1), AndV(V∶PK(key2), OrC(PK(key3), V∶Hash160(key2HashData)))))
 
         #expect(
             exp.description
@@ -193,7 +193,7 @@ struct MiniscriptTests {
         ]
 
         // The Miniscript
-        let exp = AndOr(PK(key1), OrI(AndV(V ¦ PKH(key2), Hash160(key2HashData)), Older(1008)), PK(key3))
+        let exp = P2WSH.miniscript(AndOr(PK(key1), OrI(AndV(V∶PKH(key2), Hash160(key2HashData)), Older(1008)), PK(key3)))
         // remote key: key1; local key: key2; revocation:key3
 
         #expect(
@@ -218,28 +218,28 @@ struct MiniscriptTests {
 
     @Test("Invalid Wrapper") func invalidWrapper() {
         // `s:X` requires `X` is `Bo`
-        // `0` is of type `B`, but doesn't have the `o` property
-        let exp = S ¦ Zero()
-
-        #expect(exp.description == "s:0")
-        let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP 0")
+        // `0` is of type `B`, but doesn't have the `o` property, so `S∶Zero()` doesn't compile in the DSL.
+        #expect(throws: ParseError.invalidWrapperArgumentType) {
+            try Miniscript("s:0")
+        }
+        // Wrappers only apply to expressions.
         #expect(throws: ParseError.invalidWrapperArgument) {
-            try Miniscript(exp.description)
+            try Miniscript("s:abc")
         }
     }
 
     @Test("Valid Wrapper Mashups") func validWrapperMashups() throws {
-        let exp = SC ¦ PK_K(key1)
+        // `sc:pk_k(key)` is a `W` expression, so it is used inside a `B` one (top level must be `B`).
+        let exp = P2WSH.miniscript(OrB(PK(key2), SC∶PK_K(key1)))
 
-        #expect(exp.description == "sc:pk_k(\(key1Hex))")
+        #expect(exp.description == "or_b(pk(\(key2Hex)),sc:pk_k(\(key1Hex)))")
         let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP \(key1Hex) OP_CHECKSIG")
+        #expect(asm == "\(key2Hex) OP_CHECKSIG OP_SWAP \(key1Hex) OP_CHECKSIG OP_BOOLOR")
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
 
-        #expect(miniscript.evaluated.data.count == 37)
-        #expect(miniscript.properties.type == .W)
+        #expect(miniscript.evaluated.data.count == 73)
+        #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.mods.contains(.u))
         #expect(miniscript.properties.k)
@@ -248,14 +248,10 @@ struct MiniscriptTests {
     @Test("Invalid Wrapper Mashups") func invalidWrapperMashups() {
         // `s:X` requires `X` is `Bo`
         // `c:X` is of type `B`, but its property `o` is `o=oX;`
-        // `pk_h(key)` does not have the `o` property, so `c:pk_h(key)` doesn't either
-        let exp = SC ¦ PK_H(key2)
-
-        #expect(exp.description == "sc:pk_h(\(key2Hex))")
-        let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIG")
+        // `pk_h(key)` does not have the `o` property, so `c:pk_h(key)` doesn't either.
+        // `SC∶PK_H(key2)` no longer compiles in the DSL.
         #expect(throws: ParseError.invalidWrapperArgumentType) {
-            try Miniscript(exp.description)
+            try Miniscript("sc:pk_h(\(key2Hex))")
         }
     }
 }

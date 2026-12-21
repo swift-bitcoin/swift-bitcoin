@@ -7,9 +7,13 @@ import Testing
 struct NodeConfigLoadConfigurationTests {
     /// `.swift` configuration files are evaluated by the `swift` interpreter, which `SwiftSnapshot` looks up on `PATH`.
     private static let swiftIsOnPath: Bool = {
-        let fileManager = FileManager.default
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        return path.split(separator: ":").contains { fileManager.isExecutableFile(atPath: "\($0)/swift") }
+        #if os(macOS) || os(Linux)
+            let fileManager = FileManager.default
+            let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
+            return path.split(separator: ":").contains { fileManager.isExecutableFile(atPath: "\($0)/swift") }
+        #else
+            return false
+        #endif
     }()
 
     @Test(

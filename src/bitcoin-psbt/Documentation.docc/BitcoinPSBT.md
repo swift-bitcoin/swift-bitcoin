@@ -64,7 +64,24 @@ psbt.finalize()
 let tx = psbt.extractTx()
 ```
 
+### With descriptors and Miniscript
+
+An updater can fill an input in from the `Descriptor` of the output it spends: ``PartiallySignedTx/update(input:with:)`` adds the witness script of a `wsh()` and the BIP32 origins of its keys, or for a `tr()` the internal key, merkle root, leaf scripts and key origins of [BIP371][bip371]. ``PartiallySignedTx/update(output:with:)`` does the same for an output, such as change.
+
+The signer signs any witness script that has its key, and taproot inputs by their key path and in every leaf with their key. The finalizer satisfies witness scripts and taproot leaves as Miniscript, as rust-miniscript's does: it decodes the script and builds its smallest non-malleable witness from the input's signatures and preimages and the transaction's timelocks, and for taproot uses the key path when it can, otherwise the cheapest leaf. ``PartiallySignedTx/finalize(allowMalleable:)`` returns the inputs it couldn't finalize, with why.
+
+```swift
+let descriptor = try Descriptor(parsing: "wsh(and_v(v:pk(\(xprv1)/0/*),or_d(pk(\(xpub2)/0/*),older(144))))").derived(at: 4)
+var psbt = try PartiallySignedTx(tx)
+psbt.update(input: 0, prevout)
+try psbt.update(input: 0, with: descriptor)
+try psbt.sign(input: 0, using: descriptor.keys[0].secretKey!)
+let incomplete = psbt.finalize() // [0: .satisfaction(.unavailable)] before 144 blocks, without the second key
+```
+
 <!-- links -->
+
+[bip371]: https://github.com/bitcoin/bips/blob/master/bip-0371.mediawiki
 
 [bitcoin]: /documentation/bitcoin
 [crypto]: /documentation/bitcoincrypto

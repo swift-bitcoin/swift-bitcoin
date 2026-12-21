@@ -62,8 +62,20 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             sha256Preimages: Set<[UInt8]> = [],
             hash160Preimages: Set<[UInt8]> = [],
             hash256Preimages: Set<[UInt8]> = [],
+            tapKeySignature: [UInt8]? = nil,
+            tapScriptSignatures: [TapScriptSignatureKey: [UInt8]] = [:],
+            tapLeafScripts: [[UInt8]: TapLeafScript] = [:],
+            tapDerivationPaths: [PublicKey: TapKeySource] = [:],
+            tapInternalKey: PublicKey? = nil,
+            tapMerkleRoot: [UInt8]? = nil,
             proprietaryInfo: ProprietaryInfo = [:]
         ) {
+            self.tapKeySignature = tapKeySignature
+            self.tapScriptSignatures = tapScriptSignatures
+            self.tapLeafScripts = tapLeafScripts
+            self.tapDerivationPaths = tapDerivationPaths
+            self.tapInternalKey = tapInternalKey
+            self.tapMerkleRoot = tapMerkleRoot
             self.prevoutTx = prevoutTx
             self.witnessPrevout = witnessPrevout
             self.partialSigs = partialSigs
@@ -112,6 +124,13 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             var sha256Preimages = Set<[UInt8]>()
             var hash160Preimages = Set<[UInt8]>()
             var hash256Preimages = Set<[UInt8]>()
+
+            var tapKeySignature = [UInt8]?.none
+            var tapScriptSignatures = [TapScriptSignatureKey: [UInt8]]()
+            var tapLeafScripts = [[UInt8]: TapLeafScript]()
+            var tapDerivationPaths = [PublicKey: TapKeySource]()
+            var tapInternalKey = PublicKey?.none
+            var tapMerkleRoot = [UInt8]?.none
 
             var proprietaryInfo: ProprietaryInfo = [:]
             var additionalTypes: KeyedValues = [:]
@@ -218,6 +237,35 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                         throw .hashPreimageMismatch
                     }
                     hash256Preimages.insert(preimage)
+                case PSBTInputKeyType.tapKeySignature.rawValue:
+                    guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot key signature") }
+                    guard PartiallySignedTx.isTaprootSignature(v) else { throw .invalidSignature }
+                    tapKeySignature = v
+                case PSBTInputKeyType.tapScriptSignature.rawValue:
+                    guard k.data.count == 64, let key = PartiallySignedTx.xOnlyKey(Array(k.data.prefix(32))) else {
+                        throw .invalidPublicKey
+                    }
+                    guard PartiallySignedTx.isTaprootSignature(v) else { throw .invalidSignature }
+                    tapScriptSignatures[.init(key: key, leafHash: Array(k.data.suffix(32)))] = v
+                case PSBTInputKeyType.tapLeafScript.rawValue:
+                    // A control block: the leaf version and internal key, and up to 128 hashes.
+                    guard k.data.count >= 33, k.data.count <= 33 + 32 * 128, (k.data.count - 33).isMultiple(of: 32),
+                        let version = v.last,
+                        version == k.data[0] & 0xfe, let script = try? Script(Array(v.dropLast()))
+                    else { throw .invalidInputWitnessScript }
+                    tapLeafScripts[k.data] = .init(script: script, leafVersion: version)
+                case PSBTInputKeyType.tapDerivationPath.rawValue:
+                    guard let key = PartiallySignedTx.xOnlyKey(k.data) else { throw .invalidPublicKey }
+                    guard let source = PartiallySignedTx.decodeTapKeySource(v) else { throw .invalidPublicKeyDerivation }
+                    tapDerivationPaths[key] = source
+                case PSBTInputKeyType.tapInternalKey.rawValue:
+                    guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot internal key") }
+                    guard let key = PartiallySignedTx.xOnlyKey(v) else { throw .invalidPublicKey }
+                    tapInternalKey = key
+                case PSBTInputKeyType.tapMerkleRoot.rawValue:
+                    guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot merkle root") }
+                    guard v.count == 32 else { throw .invalidInputKeyData }
+                    tapMerkleRoot = v
                 case PSBTInputKeyType.proprietary.rawValue:
                     guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
                     if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
@@ -240,6 +288,12 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             self.sha256Preimages = sha256Preimages
             self.hash160Preimages = hash160Preimages
             self.hash256Preimages = hash256Preimages
+            self.tapKeySignature = tapKeySignature
+            self.tapScriptSignatures = tapScriptSignatures
+            self.tapLeafScripts = tapLeafScripts
+            self.tapDerivationPaths = tapDerivationPaths
+            self.tapInternalKey = tapInternalKey
+            self.tapMerkleRoot = tapMerkleRoot
             self.proprietaryInfo = proprietaryInfo
             self.additionalTypes = additionalTypes
         }
@@ -257,6 +311,18 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         public internal(set) var sha256Preimages: Set<[UInt8]>
         public internal(set) var hash160Preimages: Set<[UInt8]>
         public internal(set) var hash256Preimages: Set<[UInt8]>
+        /// The key-path signature (`PSBT_IN_TAP_KEY_SIG`).
+        public internal(set) var tapKeySignature: [UInt8]?
+        /// Signatures for leaves of the script tree (`PSBT_IN_TAP_SCRIPT_SIG`).
+        public internal(set) var tapScriptSignatures: [TapScriptSignatureKey: [UInt8]]
+        /// The leaves that may be spent, by control block (`PSBT_IN_TAP_LEAF_SCRIPT`).
+        public internal(set) var tapLeafScripts: [[UInt8]: TapLeafScript]
+        /// The origins of x-only keys (`PSBT_IN_TAP_BIP32_DERIVATION`).
+        public internal(set) var tapDerivationPaths: [PublicKey: TapKeySource]
+        /// The x-only internal key (`PSBT_IN_TAP_INTERNAL_KEY`).
+        public internal(set) var tapInternalKey: PublicKey?
+        /// The merkle root of the script tree (`PSBT_IN_TAP_MERKLE_ROOT`).
+        public internal(set) var tapMerkleRoot: [UInt8]?
         public internal(set) var proprietaryInfo: ProprietaryInfo
 
         private var additionalTypes: KeyedValues
@@ -302,6 +368,12 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             for newValue in other.hash256Preimages {
                 hash256Preimages.insert(newValue)
             }
+            if tapKeySignature == nil { tapKeySignature = other.tapKeySignature }
+            tapScriptSignatures.merge(other.tapScriptSignatures) { (current, _) in current }
+            tapLeafScripts.merge(other.tapLeafScripts) { (current, _) in current }
+            tapDerivationPaths.merge(other.tapDerivationPaths) { (current, _) in current }
+            if tapInternalKey == nil { tapInternalKey = other.tapInternalKey }
+            if tapMerkleRoot == nil { tapMerkleRoot = other.tapMerkleRoot }
             proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
             additionalTypes.merge(other.additionalTypes) { (current, _) in current }
         }
@@ -348,6 +420,25 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             for preimage in hash256Preimages {
                 entries[.init(PSBTInputKeyType.hash256Preimage, data: [UInt8](SHA256d.hash(data: preimage)))] = preimage
             }
+            if let tapKeySignature {
+                entries[.init(PSBTInputKeyType.tapKeySignature)] = tapKeySignature
+            }
+            for (k, sig) in tapScriptSignatures {
+                entries[.init(PSBTInputKeyType.tapScriptSignature, data: [UInt8](k.key.xOnlyData) + k.leafHash)] = sig
+            }
+            for (controlBlock, leaf) in tapLeafScripts {
+                entries[.init(PSBTInputKeyType.tapLeafScript, data: controlBlock)] = leaf.script.data + [leaf.leafVersion]
+            }
+            for (k, source) in tapDerivationPaths {
+                entries[.init(PSBTInputKeyType.tapDerivationPath, data: [UInt8](k.xOnlyData))] =
+                    PartiallySignedTx.encode(source)
+            }
+            if let tapInternalKey {
+                entries[.init(PSBTInputKeyType.tapInternalKey)] = [UInt8](tapInternalKey.xOnlyData)
+            }
+            if let tapMerkleRoot {
+                entries[.init(PSBTInputKeyType.tapMerkleRoot)] = tapMerkleRoot
+            }
             var proprietaryTypes: KeyedValues = [:]
             for (id, subkey) in proprietaryInfo {
                 for (k, v) in subkey {
@@ -366,8 +457,14 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             redeemScript: Script? = nil,
             witnessScript: Script? = nil,
             derivationPaths: [PublicKey: DerivationPath] = [:],
+            tapInternalKey: PublicKey? = nil,
+            tapTree: [TapTreeLeaf]? = nil,
+            tapDerivationPaths: [PublicKey: TapKeySource] = [:],
             proprietaryInfo: ProprietaryInfo = [:]
         ) {
+            self.tapInternalKey = tapInternalKey
+            self.tapTree = tapTree
+            self.tapDerivationPaths = tapDerivationPaths
             self.redeemScript = redeemScript
             self.witnessScript = witnessScript
             self.derivationPaths = derivationPaths
@@ -392,6 +489,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             var witnessScript = Script?.none
 
             var derivationPaths = [PublicKey: DerivationPath]()
+            var tapInternalKey = PublicKey?.none
+            var tapTree = [TapTreeLeaf]?.none
+            var tapDerivationPaths = [PublicKey: TapKeySource]()
 
             var proprietaryInfo: ProprietaryInfo = [:]
             var additionalTypes: KeyedValues = [:]
@@ -421,6 +521,18 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                         throw .invalidPublicKeyDerivation
                     }
                     derivationPaths[pubkey] = path
+                case PSBTOutputKeyType.tapInternalKey.rawValue:
+                    guard k.data.isEmpty else { throw .nonEmptyOutputKeyData("Taproot internal key") }
+                    guard let key = PartiallySignedTx.xOnlyKey(v) else { throw .invalidPublicKey }
+                    tapInternalKey = key
+                case PSBTOutputKeyType.tapTree.rawValue:
+                    guard k.data.isEmpty else { throw .nonEmptyOutputKeyData("Taproot tree") }
+                    guard let tree = PartiallySignedTx.decodeTapTree(v) else { throw .invalidOutputWitnessScript }
+                    tapTree = tree
+                case PSBTOutputKeyType.tapDerivationPath.rawValue:
+                    guard let key = PartiallySignedTx.xOnlyKey(k.data) else { throw .invalidPublicKey }
+                    guard let source = PartiallySignedTx.decodeTapKeySource(v) else { throw .invalidPublicKeyDerivation }
+                    tapDerivationPaths[key] = source
                 case PSBTOutputKeyType.proprietary.rawValue:
                     guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
                     if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
@@ -432,6 +544,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             self.redeemScript = redeemScript
             self.witnessScript = witnessScript
             self.derivationPaths = derivationPaths
+            self.tapInternalKey = tapInternalKey
+            self.tapTree = tapTree
+            self.tapDerivationPaths = tapDerivationPaths
             self.proprietaryInfo = proprietaryInfo
             self.additionalTypes = additionalTypes
         }
@@ -439,13 +554,19 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         public internal(set) var redeemScript: Script?
         public internal(set) var witnessScript: Script?
         public internal(set) var derivationPaths: [PublicKey: DerivationPath]
+        /// The x-only internal key (`PSBT_OUT_TAP_INTERNAL_KEY`).
+        public internal(set) var tapInternalKey: PublicKey?
+        /// The script tree's leaves, in depth-first order (`PSBT_OUT_TAP_TREE`).
+        public internal(set) var tapTree: [TapTreeLeaf]?
+        /// The origins of x-only keys (`PSBT_OUT_TAP_BIP32_DERIVATION`).
+        public internal(set) var tapDerivationPaths: [PublicKey: TapKeySource]
         public internal(set) var proprietaryInfo: ProprietaryInfo
 
         private var additionalTypes: KeyedValues
 
         public var isEmpty: Bool {
-            redeemScript == nil && witnessScript == nil && derivationPaths.isEmpty && proprietaryInfo.isEmpty
-                && additionalTypes.isEmpty
+            redeemScript == nil && witnessScript == nil && derivationPaths.isEmpty && tapInternalKey == nil
+                && tapTree == nil && tapDerivationPaths.isEmpty && proprietaryInfo.isEmpty && additionalTypes.isEmpty
         }
 
         var map: PSBTMap {
@@ -458,6 +579,16 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             }
             for (k, p) in derivationPaths {
                 entries[.init(PSBTOutputKeyType.derivationPath, data: k.data)] = p.data
+            }
+            if let tapInternalKey {
+                entries[.init(PSBTOutputKeyType.tapInternalKey)] = [UInt8](tapInternalKey.xOnlyData)
+            }
+            if let tapTree {
+                entries[.init(PSBTOutputKeyType.tapTree)] = PartiallySignedTx.encode(tapTree)
+            }
+            for (k, source) in tapDerivationPaths {
+                entries[.init(PSBTOutputKeyType.tapDerivationPath, data: [UInt8](k.xOnlyData))] =
+                    PartiallySignedTx.encode(source)
             }
             var proprietaryTypes = KeyedValues()
             for (id, subkey) in proprietaryInfo {
@@ -487,6 +618,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 witnessScript = newValue
             }
             derivationPaths.merge(other.derivationPaths) { (current, _) in current }
+            if tapInternalKey == nil { tapInternalKey = other.tapInternalKey }
+            if tapTree == nil { tapTree = other.tapTree }
+            tapDerivationPaths.merge(other.tapDerivationPaths) { (current, _) in current }
             proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
             additionalTypes.merge(other.additionalTypes) { (current, _) in current }
         }
@@ -754,13 +888,25 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         }
     }
 
+    /// Signs input `i` with `secretKey` (BIP174's signer), adding the signature to the input.
+    ///
+    /// Taproot inputs are signed as BIP371 says: by the key path when `secretKey` is the internal key, and in every
+    /// leaf whose script has its x-only key. They need every input's previous output. Witness scripts of any kind
+    /// are signed when they have the key or its hash. Without a sighash type, ECDSA signatures use `SIGHASH_ALL`
+    /// and Schnorr signatures `SIGHASH_DEFAULT`.
     public mutating func sign(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTxError) {
         // Signer checks for all inputs
         try checkForSigning()
-
-        guard let sighashType = ins[i].sighashType else {
+        if let (version, _) = try prevout(i).script.witnessVersionProgram, version == 1 {
+            try signTaproot(input: i, using: secretKey)
             return
         }
+        if let witnessScript = ins[i].witnessScript, let witnessPrevout = ins[i].witnessPrevout {
+            sign(input: i, witnessScript: witnessScript, prevout: witnessPrevout, using: secretKey)
+            return
+        }
+
+        let sighashType = ins[i].sighashType ?? .all
         let prevout: TransactionOutput
         if let witnessPrevout = ins[i].witnessPrevout {
             prevout = witnessPrevout
@@ -801,96 +947,6 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         }
         for i in outs.indices {
             outs[i].combine(with: other.outs[i])
-        }
-    }
-
-    public mutating func finalize() {
-        for i in ins.indices {
-            let psbtIn = ins[i]
-            let prevout: TransactionOutput
-            if let witnessPrevout = psbtIn.witnessPrevout {
-                prevout = witnessPrevout
-            } else if let prevoutTx = psbtIn.prevoutTx {
-                let outpoint = unsignedTx.ins[i].outpoint
-                prevout = prevoutTx.outs[outpoint.out]
-            } else {
-                preconditionFailure()
-            }
-
-            if prevout.script.isPayToPubkeyHash {
-                // TODO-093: Validate pubkeys in Hash160 preimages
-                /*
-                guard case let .pushBytes(hash) = prevout.script.ops[2] else {
-                    preconditionFailure()
-                }
-                var key = [UInt8]?.none
-                for preimage in ins[i].hash160Preimages {
-                    let hashB = Hash160.hash(data: preimage)
-                    if hashB.elementsEqual(hash) {
-                        key = preimage
-                        break
-                    }
-                } */
-            } else if prevout.script.isPayToMultisig {
-                guard case .constant(let threshold) = prevout.script.ops[0] else {
-                    preconditionFailure()
-                }
-                guard ins[i].partialSigs.count == threshold else {
-                    return
-                }
-                let sigs = ins[i].partialSigs.values
-                ins[i].finalScriptSig = Script(
-                    sigs.map {
-                        Script.Operation.pushBytes($0.data)
-                    })
-            } else if prevout.script.isPayToScriptHash, let redeemScript = psbtIn.redeemScript,
-                redeemScript.isPayToMultisig
-            {
-                guard case .constant(let threshold) = redeemScript.ops[0] else {
-                    preconditionFailure()
-                }
-                guard ins[i].partialSigs.count == threshold else {
-                    return
-                }
-
-                // TODO-094: Remove test-only PSBT ordering
-                let sigs = ins[i].partialSigs.values.map(\.data).sorted(by: {
-                    $0.lexicographicallyPrecedes($1)
-                })
-
-                ins[i].finalScriptSig = .init(
-                    [.zero] + sigs.map { Script.Operation.pushBytes($0) } + [.pushBytes(redeemScript.data)]
-                )
-            } else if prevout.script.isPayToScriptHash, let redeemScript = psbtIn.redeemScript, redeemScript.isSegwit,
-                redeemScript.isPayToWitnessScriptHash, let witness = psbtIn.witnessScript, witness.isPayToMultisig
-            {
-                guard case .constant(let threshold) = witness.ops[0] else {
-                    preconditionFailure()
-                }
-                guard ins[i].partialSigs.count == threshold else {
-                    return
-                }
-                // TODO-094: Remove test-only PSBT ordering
-                let sigs = ins[i].partialSigs.values.map(\.data).sorted(by: {
-                    $0.lexicographicallyPrecedes($1)
-                })
-
-                ins[i].finalScriptSig = .init([.pushBytes(redeemScript.data)])
-                ins[i].finalScriptWitness = .init(
-                    [ScriptBool.false.data] + sigs + [witness.data]
-                )
-            }
-
-            ins[i].partialSigs = [:]
-            ins[i].derivationPaths = [:]
-            ins[i].hash160Preimages = []
-            ins[i].hash256Preimages = []
-            ins[i].proprietaryInfo = [:]
-            ins[i].redeemScript = nil
-            ins[i].ripemd160Preimages = []
-            ins[i].sha256Preimages = []
-            ins[i].sighashType = nil
-            ins[i].witnessScript = nil
         }
     }
 

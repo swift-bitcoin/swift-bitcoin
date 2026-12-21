@@ -1,8 +1,9 @@
 import BitcoinCrypto
+import Foundation
 import Testing
 
-/// Keep this variable `true` to avoid delays with regular testing.
-private let performanceTestsDisabled = true
+/// Performance tests run only when `SWIFT_BITCOIN_EXPENSIVE_TESTS` is set: `SWIFT_BITCOIN_EXPENSIVE_TESTS=1 swift test`.
+private let performanceTestsDisabled = ProcessInfo.processInfo.environment["SWIFT_BITCOIN_EXPENSIVE_TESTS"] == nil
 
 extension Tag {
     @Tag static var performanceTest: Self
