@@ -1,42 +1,53 @@
 public import enum BitcoinBase.OutputType
 public import struct BitcoinBase.Script
-public import BitcoinCrypto
-public import struct BitcoinMiniscript.Miniscript
+import BitcoinCrypto
+
 
 /// An output script descriptor.
 ///
-/// Analog to Bitcoin Core's output descriptors, see `doc/descriptors.md` in Bitcoin Core and [BIP380](https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki). Covers the forms Bitcoin Core's `InferDescriptor()` produces from a standalone output script — `pk(K)`, `addr(A)`, `multi(...)`, `rawtr(K)` and `raw(H)` — and Miniscript descriptors: `wsh(MINISCRIPT)` ([BIP382](https://github.com/bitcoin/bips/blob/master/bip-0382.mediawiki)) and `tr(KEY)` or `tr(KEY,TREE)` ([BIP386](https://github.com/bitcoin/bips/blob/master/bip-0386.mediawiki)). Keys are hex public keys; extended keys and key origins aren't supported yet.
+/// Analog to Bitcoin Core's output descriptors, see `doc/descriptors.md` in Bitcoin Core and [BIP380](https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki). Covers `pk(KEY)`, `pkh(KEY)`, `wpkh(KEY)`, `multi(…)`, `addr(A)`, `rawtr(KEY)` and `raw(H)`, and Miniscript descriptors: `wsh(MINISCRIPT)` ([BIP382](https://github.com/bitcoin/bips/blob/master/bip-0382.mediawiki)) and `tr(KEY)` or `tr(KEY,TREE)` ([BIP386](https://github.com/bitcoin/bips/blob/master/bip-0386.mediawiki)).
+///
+/// Keys are key expressions (``DescriptorKey``): hex or WIF keys, or extended keys with derivation steps, with
+/// their origins. A descriptor whose keys end with a wildcard is *ranged*: it describes an output at every index,
+/// which ``derived(at:)`` picks. One with a `/<0;1>` tuple describes several descriptors, ``singlePathDescriptors``.
+/// The scripts, addresses and witnesses of a descriptor need every key to stand for a single public key.
 public enum Descriptor: Equatable, Sendable {
-    /// Pay-to-pubkey output: `pk(K)` where `K` is a hex encoded public key.
-    case pk([UInt8])
+    /// Pay-to-pubkey output: `pk(KEY)`.
+    case pk(DescriptorKey)
+
+    /// Pay-to-pubkey-hash output: `pkh(KEY)`.
+    case pkh(DescriptorKey)
+
+    /// Pay-to-witness-pubkey-hash output: `wpkh(KEY)`.
+    case wpkh(DescriptorKey)
 
     /// An output whose script is only known through its address: `addr(A)` — public key hashes, script hashes and witness programs.
     case addr(String)
 
     /// Bare k-of-n multisig output: `multi(K_1,K_2,...)`.
-    case multisig(required: Int, keys: [[UInt8]])
+    case multisig(required: Int, keys: [DescriptorKey])
 
-    /// A raw taproot output: `rawtr(K)` with the x-only output key, see [BIP394](https://github.com/bitcoin/bips/blob/master/bip-0394.mediawiki).
-    case rawtr([UInt8])
+    /// A raw taproot output: `rawtr(KEY)` with the output key, see [BIP394](https://github.com/bitcoin/bips/blob/master/bip-0394.mediawiki).
+    case rawtr(DescriptorKey)
 
     /// Any other script: `raw(H)`.
     case raw([UInt8])
 
     /// Pay to witness script hash of a Miniscript expression: `wsh(MINISCRIPT)`.
-    case wsh(Miniscript)
+    case wsh(DescriptorMiniscript)
 
-    /// A taproot output, spendable with `internalKey` (x-only, even Y) or any leaf of `tree`: `tr(KEY)` or
-    /// `tr(KEY,TREE)`.
-    case tr(internalKey: PublicKey, tree: TapTree?)
+    /// A taproot output, spendable with `internalKey` or any leaf of `tree`: `tr(KEY)` or `tr(KEY,TREE)`.
+    case tr(internalKey: DescriptorKey, tree: TapTree?)
 
     /// Infers the descriptor of an output script. Analog to Bitcoin Core's `InferDescriptor()`.
     ///
     /// Output types which cannot be described without additional information — the public key behind a pay-to-pubkey-hash output, the redeem script behind a script hash — fall back to ``addr`` with the output's address, as Bitcoin Core does. Scripts with no inferable form fall back to ``raw``.
     public init(_ script: Script, network: WalletNetwork = .mainnet) {
         let (type, solutions) = script.solveOutputType()
+        func key(_ data: [UInt8]) -> DescriptorKey { DescriptorKey(origin: nil, key: .publicKey(data)) }
         switch type {
         case .pubkey:
-            self = .pk(solutions[0])
+            self = .pk(key(solutions[0]))
         case .pubkeyHash:
             self = .addr(LegacyAddress(hash: solutions[0], isScript: false, mainnet: network == .mainnet).description)
         case .scriptHash:
@@ -44,11 +55,11 @@ public enum Descriptor: Equatable, Sendable {
         case .witnessV0KeyHash:
             self = .addr(try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 0).encode(solutions[0]))
         case .witnessV1Taproot:
-            self = .rawtr(solutions[0])
+            self = .rawtr(key(solutions[0]))
         case .multisig:
             let required = Int(solutions[0][0])
             let keys = solutions[1..<(solutions.count - 1)]
-            self = .multisig(required: required, keys: Array(keys))
+            self = .multisig(required: required, keys: keys.map(key))
         default:
             self = .raw([UInt8](script.data))
         }
@@ -57,20 +68,69 @@ public enum Descriptor: Equatable, Sendable {
     /// The descriptor without its checksum suffix.
     public var body: String {
         switch self {
-        case .pk(let key):
-            "pk(\(key.hex))"
-        case .addr(let address):
-            "addr(\(address))"
-        case .multisig(let required, let keys):
-            "multi(\(required),\(keys.map(\.hex).joined(separator: ",")))"
-        case .rawtr(let outputKey):
-            "rawtr(\(outputKey.hex))"
-        case .raw(let script):
-            "raw(\(script.hex))"
-        case .wsh(let miniscript):
-            "wsh(\(miniscript))"
+        case .pk(let key): "pk(\(key))"
+        case .pkh(let key): "pkh(\(key))"
+        case .wpkh(let key): "wpkh(\(key))"
+        case .addr(let address): "addr(\(address))"
+        case .multisig(let required, let keys): "multi(\(required),\(keys.map(\.description).joined(separator: ",")))"
+        case .rawtr(let outputKey): "rawtr(\(outputKey))"
+        case .raw(let script): "raw(\(script.hex))"
+        case .wsh(let miniscript): "wsh(\(miniscript))"
+        case .tr(let internalKey, let tree): if let tree { "tr(\(internalKey),\(tree))" } else { "tr(\(internalKey))" }
+        }
+    }
+
+    // MARK: Keys
+
+    /// The key expressions, in the order they appear.
+    public var keys: [DescriptorKey] {
+        switch self {
+        case .pk(let key), .pkh(let key), .wpkh(let key), .rawtr(let key): [key]
+        case .multisig(_, let keys): keys
+        case .addr, .raw: []
+        case .wsh(let miniscript): miniscript.keys
+        case .tr(let internalKey, let tree): [internalKey] + (tree?.leaves.flatMap(\.keys) ?? [])
+        }
+    }
+
+    /// Whether some key ends with a wildcard: the descriptor describes an output at every index.
+    public var isRanged: Bool { keys.contains(where: \.isRanged) }
+
+    /// Whether some key has a `/<NUM;NUM;…>` tuple.
+    public var isMultipath: Bool { keys.contains(where: \.isMultipath) }
+
+    /// The descriptors a multipath descriptor stands for, one for each value of its tuples
+    /// ([BIP389](https://github.com/bitcoin/bips/blob/master/bip-0389.mediawiki)): for `/<0;1>`, the receiving
+    /// descriptor and the change descriptor. A descriptor without tuples stands for itself.
+    public var singlePathDescriptors: [Descriptor] {
+        guard let count = keys.lazy.compactMap(\.multipathCount).first else { return [self] }
+        // Parsing checked that every tuple has `count` values, and keys keep their placement.
+        return (0..<count).map { i in try! mappingKeys { $0.isMultipath ? $0.singlePathKeys[i] : $0 } }
+    }
+
+    /// The descriptor at `index` of a ranged descriptor: each ranged key replaced by its child at `index`. A
+    /// descriptor that isn't ranged is returned as is.
+    ///
+    /// - Precondition: The descriptor isn't multipath (choose one of ``singlePathDescriptors``), and `index` is
+    ///   below 2³¹.
+    public func derived(at index: Int) -> Descriptor {
+        precondition(!isMultipath, "Use singlePathDescriptors to choose a path first")
+        // Derived keys keep their placement.
+        return try! mappingKeys { $0.derived(at: index) }
+    }
+
+    /// The descriptor with every key replaced by `transform`'s result.
+    func mappingKeys(_ transform: (DescriptorKey) -> DescriptorKey) throws(DescriptorError) -> Descriptor {
+        switch self {
+        case .pk(let key): .pk(transform(key))
+        case .pkh(let key): .pkh(transform(key))
+        case .wpkh(let key): .wpkh(transform(key))
+        case .rawtr(let key): .rawtr(transform(key))
+        case .multisig(let required, let keys): .multisig(required: required, keys: keys.map(transform))
+        case .addr, .raw: self
+        case .wsh(let miniscript): .wsh(try miniscript.mappingKeys(transform))
         case .tr(let internalKey, let tree):
-            if let tree { "tr(\(internalKey.xOnlyData.hex),\(tree))" } else { "tr(\(internalKey.xOnlyData.hex))" }
+            .tr(internalKey: transform(internalKey), tree: try tree?.mappingLeaves { m throws(DescriptorError) in try m.mappingKeys(transform) })
         }
     }
 

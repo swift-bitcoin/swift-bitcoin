@@ -13,10 +13,15 @@ struct DescriptorTests {
         ("wsh(pkh(\(bipKey)))", "0020338e023079b91c58571b20e602d7805fb808c22473cbc391a41b1bd3a192e75b"),
         ("wsh(pk(\(bipKey)))", "00202e271faa2325c199d25d22e1ead982e45b64eeb4f31e73dbdf41bd4b5fec23fa"),
         ("tr(\(bipXOnlyKey))", "512077aab6e066f8a7419c5ab714c12c67d25007ed55a43cadcacb4d7a970a093f11"),
-        // A compressed key stands for its x-only key.
+        // A compressed key stands for its x-only key, as in Bitcoin Core, in leaves and `rawtr()` too.
         ("tr(\(bipKey))", "512077aab6e066f8a7419c5ab714c12c67d25007ed55a43cadcacb4d7a970a093f11"),
+        ("rawtr(\(bipKey))", "5120a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd"),
         (
             "tr(\(bipXOnlyKey),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0))",
+            "512017cf18db381d836d8923b1bdb246cfcd818da1a9f0e6e7907f187f0b2f937754"
+        ),
+        (
+            "tr(\(bipXOnlyKey),pk(02669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0))",
             "512017cf18db381d836d8923b1bdb246cfcd818da1a9f0e6e7907f187f0b2f937754"
         ),
     ])
@@ -36,8 +41,7 @@ struct DescriptorTests {
         "wsh(wpkh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))",
         "wsh(wsh(pkh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)))",
         "wsh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)",
-        // Tapscript leaves take x-only keys, and P2WSH-only fragments are refused.
-        "tr(\(bipXOnlyKey),pk(\(bipKey)))",
+        // P2WSH-only fragments are refused in Tapscript.
         "tr(\(bipXOnlyKey),multi(1,\(bipXOnlyKey)))",
         // Not well-formed trees.
         "tr(\(bipXOnlyKey),{pk(\(bipXOnlyKey))})",
@@ -88,7 +92,7 @@ struct DescriptorTests {
             outs: [.init(value: 90_000, script: prevout.script)])
         let witness: [[UInt8]]
         if case .wsh(let miniscript) = descriptor {
-            let script = Script(miniscript.evaluated)
+            let script = Script(try #require(miniscript.miniscript).evaluated)
             let sighash = SignatureHash.Segwit(
                 tx: tx, input: 0, sighashType: .all, scriptCode: script.data, prevout: prevout
             ).data
@@ -166,8 +170,7 @@ struct DescriptorTests {
 
     @Test(arguments: [
         ("pk(00)", DescriptorError.invalidKey), ("multi(3,\(bipKey),\(bipKey))", .invalidSyntax),
-        ("multi(1,00)", .invalidKey), ("addr(bc1notanaddress)", .invalidAddress), ("rawtr(\(bipKey))", .invalidKey),
-        ("raw(abc)", .invalidSyntax), ("wsh(pk(\(bipKey)),pk(\(bipKey)))", .invalidSyntax), ("pk(\(bipKey)", .invalidSyntax),
+        ("multi(1,00)", .invalidKey), ("addr(bc1notanaddress)", .invalidAddress),         ("raw(abc)", .invalidSyntax), ("wsh(pk(\(bipKey)),pk(\(bipKey)))", .invalidSyntax), ("pk(\(bipKey)", .invalidSyntax),
         ("tr(\(bipXOnlyKey),pk(\(bipXOnlyKey)),pk(\(bipXOnlyKey)))", .invalidSyntax), ("sh(\(bipKey))", .invalidSyntax),
         // rust-miniscript's extension isn't part of descriptors.
         ("wsh(expr_raw_pkh(\(String(repeating: "ab", count: 20))))", .invalidMiniscript(.rawKeyHashNotAllowed)),

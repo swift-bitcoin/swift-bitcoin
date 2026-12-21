@@ -78,6 +78,26 @@ package indirect enum ASTNode: Sendable {
         return keys
     }
 
+    /// The expression with every key argument replaced by `transform`'s result, sugared or not.
+    package func mappingKeys(_ transform: (String) -> String) -> ASTNode {
+        func key(_ node: ASTNode) -> ASTNode {
+            if case .arg(let value) = node { .arg(transform(value)) } else { node }
+        }
+        // The combine closure doesn't throw.
+        return try! fold { (node, children: [ASTNode]) in
+            switch node {
+            case .wrapper(let name, _): .wrapper(name, children[0])
+            case .fragment(let name, _):
+                switch name {
+                case "pk_k", "pk_h", "pk", "pkh": .fragment(name, children.map(key))
+                case "multi", "multi_a": .fragment(name, Array(children.prefix(1)) + children.dropFirst().map(key))
+                default: .fragment(name, children)
+                }
+            case .arg: node
+            }
+        }
+    }
+
     /// Whether a desugared expression has an `expr_raw_pk_h`: a key known only by its hash, which isn't part of the
     /// Miniscript specification (rust-miniscript's extension).
     package var containsRawKeyHash: Bool {

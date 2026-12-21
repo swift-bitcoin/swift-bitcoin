@@ -32,7 +32,7 @@ public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
     }
 
     /// Type-checks and compiles a desugared expression, which it takes ownership of.
-    init(desugared: consuming ASTNode, context: Context) throws(ParseError) {
+    package init(desugared: consuming ASTNode, context: Context) throws(ParseError) {
         let tree = SyntaxTree(desugared)
         self.context = context
         properties = try tree.root.properties(in: context)

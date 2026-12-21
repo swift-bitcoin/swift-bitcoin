@@ -15,53 +15,78 @@ extension Descriptor {
         public let controlBlock: [UInt8]
     }
 
-    /// The leaves of a `tr()` descriptor's script tree, from left to right; empty for other descriptors.
+    /// The leaves of a `tr()` descriptor's script tree, from left to right; empty for other descriptors, and while
+    /// some key doesn't stand for a single public key.
     public var tapLeaves: [TapLeaf] {
-        guard case .tr(let internalKey, let tree?) = self else { return [] }
-        let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(Self.scriptTree(tree))
-        return tree.leaves.enumerated().map { i, miniscript in
+        guard case .tr(let internalKey, let tree?) = self, let internalKey = Self.xOnly(internalKey) else { return [] }
+        let leaves = tree.leaves.compactMap(\.miniscript)
+        guard leaves.count == tree.leaves.count, let scriptTree = Self.scriptTree(tree) else { return [] }
+        let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(scriptTree)
+        return leaves.enumerated().map { i, miniscript in
             TapLeaf(
                 miniscript: miniscript, script: Script(miniscript.evaluated), leafHash: leafHashes[i],
                 controlBlock: controlBlocks[i])
         }
     }
 
-    private static func scriptTree(_ tree: TapTree) -> TapscriptTree {
+    private static func scriptTree(_ tree: TapTree) -> TapscriptTree? {
         switch tree {
-        case .leaf(let miniscript): .leaf(Int(tapscriptLeafVersion), Script(miniscript.evaluated).data)
-        case .branch(let left, let right): .branch(scriptTree(left), scriptTree(right))
+        case .leaf(let leaf):
+            leaf.miniscript.map { .leaf(Int(tapscriptLeafVersion), Script($0.evaluated).data) }
+        case .branch(let left, let right):
+            scriptTree(left).flatMap { left in scriptTree(right).map { .branch(left, $0) } }
         }
     }
 
     /// BIP342's leaf version.
     private static let tapscriptLeafVersion: UInt8 = 0xc0
 
-    /// The output script; `nil` for a malformed key or script.
+    /// The key a key expression stands for.
+    private static func resolved(_ key: DescriptorKey) -> PublicKey? { (try? key.resolved()) ?? nil }
+
+    /// The x-only key, with an even Y coordinate, a taproot key expression stands for.
+    static func xOnly(_ key: DescriptorKey) -> PublicKey? {
+        resolved(key).flatMap { PublicKey(xOnly: [UInt8]($0.xOnlyData)) }
+    }
+
+    /// The output script; `nil` while some key doesn't stand for a single public key, and for a malformed script.
     public var outputScript: Script? {
         switch self {
         case .pk(let key):
-            return PublicKey(key).map { .payToPubkey($0) }
+            return Self.resolved(key).map { .payToPubkey($0) }
+        case .pkh(let key):
+            return Self.resolved(key).map { .payToPubkeyHash($0) }
+        case .wpkh(let key):
+            return Self.resolved(key).map { .payToWitnessPubkeyHash($0) }
         case .addr(let address):
             return Address(address)?.script
         case .multisig(let required, let keys):
-            guard keys.allSatisfy({ PublicKey($0) != nil }) else { return nil }
-            return Script([.constant(UInt8(required))] + keys.map { .pushBytes($0) } + [.constant(UInt8(keys.count)), .checkMultisig])
+            let keys = keys.compactMap(Self.resolved)
+            guard keys.count == self.keys.count else { return nil }
+            return Script(
+                [.constant(UInt8(required))] + keys.map { .pushBytes($0.data) }
+                    + [.constant(UInt8(keys.count)), .checkMultisig])
         case .rawtr(let outputKey):
-            return [.constant(1), .pushBytes(outputKey)]
+            return Self.xOnly(outputKey).map { [.constant(1), .pushBytes([UInt8]($0.xOnlyData))] }
         case .raw(let script):
             return try? Script(script)
         case .wsh(let miniscript):
-            return .payToWitnessScriptHash(Script(miniscript.evaluated))
+            return miniscript.miniscript.map { .payToWitnessScriptHash(Script($0.evaluated)) }
         case .tr(let internalKey, let tree):
-            return .payToTaproot(internalKey: internalKey, script: tree.map(Self.scriptTree))
+            guard let internalKey = Self.xOnly(internalKey) else { return nil }
+            guard let tree else { return .payToTaproot(internalKey: internalKey) }
+            return Self.scriptTree(tree).map { .payToTaproot(internalKey: internalKey, script: $0) }
         }
     }
 
-    /// The address of a `wsh()`, `tr()`, `rawtr()` or `addr()` descriptor.
+    /// The address of a `pkh()`, `wpkh()`, `wsh()`, `tr()`, `rawtr()` or `addr()` descriptor.
     public func address(network: WalletNetwork = .mainnet) -> String? {
         switch self {
         case .addr(let address): return address
-        case .wsh(let miniscript): return SegwitAddress(Script(miniscript.evaluated), network: network).description
+        case .pkh(let key): return Self.resolved(key).map { LegacyAddress($0, mainnet: network == .mainnet).description }
+        case .wpkh(let key): return Self.resolved(key).map { SegwitAddress($0, network: network).description }
+        case .wsh(let miniscript):
+            return miniscript.miniscript.map { SegwitAddress(Script($0.evaluated), network: network).description }
         case .rawtr, .tr:
             guard let script = outputScript, case .pushBytes(let program) = script.ops.last else { return nil }
             return try? SegwitAddressEncoder(hrp: network.bech32HRP, version: 1).encode(program)
@@ -69,17 +94,24 @@ extension Descriptor {
         }
     }
 
-    /// The largest witness spending a `wsh()` or `tr()` output can need, in bytes (which are also its weight units),
-    /// with signatures at their largest; `nil` for other descriptors or a `wsh()` that can't be satisfied.
+    /// The largest witness spending a `wpkh()`, `wsh()` or `tr()` output can need, in bytes (which are also its
+    /// weight units), with signatures at their largest; `nil` for other descriptors, a `wsh()` that can't be
+    /// satisfied, and while some key doesn't stand for a single public key.
     ///
     /// For `tr()` it is the largest of the key path and every leaf's script path. Unlike Bitcoin Core, which
     /// assumes the key path, it is an upper bound for every way of spending.
     public var maxWitnessSize: Int? {
         func compactSize(_ n: Int) -> Int { n < 0xfd ? 1 : n <= 0xffff ? 3 : 5 }
         func element(_ size: Int) -> Int { compactSize(size) + size }
+        guard outputScript != nil else { return nil }
         switch self {
+        case .wpkh:
+            // A signature of up to 72 bytes with its sighash byte, and the compressed key.
+            return compactSize(2) + element(73) + element(PublicKey.compressedLength)
         case .wsh(let miniscript):
-            guard let satisfaction = miniscript.resources.satisfaction else { return nil }
+            guard let miniscript = miniscript.miniscript, let satisfaction = miniscript.resources.satisfaction else {
+                return nil
+            }
             let script = miniscript.resources.scriptSize
             return compactSize(satisfaction.elements + 1) + satisfaction.size + element(script)
         case .tr:
@@ -98,18 +130,27 @@ extension Descriptor {
         }
     }
 
-    /// The witness that spends a `wsh()` output, or the smallest script-path witness of a `tr()` output, with what
-    /// `satisfier` provides: the satisfaction followed by the script (and, for `tr()`, the control block).
+    /// The witness that spends a `wpkh()` or `wsh()` output, or the smallest script-path witness of a `tr()` output,
+    /// with what `satisfier` provides: for `wpkh()` the signature and the key, otherwise the satisfaction followed by
+    /// the script (and, for `tr()`, the control block).
     ///
     /// Tapscript signatures commit to the leaf; when they come from a satisfier, use
     /// ``witness(allowMalleable:using:)`` to give each leaf its own. The key path isn't tried: its witness is the
     /// signature alone.
     ///
-    /// - Throws: ``SatisfactionError``; `unavailable` for descriptors other than `wsh()` and `tr()`.
+    /// - Throws: ``SatisfactionError``; `unavailable` for other descriptors, and while some key doesn't stand for a
+    ///   single public key.
     public func witness(
         using satisfier: some MiniscriptSatisfier, allowMalleable: Bool = false
     ) throws(SatisfactionError) -> [[UInt8]] {
-        if case .wsh(let miniscript) = self {
+        if case .wpkh(let key) = self {
+            guard let key = Self.resolved(key), let compressed = key.compressedData,
+                case .available(let signature) = satisfier.signature(for: key, in: .p2wsh)
+            else { throw .unavailable }
+            return [signature, compressed]
+        }
+        if case .wsh(let descriptorMiniscript) = self {
+            guard let miniscript = descriptorMiniscript.miniscript else { throw .unavailable }
             let satisfaction = try miniscript.satisfaction(using: satisfier, allowMalleable: allowMalleable)
             return satisfaction.witness + [Script(miniscript.evaluated).data]
         }
