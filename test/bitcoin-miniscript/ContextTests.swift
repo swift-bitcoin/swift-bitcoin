@@ -52,7 +52,7 @@ struct ContextTests {
 
     @Test func dWrapperIsUnitOnlyInTapscript() throws {
         let tapMods = try #require(try ASTNode("dv:older(1)")).desugared.properties(in: .tapscript).mods
-        #expect(tapMods == [.o, .n, .d, .u])
+        #expect(tapMods == [.o, .n, .d, .u, .e])
         let tap: Any = Tapscript.miniscript(D∶V∶Older(1))
         #expect(tap is any ModU)
         let wsh: Any = P2WSH.miniscript(D∶V∶Older(1))

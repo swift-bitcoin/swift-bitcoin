@@ -10,153 +10,133 @@ import BitcoinMiniscriptCore
 
 /// Compiling to script operations, which needs the Bitcoin modules and so lives outside `BitcoinMiniscriptCore`.
 extension ASTNode {
+    /// A step of compilation: compile a node, or append operations around the code of its subexpressions.
+    private enum Step {
+        case compile(ASTNode)
+        case emit([Script.Operation])
+        /// Turns the last operation into its `VERIFY` form, or appends `VERIFY` (the `v:` wrapper).
+        case verify
+    }
+
+    /// Compiles a desugared, type-checked expression. Iterative, so any depth compiles in constant stack space and in
+    /// time linear in the size of the script.
     func evaluated(in context: Miniscript.Context) throws(ParseError) -> [Script.Operation] {
+        var ops = [Script.Operation]()
+        var steps = [Step.compile(self)]
+        while let step = steps.popLast() {
+            switch step {
+            case .emit(let more):
+                ops += more
+            case .verify:
+                guard let lastOp = ops.popLast() else { throw .invalidWrapperArgument }
+                switch lastOp {
+                case .checkSig: ops.append(.checkSigVerify)
+                case .checkMultisig: ops.append(.checkMultisigVerify)
+                case .equal: ops.append(.equalVerify)
+                case .numEqual: ops.append(.numEqualVerify)
+                default: ops += [lastOp, .verify]
+                }
+            case .compile(let node):
+                // Steps run last-pushed first, so push them in reverse.
+                for step in try node.steps(in: context).reversed() { steps.append(step) }
+            }
+        }
+        return ops
+    }
+
+    /// The steps that compile this node: its own operations around its subexpressions.
+    private func steps(in context: Miniscript.Context) throws(ParseError) -> [Step] {
         switch self {
         case .wrapper(let name, let x):
-            var x = try x.evaluated(in: context)
+            let x = Step.compile(x)
             switch name {
-            case "a": return [.toAltStack] + x + [.fromAltStack]
-            case "s": return [.swap] + x
-            case "c": return x + [.checkSig]
-            case "d": return [.dup, .if] + x + [.endIf]
-            case "v":
-                guard let lastOp = x.popLast() else {
-                    throw .invalidWrapperArgument
-                }
-                return switch lastOp {
-                case .checkSig: x + [.checkSigVerify]
-                case .checkMultisig: x + [.checkMultisigVerify]
-                case .equal: x + [.equalVerify]
-                case .numEqual: x + [.numEqualVerify]
-                default: x + [lastOp, .verify]
-                }
-            case "j": return [.size, .zeroNotEqual, .if] + x + [.endIf]
-            case "n": return x + [.zeroNotEqual]
+            case "a": return [.emit([.toAltStack]), x, .emit([.fromAltStack])]
+            case "s": return [.emit([.swap]), x]
+            case "c": return [x, .emit([.checkSig])]
+            case "d": return [.emit([.dup, .if]), x, .emit([.endIf])]
+            case "v": return [x, .verify]
+            case "j": return [.emit([.size, .zeroNotEqual, .if]), x, .emit([.endIf])]
+            case "n": return [x, .emit([.zeroNotEqual])]
             default: throw .unrecognizedWrapper(name)
             }
         case .fragment(let name, let args):
+            let subs = args.map(Step.compile)
             switch name {
-            case "pk_k":
-                guard case .arg(let val) = args[0], let data = [UInt8](hex: val), let key = context.key(data) else {
-                    throw .invalidArgumentValue
-                }
-                return [.pushBytes(context.keyData(key))]
-            case "pk_h":
-                guard case .arg(let val) = args[0], let data = [UInt8](hex: val), let key = context.key(data) else {
-                    throw .invalidArgumentValue
-                }
-                let hash = [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData(key)))
-                return [.dup, .hash160, .pushBytes(hash), .equalVerify]
-            case "older":
-                guard case .arg(let val) = args[0], let n = Int(val) else {
-                    throw .invalidArgumentValue
-                }
-                return [.encodeMinimally(n), .checkSequenceVerify]
-            case "after":
-                guard case .arg(let val) = args[0], let n = Int(val) else {
-                    throw .invalidArgumentValue
-                }
-                return [.encodeMinimally(n), .checkLocktimeVerify]
-            case "sha256":
-                guard case .arg(let v) = args[0], let h = [UInt8](hex: v),
-                    h.count == BitcoinCrypto::SHA256.Digest.byteCount
-                else {
-                    throw .invalidArgumentValue
-                }
-                return [.size, .encodeMinimally(0x20), .equalVerify, .sha256, .pushBytes(h), .equal]
-            case "ripemd160":
-                guard case .arg(let v) = args[0], let h = [UInt8](hex: v),
-                    h.count == BitcoinCrypto::RIPEMD160.Digest.byteCount
-                else {
-                    throw .invalidArgumentValue
-                }
-                return [.size, .encodeMinimally(0x20), .equalVerify, .ripemd160, .pushBytes(h), .equal]
-            case "hash256":
-                guard case .arg(let v) = args[0], let h = [UInt8](hex: v),
-                    h.count == BitcoinCrypto::SHA256d.Digest.byteCount
-                else {
-                    throw .invalidArgumentValue
-                }
-                return [.size, .encodeMinimally(0x20), .equalVerify, .hash256, .pushBytes(h), .equal]
-            case "hash160":
-                guard case .arg(let v) = args[0], let h = [UInt8](hex: v),
-                    h.count == BitcoinCrypto::Hash160.Digest.byteCount
-                else {
-                    throw .invalidArgumentValue
-                }
-                return [.size, .encodeMinimally(0x20), .equalVerify, .hash160, .pushBytes(h), .equal]
-            case "andor":
-                let x = args[0]
-                let y = args[1]
-                let z = args[2]
-                return (try x.evaluated(in: context)) + [.notIf] + (try z.evaluated(in: context)) + [.else] + (try y.evaluated(in: context)) + [.endIf]
-            case "and_v":
-                let x = args[0]
-                let y = args[1]
-                return (try x.evaluated(in: context)) + (try y.evaluated(in: context))
-            case "and_b":
-                let x = args[0]
-                let y = args[1]
-                return (try x.evaluated(in: context)) + (try y.evaluated(in: context)) + [.boolAnd]
-            case "or_b":
-                let x = args[0]
-                let z = args[1]
-                return (try x.evaluated(in: context)) + (try z.evaluated(in: context)) + [.boolOr]
-            case "or_c":
-                let x = args[0]
-                let z = args[1]
-                return (try x.evaluated(in: context)) + [.notIf] + (try z.evaluated(in: context)) + [.endIf]
-            case "or_d":
-                let x = args[0]
-                let z = args[1]
-                return (try x.evaluated(in: context)) + [.ifDup, .notIf] + (try z.evaluated(in: context)) + [.endIf]
-            case "or_i":
-                let x = args[0]
-                let z = args[1]
-                return [.if] + (try x.evaluated(in: context)) + [.else] + (try z.evaluated(in: context)) + [.endIf]
+            case "andor": return [subs[0], .emit([.notIf]), subs[2], .emit([.else]), subs[1], .emit([.endIf])]
+            case "and_v": return [subs[0], subs[1]]
+            case "and_b": return [subs[0], subs[1], .emit([.boolAnd])]
+            case "or_b": return [subs[0], subs[1], .emit([.boolOr])]
+            case "or_c": return [subs[0], .emit([.notIf]), subs[1], .emit([.endIf])]
+            case "or_d": return [subs[0], .emit([.ifDup, .notIf]), subs[1], .emit([.endIf])]
+            case "or_i": return [.emit([.if]), subs[0], .emit([.else]), subs[1], .emit([.endIf])]
             case "thresh":
                 guard case .arg(let val) = args[0], let k = Int(val), k >= 1, k <= args.count - 1 else {
                     throw .invalidArgumentValue
                 }
-                let x0 = args[1]
-                var extraOps = [Script.Operation]()
-                for xi in args.dropFirst(2) {
-                    extraOps += (try xi.evaluated(in: context)) + [.add]
-                }
-                return (try x0.evaluated(in: context)) + extraOps + [.encodeMinimally(k), .equal]
-            case "multi":
-                guard case .arg(let val) = args[0], let k = Int(val) else {
-                    throw .invalidArgumentValue
-                }
-                let n = args.count - 1
-                let keysPushBytes = try args.dropFirst().map { arg throws(ParseError) in
-                    guard case .arg(let val) = arg, let data = [UInt8](hex: val), let key = context.key(data) else {
-                        throw .invalidArgumentValue
-                    }
-                    return context.keyData(key)
-                }.map { Script.Operation.pushBytes($0) }
-                return [.encodeMinimally(k)] + keysPushBytes + [.encodeMinimally(n), .checkMultisig]
-            case "multi_a":
-                guard case .arg(let val) = args[0], let k = Int(val) else {
-                    throw .invalidArgumentValue
-                }
-                let keys = try args.dropFirst().map { arg throws(ParseError) in
-                    guard case .arg(let val) = arg, let data = [UInt8](hex: val), let key = context.key(data) else {
-                        throw .invalidArgumentValue
-                    }
-                    return key
-                }
-                let keysPushBytes = keys.dropFirst().flatMap {
-                    [Script.Operation.pushBytes(context.keyData($0)), .checkSigAdd]
-                }
-                return [.pushBytes(context.keyData(keys[0])), .checkSig] + keysPushBytes + [.encodeMinimally(k), .numEqual]
-            default: throw .unrecognizedFragment(name)
+                var steps = [subs[1]]
+                for sub in subs.dropFirst(2) { steps += [sub, .emit([.add])] }
+                return steps + [.emit([.encodeMinimally(k), .equal])]
+            default:
+                return [.emit(try leaf(name, args, in: context))]
             }
         case .arg(let value):
             guard let n = Int(value), n == 0 || n == 1 else {
                 throw .invalidFragmentArgumentType
             }
-            return [.encodeMinimally(n)]
+            return [.emit([.encodeMinimally(n)])]
+        }
+    }
+
+    /// The operations of a fragment without subexpressions.
+    private func leaf(_ name: String, _ args: [ASTNode], in context: Miniscript.Context) throws(ParseError)
+        -> [Script.Operation]
+    {
+        switch name {
+        case "pk_k":
+            guard case .arg(let val) = args[0], let data = [UInt8](hex: val), let key = context.key(data) else {
+                throw .invalidArgumentValue
+            }
+            return [.pushBytes(context.keyData(key))]
+        case "pk_h":
+            guard case .arg(let val) = args[0], let data = [UInt8](hex: val), let key = context.key(data) else {
+                throw .invalidArgumentValue
+            }
+            let hash = [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData(key)))
+            return [.dup, .hash160, .pushBytes(hash), .equalVerify]
+        case "older", "after":
+            guard case .arg(let val) = args[0], let n = Int(val) else {
+                throw .invalidArgumentValue
+            }
+            return [.encodeMinimally(n), name == "older" ? .checkSequenceVerify : .checkLocktimeVerify]
+        case "sha256", "ripemd160", "hash256", "hash160":
+            let (length, op): (Int, Script.Operation) =
+                switch name {
+                case "sha256": (BitcoinCrypto::SHA256.Digest.byteCount, .sha256)
+                case "ripemd160": (BitcoinCrypto::RIPEMD160.Digest.byteCount, .ripemd160)
+                case "hash256": (BitcoinCrypto::SHA256d.Digest.byteCount, .hash256)
+                default: (BitcoinCrypto::Hash160.Digest.byteCount, .hash160)
+                }
+            guard case .arg(let v) = args[0], let h = [UInt8](hex: v), h.count == length else {
+                throw .invalidArgumentValue
+            }
+            return [.size, .encodeMinimally(0x20), .equalVerify, op, .pushBytes(h), .equal]
+        case "multi", "multi_a":
+            guard case .arg(let val) = args[0], let k = Int(val) else {
+                throw .invalidArgumentValue
+            }
+            let keys = try args.dropFirst().map { arg throws(ParseError) in
+                guard case .arg(let val) = arg, let data = [UInt8](hex: val), let key = context.key(data) else {
+                    throw .invalidArgumentValue
+                }
+                return context.keyData(key)
+            }
+            if name == "multi" {
+                return [.encodeMinimally(k)] + keys.map { .pushBytes($0) } + [.encodeMinimally(keys.count), .checkMultisig]
+            }
+            let others = keys.dropFirst().flatMap { [Script.Operation.pushBytes($0), .checkSigAdd] }
+            return [.pushBytes(keys[0]), .checkSig] + others + [.encodeMinimally(k), .numEqual]
+        default:
+            throw .unrecognizedFragment(name)
         }
     }
 }

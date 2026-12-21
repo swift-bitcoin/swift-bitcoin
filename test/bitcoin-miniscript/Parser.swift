@@ -103,8 +103,8 @@ struct Parser {
 
     @Test func tWrapperIsNotDissatisfiable() throws {
         // t:X = and_v(X,1) and and_v never has `d`.
-        #expect(try mods("t:v:pk(\(keyHex))") == [.o, .n, .u])
-        #expect(try mods("and_v(v:pk(\(keyHex)),1)") == [.o, .n, .u])
+        #expect(try mods("t:v:pk(\(keyHex))") == [.o, .n, .u, .s, .f])
+        #expect(try mods("and_v(v:pk(\(keyHex)),1)") == [.o, .n, .u, .s, .f])
 
         // The DSL agrees.
         let t: Any = P2WSH.miniscript(T∶V∶PK(SecretKey().pubkey))
@@ -114,7 +114,7 @@ struct Parser {
 
     @Test func dWrapperIsNotUnitInP2WSH() throws {
         // d:X has `u` only in Tapscript.
-        #expect(try mods("dv:older(1)") == [.o, .n, .d])
+        #expect(try mods("dv:older(1)") == [.o, .n, .d, .e])
         let d: Any = P2WSH.miniscript(D∶V∶Older(1))
         #expect(!(d is any ModU))
         #expect(d is any ModO & ModN & ModD)
@@ -153,7 +153,7 @@ struct Parser {
         // The same `W` expression is fine below the top level.
         let w = try #require(try ASTNode("sc:pk_k(\(keyHex))")).desugared.properties(in: .p2wsh)
         #expect(w.type == .W)
-        #expect(w.mods == [.d, .u])
+        #expect(w.mods == [.d, .u, .s, .e])
     }
 
     @Test func malformedInputThrows() throws {

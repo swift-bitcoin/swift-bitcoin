@@ -1,4 +1,3 @@
-public import struct BitcoinBase.Script
 
 /// The subexpressions of a ``Thresh_``, in order: a `Bdu` expression followed by any number of `Wdu` expressions, all
 /// in the same script context.
@@ -52,7 +51,7 @@ where X.Context == Previous.Context {
 
 extension ThreshEach: ThreshSubexpressionsZ where Previous: ThreshSubexpressionsZ, X: ModZ {}
 
-/// Builds the subexpressions of `thresh` from a block, one per line, as in ``Thresh(_:_:)``.
+/// Builds the subexpressions of `thresh` from a block, one per line, as in `Thresh(k) { … }`.
 ///
 /// The first line must be a `Bdu` expression and every following line a `Wdu` expression. A `for` loop may produce any
 /// number of `Wdu` expressions of one type; its body is a single expression.

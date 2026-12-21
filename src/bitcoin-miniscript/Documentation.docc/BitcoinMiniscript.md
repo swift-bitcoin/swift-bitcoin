@@ -113,7 +113,23 @@ The source is type-checked with the same rules as ``Miniscript``, and an invalid
 
 The value has the type `any ExpB`, because Swift macros can't return a type inferred from their expansion. Cast it to recover the concrete type. The `k` of `thresh` and `multi` must be a literal, since it determines the expression's type; timelock values and keys may be interpolated, and a timelock value outside the valid range then stops the program when the expression is built.
 
-Malleability analysis and the resource limits of the "sane" checks are not implemented yet.
+## Malleability and sanity
+
+Valid Miniscript isn't necessarily safe to use as a spending policy. ``MiniscriptProperties`` also reports the malleability properties of the specification: `s` (every satisfaction needs a signature), `f` (every dissatisfaction does) and `e` (a unique unconditional dissatisfaction), and from them ``MiniscriptProperties/isNonMalleable``: whether a third party could change a satisfaction without the signers.
+
+``ExpB/sanityIssues`` and ``Miniscript/sanityIssues`` apply the checks of Bitcoin Core's `IsSane`, and report each problem as a ``SanityIssue``:
+
+- non-malleable, requires a signature, and no timelock mixing (`k`);
+- no public key used twice;
+- the resource limits of the script context: script size (3600 bytes in P2WSH), the 201-operation limit and 100 witness elements of P2WSH, and the stack limit of 1000 elements while the script runs.
+
+```swift
+let exp = P2WSH.miniscript(OrI(PK(key1), Older(144)))
+#expect(exp.sanityIssues == [.noSignatureRequired]) // anyone can spend after 144 blocks
+#expect(P2WSH.miniscript(OrD(PK(key1), AndV(V∶PK(key2), Older(144)))).isSane)
+```
+
+Resource limits use worst-case costs that follow the compiled script, as Bitcoin Core does, including that nobody can produce a hash dissatisfaction (a value known not to be the preimage).
 
 <!-- links -->
 
