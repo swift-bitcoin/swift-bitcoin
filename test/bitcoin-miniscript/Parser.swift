@@ -47,7 +47,8 @@ struct Parser {
         #expect(throws: ParseError.invalidFragmentArgumentType) {
             try Miniscript("or_i(pk_k(\(k1)),v:pk(\(k1)))")
         }
-        #expect(try Miniscript("or_i(pk_k(\(k1)),pk_k(\(k1)))").properties.type == .K)
+        #expect(try #require(try ASTNode("or_i(pk_k(\(k1)),pk_k(\(k1)))")).desugared.properties.type == .K)
+        #expect(try Miniscript("c:or_i(pk_k(\(k1)),pk_k(\(k1)))").properties.type == .B)
     }
 
     @Test func multiA() throws {
@@ -92,5 +93,74 @@ struct Parser {
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
         #expect(miniscript.properties.k)
+    }
+
+    let keyHex = SecretKey().pubkey.compressedData!.hex
+
+    func mods(_ source: String) throws -> Set<TypeModifier> {
+        try #require(try ASTNode(source)).desugared.properties.mods
+    }
+
+    @Test func tWrapperIsNotDissatisfiable() throws {
+        // t:X = and_v(X,1) and and_v never has `d`.
+        #expect(try mods("t:v:pk(\(keyHex))") == [.o, .n, .u])
+        #expect(try mods("and_v(v:pk(\(keyHex)),1)") == [.o, .n, .u])
+
+        // The DSL agrees.
+        let t: Any = T ¦ V ¦ PK(SecretKey().pubkey)
+        #expect(!(t is any ModD))
+        #expect(t is any ModO & ModN & ModU)
+    }
+
+    @Test func dWrapperIsNotUnitInP2WSH() throws {
+        // d:X has `u` only in Tapscript.
+        #expect(try mods("dv:older(1)") == [.o, .n, .d])
+        let d: Any = D ¦ V ¦ Older(1)
+        #expect(!(d is any ModU))
+        #expect(d is any ModO & ModN & ModD)
+        // So it cannot be the `X` of `andor`, which requires `Bdu`.
+        #expect(throws: ParseError.invalidFragmentArgumentType) {
+            try Miniscript("andor(dv:older(1),pk(\(keyHex)),pk(\(keyHex)))")
+        }
+    }
+
+    @Test(arguments: ["older", "after"]) func timelockRange(_ fragment: String) throws {
+        for n in [0, 0x8000_0000, -1] {
+            #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("\(fragment)(\(n))") }
+        }
+        for n in [1, 0x7fff_ffff] {
+            #expect(try Miniscript("\(fragment)(\(n))").properties.type == .B)
+        }
+        #expect(throws: ParseError.wrongArgumentCount(fragment: fragment)) { try Miniscript("\(fragment)(1,2)") }
+    }
+
+    @Test func timelockKinds() throws {
+        // older: bit 22 (0x400000) selects time; the low bits alone don't decide it.
+        #expect(try !Miniscript("and_v(v:older(65536),older(4194304))").properties.k)
+        #expect(try Miniscript("and_v(v:older(65536),older(1))").properties.k)
+        #expect(try !Miniscript("and_v(v:older(4194305),older(65535))").properties.k)
+        // after: 500000000 and above is time.
+        #expect(try !Miniscript("and_v(v:after(499999999),after(500000000))").properties.k)
+        #expect(try Miniscript("and_v(v:after(500000000),after(2147483647))").properties.k)
+        // Relative and absolute locks may always be combined.
+        #expect(try Miniscript("and_v(v:after(500000000),older(1))").properties.k)
+    }
+
+    @Test func topLevelMustBeB() throws {
+        for source in ["sc:pk_k(\(keyHex))", "v:pk(\(keyHex))", "pk_k(\(keyHex))", "abc"] {
+            #expect(throws: ParseError.invalidTopLevelType) { try Miniscript(source) }
+        }
+        // The same `W` expression is fine below the top level.
+        let w = try #require(try ASTNode("sc:pk_k(\(keyHex))")).desugared.properties
+        #expect(w.type == .W)
+        #expect(w.mods == [.d, .u])
+    }
+
+    @Test func malformedInputThrows() throws {
+        #expect(throws: ParseError.wrongArgumentCount(fragment: "pk")) { try Miniscript("pk(\(keyHex),\(keyHex))") }
+        #expect(throws: ParseError.wrongArgumentCount(fragment: "pkh")) { try Miniscript("pkh(\(keyHex),1)") }
+        #expect(throws: ParseError.wrongArgumentCount(fragment: "and_n")) { try Miniscript("and_n(pk(\(keyHex)))") }
+        #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("pkh(zz)") }
+        #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("pk(zz)") }
     }
 }

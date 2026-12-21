@@ -9,4 +9,6 @@ public enum ParseError: Error, Equatable {
     case unrecognizedFragment(String)
     case invalidWrapperArgumentType, invalidFragmentArgumentType
     case invalidArgumentValue
+    /// The top-level expression must be of type `B`.
+    case invalidTopLevelType
 }

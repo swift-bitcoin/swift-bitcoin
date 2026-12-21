@@ -57,7 +57,9 @@ public func ¦ <X: ExpV>(lhs: @escaping (_ x: X) -> T_<X>, rhs: X) -> T_<X> { lh
 public func T<X: ExpV>(_ x: X) -> T_<X> { T_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `t:X = and_v(X,1)`; BitcoinScript: `[X] 1`.
-public struct T_<X: ExpV>: ExpB, ModD, ModU {
+///
+/// Like any `and_v`, `t:X` is never dissatisfiable.
+public struct T_<X: ExpV>: ExpB, ModU {
     public init(_ x: X) { self.x = x }
     let x: X
     public var compiled: [Script.Operation] { AndV(x, One()).compiled }
@@ -110,8 +112,10 @@ public func ¦ <X: ExpV & ModZ>(lhs: @escaping (_ x: X) -> D_<X>, rhs: X) -> D_<
 public func D<X: ExpV & ModZ>(_ x: X) -> D_<X> { D_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `d:X`; BitcoinScript: `DUP IF [X] ENDIF`.
-public struct D_<X: ExpV & ModZ>: ExpB, ModO, ModN, ModD, ModU {
-    // TODO-045: Restrict ModU wrapper to tapscript
+///
+/// `d:X` has the `u` property only in Tapscript (where `IF` requires an exact 1 or empty input). The DSL targets
+/// P2WSH, like its compressed key encoding, so `d:X` is not `u` here.
+public struct D_<X: ExpV & ModZ>: ExpB, ModO, ModN, ModD {
 
     public init(_ x: X) { self.x = x }
     let x: X

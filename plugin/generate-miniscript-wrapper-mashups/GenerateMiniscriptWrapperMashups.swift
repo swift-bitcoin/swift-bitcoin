@@ -116,10 +116,11 @@ enum Wrapper: String, CaseIterable {
         case (.c, .u): .always
         case (.c, let m): .from(m)
 
-        case (.t, .d), (.t, .u): .always
+        case (.t, .d): .never  // t:X = and_v(X,1), and and_v is never d
+        case (.t, .u): .always
         case (.t, let m): .from(m)
 
-        case (.d, .z): .never
+        case (.d, .z), (.d, .u): .never  // d:X is u only in Tapscript; the DSL targets P2WSH
         case (.d, _): .always
 
         case (.v, .d), (.v, .u): .never

@@ -225,16 +225,17 @@ struct MiniscriptTests {
     }
 
     @Test("Valid Wrapper Mashups") func validWrapperMashups() throws {
-        let exp = SC ¦ PK_K(key1)
+        // `sc:pk_k(key)` is a `W` expression, so it is used inside a `B` one (top level must be `B`).
+        let exp = OrB(PK(key2), SC ¦ PK_K(key1))
 
-        #expect(exp.description == "sc:pk_k(\(key1Hex))")
+        #expect(exp.description == "or_b(pk(\(key2Hex)),sc:pk_k(\(key1Hex)))")
         let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP \(key1Hex) OP_CHECKSIG")
+        #expect(asm == "\(key2Hex) OP_CHECKSIG OP_SWAP \(key1Hex) OP_CHECKSIG OP_BOOLOR")
         let miniscript = try Miniscript(exp.description)
         #expect(miniscript.evaluated == exp.compiled)
 
-        #expect(miniscript.evaluated.data.count == 37)
-        #expect(miniscript.properties.type == .W)
+        #expect(miniscript.evaluated.data.count == 73)
+        #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.mods.contains(.u))
         #expect(miniscript.properties.k)

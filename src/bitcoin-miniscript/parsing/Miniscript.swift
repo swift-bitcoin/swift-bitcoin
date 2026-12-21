@@ -7,6 +7,9 @@ public struct Miniscript {
         }
         let desugared = root.desugared
         properties = try desugared.properties
+        guard properties.type == .B else {
+            throw .invalidTopLevelType
+        }
         evaluated = try desugared.evaluated
     }
 

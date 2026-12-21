@@ -86,7 +86,13 @@ public struct PKH: ExpB, ModN, ModD, ModU {
 
 /// Semantics: `nSequence ≥ n (and compatible)`; Miniscript: `older(n)`; BitcoinScript: `<n> CHECKSEQUENCEVERIFY`.
 public struct Older: ExpB, ModZ {
-    public init(_ n: Int) { self.n = n }
+    /// Valid values of `n`: `1 ≤ n < 2^31`.
+    public static let range = 1..<0x8000_0000
+
+    public init(_ n: Int) {
+        precondition(Self.range.contains(n))
+        self.n = n
+    }
     let n: Int
 
     public var compiled: [Script.Operation] {
@@ -100,7 +106,13 @@ public struct Older: ExpB, ModZ {
 
 /// Semantics: `nLockTime ≥ n (and compatible)`; Miniscript: `after(n)`; BitcoinScript: `<n> CHECKLOCKTIMEVERIFY`.
 public struct After: ExpB, ModZ {
-    public init(_ n: Int) { self.n = n }
+    /// Valid values of `n`: `1 ≤ n < 2^31`.
+    public static let range = 1..<0x8000_0000
+
+    public init(_ n: Int) {
+        precondition(Self.range.contains(n))
+        self.n = n
+    }
     let n: Int
 
     public var compiled: [Script.Operation] {

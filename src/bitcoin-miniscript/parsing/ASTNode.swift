@@ -39,14 +39,12 @@ indirect enum ASTNode {
             }
         case .fragment(let name, let args):
             switch name {
-            case "pk":
-                // TODO-076: Reject empty miniscript argument lists
+            // Sugar with the wrong argument count is left as is, and rejected by `properties`.
+            case "pk" where args.count == 1:
                 .wrapper("c", .fragment("pk_k", [args[0].desugared]))
-            case "pkh":
-                // TODO-076: Reject empty miniscript argument lists
+            case "pkh" where args.count == 1:
                 .wrapper("c", .fragment("pk_h", [args[0].desugared]))
-            case "and_n":
-                // TODO-077: Reject undersized miniscript argument lists
+            case "and_n" where args.count == 2:
                 .fragment("andor", [args[0].desugared, args[1].desugared, .arg("0")])
             default:
                 .fragment(name, args.map(\.desugared))
@@ -75,33 +73,23 @@ indirect enum ASTNode {
                 let props = try args.map { arg throws(ParseError) in try arg.properties }
                 switch name {
                 case "older":
-                    guard case .arg(let val) = args[0], let n = Int(val),
-                        n > Transaction.Input.Sequence.zeroLocktimeBlocks.sequenceValue,
-                        n <= Transaction.Input.Sequence.maxLocktimeSeconds.sequenceValue
-                    else {
+                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
+                    guard case .arg(let val) = args[0], let n = Int(val), Older.range.contains(n) else {
                         throw .invalidArgumentValue
                     }
-                    olderBlocks =
-                        n >= Transaction.Input.Sequence.zeroLocktimeBlocks.sequenceValue
-                        && n <= Transaction.Input.Sequence.maxLocktimeBlocks.sequenceValue
-                    olderSeconds =
-                        n >= Transaction.Input.Sequence.zeroLocktimeSeconds.sequenceValue
-                        && n <= Transaction.Input.Sequence.maxLocktimeSeconds.sequenceValue
+                    // Bit 22 (the BIP 68 type flag) selects time-based relative locks.
+                    olderBlocks = Transaction.Input.Sequence(n).isLocktimeBlocks
+                    olderSeconds = !olderBlocks
                     afterBlocks = false
                     afterSeconds = false
                 case "after":
-                    guard args.count == 1 else { fatalError("missing or too many args") }
-                    guard case .arg(let val) = args[0], let n = Int(val), n >= 0,
-                        n <= Transaction.Locktime.maxClock.locktimeValue
-                    else {
+                    guard args.count == 1 else { throw .wrongArgumentCount(fragment: name) }
+                    guard case .arg(let val) = args[0], let n = Int(val), After.range.contains(n) else {
                         throw .invalidArgumentValue
                     }
-                    afterBlocks =
-                        n >= Transaction.Locktime.minBlock.locktimeValue
-                        && n <= Transaction.Locktime.maxBlock.locktimeValue
-                    afterSeconds =
-                        n >= Transaction.Locktime.minClock.locktimeValue
-                        && n <= Transaction.Locktime.maxClock.locktimeValue
+                    // Values from 500000000 are UNIX timestamps.
+                    afterBlocks = n < Transaction.Locktime.minClock.locktimeValue
+                    afterSeconds = !afterBlocks
                     olderBlocks = false
                     olderSeconds = false
                 default:
@@ -403,6 +391,9 @@ indirect enum ASTNode {
                     }
                     type = .B
                     mods = aux.union([.d, .u])
+                case "pk", "pkh", "and_n":
+                    // Only reached when desugaring skipped them because of a wrong argument count.
+                    throw .wrongArgumentCount(fragment: name)
                 case "multi", "multi_a":
                     // `multi` is limited to 20 keys by `CHECKMULTISIG`.
                     guard args.count >= 2, case .arg(let val) = args[0], let k = Int(val), k >= 1,
@@ -471,7 +462,7 @@ indirect enum ASTNode {
                     guard case .arg(let val) = args[0], let data = [UInt8](hex: val),
                         let key = PublicKey(compressed: data)
                     else {
-                        fatalError("invalid arg")
+                        throw .invalidArgumentValue
                     }
 
                     // TODO-079: Use x-only key data for tapscript keys
@@ -483,7 +474,6 @@ indirect enum ASTNode {
                     }
                     return [.encodeMinimally(n), .checkSequenceVerify]
                 case "after":
-                    guard args.count == 1 else { fatalError("missing or too many args") }
                     guard case .arg(let val) = args[0], let n = Int(val) else {
                         throw .invalidArgumentValue
                     }
@@ -584,7 +574,7 @@ indirect enum ASTNode {
                 }
             case .arg(let value):
                 guard let n = Int(value), n == 0 || n == 1 else {
-                    preconditionFailure("Non-base expression")
+                    throw .invalidFragmentArgumentType
                 }
                 return [.encodeMinimally(n)]
             }
