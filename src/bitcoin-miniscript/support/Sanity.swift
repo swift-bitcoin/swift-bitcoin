@@ -29,3 +29,17 @@ extension [SanityIssue] {
             keys: keys)
     }
 }
+
+extension ExpB {
+    /// The smallest non-malleable witness that satisfies the expression with what `satisfier` provides. See
+    /// ``Miniscript/satisfaction(using:allowMalleable:)``.
+    public func satisfaction(
+        using satisfier: some MiniscriptSatisfier, allowMalleable: Bool = false
+    ) throws(SatisfactionError) -> Satisfaction {
+        // The description is the expression's Miniscript.
+        guard let miniscript = try? Miniscript(description, context: context) else {
+            preconditionFailure("The DSL built an expression the parser rejects: \(description)")
+        }
+        return try miniscript.satisfaction(using: satisfier, allowMalleable: allowMalleable)
+    }
+}

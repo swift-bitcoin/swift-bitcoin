@@ -1,6 +1,9 @@
 public import struct BitcoinBase.Script
+public import struct BitcoinCrypto.PublicKey
+import BitcoinMiniscriptCore
 
-public struct Miniscript {
+/// A type-checked Miniscript expression, parsed from text or decoded from a script.
+public struct Miniscript: Sendable, CustomStringConvertible {
     /// Parses and type-checks a Miniscript string.
     /// - Parameters:
     ///   - source: The Miniscript, such as `and_v(v:pk(K),older(144))`. Keys are compressed (33-byte) in P2WSH and
@@ -13,25 +16,36 @@ public struct Miniscript {
         // Deep trees must not be released recursively; see `ASTNode.tearDown()`.
         let desugared = root.desugared
         (consume root).tearDown()
-        do throws(ParseError) {
-            self.context = context
-            properties = try desugared.properties(in: context)
-            guard properties.type == .B else {
-                throw ParseError.invalidTopLevelType
-            }
-            evaluated = try desugared.evaluated(in: context)
-            keys = desugared.keys
-        } catch {
-            (consume desugared).tearDown()
-            throw error
+        try self.init(desugared: desugared, context: context)
+    }
+
+    /// Type-checks and compiles a desugared expression, which it takes ownership of.
+    init(desugared: consuming ASTNode, context: Context) throws(ParseError) {
+        let tree = SyntaxTree(desugared)
+        self.context = context
+        properties = try tree.root.properties(in: context)
+        guard properties.type == .B else {
+            throw .invalidTopLevelType
         }
-        (consume desugared).tearDown()
+        evaluated = try tree.root.evaluated(in: context)
+        keys = tree.root.keys
+        self.tree = tree
     }
 
     public let context: Context
     public let properties: MiniscriptProperties
     public let evaluated: [Script.Operation]
     let keys: [String]
+    /// The desugared expression.
+    let tree: SyntaxTree
+
+    /// The expression in its canonical form, with the usual abbreviations: `pk(K)` for `c:pk_k(K)`, `t:X` for
+    /// `and_v(X,1)` and so on.
+    public var description: String {
+        let sugared = tree.root.resugared
+        defer { (consume sugared).tearDown() }
+        return sugared.description
+    }
 
     /// Reasons this expression isn't safe or practical to use as a spending policy; empty when it is sane. See
     /// ``SanityIssue``.
@@ -40,4 +54,31 @@ public struct Miniscript {
     /// Whether the expression is non-malleable, requires a signature, mixes no timelocks, has no duplicate keys and
     /// fits the resource limits of its script context.
     public var isSane: Bool { sanityIssues.isEmpty }
+
+    /// The smallest non-malleable witness that satisfies the expression with what `satisfier` provides.
+    ///
+    /// - Parameter allowMalleable: Also return a satisfaction that a third party could change, or that needs no
+    ///   signature, when there is no other.
+    /// - Throws: ``SatisfactionError``.
+    public func satisfaction(
+        using satisfier: some MiniscriptSatisfier, allowMalleable: Bool = false
+    ) throws(SatisfactionError) -> Satisfaction {
+        try tree.root.satisfaction(with: satisfier, in: context, allowMalleable: allowMalleable)
+    }
+}
+
+/// Owns a syntax tree and releases it without recursion, which would overflow the stack for very deep trees.
+final class SyntaxTree: @unchecked Sendable {
+    // Only mutated by `deinit`.
+    private(set) var root: ASTNode
+
+    init(_ root: consuming ASTNode) {
+        self.root = root
+    }
+
+    deinit {
+        let root = self.root
+        self.root = .arg("")
+        (consume root).tearDown()
+    }
 }

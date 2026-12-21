@@ -106,6 +106,31 @@ package indirect enum ASTNode: Sendable {
         }
     }
 
+    /// The inverse of ``desugared``: the canonical way to write the expression, with the abbreviations of the
+    /// specification (`pk`, `pkh`, `and_n`, `t:`, `l:` and `u:`).
+    package var resugared: Self {
+        func isArg(_ node: ASTNode, _ value: String) -> Bool {
+            if case .arg(value) = node { true } else { false }
+        }
+        // The combine closure doesn't throw.
+        return try! fold { (node, children: [ASTNode]) in
+            switch node {
+            case .wrapper("c", .fragment("pk_k", _)): return .fragment("pk", children[0].children)
+            case .wrapper("c", .fragment("pk_h", _)): return .fragment("pkh", children[0].children)
+            case .wrapper(let name, _): return .wrapper(name, children[0])
+            case .fragment(let name, let args):
+                if name == "and_v", args.count == 2, isArg(args[1], "1") { return .wrapper("t", children[0]) }
+                if name == "or_i", args.count == 2, isArg(args[0], "0") { return .wrapper("l", children[1]) }
+                if name == "or_i", args.count == 2, isArg(args[1], "0") { return .wrapper("u", children[0]) }
+                if name == "andor", args.count == 3, isArg(args[2], "0") {
+                    return .fragment("and_n", Array(children.prefix(2)))
+                }
+                return .fragment(name, children)
+            case .arg: return node
+            }
+        }
+    }
+
     /// Type and properties, derived with the shared rules in ``MiniscriptProperties``. Call on a desugared tree.
     package func properties(in context: MiniscriptContext) throws(ParseError) -> MiniscriptProperties {
         try fold { (node, children: [MiniscriptProperties]) throws(ParseError) in
