@@ -113,6 +113,8 @@ The source is type-checked with the same rules as ``Miniscript``, and an invalid
 
 The value has the type `any ExpB`, because Swift macros can't return a type inferred from their expansion. Cast it to recover the concrete type. The `k` of `thresh` and `multi` must be a literal, since it determines the expression's type; timelock values and keys may be interpolated, and a timelock value outside the valid range then stops the program when the expression is built.
 
+Pass `checkSanity: true` to get compile-time warnings for the sanity issues the source alone decides: malleability, satisfactions without signatures, timelock mixing, and a key (or the same interpolated expression) used twice. Resource limits depend on the compiled script; check ``ExpB/sanityIssues`` for those. Swift doesn't compile code nested more than about 256 levels deep, so the macro refuses deeper expressions; parse those at run time with ``Miniscript``.
+
 ## Malleability and sanity
 
 Valid Miniscript isn't necessarily safe to use as a spending policy. ``MiniscriptProperties`` also reports the malleability properties of the specification: `s` (every satisfaction needs a signature), `f` (every dissatisfaction does) and `e` (a unique unconditional dissatisfaction), and from them ``MiniscriptProperties/isNonMalleable``: whether a third party could change a satisfaction without the signers.

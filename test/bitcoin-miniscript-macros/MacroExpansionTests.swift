@@ -1,3 +1,4 @@
+import SwiftDiagnostics
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacrosGenericTestSupport
 import Testing
@@ -54,6 +55,42 @@ struct MacroExpansionTests {
             #"#miniscript("pk(\#(key))")"#,
             "BitcoinMiniscript.P2WSH.miniscript(BitcoinMiniscript.PK<BitcoinMiniscript.P2WSH>(BitcoinMiniscript.MiniscriptMacroSupport.key([\(keyBytes)], .p2wsh)))"
         )
+    }
+
+    func warns(_ source: String, _ expanded: String, _ messages: [String], sourceLocation: SourceLocation = #_sourceLocation) {
+        assertMacroExpansion(
+            source, expandedSource: expanded,
+            diagnostics: messages.map { DiagnosticSpec(message: $0, line: 1, column: 13, severity: .warning) },
+            macroSpecs: macros, failureHandler: { Issue.record("\($0.message)", sourceLocation: sourceLocation) })
+    }
+
+    @Test func sanityWarningsAreOptIn() {
+        let pk = "BitcoinMiniscript.PK<BitcoinMiniscript.P2WSH>"
+        let older = "BitcoinMiniscript.Older<BitcoinMiniscript.P2WSH>(144)"
+        warns(
+            #"#miniscript("or_i(pk(\(a)),older(144))", checkSanity: true)"#,
+            "BitcoinMiniscript.P2WSH.miniscript(BitcoinMiniscript.OrI(\(pk)((a)), \(older)))",
+            ["Not sane: it can be satisfied without a signature"])
+        // The same interpolated expression is the same key.
+        warns(
+            #"#miniscript("and_v(v:pk(\(a)),pk(\(a)))", checkSanity: true)"#,
+            "BitcoinMiniscript.P2WSH.miniscript(BitcoinMiniscript.AndV(BitcoinMiniscript.V_(\(pk)((a))), \(pk)((a))))",
+            ["Not sane: a key is used more than once"])
+        warns(
+            #"#miniscript("and_v(v:pk(\(a)),pk(\(b)))", checkSanity: true)"#,
+            "BitcoinMiniscript.P2WSH.miniscript(BitcoinMiniscript.AndV(BitcoinMiniscript.V_(\(pk)((a))), \(pk)((b))))",
+            [])
+        warns(
+            #"#miniscript("or_i(pk(\(a)),older(144))")"#,
+            "BitcoinMiniscript.P2WSH.miniscript(BitcoinMiniscript.OrI(\(pk)((a)), \(older)))", [])
+    }
+
+    @Test func refusesWhatSwiftCantCompile() {
+        let message =
+            "Too deeply nested for Swift code, which allows 256 levels: parse it at run time with Miniscript(_:context:)"
+        fails("#miniscript(\"" + String(repeating: "n:", count: 300) + "pk(\\(k))\")", message)
+        // Each subexpression after the 20th nests the generated list one level deeper.
+        fails("#miniscript(\"thresh(1,pk(\\(k))" + String(repeating: ",s:pk(\\(k))", count: 300) + ")\")", message)
     }
 
     @Test func reportsInvalidMiniscript() {

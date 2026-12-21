@@ -16,6 +16,9 @@ struct BitcoinMiniscriptMacrosPlugin: CompilerPlugin {
 /// Keys, hashes and numbers can be interpolated (`\(key)`, `\(hash)`, `\(n)`) or written as literals (hex keys and
 /// hashes, decimal numbers). `k` in `thresh`, `multi` and `multi_a` must be a literal, as it decides validity.
 public struct MiniscriptMacro: ExpressionMacro {
+    /// Swift refuses code nested more than 256 levels deep; the expansion nests at least as deep as the expression.
+    static let maxNesting = 256
+
     public static func expansion(
         of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
     ) throws -> ExprSyntax {
@@ -43,17 +46,61 @@ public struct MiniscriptMacro: ExpressionMacro {
 
         let generator = Generator(context: scriptContext, interpolations: interpolations)
         let ast: ASTNode
+        let properties: MiniscriptProperties
         do {
             guard let parsed = try ASTNode(source) else { throw ParseError.emptyExpression }
+            // Code generation recurses; check the depth first, without recursion.
+            let depth = try parsed.fold { (_, children: [Int]) in 1 + (children.max() ?? 0) }
+            guard depth <= maxNesting else {
+                (consume parsed).tearDown()
+                throw Self.tooDeep
+            }
             ast = parsed
             // Type-check the whole expression with the shared rules first, for one precise error.
-            guard try generator.properties(ast).type == .B else { throw ParseError.invalidTopLevelType }
+            properties = try generator.properties(ast)
+            guard properties.type == .B else { throw ParseError.invalidTopLevelType }
+        } catch let error as MacroExpansionErrorMessage where error.message == Self.tooDeep.message {
+            throw error
         } catch {
             throw MacroExpansionErrorMessage("Invalid Miniscript: \(Generator.describe(error))")
         }
         let code = try generator.generate(ast).code
+        guard Self.nesting(code) < maxNesting else { throw Self.tooDeep }
+        if try Self.checksSanity(node) {
+            for warning in generator.sanityWarnings(ast, properties) {
+                context.diagnose(Diagnostic(node: literal, message: MacroExpansionWarningMessage(warning)))
+            }
+        }
         let contextType = scriptContext == .p2wsh ? "P2WSH" : "Tapscript"
         return "BitcoinMiniscript.\(raw: contextType).miniscript(\(raw: code))"
+    }
+
+    static let tooDeep = MacroExpansionErrorMessage(
+        "Too deeply nested for Swift code, which allows \(maxNesting) levels: parse it at run time with Miniscript(_:context:)"
+    )
+
+    /// How deeply brackets nest in generated code, which has no string literals.
+    static func nesting(_ code: String) -> Int {
+        var depth = 0, deepest = 0
+        for character in code.utf8 {
+            switch character {
+            case UInt8(ascii: "("), UInt8(ascii: "["), UInt8(ascii: "<"):
+                depth += 1
+                deepest = max(deepest, depth)
+            case UInt8(ascii: ")"), UInt8(ascii: "]"), UInt8(ascii: ">"): depth -= 1
+            default: break
+            }
+        }
+        return deepest
+    }
+
+    static func checksSanity(_ node: some FreestandingMacroExpansionSyntax) throws -> Bool {
+        guard let argument = node.arguments.first(where: { $0.label?.text == "checkSanity" }) else { return false }
+        switch argument.expression.trimmedDescription {
+        case "true": return true
+        case "false": return false
+        default: throw MacroExpansionErrorMessage("#miniscript checkSanity must be written as true or false")
+        }
     }
 
     static func scriptContext(_ node: some FreestandingMacroExpansionSyntax) throws -> MiniscriptContext {
@@ -109,6 +156,25 @@ struct Generator {
         case .arg:
             return node
         }
+    }
+
+    // MARK: Sanity
+
+    /// The sanity issues that can be known at compile time; resource limits depend on the compiled script, and are
+    /// checked by `sanityIssues` at run time.
+    func sanityWarnings(_ node: ASTNode, _ properties: MiniscriptProperties) -> [String] {
+        var warnings = [String]()
+        if !properties.isNonMalleable {
+            warnings.append("Not sane: a third party could change some satisfactions (the expression is malleable)")
+        }
+        if !properties.needsSignature { warnings.append("Not sane: it can be satisfied without a signature") }
+        if !properties.k { warnings.append("Not sane: a satisfaction would need both height- and time-based timelocks") }
+        // Interpolated keys are the same key when the same expression is interpolated.
+        let desugared = node.desugared
+        let keys = desugared.keys.map { key in interpolation(.arg(key)) ?? key.lowercased() }
+        (consume desugared).tearDown()
+        if Set(keys).count < keys.count { warnings.append("Not sane: a key is used more than once") }
+        return warnings
     }
 
     // MARK: Code generation
@@ -270,7 +336,7 @@ struct Generator {
 
     private func interpolation(_ node: ASTNode) -> String? {
         guard case .arg(let value) = node, value.hasPrefix("$"), let index = Int(value.dropFirst()) else { return nil }
-        return "(\(interpolations[index]))"
+        return "(\(interpolations[index].trimmedDescription))"
     }
 
     private func key(_ node: ASTNode) throws -> String {

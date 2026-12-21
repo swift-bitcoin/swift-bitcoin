@@ -84,4 +84,39 @@ public enum ThreshBuilder<Context: ScriptContext> {
     ) -> ThreshEach<Previous, X> where X.Context == Previous.Context {
         ThreshEach(previous, xs)
     }
+
+    // Lines of the wrong type would otherwise make Swift give up on the builder and report the closure itself as
+    // the wrong type. These overloads are only chosen when nothing else fits, and say what is wrong instead; their
+    // result type fits, so their message is the only error.
+
+    @available(*, unavailable, message: "thresh subexpressions must have properties d and u")
+    public static func buildExpression<X: MiniscriptExp>(_ x: X) -> X where X.Context == Context { x }
+
+    @available(
+        *, unavailable,
+        message: "every thresh subexpression after the first must be of type W: wrap it with s: or a:, as in S∶PK(key)"
+    )
+    public static func buildPartialBlock<Previous: ThreshSubexpressions, X: ExpBKV>(
+        accumulated previous: Previous, next x: X
+    ) -> ThreshInvalid<Context> where X.Context == Context { ThreshInvalid() }
+
+    @available(*, unavailable, message: "thresh subexpressions after the first must be of type W with properties d and u")
+    public static func buildPartialBlock<Previous: ThreshSubexpressions, X: MiniscriptExp>(
+        accumulated previous: Previous, next x: X
+    ) -> ThreshInvalid<Context> where X.Context == Context { ThreshInvalid() }
+
+    @available(*, unavailable, message: "the first thresh subexpression must be of type B with properties d and u")
+    public static func buildPartialBlock<X: MiniscriptExp>(first x: X) -> ThreshInvalid<Context>
+    where X.Context == Context { ThreshInvalid() }
+
+    @available(*, unavailable, message: "the first thresh subexpression must be of type B")
+    public static func buildPartialBlock<Previous: ExpW, X: MiniscriptExp>(accumulated previous: Previous, next x: X)
+        -> ThreshInvalid<Context>
+    { ThreshInvalid() }
+}
+
+/// The result of the unavailable ``ThreshBuilder`` overloads, which only exist to report mistakes; never built.
+@_documentation(visibility: private)
+public struct ThreshInvalid<Context: ScriptContext>: ThreshSubexpressions {
+    public var subexpressions: [any MiniscriptExp] { [] }
 }

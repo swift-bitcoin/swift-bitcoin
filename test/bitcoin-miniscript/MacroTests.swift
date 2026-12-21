@@ -16,6 +16,8 @@ struct MacroTests {
         #expect(exp.compiled == dsl.compiled)
         #expect(exp.properties == dsl.properties)
         #expect(try Miniscript(exp.description).evaluated == exp.compiled)
+        // A sane expression expands without warnings.
+        #expect(#miniscript("and_v(v:pk(\(key1)),or_d(pk(\(key2)),older(12960)))", checkSanity: true).isSane)
     }
 
     /// The macro's value must agree with the parser on the same source.
