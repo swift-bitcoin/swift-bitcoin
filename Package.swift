@@ -1,4 +1,5 @@
 // swift-tools-version: 6.4.2
+import CompilerPluginSupport
 import PackageDescription
 
 let swiftSettings: [SwiftSetting] = [
@@ -58,6 +59,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-atomics.git", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-async-algorithms", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
+        .package(url: "https://github.com/swiftlang/swift-syntax.git", "603.0.0"..<"604.0.0"),
         .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.0.0"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.0.0"),
         .package(url: "https://github.com/apple/swift-nio-extras.git", from: "1.0.0"),
@@ -154,11 +156,32 @@ let package = Package(
         .target(
             name: "BitcoinMiniscript",
             dependencies: [
+                "BitcoinMiniscriptCore",
+                "BitcoinMiniscriptMacros",
                 "BitcoinBase",
                 "BitcoinCrypto",
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "src/bitcoin-miniscript",
+            swiftSettings: swiftSettings
+        ),
+        // Miniscript parsing and type rules without Bitcoin dependencies, shared with the `#miniscript` macro.
+        .target(
+            name: "BitcoinMiniscriptCore",
+            path: "src/bitcoin-miniscript-core",
+            swiftSettings: swiftSettings
+        ),
+        .macro(
+            name: "BitcoinMiniscriptMacros",
+            dependencies: [
+                "BitcoinMiniscriptCore",
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+                .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+                .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            ],
+            path: "src/bitcoin-miniscript-macros",
             swiftSettings: swiftSettings
         ),
         .target(
@@ -297,11 +320,22 @@ let package = Package(
             name: "BitcoinMiniscriptTests",
             dependencies: [
                 "BitcoinMiniscript",
+                "BitcoinMiniscriptCore",
                 "BitcoinBase",
                 "BitcoinCrypto",
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "test/bitcoin-miniscript",
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "BitcoinMiniscriptMacrosTests",
+            dependencies: [
+                "BitcoinMiniscriptMacros",
+                .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+            ],
+            path: "test/bitcoin-miniscript-macros",
             swiftSettings: swiftSettings
         ),
         .testTarget(

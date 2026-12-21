@@ -1,11 +1,9 @@
-import struct BitcoinBase.Transaction
-
 /// The type and properties of a Miniscript expression, as defined by the Miniscript type system.
 ///
 /// The rules live here and only here: both ``Miniscript`` (parsing) and the DSL (``MiniscriptExp/properties``) derive
 /// properties through the static functions below.
 public struct MiniscriptProperties: Equatable, Sendable {
-    init(_ type: ExpressionType, _ mods: Set<TypeModifier>, timelocks: Timelocks = [], noTimelockMixing: Bool = true) {
+    package init(_ type: ExpressionType, _ mods: Set<TypeModifier>, timelocks: Timelocks = [], noTimelockMixing: Bool = true) {
         self.type = type
         self.mods = mods
         self.timelocks = timelocks
@@ -16,23 +14,24 @@ public struct MiniscriptProperties: Equatable, Sendable {
     public let mods: Set<TypeModifier>
 
     /// Kinds of timelocks used anywhere in the expression.
-    let timelocks: Timelocks
-    let noTimelockMixing: Bool
+    package let timelocks: Timelocks
+    package let noTimelockMixing: Bool
 
     /// "k" No timelock mixing. No single satisfaction of this expression requires both a height-based and a time-based timelock of the same kind (relative or absolute). Mixing is only illegal within `and` combinators and `thresh` with `k >= 2`; `or` branches may use different kinds. If the miniscript does not have the "k" property, the miniscript template will not match the user expectation of the corresponding spending policy.
     public var k: Bool { noTimelockMixing }
 
-    func has(_ mod: TypeModifier) -> Bool { mods.contains(mod) }
+    package func has(_ mod: TypeModifier) -> Bool { mods.contains(mod) }
 
-    struct Timelocks: OptionSet, Sendable {
-        let rawValue: UInt8
-        static let olderHeight = Self(rawValue: 1 << 0)
-        static let olderTime = Self(rawValue: 1 << 1)
-        static let afterHeight = Self(rawValue: 1 << 2)
-        static let afterTime = Self(rawValue: 1 << 3)
+    package struct Timelocks: OptionSet, Sendable {
+        package let rawValue: UInt8
+        package init(rawValue: UInt8) { self.rawValue = rawValue }
+        package static let olderHeight = Self(rawValue: 1 << 0)
+        package static let olderTime = Self(rawValue: 1 << 1)
+        package static let afterHeight = Self(rawValue: 1 << 2)
+        package static let afterTime = Self(rawValue: 1 << 3)
 
         /// Whether satisfying both together would mix height- and time-based locks of the same kind.
-        func conflict(with other: Self) -> Bool {
+        package func conflict(with other: Self) -> Bool {
             (contains(.olderHeight) && other.contains(.olderTime))
                 || (contains(.olderTime) && other.contains(.olderHeight))
                 || (contains(.afterHeight) && other.contains(.afterTime))
@@ -46,45 +45,50 @@ public struct MiniscriptProperties: Equatable, Sendable {
 extension MiniscriptProperties {
     /// Valid values of `n` in `older(n)` and `after(n)`: `1 ≤ n < 2^31`.
     public static let timelockRange = 1..<0x8000_0000
+    /// Maximum number of keys in `multi` (`CHECKMULTISIG` limit).
+    public static let maxMultiKeys = 20
+    /// BIP 68: set in `older(n)` for time-based relative locks.
+    package static let sequenceLocktimeTypeFlag = 1 << 22
+    /// `after(n)` values from this one on are UNIX timestamps (`LOCKTIME_THRESHOLD`).
+    package static let locktimeThreshold = 500_000_000
 
     /// A non-expression argument such as a key, hash or number.
-    static let constant = Self(.constant, [])
+    package static let constant = Self(.constant, [])
 
     // MARK: Leaves
 
     /// `0`
-    static let zero = Self(.B, [.z, .u, .d])
+    package static let zero = Self(.B, [.z, .u, .d])
     /// `1`
-    static let one = Self(.B, [.z, .u])
+    package static let one = Self(.B, [.z, .u])
     /// `pk_k(key)`
-    static let pkK = Self(.K, [.o, .n, .d, .u])
+    package static let pkK = Self(.K, [.o, .n, .d, .u])
     /// `pk_h(key)`
-    static let pkH = Self(.K, [.n, .d, .u])
+    package static let pkH = Self(.K, [.n, .d, .u])
     /// `sha256(h)`, `hash256(h)`, `ripemd160(h)`, `hash160(h)`
-    static let hash = Self(.B, [.o, .n, .d, .u])
+    package static let hash = Self(.B, [.o, .n, .d, .u])
 
     /// `older(n)`: `1 ≤ n < 2^31`. Bit 22 (the BIP 68 type flag) selects time-based locks.
-    static func older(_ n: Int) throws(ParseError) -> Self {
+    package static func older(_ n: Int) throws(ParseError) -> Self {
         guard timelockRange.contains(n) else { throw .invalidArgumentValue }
-        return Self(.B, [.z], timelocks: Transaction.Input.Sequence(n).isLocktimeBlocks ? .olderHeight : .olderTime)
+        return Self(.B, [.z], timelocks: n & sequenceLocktimeTypeFlag == 0 ? .olderHeight : .olderTime)
     }
 
     /// `after(n)`: `1 ≤ n < 2^31`. Values from 500000000 are UNIX timestamps.
-    static func after(_ n: Int) throws(ParseError) -> Self {
+    package static func after(_ n: Int) throws(ParseError) -> Self {
         guard timelockRange.contains(n) else { throw .invalidArgumentValue }
-        return Self(
-            .B, [.z], timelocks: n < Transaction.Locktime.minClock.locktimeValue ? .afterHeight : .afterTime)
+        return Self(.B, [.z], timelocks: n < locktimeThreshold ? .afterHeight : .afterTime)
     }
 
     /// `multi(k,key1,...,keyn)`: `1 ≤ k ≤ n ≤ 20`, P2WSH only.
-    static func multi(k: Int, keyCount n: Int, context: Miniscript.Context) throws(ParseError) -> Self {
+    package static func multi(k: Int, keyCount n: Int, context: MiniscriptContext) throws(ParseError) -> Self {
         guard context == .p2wsh else { throw .invalidContext(fragment: "multi") }
-        guard k >= 1, k <= n, n <= Multi.maxKeys else { throw .invalidArgumentValue }
+        guard k >= 1, k <= n, n <= maxMultiKeys else { throw .invalidArgumentValue }
         return Self(.B, [.n, .d, .u])
     }
 
     /// `multi_a(k,key1,...,keyn)`: `1 ≤ k ≤ n`, Tapscript only.
-    static func multiA(k: Int, keyCount n: Int, context: Miniscript.Context) throws(ParseError) -> Self {
+    package static func multiA(k: Int, keyCount n: Int, context: MiniscriptContext) throws(ParseError) -> Self {
         guard context == .tapscript else { throw .invalidContext(fragment: "multi_a") }
         guard k >= 1, k <= n else { throw .invalidArgumentValue }
         return Self(.B, [.d, .u])
@@ -93,7 +97,7 @@ extension MiniscriptProperties {
     // MARK: Wrappers
 
     /// A single wrapper (`a`, `s`, `c`, `t`, `d`, `v`, `j`, `n`, `l` or `u`) applied to `x`.
-    static func wrapper(_ name: String, _ x: Self, context: Miniscript.Context) throws(ParseError) -> Self {
+    package static func wrapper(_ name: String, _ x: Self, context: MiniscriptContext) throws(ParseError) -> Self {
         func require(_ type: ExpressionType, _ mods: TypeModifier...) throws(ParseError) {
             guard x.type == type, mods.allSatisfy(x.has) else { throw .invalidWrapperArgumentType }
         }
@@ -134,7 +138,7 @@ extension MiniscriptProperties {
     // MARK: Combinators
 
     /// `andor(X,Y,Z)`: X is `Bdu`; Y and Z are both `B`, `K` or `V`.
-    static func andOr(_ x: Self, _ y: Self, _ z: Self) throws(ParseError) -> Self {
+    package static func andOr(_ x: Self, _ y: Self, _ z: Self) throws(ParseError) -> Self {
         guard x.type == .B, x.has(.d), x.has(.u), isBKV(y.type), z.type == y.type else {
             throw .invalidFragmentArgumentType
         }
@@ -148,10 +152,10 @@ extension MiniscriptProperties {
     }
 
     /// `and_n(X,Y) = andor(X,Y,0)`
-    static func andN(_ x: Self, _ y: Self) throws(ParseError) -> Self { try andOr(x, y, .zero) }
+    package static func andN(_ x: Self, _ y: Self) throws(ParseError) -> Self { try andOr(x, y, .zero) }
 
     /// `and_v(X,Y)`: X is `V`; Y is `B`, `K` or `V`.
-    static func andV(_ x: Self, _ y: Self) throws(ParseError) -> Self {
+    package static func andV(_ x: Self, _ y: Self) throws(ParseError) -> Self {
         guard x.type == .V, isBKV(y.type) else { throw .invalidFragmentArgumentType }
         var mods = Set<TypeModifier>()
         if x.has(.z) && y.has(.z) { mods.insert(.z) }
@@ -162,7 +166,7 @@ extension MiniscriptProperties {
     }
 
     /// `and_b(X,Y)`: X is `B`; Y is `W`.
-    static func andB(_ x: Self, _ y: Self) throws(ParseError) -> Self {
+    package static func andB(_ x: Self, _ y: Self) throws(ParseError) -> Self {
         guard x.type == .B, y.type == .W else { throw .invalidFragmentArgumentType }
         var mods: Set<TypeModifier> = [.u]
         if x.has(.z) && y.has(.z) { mods.insert(.z) }
@@ -173,7 +177,7 @@ extension MiniscriptProperties {
     }
 
     /// `or_b(X,Z)`: X is `Bd`; Z is `Wd`.
-    static func orB(_ x: Self, _ z: Self) throws(ParseError) -> Self {
+    package static func orB(_ x: Self, _ z: Self) throws(ParseError) -> Self {
         guard x.type == .B, x.has(.d), z.type == .W, z.has(.d) else { throw .invalidFragmentArgumentType }
         var mods: Set<TypeModifier> = [.d, .u]
         if x.has(.z) && z.has(.z) { mods.insert(.z) }
@@ -182,7 +186,7 @@ extension MiniscriptProperties {
     }
 
     /// `or_c(X,Z)`: X is `Bdu`; Z is `V`.
-    static func orC(_ x: Self, _ z: Self) throws(ParseError) -> Self {
+    package static func orC(_ x: Self, _ z: Self) throws(ParseError) -> Self {
         guard x.type == .B, x.has(.d), x.has(.u), z.type == .V else { throw .invalidFragmentArgumentType }
         var mods = Set<TypeModifier>()
         if x.has(.z) && z.has(.z) { mods.insert(.z) }
@@ -191,7 +195,7 @@ extension MiniscriptProperties {
     }
 
     /// `or_d(X,Z)`: X is `Bdu`; Z is `B`.
-    static func orD(_ x: Self, _ z: Self) throws(ParseError) -> Self {
+    package static func orD(_ x: Self, _ z: Self) throws(ParseError) -> Self {
         guard x.type == .B, x.has(.d), x.has(.u), z.type == .B else { throw .invalidFragmentArgumentType }
         var mods = Set<TypeModifier>()
         if x.has(.z) && z.has(.z) { mods.insert(.z) }
@@ -202,7 +206,7 @@ extension MiniscriptProperties {
     }
 
     /// `or_i(X,Z)`: X and Z are both `B`, `K` or `V`.
-    static func orI(_ x: Self, _ z: Self) throws(ParseError) -> Self {
+    package static func orI(_ x: Self, _ z: Self) throws(ParseError) -> Self {
         guard isBKV(x.type), z.type == x.type else { throw .invalidFragmentArgumentType }
         var mods = Set<TypeModifier>()
         if x.has(.z) && z.has(.z) { mods.insert(.o) }
@@ -212,7 +216,7 @@ extension MiniscriptProperties {
     }
 
     /// `thresh(k,X1,...,Xn)`: `1 ≤ k ≤ n`; X1 is `Bdu`; the others are `Wdu`.
-    static func thresh(k: Int, _ subs: [Self]) throws(ParseError) -> Self {
+    package static func thresh(k: Int, _ subs: [Self]) throws(ParseError) -> Self {
         guard k >= 1, k <= subs.count else { throw .invalidArgumentValue }
         for (i, sub) in subs.enumerated() {
             guard sub.type == (i == 0 ? .B : .W), sub.has(.d), sub.has(.u) else { throw .invalidFragmentArgumentType }

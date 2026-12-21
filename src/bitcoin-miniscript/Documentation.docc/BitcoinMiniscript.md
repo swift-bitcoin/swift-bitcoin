@@ -5,7 +5,7 @@
     @TitleHeading("Swift Bitcoin framework")
 }
 
-_Miniscript_ is a language for writing (a subset of) Bitcoin Scripts in a structured way, enabling analysis, composition, generic signing and more. _BitcoinMiniscript_ implements the [Miniscript specification](https://bitcoin.sipa.be/miniscript/) ([BIP 379](https://github.com/bitcoin/bips/blob/master/bip-0379.md)) as a type-safe Swift DSL and as a parser for Miniscript strings.
+_Miniscript_ is a language for writing (a subset of) Bitcoin Scripts in a structured way, enabling analysis, composition, generic signing and more. _BitcoinMiniscript_ implements the [Miniscript specification](https://bitcoin.sipa.be/miniscript/) ([BIP 379](https://github.com/bitcoin/bips/blob/master/bip-0379.md)) as a type-safe Swift DSL, as a `#miniscript` macro that checks Miniscript source at compile time, and as a parser for Miniscript strings.
 
 ## Overview
 
@@ -79,6 +79,25 @@ let b = Tapscript.miniscript(AndV(V∶PK(key1), OrD(PK(key2), Older(12960))))
 ```
 
 When parsing, pass the context to ``Miniscript/init(_:context:)``; it defaults to P2WSH.
+
+## Wrappers
+
+Wrappers are applied with the `∶` operator (U+2236 RATIO), written without spaces like Miniscript's colon: `V∶PK(key)` is `v:pk(key)`. Combined wrappers are single names, so `SC∶PK_K(key)` is `sc:pk_k(key)`. Combinations that can never type-check, such as `SV∶`, aren't provided.
+
+## The miniscript macro
+
+`#miniscript` takes Miniscript source and expands it, at compile time, to the DSL expression you would write by hand. Keys, hashes and numbers can be interpolated or written as hex and decimal literals:
+
+```swift
+let exp = #miniscript("and_v(v:pk(\(key1)),or_d(pk(\(key2)),older(12960)))")
+#expect(exp is AndV<V_<PK<P2WSH>>, OrD<PK<P2WSH>, Older<P2WSH>>>)
+
+let tap = #miniscript("and_v(v:multi_a(1,\(key1),\(key2)),pk(\(key1)))", context: .tapscript)
+```
+
+The source is type-checked with the same rules as ``Miniscript``, and an invalid expression is a compile error that names the problem, for example "Invalid Miniscript: 'multi' isn't available in this script context". Where an expression is valid only through a property the compile-time markers can't express, the expansion inserts the matching ``VerifiedO``, ``VerifiedN`` or ``VerifiedD``, which cannot fail there because the macro has already checked it.
+
+The value has the type `any ExpB`, because Swift macros can't return a type inferred from their expansion. Cast it to recover the concrete type. The `k` of `thresh` and `multi` must be a literal, since it determines the expression's type; timelock values and keys may be interpolated, and a timelock value outside the valid range then stops the program when the expression is built.
 
 Malleability analysis and the resource limits of the "sane" checks are not implemented yet.
 

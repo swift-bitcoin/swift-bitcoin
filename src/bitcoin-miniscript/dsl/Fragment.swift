@@ -528,7 +528,7 @@ public struct Multi: ExpB, ModN, ModD, ModU {
     public typealias Context = P2WSH
 
     /// Maximum number of keys in `multi` (`CHECKMULTISIG` limit).
-    public static let maxKeys = 20
+    public static let maxKeys = MiniscriptProperties.maxMultiKeys
 
     public init(_ k: Int, _ keys: PublicKey...) {
         precondition(keys.count >= 1 && keys.count <= Self.maxKeys)

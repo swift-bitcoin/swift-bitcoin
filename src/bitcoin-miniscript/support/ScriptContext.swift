@@ -1,29 +1,26 @@
 public import struct BitcoinCrypto.PublicKey
+public import BitcoinMiniscriptCore
 
 extension Miniscript {
-    /// The script context a Miniscript is used in. Miniscript is only defined inside `wsh()` (BIP 382) and `tr()`
-    /// (BIP 386) descriptors.
-    public enum Context: Sendable, Equatable {
-        /// Pay-to-witness-script-hash (segwit v0).
-        case p2wsh
-        /// Tapscript (BIP 342), the leaf scripts of a taproot output.
-        case tapscript
+    /// The script context a Miniscript is used in.
+    public typealias Context = MiniscriptContext
+}
 
-        /// Encoding of keys in scripts and Miniscript strings: 33-byte compressed keys in P2WSH, 32-byte x-only keys in
-        /// Tapscript.
-        func keyData(_ key: PublicKey) -> [UInt8] {
-            switch self {
-            case .p2wsh: key.compressedData!
-            case .tapscript: Array(key.xOnlyData)
-            }
+extension MiniscriptContext {
+    /// Encoding of keys in scripts and Miniscript strings: 33-byte compressed keys in P2WSH, 32-byte x-only keys in
+    /// Tapscript.
+    func keyData(_ key: PublicKey) -> [UInt8] {
+        switch self {
+        case .p2wsh: key.compressedData!
+        case .tapscript: Array(key.xOnlyData)
         }
+    }
 
-        /// Parses a key in this context's encoding.
-        func key(_ data: [UInt8]) -> PublicKey? {
-            switch self {
-            case .p2wsh: PublicKey(compressed: data)
-            case .tapscript: PublicKey(xOnly: data)
-            }
+    /// Parses a key in this context's encoding.
+    func key(_ data: [UInt8]) -> PublicKey? {
+        switch self {
+        case .p2wsh: PublicKey(compressed: data)
+        case .tapscript: PublicKey(xOnly: data)
         }
     }
 }
