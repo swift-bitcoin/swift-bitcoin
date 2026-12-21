@@ -26,11 +26,11 @@ extension A_: ModU where X: ModU {}
 
 // MARK: - Identity S
 
-public func ¦ <X: ExpB>(lhs: @escaping (_ x: X) -> S_<X>, rhs: X) -> S_<X> { lhs(rhs) }
-public func S<X: ExpB>(_ x: X) -> S_<X> { S_(x) }
+public func ¦ <X: ExpB & ModO>(lhs: @escaping (_ x: X) -> S_<X>, rhs: X) -> S_<X> { lhs(rhs) }
+public func S<X: ExpB & ModO>(_ x: X) -> S_<X> { S_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `s:X`; BitcoinScript: `SWAP [X]`.
-public struct S_<X: ExpB>: ExpW {
+public struct S_<X: ExpB & ModO>: ExpW {
     public init(_ x: X) { self.x = x }
     let x: X
 
@@ -106,11 +106,11 @@ extension C_: ModD where X: ModD {}
 
 // MARK: - Identity D
 
-public func ¦ <X: ExpV>(lhs: @escaping (_ x: X) -> D_<X>, rhs: X) -> D_<X> { lhs(rhs) }
-public func D<X: ExpV>(_ x: X) -> D_<X> { D_(x) }
+public func ¦ <X: ExpV & ModZ>(lhs: @escaping (_ x: X) -> D_<X>, rhs: X) -> D_<X> { lhs(rhs) }
+public func D<X: ExpV & ModZ>(_ x: X) -> D_<X> { D_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `d:X`; BitcoinScript: `DUP IF [X] ENDIF`.
-public struct D_<X: ExpV>: ExpB, ModO, ModN, ModD, ModU {
+public struct D_<X: ExpV & ModZ>: ExpB, ModO, ModN, ModD, ModU {
     // TODO-045: Restrict ModU wrapper to tapscript
 
     public init(_ x: X) { self.x = x }
@@ -176,11 +176,11 @@ extension V_: ModN where X: ModN {}
 
 // MARK: - Identity J
 
-public func ¦ <X: ExpB>(lhs: @escaping (_ x: X) -> J_<X>, rhs: X) -> J_<X> { lhs(rhs) }
-public func J<X: ExpB>(_ x: X) -> J_<X> { J_(x) }
+public func ¦ <X: ExpB & ModN>(lhs: @escaping (_ x: X) -> J_<X>, rhs: X) -> J_<X> { lhs(rhs) }
+public func J<X: ExpB & ModN>(_ x: X) -> J_<X> { J_(x) }
 
 /// Semantics: `X (identities)`; Miniscript: `j:X`; BitcoinScript: `SIZE 0NOTEQUAL IF [X] ENDIF`.
-public struct J_<X: ExpB>: ExpB, ModN, ModD {
+public struct J_<X: ExpB & ModN>: ExpB, ModN, ModD {
     public init(_ x: X) { self.x = x }
     let x: X
 

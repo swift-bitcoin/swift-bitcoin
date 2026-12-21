@@ -62,6 +62,7 @@ indirect enum ASTNode {
             let olderSeconds: Bool
             let afterBlocks: Bool
             let afterSeconds: Bool
+            var noTimelockMixing = true
             switch self {
             case .wrapper(_, let x):
                 let xProps = try x.properties
@@ -69,6 +70,7 @@ indirect enum ASTNode {
                 olderSeconds = xProps.olderSeconds
                 afterBlocks = xProps.afterBlocks
                 afterSeconds = xProps.afterSeconds
+                noTimelockMixing = xProps.noTimelockMixing
             case .fragment(let name, let args):
                 let props = try args.map { arg throws(ParseError) in try arg.properties }
                 switch name {
@@ -107,6 +109,25 @@ indirect enum ASTNode {
                     olderSeconds = !props.allSatisfy { !$0.olderSeconds }
                     afterBlocks = !props.allSatisfy { !$0.afterBlocks }
                     afterSeconds = !props.allSatisfy { !$0.afterSeconds }
+                    noTimelockMixing = props.allSatisfy(\.noTimelockMixing)
+                    // Mixing is only illegal between subexpressions that must all be satisfied together.
+                    switch name {
+                    case "and_v", "and_b", "andor":
+                        // For `andor(X,Y,Z)` only X and Y are satisfied together.
+                        if props.count >= 2, props[0].timelocksConflict(with: props[1]) {
+                            noTimelockMixing = false
+                        }
+                    case "thresh":
+                        if case .arg(let val) = args.first, let k = Int(val), k >= 2 {
+                            let subs = Array(props.dropFirst())
+                            for i in subs.indices {
+                                for j in subs.indices where j > i && subs[i].timelocksConflict(with: subs[j]) {
+                                    noTimelockMixing = false
+                                }
+                            }
+                        }
+                    default: break
+                    }
                 }
             default:
                 olderBlocks = false
@@ -340,8 +361,7 @@ indirect enum ASTNode {
                     let z = args[1]
                     let xProps = try x.properties
                     let zProps = try z.properties
-                    guard xProps.type == .B || xProps.type == .K || xProps.type == .V && zProps.type == xProps.type
-                    else {
+                    guard [.B, .K, .V].contains(xProps.type) && zProps.type == xProps.type else {
                         throw .invalidFragmentArgumentType
                     }
                     var aux = Set<TypeModifier>()
@@ -351,7 +371,8 @@ indirect enum ASTNode {
                     type = xProps.type
                     mods = aux
                 case "thresh":
-                    guard args.count >= 2, case .arg(let val) = args[0], let k = UInt8(val), k <= args.count - 1 else {
+                    guard args.count >= 2, case .arg(let val) = args[0], let k = Int(val), k >= 1, k <= args.count - 1
+                    else {
                         throw .invalidArgumentValue
                     }
                     let props = try args.dropFirst().map { arg throws(ParseError) in try arg.properties }
@@ -382,12 +403,15 @@ indirect enum ASTNode {
                     }
                     type = .B
                     mods = aux.union([.d, .u])
-                case "multi":
+                case "multi", "multi_a":
+                    // `multi` is limited to 20 keys by `CHECKMULTISIG`.
+                    guard args.count >= 2, case .arg(let val) = args[0], let k = Int(val), k >= 1,
+                        k <= args.count - 1, name == "multi_a" || args.count - 1 <= Multi.maxKeys
+                    else {
+                        throw .invalidArgumentValue
+                    }
                     type = .B
-                    mods = [.n, .d, .u]
-                case "multi_a":
-                    type = .B
-                    mods = [.d, .u]
+                    mods = name == "multi" ? [.n, .d, .u] : [.d, .u]
                 default: throw .unrecognizedFragment(name)
                 }
             case .arg(let value):
@@ -405,7 +429,7 @@ indirect enum ASTNode {
             }
             return .init(
                 type, mods, olderBlocks: olderBlocks, olderSeconds: olderSeconds, afterBlocks: afterBlocks,
-                afterSeconds: afterSeconds)
+                afterSeconds: afterSeconds, noTimelockMixing: noTimelockMixing)
         }
     }
 
@@ -522,8 +546,7 @@ indirect enum ASTNode {
                     let z = args[1]
                     return [.if] + (try x.evaluated) + [.else] + (try z.evaluated) + [.endIf]
                 case "thresh":
-                    guard case .arg(let val) = args[0], let k = UInt8(val), k <= args.count - 1, k <= args.count - 1
-                    else {
+                    guard case .arg(let val) = args[0], let k = Int(val), k >= 1, k <= args.count - 1 else {
                         throw .invalidArgumentValue
                     }
                     let x0 = args[1]
@@ -531,21 +554,21 @@ indirect enum ASTNode {
                     for xi in args.dropFirst(2) {
                         extraOps += (try xi.evaluated) + [.add]
                     }
-                    return (try x0.evaluated) + extraOps + [.constant(k), .equal]
+                    return (try x0.evaluated) + extraOps + [.encodeMinimally(k), .equal]
                 case "multi":
-                    guard case .arg(let val) = args[0], let k = UInt8(val) else {
+                    guard case .arg(let val) = args[0], let k = Int(val) else {
                         throw .invalidArgumentValue
                     }
-                    let n = UInt8(args.count - 1)
+                    let n = args.count - 1
                     let keysPushBytes = try args.dropFirst().map { arg throws(ParseError) in
                         guard case .arg(let val) = arg, let data = [UInt8](hex: val),
                             let key = PublicKey(compressed: data), let keyData = key.compressedData
                         else { throw .invalidArgumentValue }
                         return keyData
                     }.map { Script.Operation.pushBytes($0) }
-                    return [.constant(k)] + keysPushBytes + [.constant(n), .checkMultisig]
+                    return [.encodeMinimally(k)] + keysPushBytes + [.encodeMinimally(n), .checkMultisig]
                 case "multi_a":
-                    guard case .arg(let val) = args[0], let k = UInt8(val) else {
+                    guard case .arg(let val) = args[0], let k = Int(val) else {
                         throw .invalidArgumentValue
                     }
                     let keys = try args.dropFirst().map { arg throws(ParseError) in
@@ -556,9 +579,7 @@ indirect enum ASTNode {
                     let keysPushBytes = keys.dropFirst().map(\.xOnlyData).flatMap {
                         [Script.Operation.pushBytes(Array($0)), .checkSigAdd]
                     }
-                    return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [
-                        .checkSigAdd, .constant(k), .numEqual,
-                    ]
+                    return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [.encodeMinimally(k), .numEqual]
                 default: throw .unrecognizedFragment(name)
                 }
             case .arg(let value):

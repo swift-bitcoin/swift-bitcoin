@@ -218,14 +218,9 @@ struct MiniscriptTests {
 
     @Test("Invalid Wrapper") func invalidWrapper() {
         // `s:X` requires `X` is `Bo`
-        // `0` is of type `B`, but doesn't have the `o` property
-        let exp = S ¦ Zero()
-
-        #expect(exp.description == "s:0")
-        let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP 0")
+        // `0` is of type `B`, but doesn't have the `o` property, so `S ¦ Zero()` no longer compiles in the DSL.
         #expect(throws: ParseError.invalidWrapperArgument) {
-            try Miniscript(exp.description)
+            try Miniscript("s:0")
         }
     }
 
@@ -248,14 +243,10 @@ struct MiniscriptTests {
     @Test("Invalid Wrapper Mashups") func invalidWrapperMashups() {
         // `s:X` requires `X` is `Bo`
         // `c:X` is of type `B`, but its property `o` is `o=oX;`
-        // `pk_h(key)` does not have the `o` property, so `c:pk_h(key)` doesn't either
-        let exp = SC ¦ PK_H(key2)
-
-        #expect(exp.description == "sc:pk_h(\(key2Hex))")
-        let asm = Script(exp.compiled).asm()
-        #expect(asm == "OP_SWAP OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIG")
+        // `pk_h(key)` does not have the `o` property, so `c:pk_h(key)` doesn't either.
+        // `SC ¦ PK_H(key2)` no longer compiles in the DSL.
         #expect(throws: ParseError.invalidWrapperArgumentType) {
-            try Miniscript(exp.description)
+            try Miniscript("sc:pk_h(\(key2Hex))")
         }
     }
 }

@@ -184,7 +184,7 @@ public struct Hash160: ExpB, ModO, ModN, ModD, ModU {
 }
 
 /// Semantics: `(X and Y) or Z`; Miniscript: `andor(X,Y,Z)`; BitcoinScript: `[X] NOTIF [Z] ELSE [Y] ENDIF`.
-public struct AndOr<X: ExpB, Y: ExpBKV, Z: ExpBKV>: ExpBKV {
+public struct AndOr<X: ExpB & ModD & ModU, Y: ExpBKV, Z: ExpBKV>: ExpBKV {
     private init(x: X, y: Y, z: Z) {
         self.x = x
         self.y = y
@@ -280,7 +280,7 @@ extension AndB: ModN where X: ModN {}
 extension AndB: ModD where X: ModD, Y: ModD {}
 
 /// Semantics: `X and Y`; Miniscript: `and_n(X,Y) = andor(X,Y,0)`; Bitcoin Script: `[X] NOTIF 0 ELSE [Y] ENDIF`.
-public struct AndN<X: ExpB, Y: ExpB>: ExpB {
+public struct AndN<X: ExpB & ModD & ModU, Y: ExpB>: ExpB {
     public init(_ x: X, _ y: Y) {
         self.x = x
         self.y = y
@@ -346,7 +346,7 @@ extension OrB: ModO where X: ModZ, Z: ModO {}
 // extension OrB: ModO where X: ModO, Z: ModZ { }
 
 /// Semantics: `X or Z`; Miniscript: `or_c(X,Z)`; BitcoinScript: `[X] NOTIF [Z] ENDIF`.
-public struct OrC<X: ExpB, Z: ExpV>: ExpV {
+public struct OrC<X: ExpB & ModD & ModU, Z: ExpV>: ExpV {
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -366,7 +366,7 @@ extension OrC: ModZ where X: ModZ, Z: ModZ {}
 extension OrC: ModO where X: ModO, Z: ModZ {}
 
 /// Semantics: `X or Z`; Miniscript: `or_d(X,Z)`; BitcoinScript: `[X] IFDUP NOTIF [Z] ENDIF`.
-public struct OrD<X: ExpB, Z: ExpB>: ExpB {
+public struct OrD<X: ExpB & ModD & ModU, Z: ExpB>: ExpB {
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -424,7 +424,9 @@ extension OrI: ModD where X: ModD {}
 extension OrI: ModD_ where Z: ModD {}
 
 /// Semantics: `X1 + ... + Xn = k`; Miniscript: `thresh(k,X1,...,Xn)`; BitcoinScript: `[X1] [X2] ADD ... [Xn] ADD ... <k> EQUAL`.
-public struct Thresh<X0: ExpB, X1: ExpW, X2: ExpW, X3: ExpW>: ExpB, ModD, ModU {
+public struct Thresh<
+    X0: ExpB & ModD & ModU, X1: ExpW & ModD & ModU, X2: ExpW & ModD & ModU, X3: ExpW & ModD & ModU
+>: ExpB, ModD, ModU {
     // TODO-047: Replace variadic overloads with parameter packs
 
     public init(_ k: Int, _ x0: X0, _ x1: X1, _ x2: X2, _ x3: X3) {
@@ -441,9 +443,8 @@ public struct Thresh<X0: ExpB, X1: ExpW, X2: ExpW, X3: ExpW>: ExpB, ModD, ModU {
     let x1: X1, x2: X2, x3: X3
 
     public var compiled: [Script.Operation] {
-        let k = UInt8(k)
-        return x0.compiled + x1.compiled + [.add] + x2.compiled + [.add] + x3.compiled + [.add] + [
-            .constant(k), .equal,
+        x0.compiled + x1.compiled + [.add] + x2.compiled + [.add] + x3.compiled + [.add] + [
+            .encodeMinimally(k), .equal,
         ]
     }
 
@@ -457,8 +458,11 @@ extension Thresh: ModZ where X0: ModZ, X1: ModZ, X2: ModZ, X3: ModZ {}
 
 /// Semantics: `check(key1) + ... + check(keyn) = k (P2WSH only)`; Miniscript: `multi(k,key1,...,keyn)`; BitcoinScript: `<k> <key1> ... <keyn> <n> CHECKMULTISIG`.
 public struct Multi: ExpB, ModN, ModD, ModU {
+    /// Maximum number of keys in `multi` (`CHECKMULTISIG` limit).
+    public static let maxKeys = 20
+
     public init(_ k: Int, _ keys: PublicKey...) {
-        precondition(keys.count >= 1 && keys.count <= UInt8.max)
+        precondition(keys.count >= 1 && keys.count <= Self.maxKeys)
         precondition(k >= 1)
         precondition(k <= keys.count)
         self.k = k
@@ -469,8 +473,6 @@ public struct Multi: ExpB, ModN, ModD, ModU {
     let keys: [PublicKey]
 
     public var compiled: [Script.Operation] {
-        let k = UInt8(k)
-        let n = UInt8(keys.count)
         let keysPushBytes =
             keys
             .map {
@@ -478,7 +480,7 @@ public struct Multi: ExpB, ModN, ModD, ModU {
                 return keyData
             }
             .map { Script.Operation.pushBytes($0) }
-        return [.constant(k)] + keysPushBytes + [.constant(n), .checkMultisig]
+        return [.encodeMinimally(k)] + keysPushBytes + [.encodeMinimally(keys.count), .checkMultisig]
     }
 
     public var description: String {
@@ -501,15 +503,12 @@ public struct MultiA: ExpB, ModD, ModU {
     let keys: [PublicKey]
 
     public var compiled: [Script.Operation] {
-        let k = UInt8(k)
         let keysPushBytes = keys.dropFirst()
             .map(\.xOnlyData)
             .flatMap {
                 [Script.Operation.pushBytes(Array($0)), .checkSigAdd]
             }
-        return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [
-            .checkSigAdd, .constant(k), .numEqual,
-        ]
+        return [.pushBytes(Array(keys[0].xOnlyData)), .checkSig] + keysPushBytes + [.encodeMinimally(k), .numEqual]
     }
 
     public var description: String {
