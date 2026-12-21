@@ -21,7 +21,7 @@ extension SecretKey {
 /// Extensions for BIP341 taproot.
 extension PublicKey {
     /// Self is an x-only internal public key.
-    func tapTweak(merkleRoot: [UInt8]) -> [UInt8] {
+    package func tapTweak(merkleRoot: [UInt8]) -> [UInt8] {
         precondition(hasEvenY)
         var hasher = SHA256.Tag.tapTweak.makeHasher()
         withXOnlySpan { hasher.update(bytes: $0.bytes) }

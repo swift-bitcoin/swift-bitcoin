@@ -102,6 +102,24 @@ enum PSBTInputKeyType: Int, KeyType {
     /// Optional for v0 and v2.
     case hash256Preimage = 0x0d
 
+    /// Taproot key-path signature. `PSBT_IN_TAP_KEY_SIG` in BIP371.
+    case tapKeySignature = 0x13
+
+    /// Taproot script-path signature, keyed by x-only key and leaf hash. `PSBT_IN_TAP_SCRIPT_SIG` in BIP371.
+    case tapScriptSignature = 0x14
+
+    /// Taproot leaf script and version, keyed by control block. `PSBT_IN_TAP_LEAF_SCRIPT` in BIP371.
+    case tapLeafScript = 0x15
+
+    /// Taproot key origin, with the leaves the key is used in. `PSBT_IN_TAP_BIP32_DERIVATION` in BIP371.
+    case tapDerivationPath = 0x16
+
+    /// Taproot internal key. `PSBT_IN_TAP_INTERNAL_KEY` in BIP371.
+    case tapInternalKey = 0x17
+
+    /// Taproot merkle root. `PSBT_IN_TAP_MERKLE_ROOT` in BIP371.
+    case tapMerkleRoot = 0x18
+
     /// Proprietary Use Type. `PSBT_IN_PROPRIETARY` in BIP174.
     ///
     /// Any value data as defined by the proprietary type user.

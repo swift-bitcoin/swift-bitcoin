@@ -1,5 +1,5 @@
 public import BitcoinBase
-import BitcoinCrypto
+public import BitcoinCrypto
 public import BitcoinMiniscript
 import Crypto
 
@@ -13,6 +13,8 @@ extension Descriptor {
         public let leafHash: [UInt8]
         /// The control block proving the leaf is part of the output key.
         public let controlBlock: [UInt8]
+        /// The leaf's depth in the tree: 0 for a tree that is a single leaf.
+        public let depth: Int
     }
 
     /// The leaves of a `tr()` descriptor's script tree, from left to right; empty for other descriptors, and while
@@ -22,11 +24,32 @@ extension Descriptor {
         let leaves = tree.leaves.compactMap(\.miniscript)
         guard leaves.count == tree.leaves.count, let scriptTree = Self.scriptTree(tree) else { return [] }
         let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(scriptTree)
+        var depths = [Int]()
+        var pending = [(tree, 0)]
+        while let (node, depth) = pending.popLast() {
+            switch node {
+            case .leaf: depths.append(depth)
+            case .branch(let left, let right): pending += [(right, depth + 1), (left, depth + 1)]
+            }
+        }
         return leaves.enumerated().map { i, miniscript in
             TapLeaf(
                 miniscript: miniscript, script: Script(miniscript.evaluated), leafHash: leafHashes[i],
-                controlBlock: controlBlocks[i])
+                controlBlock: controlBlocks[i], depth: depths[i])
         }
+    }
+
+    /// The x-only internal key of a `tr()` descriptor, with an even Y coordinate.
+    public var tapInternalKey: PublicKey? {
+        guard case .tr(let internalKey, _) = self else { return nil }
+        return Self.xOnly(internalKey)
+    }
+
+    /// The merkle root of a `tr()` descriptor's script tree; `nil` without a tree.
+    public var tapMerkleRoot: [UInt8]? {
+        guard case .tr(_, let tree?) = self, let internalKey = tapInternalKey, let scriptTree = Self.scriptTree(tree)
+        else { return nil }
+        return internalKey.computeControlBlocks(scriptTree).merkleRoot
     }
 
     private static func scriptTree(_ tree: TapTree) -> TapscriptTree? {
@@ -138,7 +161,7 @@ extension Descriptor {
     /// ``witness(allowMalleable:using:)`` to give each leaf its own. The key path isn't tried: its witness is the
     /// signature alone.
     ///
-    /// - Throws: ``SatisfactionError``; `unavailable` for other descriptors, and while some key doesn't stand for a
+    /// - Throws: `SatisfactionError`; `unavailable` for other descriptors, and while some key doesn't stand for a
     ///   single public key.
     public func witness(
         using satisfier: some MiniscriptSatisfier, allowMalleable: Bool = false
@@ -160,7 +183,7 @@ extension Descriptor {
     /// The smallest script-path witness of a `tr()` output, satisfying each leaf with the satisfier `satisfier`
     /// gives for it.
     ///
-    /// - Throws: ``SatisfactionError``: `unavailable` when no leaf can be satisfied, `malleable` when only
+    /// - Throws: `SatisfactionError`: `unavailable` when no leaf can be satisfied, `malleable` when only
     ///   malleable satisfactions were found.
     public func witness(
         allowMalleable: Bool = false, using satisfier: (TapLeaf) -> any MiniscriptSatisfier

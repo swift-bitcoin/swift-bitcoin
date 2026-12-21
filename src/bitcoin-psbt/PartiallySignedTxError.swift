@@ -15,4 +15,9 @@ public enum PartiallySignedTxError: Error, Equatable {
 
     /// Signer checks
     case wrongRedeemScript, wrongWitnessScript, missingWitnessRedeemScript
+
+    /// Updater: a descriptor with a key that doesn't stand for a single public key, such as a ranged key.
+    case descriptorNotDefinite
+    /// Updater: a descriptor for another output script.
+    case descriptorMismatch
 }

@@ -41,7 +41,7 @@ public enum Descriptor: Equatable, Sendable {
 
     /// Infers the descriptor of an output script. Analog to Bitcoin Core's `InferDescriptor()`.
     ///
-    /// Output types which cannot be described without additional information — the public key behind a pay-to-pubkey-hash output, the redeem script behind a script hash — fall back to ``addr`` with the output's address, as Bitcoin Core does. Scripts with no inferable form fall back to ``raw``.
+    /// Output types which cannot be described without additional information — the public key behind a pay-to-pubkey-hash output, the redeem script behind a script hash — fall back to ``addr(_:)`` with the output's address, as Bitcoin Core does. Scripts with no inferable form fall back to ``raw(_:)``.
     public init(_ script: Script, network: WalletNetwork = .mainnet) {
         let (type, solutions) = script.solveOutputType()
         func key(_ data: [UInt8]) -> DescriptorKey { DescriptorKey(origin: nil, key: .publicKey(data)) }
