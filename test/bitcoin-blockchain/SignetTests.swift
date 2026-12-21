@@ -159,7 +159,7 @@ struct SignetTests {
         let blockchain = try await BlockchainService(params: .signet(options: .init(challenge: challenge)))
         let block1 = try #require(
             await blockchain.generateTo(
-                Script.payToPubkeyHash(pubkey), signetSecretKey: secretKey, initialNonce: 18_122_174, maxTries: 0,
+                Script.payToPubkeyHash(pubkey), signetSecretKey: secretKey, initialNonce: 11_902_988, maxTries: 0,
                 blockTime: .init(timeIntervalSince1970: 1_704_890_713)))
         // print(block1.nonce)
         let blockchain2 = try await BlockchainService(params: .signet(options: .init(challenge: challenge)))

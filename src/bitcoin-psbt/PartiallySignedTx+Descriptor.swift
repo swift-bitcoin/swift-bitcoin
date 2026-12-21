@@ -312,8 +312,8 @@ extension PartiallySignedTx {
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
             let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot ?? []))
             let sighash = SignatureHash.Taproot(tx: unsignedTx, input: i, sighashType: sighashType, prevouts: prevouts)
-            ins[i].tapKeySignature = Self.taprootSignature(
-                SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType)
+            ins[i].tapKeySignature = SchnorrSignature.Extended(
+                SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType).data
         }
         let xOnly = [UInt8](key.xOnlyData)
         for leaf in ins[i].tapLeafScripts.values where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
@@ -321,14 +321,8 @@ extension PartiallySignedTx {
             let sighash = SignatureHash.Taproot(
                 tx: unsignedTx, input: i, sighashType: sighashType, prevouts: prevouts,
                 tapscriptExtension: .init(tapLeafHash: leafHash))
-            ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = Self.taprootSignature(
-                SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType)
+            ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
+                SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType).data
         }
-    }
-
-    /// The signature with its sighash byte, none for `SIGHASH_DEFAULT`: BIP341 rejects a 65-byte signature whose
-    /// sighash byte is 0.
-    private static func taprootSignature(_ signature: SchnorrSignature, _ sighashType: SighashType?) -> [UInt8] {
-        signature.data + (sighashType.map { [$0.value] } ?? [])
     }
 }

@@ -219,6 +219,10 @@ extension ScriptRuntime {
             let ext = TapscriptExtension(
                 tapLeafHash: tapLeafHash, keyVersion: keyVersion, codesepPos: codeSeparatorPosition)
             let extendedSig = try SchnorrSignature.Extended(sig)
+            // SIGHASH_SINGLE without a corresponding output has no signature hash (BIP341).
+            if let type = extendedSig.sighashType, type.isSingle, input >= tx.outs.count {
+                throw ScriptError.invalidSchnorrSighashType
+            }
             let sighash = SignatureHash.Taproot(
                 tx: tx, input: input, sighashType: extendedSig.sighashType, prevouts: prevouts, tapscriptExtension: ext,
                 sighashCache: &sighashCache

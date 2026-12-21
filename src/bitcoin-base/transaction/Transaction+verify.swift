@@ -200,6 +200,10 @@ extension Transaction {
                 fatalError()
             }
             let extendedSig = try SchnorrSignature.Extended(stack[0])
+            // SIGHASH_SINGLE without a corresponding output has no signature hash (BIP341).
+            if let type = extendedSig.sighashType, type.isSingle, input >= outs.count {
+                throw ScriptError.invalidSchnorrSighashType
+            }
             let sighash = SignatureHash.Taproot(
                 tx: self, input: input, sighashType: extendedSig.sighashType, prevouts: prevouts,
                 sighashCache: &runtime.sighashCache
