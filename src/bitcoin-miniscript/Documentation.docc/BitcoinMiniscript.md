@@ -84,6 +84,20 @@ When parsing, pass the context to ``Miniscript/init(_:context:)``; it defaults t
 
 Wrappers are applied with the `∶` operator (U+2236 RATIO), written without spaces like Miniscript's colon: `V∶PK(key)` is `v:pk(key)`. Combined wrappers are single names, so `SC∶PK_K(key)` is `sc:pk_k(key)`. Combinations that can never type-check, such as `SV∶`, aren't provided.
 
+## Thresholds
+
+`thresh` is written like Miniscript, `Thresh(2, PK(key1), S∶PK(key2), SLN∶Older(144))`, for up to 20 subexpressions. For more, or to produce subexpressions in a loop, write them in a block, one per line:
+
+```swift
+let exp = Tapscript.miniscript(Thresh(3) {
+    PK(key1)
+    for key in cosigners { S∶PK(key) }
+    SLN∶Older(144)
+})
+```
+
+Both forms check at compile time that the first subexpression is `Bdu`, the rest are `Wdu`, and all share the script context, which leaves infer inside the block, loop bodies included.
+
 ## The miniscript macro
 
 `#miniscript` takes Miniscript source and expands it, at compile time, to the DSL expression you would write by hand. Keys, hashes and numbers can be interpolated or written as hex and decimal literals:

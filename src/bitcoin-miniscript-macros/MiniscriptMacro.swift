@@ -226,10 +226,15 @@ struct Generator {
             let subs = try args.dropFirst().map { arg in try require(try generate(arg), [.d, .u]) }
             var markers: Set<TypeModifier> = [.d, .u]
             if subs.allSatisfy({ $0.markers.contains(.z) }) { markers.insert(.z) }
-            // `Thresh(k, …)` checks contexts at compile time up to 20 subexpressions; `Thresh_` checks at runtime.
-            let type = subs.count <= 20 ? "Thresh" : "Thresh_"
-            let arguments = [try number(args[0])] + subs.map(\.code)
-            return ("BitcoinMiniscript.\(type)(\(arguments.joined(separator: ", ")))", markers)
+            let k = try number(args[0])
+            // The generated `Thresh(k, …)` functions take up to 20 subexpressions; beyond that, build the same
+            // `Thresh_` list type a `ThreshBuilder` block produces.
+            if subs.count <= 20 {
+                return ("BitcoinMiniscript.Thresh(\(([k] + subs.map(\.code)).joined(separator: ", ")))", markers)
+            }
+            var list = "BitcoinMiniscript.ThreshFirst(\(subs[0].code))"
+            for sub in subs.dropFirst() { list = "BitcoinMiniscript.ThreshNext(\(list), \(sub.code))" }
+            return ("BitcoinMiniscript.Thresh_(\(k), \(list))", markers)
         default:
             throw MacroExpansionErrorMessage("Unknown fragment '\(name)'")
         }

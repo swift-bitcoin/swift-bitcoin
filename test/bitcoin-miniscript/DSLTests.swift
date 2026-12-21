@@ -117,6 +117,41 @@ struct DSLTests {
         #expect(try Miniscript(exp.description).evaluated == exp.compiled)
     }
 
+    @Test func threshBuilderMatchesTheCommaForm() throws {
+        let key = Self.key
+        let comma = P2WSH.miniscript(Thresh(2, PK(key), S∶PK(key), SLN∶Older(144)))
+        let block = Thresh(2) {
+            P2WSH.PK(key)
+            S∶PK(key)
+            SLN∶Older(144)
+        }
+        // Both forms build the same type.
+        #expect(type(of: comma) == type(of: block))
+        #expect(block.description == comma.description)
+        #expect(block.compiled == comma.compiled)
+    }
+
+    @Test func threshBuilderLoops() throws {
+        let keys = (0..<25).map { _ in SecretKey().pubkey }
+        let exp = Tapscript.miniscript(
+            Thresh(13) {
+                PK(keys[0])
+                for key in keys.dropFirst() { S∶PK(key) }
+                SLN∶After(1)
+            })
+        #expect(exp.subexpressions.count == 26)
+        #expect(exp.compiled.count { $0 == .add } == 25)
+        #expect(try Miniscript(exp.description, context: .tapscript).evaluated == exp.compiled)
+        #expect(exp.properties == (try Miniscript(exp.description, context: .tapscript)).properties)
+    }
+
+    @Test func threshIsZWhenEverySubexpressionIs() {
+        // No `W` expression is `z`, so only a single-subexpression thresh can be.
+        let z = Thresh(1) { P2WSH.Zero() }
+        #expect(Self.markers(P2WSH.miniscript(z)).contains(.z))
+        #expect(!Self.markers(P2WSH.miniscript(Thresh(1) { Zero(); S∶PK(Self.key) })).contains(.z))
+    }
+
     @Test func timelockMixing() {
         #expect(!P2WSH.miniscript(AndV(V∶Older(1), Older(0x40_0001))).properties.k)
         #expect(P2WSH.miniscript(OrI(Older(1), Older(0x40_0001))).properties.k)

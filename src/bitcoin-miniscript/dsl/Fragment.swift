@@ -480,35 +480,43 @@ extension OrI: ModD where X: ModD {}
 ///
 /// `o` when all subexpressions but one are `z` and that one is `o` (use ``VerifiedO``).
 ///
-/// Build it with the `Thresh(k, x1, …)` functions, which check at compile time that all subexpressions share the
-/// script context, for up to 20 subexpressions. Swift can't yet require that of a parameter pack (same-element
-/// requirements), so this type's own initializer checks it at runtime and serves any number of subexpressions.
-public struct Thresh_<X1: ExpB & ModD & ModU, each X: ExpW & ModD & ModU>: ExpB, ModD, ModU {
-    public typealias Context = X1.Context
+/// Build it like Miniscript, with `Thresh(k, x1, …)` for up to 20 subexpressions, or with a ``ThreshBuilder`` block
+/// for any number, including subexpressions produced by a `for` loop:
+///
+/// ```swift
+/// let a = Thresh(2, PK(key1), S∶PK(key2), SLN∶Older(144))
+/// let b = Thresh(2) {
+///     PK(key1)
+///     S∶PK(key2)
+///     SLN∶Older(144)
+/// }
+/// let c = Thresh(3) {
+///     PK(key1)
+///     for key in moreKeys { S∶PK(key) }
+/// }
+/// ```
+///
+/// Either way, the first subexpression must be `Bdu`, the others `Wdu`, and all must share the script context, which
+/// is checked at compile time.
+public struct Thresh_<Context: ScriptContext, Subexpressions: ThreshSubexpressions>: ExpB, ModD, ModU
+where Subexpressions.Context == Context {
 
-    /// - Precondition: `1 ≤ k ≤ n`, where `n` is the number of subexpressions, and all subexpressions share the
-    ///   script context of `x1`.
-    public init(_ k: Int, _ x1: X1, _ xs: repeat each X) {
+    /// - Precondition: `1 ≤ k ≤ n`, where `n` is the number of subexpressions.
+    public init(_ k: Int, _ subexpressions: Subexpressions) {
         self.k = k
-        self.x1 = x1
-        self.xs = (repeat each xs)
-        precondition(k >= 1 && k <= subexpressions.count)
-        precondition(subexpressions.allSatisfy { $0.context == X1.Context.context })
+        self.list = subexpressions
+        precondition(k >= 1 && k <= self.subexpressions.count)
     }
 
     let k: Int
-    let x1: X1
-    let xs: (repeat each X)
+    let list: Subexpressions
 
-    var subexpressions: [any MiniscriptExp] {
-        var result: [any MiniscriptExp] = [x1]
-        for x in repeat each xs { result.append(x) }
-        return result
-    }
+    var subexpressions: [any MiniscriptExp] { list.subexpressions }
 
     public var compiled: [Script.Operation] {
-        var ops = x1.compiled
-        for x in repeat each xs { ops += x.compiled + [.add] }
+        let subexpressions = subexpressions
+        var ops = subexpressions[0].compiled
+        for x in subexpressions.dropFirst() { ops += x.compiled + [.add] }
         return ops + [.encodeMinimally(k), .equal]
     }
 
@@ -521,7 +529,15 @@ public struct Thresh_<X1: ExpB & ModD & ModU, each X: ExpW & ModD & ModU>: ExpB,
     }
 }
 
-extension Thresh_: ModZ where X1: ModZ, repeat each X: ModZ {}
+extension Thresh_: ModZ where Subexpressions: ThreshSubexpressionsZ {}
+
+/// The Miniscript fragment `thresh(k,X1,...,Xn)`, with its subexpressions written as a block. See ``Thresh_``.
+/// - Precondition: `1 ≤ k ≤ n`.
+public func Thresh<Context, S: ThreshSubexpressions>(
+    _ k: Int, @ThreshBuilder<Context> _ subexpressions: () -> S
+) -> Thresh_<Context, S> {
+    Thresh_(k, subexpressions())
+}
 
 /// Semantics: `check(key1) + ... + check(keyn) = k (P2WSH only)`; Miniscript: `multi(k,key1,...,keyn)`; BitcoinScript: `<k> <key1> ... <keyn> <n> CHECKMULTISIG`.
 public struct Multi: ExpB, ModN, ModD, ModU {
