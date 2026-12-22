@@ -575,11 +575,16 @@ public actor NodeService: Sendable {
     }
 
     /// Called when the blockchain notifies us that a new transaction has been accepted into the mempool. Relays transactions to peers.
+    /// Announces a new mempool transaction to each peer that doesn't know it and whose BIP133 fee filter it passes.
     private func handleTx(_ tx: Transaction) async {
+        // A transaction that has left the mempool, mined or replaced, isn't announced, as in Bitcoin Core.
+        guard let entry = await blockchain.mempoolEntry(for: tx.id) else { return }
         await withDiscardingTaskGroup {
             for id in state.peers.keys {
                 let peer = state.peers[id]!
-                guard !peer.knownTxs.contains(tx.id) else {
+                guard !peer.knownTxs.contains(tx.id),
+                    peer.passesFeeFilter(fee: entry.fee, virtualSize: entry.virtualSize)
+                else {
                     continue
                 }
                 $0.addTask {

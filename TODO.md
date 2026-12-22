@@ -19,12 +19,11 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 | ID | Task | Where |
 | --- | --- | --- |
-| TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:761 |
-| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:975 |
-| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:994 |
-| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1137, src/bitcoin-transport/NodeService.swift:1190 |
+| TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:766 |
+| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:980 |
+| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:999 |
+| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1142, src/bitcoin-transport/NodeService.swift:1195 |
 | TODO-006 | Drop explicit nil format argument | test/bitcoin-crypto/VarInt.swift:41 |
-| TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:78 |
 | TODO-008 | Derive signet genesis block and message header | src/bitcoin-transport/NodeNetwork.swift:10 |
 | TODO-009 | Assert full P2PKH scripts in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:966, test/bitcoin-psbt/BIP174Tests.swift:1020 |
 | TODO-010 | Assert full P2WPKH script in PSBT test | test/bitcoin-psbt/BIP174Tests.swift:1026 |
@@ -99,7 +98,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-002 — Set fee filter to max money during IBD, reset afterward
 
-**Where:** `src/bitcoin-transport/NodeService.swift:761`
+**Where:** `src/bitcoin-transport/NodeService.swift:766`
 
 **What:** After a peer handshake completes, `NodeService` unconditionally sends a BIP133 `feefilter` message using `state.feeFilterRate`. The TODO suggests that while initial block download (IBD) is in progress the node should advertise a "max money" fee filter (effectively suppressing fee-filter-based relay expectations) and then reset the filter to the normal rate once IBD finishes. The current code has no IBD-conditional behavior.
 
@@ -110,7 +109,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-003 — Remove dead single-peer block download code
 
-**Where:** `src/bitcoin-transport/NodeService.swift:975`
+**Where:** `src/bitcoin-transport/NodeService.swift:980`
 
 **What:** `processBlock` contains a commented-out block that would request the next missing blocks from the same peer when that peer has no in-transit blocks. The active implementation instead selects among peers (preferring one with no in-transit blocks and sufficient chainwork) to request missing blocks. The TODO marks the commented-out single-peer path as dead code to remove.
 
@@ -121,7 +120,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-004 — Limit block requests to peers with nothing in transit
 
-**Where:** `src/bitcoin-transport/NodeService.swift:994`
+**Where:** `src/bitcoin-transport/NodeService.swift:999`
 
 **What:** When selecting a peer to request the next missing blocks, the code already filters to peers whose `bestKnownHeader` has more chainwork than the local chain and then picks a peer with `inTransitBlocks.count == 0` (while also tracking a `lowestInTransitBlocks` threshold). The TODO suggests tightening or clarifying this selection so requests are only made to peers that have nothing in transit. The exact intended change is not fully spelled out in code.
 
@@ -134,7 +133,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-005 — Make handshake sends non-blocking
 
-**Where:** `src/bitcoin-transport/NodeService.swift:1137`, `src/bitcoin-transport/NodeService.swift:1190`
+**Where:** `src/bitcoin-transport/NodeService.swift:1142`, `src/bitcoin-transport/NodeService.swift:1195`
 
 **What:** In both the compact-block processing path (`processCompactBlock`) and the block-transactions path (`processBlockTxs`), the code awaits `blockchain.processBlock(..., immediate: true)` before continuing. The TODO labels these awaits as handshake/block-response sends that should be non-blocking. The comment is vague about which send is problematic and what "non-blocking" means in this actor context.
 
@@ -153,19 +152,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 **Done when:**
 - The test uses the intended `VarInt(parsing:)` overload with no redundant format argument, and the stale TODO is removed if no change is needed.
-
-### TODO-007 — Apply peer fee filter when relaying inventory
-
-**Where:** `src/bitcoin-transport/PeerState.swift:78`
-
-**What:** `PeerState` stores a per-peer `feeFilterRate` (BIP133) but the value is not applied when relaying inventory. The TODO indicates that transaction inventory relay should respect the peer's fee filter rate. The codebase location for the actual relay filtering is not identified by this comment.
-
-**Context:** BIP133 allows a peer to advertise the minimum feerate it wants for relayed transactions. Applying it requires comparing a transaction's feerate to `feeFilterRate` before announcing/inv-relaying it to that peer, while avoiding filtering of non-tx inventory as appropriate.
-
-**Related:** GitHub issue [#188](https://github.com/swift-bitcoin/swift-bitcoin/issues/188).
-
-**Done when:**
-- Transaction inventory relay consults the peer's `feeFilterRate` and skips tx announcements below that rate; non-transaction inventory behavior is unchanged.
 
 ### TODO-008 — Derive signet genesis block and message header
 
@@ -969,6 +955,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 
 | ID | Task | Where |
 | --- | --- | --- |
+| TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:78 |
 | TODO-013 | Allow fee filter rate to be set via RPC | src/bitcoin-transport/NodeState.swift:10 |
 | TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
 | TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript/dsl/Wrapper.swift:114 |
@@ -990,6 +977,21 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-095 | Narrow VarInt bound for transport messages | src/bitcoin-crypto/codec/Binary/VarInt.swift:11 |
 
 ### Resolved entries
+
+#### TODO-007 — Apply peer fee filter when relaying inventory
+
+**Where:** `src/bitcoin-transport/PeerState.swift:78`
+
+**What:** `PeerState` stores a per-peer `feeFilterRate` (BIP133) but the value is not applied when relaying inventory. The TODO indicates that transaction inventory relay should respect the peer's fee filter rate. The codebase location for the actual relay filtering is not identified by this comment.
+
+**Context:** BIP133 allows a peer to advertise the minimum feerate it wants for relayed transactions. Applying it requires comparing a transaction's feerate to `feeFilterRate` before announcing/inv-relaying it to that peer, while avoiding filtering of non-tx inventory as appropriate.
+
+**Related:** GitHub issue [#188](https://github.com/swift-bitcoin/swift-bitcoin/issues/188).
+
+**Done when:**
+- Transaction inventory relay consults the peer's `feeFilterRate` and skips tx announcements below that rate; non-transaction inventory behavior is unchanged.
+
+**Resolution:** `NodeService` announces a new mempool transaction only to peers it passes: its fee, from the new `BlockchainService.mempoolEntry(for:)`, must be at least the peer's `feeFilterRate` for its policy virtual size (`PeerState.passesFeeFilter(fee:virtualSize:)`), as Bitcoin Core's `SendMessages`. A transaction that has left the mempool before it's announced isn't announced. Block inventory is unchanged.
 
 #### TODO-013 — Allow fee filter rate to be set via RPC
 
