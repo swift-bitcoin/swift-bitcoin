@@ -55,7 +55,6 @@ let lastBlock = await blockchain.txs.last!
 
 ### Essentials
 
-- ``Block``
 - ``BlockchainService``
 - ``ConsensusParams``
 - <doc:Design>
