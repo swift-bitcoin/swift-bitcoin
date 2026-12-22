@@ -423,7 +423,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         public var tapMerkleRoot: [UInt8]?
         public var proprietaryInfo: ProprietaryInfo
 
-        private var additionalTypes: KeyedValues
+        var additionalTypes: KeyedValues
 
         /// Sets ``sighashType`` to the value of `sighashType`, or to `0` (`SIGHASH_DEFAULT`) for `nil`.
         public mutating func setSighashType(_ sighashType: SighashType?) {
@@ -752,7 +752,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         public var tapDerivationPaths: [PublicKey: TapKeySource]
         public var proprietaryInfo: ProprietaryInfo
 
-        private var additionalTypes: KeyedValues
+        var additionalTypes: KeyedValues
 
         func map(_ version: Version) -> PSBTMap {
             var entries: KeyedValues = [:]

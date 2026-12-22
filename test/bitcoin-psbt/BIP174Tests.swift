@@ -1194,6 +1194,13 @@ struct BIP174Tests {
         let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
         #expect(d == data)
+        // The input's field of type 0xf0, which can be read.
+        let field = try #require(psbt[input: 0].unknownFields.first)
+        #expect(psbt[input: 0].unknownFields.count == 1)
+        #expect(field.key.type == 0xf0)
+        #expect(field.key.data == Array(1...9))
+        #expect(field.value == Array(1...15))
+        #expect(psbt.unknownFields.isEmpty && psbt[output: 0].unknownFields.isEmpty)
     }
 
     @Test("PSBT with `PSBT_GLOBAL_XPUB`.") func valid8() throws {
