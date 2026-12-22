@@ -28,7 +28,9 @@ struct NodeServiceTests: ~Copyable {
         await satoshiChain.generateTo(pubkey)
 
         self.satoshiChain = satoshiChain
-        let satoshi = await NodeService(blockchain: satoshiChain, config: .init(network: .regtest, feeFilterRate: 2))
+        let satoshi = await NodeService(
+            blockchain: satoshiChain,
+            config: .init(network: .regtest, feeFilterRate: .init(satoshisPerKilovirtualByte: 2)))
         self.satoshi = satoshi
         let halPeer = await satoshi.addPeer()
         self.halPeer = halPeer
@@ -36,7 +38,8 @@ struct NodeServiceTests: ~Copyable {
 
         let halChain = try await BlockchainService()
         self.halChain = halChain
-        let hal = await NodeService(blockchain: halChain, config: .init(network: .regtest, feeFilterRate: 2))
+        let hal = await NodeService(
+            blockchain: halChain, config: .init(network: .regtest, feeFilterRate: .init(satoshisPerKilovirtualByte: 2)))
         self.hal = hal
         let satoshiPeer = await hal.addPeer(incoming: false)
         self.satoshiPeer = satoshiPeer

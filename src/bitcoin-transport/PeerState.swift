@@ -1,5 +1,5 @@
-public import struct BitcoinBase.Amount
 public import struct BitcoinBase.BlockHash
+public import struct BitcoinBase.FeeRate
 public import struct BitcoinBase.TransactionIdentifier
 public import struct BitcoinBlockchain.BlockRef
 
@@ -78,7 +78,7 @@ public struct PeerState: Sendable {
     /// BIP133
 
     // TODO-007: Apply peer fee filter when relaying inventory (#188)
-    public internal(set) var feeFilterRate = Amount?.none
+    public internal(set) var feeFilterRate = FeeRate?.none
 
     var outgoing: Bool { !incoming }
 

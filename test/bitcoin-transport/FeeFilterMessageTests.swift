@@ -18,7 +18,9 @@ struct FeeFilterMessageTests {
     }
 
     @Test func value() throws {
-        #expect(try FeeFilterMessage([0xe8, 0x03, 0, 0, 0, 0, 0, 0]).feeRate == 1_000)
-        #expect(try FeeFilterMessage([UInt8](repeating: 0xff, count: 8)).feeRate == -1)
+        #expect(
+            try FeeFilterMessage([0xe8, 0x03, 0, 0, 0, 0, 0, 0]).feeRate == FeeRate(satoshisPerKilovirtualByte: 1_000))
+        #expect(
+            try FeeFilterMessage([UInt8](repeating: 0xff, count: 8)).feeRate == FeeRate(satoshisPerKilovirtualByte: -1))
     }
 }

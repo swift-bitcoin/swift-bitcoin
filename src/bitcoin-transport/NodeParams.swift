@@ -1,9 +1,10 @@
-public import struct BitcoinBase.Amount
+public import struct BitcoinBase.FeeRate
 
 public struct NodeParams: Sendable {
     public init(
         network: NodeNetwork = .regtest, version: ProtocolVersion = .latest, services: ProtocolServices = .all,
-        maxInTransitBlocks: Int = 16, feeFilterRate: Amount = 1, highBandwidthCompactBlocks: Bool = false,
+        maxInTransitBlocks: Int = 16, feeFilterRate: FeeRate = .init(satoshisPerKilovirtualByte: 1),
+        highBandwidthCompactBlocks: Bool = false,
         keepAliveFrequency: Int? = 2 * 60, pongTolerance: Int = 20 * 60
     ) {
         self.network = network
@@ -23,7 +24,7 @@ public struct NodeParams: Sendable {
     public let services: ProtocolServices
 
     public let maxInTransitBlocks: Int
-    public let feeFilterRate: Amount
+    public let feeFilterRate: FeeRate
     public let highBandwidthCompactBlocks: Bool
 
     /// Optional frequency to send keep-alive ping to peers in seconds. Default value is `60`. Nil value means regular pings will not be sent.

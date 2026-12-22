@@ -50,6 +50,7 @@ let sighash = SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptC
 - ``Transaction/Input``
 - ``TransactionOutput``
 - ``Amount``
+- ``FeeRate``
 - ``SigVersion``
 - ``SighashType``
 
