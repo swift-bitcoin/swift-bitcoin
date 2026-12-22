@@ -62,7 +62,7 @@ Start with <doc:GettingStarted>.
 ### Errors
 
 - ``PartiallySignedTransactionError``
-- ``PartiallySignedTransaction/FinalizationError``
+- ``FinalizationError``
 
 <!-- links -->
 

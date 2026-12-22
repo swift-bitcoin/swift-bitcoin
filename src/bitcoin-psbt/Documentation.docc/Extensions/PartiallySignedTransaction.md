@@ -71,7 +71,7 @@
 
 - ``finalize(allowMalleable:)``
 - ``finalize(input:allowMalleable:)``
-- ``FinalizationError``
+- ``/BitcoinPSBT/FinalizationError``
 - ``extractTransaction()``
 
 ### Converting between versions

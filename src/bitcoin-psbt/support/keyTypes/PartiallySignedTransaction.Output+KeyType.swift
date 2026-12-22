@@ -54,3 +54,20 @@ extension PartiallySignedTransaction.Output {
         case proprietary = 0xfc
     }
 }
+
+extension PartiallySignedTransaction.Output.KeyType: CustomStringConvertible {
+    /// The key type's name in its BIP, as `PSBT_OUT_REDEEM_SCRIPT`.
+    public var description: String {
+        switch self {
+        case .redeemScript: "PSBT_OUT_REDEEM_SCRIPT"
+        case .witnessScript: "PSBT_OUT_WITNESS_SCRIPT"
+        case .derivationPath: "PSBT_OUT_BIP32_DERIVATION"
+        case .amount: "PSBT_OUT_AMOUNT"
+        case .script: "PSBT_OUT_SCRIPT"
+        case .tapInternalKey: "PSBT_OUT_TAP_INTERNAL_KEY"
+        case .tapTree: "PSBT_OUT_TAP_TREE"
+        case .tapDerivationPath: "PSBT_OUT_TAP_BIP32_DERIVATION"
+        case .proprietary: "PSBT_OUT_PROPRIETARY"
+        }
+    }
+}

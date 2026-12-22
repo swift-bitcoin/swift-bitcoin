@@ -139,3 +139,36 @@ extension PartiallySignedTransaction.Input {
         case proprietary = 0xfc
     }
 }
+
+extension PartiallySignedTransaction.Input.KeyType: CustomStringConvertible {
+    /// The key type's name in its BIP, as `PSBT_IN_NON_WITNESS_UTXO`.
+    public var description: String {
+        switch self {
+        case .previousTransaction: "PSBT_IN_NON_WITNESS_UTXO"
+        case .witnessPrevout: "PSBT_IN_WITNESS_UTXO"
+        case .partialSignature: "PSBT_IN_PARTIAL_SIG"
+        case .sighashType: "PSBT_IN_SIGHASH_TYPE"
+        case .redeemScript: "PSBT_IN_REDEEM_SCRIPT"
+        case .witnessScript: "PSBT_IN_WITNESS_SCRIPT"
+        case .derivationPath: "PSBT_IN_BIP32_DERIVATION"
+        case .finalScriptSig: "PSBT_IN_FINAL_SCRIPTSIG"
+        case .finalScriptWitness: "PSBT_IN_FINAL_SCRIPTWITNESS"
+        case .ripemd160Preimage: "PSBT_IN_RIPEMD160"
+        case .sha256Preimage: "PSBT_IN_SHA256"
+        case .hash160Preimage: "PSBT_IN_HASH160"
+        case .hash256Preimage: "PSBT_IN_HASH256"
+        case .previousTransactionID: "PSBT_IN_PREVIOUS_TXID"
+        case .outputIndex: "PSBT_IN_OUTPUT_INDEX"
+        case .sequence: "PSBT_IN_SEQUENCE"
+        case .requiredTimeLocktime: "PSBT_IN_REQUIRED_TIME_LOCKTIME"
+        case .requiredHeightLocktime: "PSBT_IN_REQUIRED_HEIGHT_LOCKTIME"
+        case .tapKeySignature: "PSBT_IN_TAP_KEY_SIG"
+        case .tapScriptSignature: "PSBT_IN_TAP_SCRIPT_SIG"
+        case .tapLeafScript: "PSBT_IN_TAP_LEAF_SCRIPT"
+        case .tapDerivationPath: "PSBT_IN_TAP_BIP32_DERIVATION"
+        case .tapInternalKey: "PSBT_IN_TAP_INTERNAL_KEY"
+        case .tapMerkleRoot: "PSBT_IN_TAP_MERKLE_ROOT"
+        case .proprietary: "PSBT_IN_PROPRIETARY"
+        }
+    }
+}

@@ -1,5 +1,6 @@
 import BitcoinBase
 import BitcoinCrypto
+import BitcoinMiniscript
 import BitcoinPSBT
 import Foundation
 import Testing
@@ -59,6 +60,30 @@ struct PartiallySignedTransactionTests {
         #expect(InputSighashType.unknown(1) == .sighash(.all))
         #expect(Set([InputSighashType.unknown(2), .sighash(.none)]).count == 1)
         #expect(InputSighashType.sighash(.none).rawValue == 2)
+    }
+
+    @Test("Errors describe themselves in a phrase, and fields by their BIP names")
+    func errorDescriptions() {
+        #expect(
+            PartiallySignedTransactionError.invalidValue(.input(.redeemScript)).description
+                == "invalid value of PSBT_IN_REDEEM_SCRIPT")
+        #expect(
+            "\(PartiallySignedTransactionError.invalidKey(.global(.extendedPublicKey)))"
+                == "invalid key data of PSBT_GLOBAL_XPUB")
+        #expect(
+            PartiallySignedTransactionError.combiningConflictingValues(.output(.tapTree)).description
+                == "the PSBTs have different values of PSBT_OUT_TAP_TREE")
+        #expect(PartiallySignedTransactionError.unfinalizedInput(2).description == "input 2 isn't finalized")
+        #expect(
+            FinalizationError.satisfaction(.unavailable).description
+                == "the input lacks signatures, preimages or timelocks its script needs")
+        // Every key type has its own name.
+        let names =
+            PartiallySignedTransaction.KeyType.allCases.map(\.description)
+            + PartiallySignedTransaction.Input.KeyType.allCases.map(\.description)
+            + PartiallySignedTransaction.Output.KeyType.allCases.map(\.description)
+        #expect(Set(names).count == names.count)
+        #expect(names.allSatisfy { $0.hasPrefix("PSBT_") })
     }
 
     @Test func proprietary() throws {

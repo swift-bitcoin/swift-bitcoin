@@ -60,3 +60,20 @@ extension PartiallySignedTransaction {
         case proprietary = 0xfc
     }
 }
+
+extension PartiallySignedTransaction.KeyType: CustomStringConvertible {
+    /// The key type's name in its BIP, as `PSBT_GLOBAL_UNSIGNED_TX`.
+    public var description: String {
+        switch self {
+        case .unsignedTransaction: "PSBT_GLOBAL_UNSIGNED_TX"
+        case .extendedPublicKey: "PSBT_GLOBAL_XPUB"
+        case .transactionVersion: "PSBT_GLOBAL_TX_VERSION"
+        case .fallbackLocktime: "PSBT_GLOBAL_FALLBACK_LOCKTIME"
+        case .inputCount: "PSBT_GLOBAL_INPUT_COUNT"
+        case .outputCount: "PSBT_GLOBAL_OUTPUT_COUNT"
+        case .modifiable: "PSBT_GLOBAL_TX_MODIFIABLE"
+        case .version: "PSBT_GLOBAL_VERSION"
+        case .proprietary: "PSBT_GLOBAL_PROPRIETARY"
+        }
+    }
+}

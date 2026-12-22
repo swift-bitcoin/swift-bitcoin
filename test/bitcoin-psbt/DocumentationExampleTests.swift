@@ -62,7 +62,7 @@ struct DocumentationExampleTests {
         } catch {
             print("That isn't a PSBT: \(error).")
         }
-        #expect(message == "That isn't a PSBT: invalidOrMissingGlobalMap.")
+        #expect(message == "That isn't a PSBT: the global map is missing or malformed.")
     }
 
     // MARK: MultipleSigners.md

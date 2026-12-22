@@ -111,27 +111,46 @@ extension PartiallySignedTransaction {
 
 // MARK: Finalizer
 
-extension PartiallySignedTransaction {
-    /// Why an input couldn't be finalized.
-    public enum FinalizationError: Error, Equatable, Sendable {
-        /// Neither the output the input spends nor the transaction it's in is known.
-        case missingPreviousOutput
-        /// A script the input needs is missing: the redeem script or witness script of a script-hash output, or
-        /// the leaf scripts of a taproot output without a key-path signature.
-        case missingScript
-        /// The redeem script or witness script doesn't hash to the one the output commits to.
-        case wrongScript
-        /// A script that isn't a standard output script, a multisig script, or Miniscript in its canonical
-        /// encoding.
-        case unsupportedScript
-        /// What the input has doesn't satisfy its script: `unavailable` when signatures,
-        /// preimages or timelocks are missing, or `malleable` when the only satisfactions are
-        /// ones a third party could change.
-        case satisfaction(SatisfactionError)
-        /// A signature's sighash type isn't the input's ``Input/sighashType``.
-        case sighashTypeMismatch
-    }
+/// Why the input finalizer couldn't finalize an input of a PSBT.
+///
+/// ``PartiallySignedTransaction/finalize(allowMalleable:)`` returns one for each input it couldn't finalize, and
+/// ``PartiallySignedTransaction/finalize(input:allowMalleable:)`` throws it.
+public enum FinalizationError: Error, Equatable, Sendable {
+    /// Neither the output the input spends nor the transaction it's in is known.
+    case missingPreviousOutput
+    /// A script the input needs is missing: the redeem script or witness script of a script-hash output, or
+    /// the leaf scripts of a taproot output without a key-path signature.
+    case missingScript
+    /// The redeem script or witness script doesn't hash to the one the output commits to.
+    case wrongScript
+    /// A script that isn't a standard output script, a multisig script, or Miniscript in its canonical
+    /// encoding.
+    case unsupportedScript
+    /// What the input has doesn't satisfy its script: `unavailable` when signatures,
+    /// preimages or timelocks are missing, or `malleable` when the only satisfactions are
+    /// ones a third party could change.
+    case satisfaction(SatisfactionError)
+    /// A signature's sighash type isn't the input's ``PartiallySignedTransaction/Input/sighashType``.
+    case sighashTypeMismatch
+}
 
+extension FinalizationError: CustomStringConvertible {
+    /// Why the input couldn't be finalized, in a phrase: "the input lacks signatures, preimages or timelocks its
+    /// script needs".
+    public var description: String {
+        switch self {
+        case .missingPreviousOutput: "the output the input spends is unknown"
+        case .missingScript: "the input lacks a script it needs: a redeem script, witness script or leaf script"
+        case .wrongScript: "the input's redeem script or witness script isn't the one the output commits to"
+        case .unsupportedScript: "the input's script isn't a standard script, a multisig script or Miniscript"
+        case .satisfaction(.unavailable): "the input lacks signatures, preimages or timelocks its script needs"
+        case .satisfaction(.malleable): "the input's script has only satisfactions a third party could change"
+        case .sighashTypeMismatch: "a signature's sighash type isn't the input's sighash type"
+        }
+    }
+}
+
+extension PartiallySignedTransaction {
     /// Finalizes every input that can be finalized, as BIP174's input finalizer does.
     ///
     /// For each input not yet final, the finalizer builds its ``Input/finalScriptSig`` and

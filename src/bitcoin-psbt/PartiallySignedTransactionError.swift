@@ -147,3 +147,77 @@ extension PartiallySignedTransaction {
         case output(Output.KeyType)
     }
 }
+
+extension PartiallySignedTransactionError: CustomStringConvertible {
+    /// The error in a phrase, naming the field it's about: "invalid value of PSBT_IN_REDEEM_SCRIPT".
+    public var description: String {
+        switch self {
+        // Parsing
+        case .invalidBase64: "the text isn't base64"
+        case .invalidPrefix: "the data doesn't start with the PSBT magic bytes"
+        case .invalidOrMissingGlobalMap: "the global map is missing or malformed"
+        case .missingInputMaps: "input maps are missing or malformed"
+        case .missingOutputMaps: "output maps are missing or malformed"
+        case .extraDataAfterOutputMaps: "there's data after the last output map"
+        case .duplicateKey: "a map has two records with the same key"
+        case .invalidKey(let field): "invalid key data of \(field)"
+        case .invalidValue(let field): "invalid value of \(field)"
+        case .hashPreimageMismatch: "a hash preimage doesn't hash to its key's hash"
+        case .unsupportedVersion: "the PSBT's version isn't 0 or 2"
+        case .excludedField: "a field the PSBT's version excludes"
+        case .missingUnsignedTransaction: "a version 0 PSBT without PSBT_GLOBAL_UNSIGNED_TX"
+        case .missingTransactionVersion: "a version 2 PSBT without PSBT_GLOBAL_TX_VERSION"
+        case .missingInputCount: "a version 2 PSBT without PSBT_GLOBAL_INPUT_COUNT"
+        case .missingOutputCount: "a version 2 PSBT without PSBT_GLOBAL_OUTPUT_COUNT"
+        case .missingPreviousTransactionID: "a version 2 input without PSBT_IN_PREVIOUS_TXID"
+        case .missingOutputIndex: "a version 2 input without PSBT_IN_OUTPUT_INDEX"
+        case .missingOutputAmount: "a version 2 output without PSBT_OUT_AMOUNT"
+        case .missingOutputScript: "a version 2 output without PSBT_OUT_SCRIPT"
+        case .invalidRequiredLocktime: "a required lock time out of its kind's range"
+        // Creator and constructor
+        case .unlockScriptNonEmpty: "an unsigned transaction's input has a script signature"
+        case .witnessNonEmpty: "an unsigned transaction's input has a witness"
+        case .transactionVersionTooLow: "a transaction version under 2 for a modifiable PSBT"
+        case .requiresVersion2: "the operation needs a version 2 PSBT"
+        case .inputsNotModifiable: "the PSBT's inputs can't be added or removed"
+        case .outputsNotModifiable: "the PSBT's outputs can't be added or removed"
+        case .locktimeChangesSignedInputs: "the change would change the lock time of signed inputs"
+        case .sighashSinglePairChanged: "the change would move the input or output of a SIGHASH_SINGLE signature"
+        case .indeterminateLocktime: "the inputs require lock times of different kinds"
+        case .requiredLocktimesInV0: "a version 0 PSBT can't have required lock times"
+        // Updater
+        case .descriptorNotDefinite: "the descriptor has a key that isn't a single public key"
+        case .descriptorMismatch: "the descriptor isn't of the output's script"
+        // Signer
+        case .missingPreviousOutput: "the output the input spends is unknown"
+        case .missingWitnessPreviousOutput: "a segwit input without PSBT_IN_WITNESS_UTXO"
+        case .transactionIDMismatch: "the input's previous transaction isn't the one it spends from"
+        case .previousTransactionMissingOutput: "the input's previous transaction has no output at the input's index"
+        case .witnessPrevoutMismatch: "the input's witness previous output isn't its previous transaction's"
+        case .missingRedeemScript: "a pay-to-script-hash input without PSBT_IN_REDEEM_SCRIPT"
+        case .wrongRedeemScript: "the input's redeem script isn't the one the output commits to"
+        case .missingWitnessScript: "a pay-to-witness-script-hash input without PSBT_IN_WITNESS_SCRIPT"
+        case .wrongWitnessScript: "the input's witness script isn't the one the output commits to"
+        case .nonSegwitPreviousOutput: "the input's witness previous output isn't a segwit output"
+        case .unsupportedSighashType: "the input's sighash type isn't one its signatures can have"
+        case .sighashTypeNotAllowed: "the input's sighash type isn't one the signer allows"
+        // Combiner
+        case .combiningDifferentTransactions: "the PSBTs are of different transactions or versions"
+        case .combiningConflictingValues(let field?): "the PSBTs have different values of \(field)"
+        case .combiningConflictingValues(nil): "the PSBTs have different values of an unknown field"
+        // Extractor
+        case .unfinalizedInput(let i): "input \(i) isn't finalized"
+        }
+    }
+}
+
+extension PartiallySignedTransaction.Field: CustomStringConvertible {
+    /// The field's name in its BIP, as `PSBT_IN_REDEEM_SCRIPT`.
+    public var description: String {
+        switch self {
+        case .global(let type): type.description
+        case .input(let type): type.description
+        case .output(let type): type.description
+        }
+    }
+}

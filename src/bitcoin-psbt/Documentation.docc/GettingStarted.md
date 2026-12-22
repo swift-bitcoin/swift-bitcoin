@@ -109,7 +109,7 @@ let transaction = try signed.extractTransaction()
 
 ## Handle errors
 
-Every method throws ``PartiallySignedTransactionError``, so you can match its cases directly. Errors about a field name it, with the map it's in and its key type:
+Every method throws ``PartiallySignedTransactionError``, so you can match its cases directly. Errors about a field name it, with the map it's in and its key type. An error's description says what's wrong in a phrase, and a field's is its name in the BIP, as `PSBT_IN_REDEEM_SCRIPT`:
 
 ```swift
 do {
@@ -123,6 +123,8 @@ do {
     print("That isn't a PSBT: \(error).")
 }
 ```
+
+For the magic bytes alone, `cHNidP8=`, that prints "That isn't a PSBT: the global map is missing or malformed."
 
 ## Next steps
 
