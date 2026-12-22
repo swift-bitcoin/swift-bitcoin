@@ -14,14 +14,12 @@ public struct VarInt: Equatable, Sendable {
 
     package private(set) var rawValue: UInt64
 
-    /// The value as an `Int`.
+    /// The value as an `Int`, or `nil` if it's larger than `Int.max`.
     ///
-    /// Traps for a value larger than `Int.max`, which a compact size can be. To read a count from untrusted data,
-    /// use `count(parsing:)`, which checks it against what's left of the input.
-    public var value: Int {
-        get { Int(rawValue) }
-        set { rawValue = .init(newValue) }
-    }
+    /// A compact size can be as large as `UInt64.max`, more than `Int` holds, and on 32-bit platforms anything above
+    /// `UInt32.max` doesn't fit. To read a count from untrusted data, use `count(parsing:)`, which also checks it
+    /// against what's left of the input.
+    public var value: Int? { Int(exactly: rawValue) }
 }
 
 extension VarInt: BinaryCodable {

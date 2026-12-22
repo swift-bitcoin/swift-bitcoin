@@ -49,11 +49,11 @@ import Testing
 @Test(
     "Compact sizes in more bytes than they need are rejected, as in Bitcoin Core",
     arguments: [
-        [0xfd, 0x05, 0x00],  // 5
-        [0xfd, 0xfc, 0x00],  // 252, the largest 1-byte value
-        [0xfe, 0xff, 0xff, 0x00, 0x00],  // 65,535, the largest 3-byte value
+        [0xfd, 0x05, 0x00], // 5
+        [0xfd, 0xfc, 0x00], // 252, the largest 1-byte value
+        [0xfe, 0xff, 0xff, 0x00, 0x00], // 65,535, the largest 3-byte value
         [0xfe, 0x00, 0x00, 0x00, 0x00],
-        [0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00],  // UInt32.max, the largest 5-byte value
+        [0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00], // UInt32.max, the largest 5-byte value
         [0xff, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
     ] as [[UInt8]])
 func nonCanonical(data: [UInt8]) {
@@ -66,9 +66,21 @@ func nonCanonical(data: [UInt8]) {
         ([0xfd, 0xfd, 0x00], 0xfd),
         ([0xfe, 0x00, 0x00, 0x01, 0x00], 0x1_0000),
         ([0xff, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00], 0x1_0000_0000),
-    ] as [([UInt8], Int)])
-func canonicalBoundaries(data: [UInt8], value: Int) throws {
+    ] as [([UInt8], UInt64)])
+func canonicalBoundaries(data: [UInt8], value: UInt64) throws {
     let varInt = try VarInt(data)
-    #expect(varInt.value == value)
+    #expect(varInt.rawValue == value)
     #expect(varInt.data == data)
+}
+
+@Test("A compact size larger than Int.max has no Int value instead of trapping")
+func valueOutOfRange() throws {
+    let largest = try VarInt([0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])
+    #expect(largest.rawValue == UInt64.max)
+    #expect(largest.value == nil)
+
+    let pastIntMax = VarInt(rawValue: UInt64(Int.max) + 1)
+    #expect(pastIntMax.value == nil)
+    #expect(VarInt(rawValue: UInt64(Int.max)).value == Int.max)
+    #expect(VarInt(rawValue: 0).value == 0)
 }

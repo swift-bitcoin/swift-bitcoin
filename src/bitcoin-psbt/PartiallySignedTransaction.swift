@@ -1619,10 +1619,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
     /// The count that `bytes` are a minimally encoded compact size of, or `nil`.
     private static func count(_ bytes: [UInt8]) -> Int? {
-        guard let count = decode(VarInt.self, bytes), count.rawValue <= UInt64(Int.max),
-            VarInt(Int(count.rawValue)).data == bytes
-        else { return nil }
-        return Int(count.rawValue)
+        guard let count = decode(VarInt.self, bytes)?.value, VarInt(count).data == bytes else { return nil }
+        return count
     }
 }
 
@@ -1646,10 +1644,10 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
 
     /// The subtype and key data that follow the identifier: what's left of the key, not a length-prefixed key.
     private static func subkey(parsing input: inout ParserSpan) throws(PSBTMapError) -> PSBTMap.Key {
-        guard let type = try? VarInt(parsing: &input), type.rawValue <= UInt64(Int.max),
+        guard let type = (try? VarInt(parsing: &input))?.value,
             let data = try? [UInt8](parsing: &input, byteCount: input.count)
         else { throw .invalidKeyEncoding }
-        return .init(type: type.value, data: data)
+        return .init(type: type, data: data)
     }
 
     let id: [UInt8]

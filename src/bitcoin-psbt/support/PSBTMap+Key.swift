@@ -21,8 +21,8 @@ extension PSBTMap {
             let typeSize = countBeforeType - input.count
             // The key type must fit in the key and in an `Int`. `VarInt` rejects one that isn't minimally encoded
             // (BIP174).
-            guard typeSize <= keySize, type.rawValue <= UInt64(Int.max) else { throw .invalidKeyEncoding }
-            self.type = type.value
+            guard typeSize <= keySize, let typeValue = type.value else { throw .invalidKeyEncoding }
+            self.type = typeValue
             do {
                 data = try [UInt8](parsing: &input, byteCount: keySize - typeSize)
             } catch {
