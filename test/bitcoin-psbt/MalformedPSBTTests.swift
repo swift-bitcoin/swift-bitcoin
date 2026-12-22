@@ -67,7 +67,7 @@ struct MalformedPSBTTests {
         // Identifier "ab", subtype 5, key data 0xcc.
         let data = try Self.psbt(input: Self.record(0xfc, [0x02, 0x61, 0x62, 0x05, 0xcc], value: [0x42]))
         let psbt = try PartiallySignedTransaction(data)
-        #expect(psbt.ins[0].proprietaryInfo == [[0x61, 0x62]: [.init(type: 5, data: [0xcc]): [0x42]]])
+        #expect(psbt.ins[0].proprietaryFields == [.init(identifier: [0x61, 0x62], subtype: 5, data: [0xcc]): [0x42]])
         #expect(psbt.data == data)
     }
 

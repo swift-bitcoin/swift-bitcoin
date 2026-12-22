@@ -99,7 +99,7 @@ extension PartiallySignedTransaction {
 
     /// The output input `i` spends.
     func prevout(_ i: Int) throws(PartiallySignedTransactionError) -> TransactionOutput {
-        if let witnessPrevout = ins[i].witnessPrevout { return witnessPrevout }
+        if let witnessPreviousOutput = ins[i].witnessPreviousOutput { return witnessPreviousOutput }
         if let previousTransaction = ins[i].previousTransaction {
             let out = ins[i].outpoint.out
             guard out < previousTransaction.outs.count else { throw .previousTransactionMissingOutput }
@@ -388,7 +388,7 @@ extension PartiallySignedTransaction {
         // The redeem script stands for a pay-to-script-hash output.
         let script = prevout.script.isPayToScriptHash ? ins[i].redeemScript ?? prevout.script : prevout.script
         let sighash: [UInt8]
-        if let witnessPrevout = ins[i].witnessPrevout {
+        if let witnessPreviousOutput = ins[i].witnessPreviousOutput {
             guard let (version, program) = script.witnessVersionProgram, version == 0 else { return }
             let scriptCode: [UInt8]
             if program.count == 20 {
@@ -402,7 +402,7 @@ extension PartiallySignedTransaction {
             sighash =
                 SignatureHash.Segwit(
                     tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: scriptCode,
-                    prevout: witnessPrevout
+                    prevout: witnessPreviousOutput
                 ).data
         } else {
             guard hasKey(script) else { return }

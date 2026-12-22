@@ -50,7 +50,7 @@ extension PartiallySignedTransaction.Output {
         /// A field for proprietary use, `PSBT_OUT_PROPRIETARY` (BIP174).
         ///
         /// The key data is an identifier, a subtype and the subtype's key data. See
-        /// ``PartiallySignedTransaction/Output/proprietaryInfo``.
+        /// ``PartiallySignedTransaction/Output/proprietaryFields``.
         case proprietary = 0xfc
     }
 }

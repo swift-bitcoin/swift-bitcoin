@@ -22,7 +22,7 @@ struct PSBTv2RoleTests {
             try psbt.appendInput(
                 .init(
                     outpoint: funding.outpoint(i), previousTransaction: kind == .p2pkh ? funding : nil,
-                    witnessPrevout: kind == .p2pkh ? nil : prevout, redeemScript: redeemScript))
+                    witnessPreviousOutput: kind == .p2pkh ? nil : prevout, redeemScript: redeemScript))
         }
         try psbt.appendOutput(.init(value: 90_000, script: .payToWitnessPubkeyHash(key)))
         // What constructors may change from here on.
@@ -64,7 +64,7 @@ struct PSBTv2RoleTests {
             ins: [
                 .init(
                     outpoint: funding.outpoint(0), sequence: .secondFinal, requiredHeightLocktime: .init(100),
-                    witnessPrevout: prevout)
+                    witnessPreviousOutput: prevout)
             ],
             outs: [.init(value: 90_000, script: prevout.script)])
         try psbt.update(input: 0, with: descriptor)
@@ -387,7 +387,7 @@ struct PSBTv2RoleTests {
         let key = SecretKey().pubkey
         var (psbt, _) = try Self.psbt(.p2wpkh, key)
         let xpub = DescriptorPSBTTests.master.neutered
-        psbt.xpubDerivations[xpub] = DerivationPath(fingerprint: 1, indices: [])
+        psbt.extendedPublicKeys[xpub] = DerivationPath(fingerprint: 1, indices: [])
         psbt[input: 0].redeemScript = [.constant(1)]
         try psbt.setSequence(.init(0xffff_fffe), ofInput: 0)
         // The same values, and modifiable flags that differ, don't conflict.
@@ -416,7 +416,7 @@ struct PSBTv2RoleTests {
             (
                 {
                     var other = psbt
-                    other.xpubDerivations[xpub] = DerivationPath(fingerprint: 2, indices: [])
+                    other.extendedPublicKeys[xpub] = DerivationPath(fingerprint: 2, indices: [])
                     return other
                 }(),
                 .global(.extendedPublicKey)
@@ -457,7 +457,7 @@ struct PSBTv2RoleTests {
             ins: [
                 .init(
                     outpoint: psbt.ins[0].outpoint, requiredHeightLocktime: .init(100),
-                    witnessPrevout: psbt.ins[0].witnessPrevout)
+                    witnessPreviousOutput: psbt.ins[0].witnessPreviousOutput)
             ], outs: psbt.outs)
         #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) {
             try psbt.combine(with: locked)

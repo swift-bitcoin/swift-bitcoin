@@ -70,7 +70,7 @@ extension PartiallySignedTransaction {
     /// Adds an input to a version 2 PSBT, after the others, as BIP370's constructor does.
     ///
     /// ```swift
-    /// try psbt.appendInput(.init(outpoint: outpoint, witnessPrevout: previousOutput))
+    /// try psbt.appendInput(.init(outpoint: outpoint, witnessPreviousOutput: previousOutput))
     /// ```
     ///
     /// - Parameter input: The input's map.

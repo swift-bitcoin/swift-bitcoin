@@ -4,7 +4,7 @@
 
 ### Creating an input
 
-- ``init(outpoint:sequence:requiredTimeLocktime:requiredHeightLocktime:previousTransaction:witnessPrevout:partialSignatures:sighashType:redeemScript:witnessScript:derivationPaths:finalScriptSig:finalScriptWitness:ripemd160Preimages:sha256Preimages:hash160Preimages:hash256Preimages:tapKeySignature:tapScriptSignatures:tapLeafScripts:tapDerivationPaths:tapInternalKey:tapMerkleRoot:proprietaryInfo:)``
+- ``init(outpoint:sequence:requiredTimeLocktime:requiredHeightLocktime:previousTransaction:witnessPreviousOutput:partialSignatures:sighashType:redeemScript:witnessScript:derivationPaths:finalScriptSig:finalScriptWitness:ripemd160Preimages:sha256Preimages:hash160Preimages:hash256Preimages:tapKeySignature:tapScriptSignatures:tapLeafScripts:tapDerivationPaths:tapInternalKey:tapMerkleRoot:proprietaryFields:)``
 
 ### The input
 
@@ -16,7 +16,7 @@
 ### What the input spends
 
 - ``previousTransaction``
-- ``witnessPrevout``
+- ``witnessPreviousOutput``
 - ``redeemScript``
 - ``witnessScript``
 - ``derivationPaths``
@@ -51,6 +51,6 @@
 
 ### Other fields
 
-- ``proprietaryInfo``
+- ``proprietaryFields``
 - ``unknownFields``
 - ``KeyType``

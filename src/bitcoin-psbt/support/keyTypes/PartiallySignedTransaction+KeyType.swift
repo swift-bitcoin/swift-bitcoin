@@ -16,7 +16,7 @@ extension PartiallySignedTransaction {
         /// The BIP32 origin of an extended public key, `PSBT_GLOBAL_XPUB` (BIP174).
         ///
         /// The key data is the 78-byte extended public key, and the value its master key fingerprint and derivation
-        /// path. See ``PartiallySignedTransaction/xpubDerivations``.
+        /// path. See ``PartiallySignedTransaction/extendedPublicKeys``.
         case extendedPublicKey = 0x01
 
         /// The transaction's version, `PSBT_GLOBAL_TX_VERSION` (BIP370).
@@ -56,7 +56,7 @@ extension PartiallySignedTransaction {
         /// A field for proprietary use, `PSBT_GLOBAL_PROPRIETARY` (BIP174).
         ///
         /// The key data is an identifier, a subtype and the subtype's key data. See
-        /// ``PartiallySignedTransaction/proprietaryInfo``.
+        /// ``PartiallySignedTransaction/proprietaryFields``.
         case proprietary = 0xfc
     }
 }

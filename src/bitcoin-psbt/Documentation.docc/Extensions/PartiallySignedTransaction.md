@@ -42,8 +42,8 @@
 
 ### Global fields
 
-- ``xpubDerivations``
-- ``proprietaryInfo``
+- ``extendedPublicKeys``
+- ``proprietaryFields``
 - ``unknownFields``
 
 ### Constructing a version 2 PSBT
@@ -87,6 +87,7 @@
 - ``Field``
 - ``KeyType``
 - ``UnknownKey``
+- ``ProprietaryKey``
 
 ### Taproot fields
 

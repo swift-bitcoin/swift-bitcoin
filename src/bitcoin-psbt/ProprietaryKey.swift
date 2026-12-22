@@ -1,44 +1,36 @@
-/// The proprietary fields of a map, by identifier and then by key.
-///
-/// BIP174 sets aside a key type in each map for proprietary use. The key data of such a field starts with an
-/// identifier, which says whose the field is, followed by a subtype and the subtype's key data:
-///
-/// ```swift
-/// let key = ProprietaryKey(type: 1, data: [])
-/// psbt[input: 0].proprietaryInfo[Array("example".utf8), default: [:]][key] = value
-/// ```
-public typealias ProprietaryInfo = [ProprietaryID: [ProprietaryKey: ProprietaryValue]]
-/// The identifier of a proprietary field: who it belongs to, such as a company's name.
-public typealias ProprietaryID = [UInt8]
-/// The subtype of a proprietary field.
-public typealias ProprietaryKeyType = Int
-/// The value of a proprietary field.
-public typealias ProprietaryValue = [UInt8]
-
-/// The subtype and key data of a proprietary field, which follow its identifier.
-///
-/// Proprietary fields are `PSBT_GLOBAL_PROPRIETARY`, `PSBT_IN_PROPRIETARY` and `PSBT_OUT_PROPRIETARY`; see
-/// ``ProprietaryInfo``.
-public struct ProprietaryKey: Hashable, Sendable {
-    /// Creates a proprietary key.
+extension PartiallySignedTransaction {
+    /// The key of a proprietary field: whose field it is, its subtype, and the subtype's key data.
     ///
-    /// - Parameters:
-    ///   - type: The subtype.
-    ///   - data: The key data, which can be empty.
-    /// - Precondition: `type` isn't negative.
-    public init(type: ProprietaryKeyType, data: [UInt8]) {
-        precondition(type >= 0)
-        self.type = type
-        self.data = data
-    }
+    /// BIP174 sets aside a key type in each map for proprietary use: `PSBT_GLOBAL_PROPRIETARY`,
+    /// `PSBT_IN_PROPRIETARY` and `PSBT_OUT_PROPRIETARY`. A proprietary field's key data starts with an identifier,
+    /// which says whose the field is, such as a company's name, followed by a subtype and the subtype's own key
+    /// data. The keys of ``PartiallySignedTransaction/proprietaryFields``, ``Input/proprietaryFields`` and
+    /// ``Output/proprietaryFields``:
+    ///
+    /// ```swift
+    /// let key = PartiallySignedTransaction.ProprietaryKey(identifier: Array("example".utf8), subtype: 1)
+    /// psbt[input: 0].proprietaryFields[key] = value
+    /// ```
+    public struct ProprietaryKey: Hashable, Sendable {
+        /// Creates a proprietary key.
+        ///
+        /// - Parameters:
+        ///   - identifier: Whose field it is, as a company's name; can be empty.
+        ///   - subtype: The field's subtype, which the identifier's owner defines.
+        ///   - data: The subtype's key data, which can be empty.
+        /// - Precondition: `subtype` isn't negative.
+        public init(identifier: [UInt8], subtype: Int, data: [UInt8] = []) {
+            precondition(subtype >= 0, "A proprietary subtype is a compact size, which isn't negative.")
+            self.identifier = identifier
+            self.subtype = subtype
+            self.data = data
+        }
 
-    init(_ subkey: PSBTMap.Key) {
-        type = subkey.type
-        data = subkey.data
+        /// Whose field it is, as a company's name; can be empty.
+        public let identifier: [UInt8]
+        /// The field's subtype, which the identifier's owner defines.
+        public let subtype: Int
+        /// The subtype's key data, which can be empty.
+        public let data: [UInt8]
     }
-
-    /// The subtype.
-    public let type: ProprietaryKeyType
-    /// The key data.
-    public let data: [UInt8]
 }

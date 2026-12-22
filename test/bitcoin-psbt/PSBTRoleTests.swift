@@ -36,7 +36,7 @@ struct PSBTRoleTests {
             if kind == .p2pkh {
                 psbt[input: i].previousTransaction = funding
             } else {
-                psbt[input: i].witnessPrevout = prevout
+                psbt[input: i].witnessPreviousOutput = prevout
             }
             if let redeemScript { psbt[input: i].redeemScript = redeemScript }
         }
@@ -173,7 +173,7 @@ struct PSBTRoleTests {
             try psbt.sign(input: 0, using: secretKey)
         }
         // With a witness previous output too.
-        psbt[input: 0].witnessPrevout = TransactionOutput(
+        psbt[input: 0].witnessPreviousOutput = TransactionOutput(
             value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey))
         #expect(throws: PartiallySignedTransactionError.previousTransactionMissingOutput) {
             try psbt.sign(input: 0, using: secretKey)
@@ -221,17 +221,19 @@ struct PSBTRoleTests {
     func finalizeKeepsFields() throws {
         let secretKey = SecretKey()
         let (updated, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
-        let proprietary: ProprietaryInfo = [[0x61]: [.init(type: 1, data: [0x02]): [0x03]]]
+        let proprietary: [PartiallySignedTransaction.ProprietaryKey: [UInt8]] = [
+            .init(identifier: [0x61], subtype: 1, data: [0x02]): [0x03]
+        ]
         // An unknown input type, 0x30, before the input map's end (the output map is empty).
         var created = try PartiallySignedTransaction(updated.unsignedTransaction)
-        created[input: 0].witnessPrevout = updated.ins[0].witnessPrevout
-        created[input: 0].proprietaryInfo = proprietary
+        created[input: 0].witnessPreviousOutput = updated.ins[0].witnessPreviousOutput
+        created[input: 0].proprietaryFields = proprietary
         let data = Array(created.data.dropLast(2)) + [0x02, 0x30, 0x01, 0x01, 0x42, 0x00, 0x00]
         var psbt = try PartiallySignedTransaction(data)
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize().isEmpty)
-        #expect(psbt.ins[0].witnessPrevout == updated.ins[0].witnessPrevout)
-        #expect(psbt.ins[0].proprietaryInfo == proprietary)
+        #expect(psbt.ins[0].witnessPreviousOutput == updated.ins[0].witnessPreviousOutput)
+        #expect(psbt.ins[0].proprietaryFields == proprietary)
         #expect(psbt.data.firstRange(of: [0x02, 0x30, 0x01, 0x01, 0x42]) != nil)
         let reparsed = try PartiallySignedTransaction(psbt.data)
         #expect(reparsed == psbt)
@@ -255,10 +257,14 @@ struct PSBTRoleTests {
             version: .v2, ins: [.init(outpoint: .coinbase)],
             outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
         tx.ins[0].script = [.constant(1)]
-        #expect(throws: PartiallySignedTransactionError.unlockScriptNonEmpty) { try PartiallySignedTransaction(tx) }
+        #expect(throws: PartiallySignedTransactionError.unsignedTransactionHasScriptSig) {
+            try PartiallySignedTransaction(tx)
+        }
         tx.ins[0].script = .empty
         tx.ins[0].witness = .init([[0x01]])
-        #expect(throws: PartiallySignedTransactionError.witnessNonEmpty) { try PartiallySignedTransaction(tx) }
+        #expect(throws: PartiallySignedTransactionError.unsignedTransactionHasWitness) {
+            try PartiallySignedTransaction(tx)
+        }
     }
 
     // MARK: Combiner

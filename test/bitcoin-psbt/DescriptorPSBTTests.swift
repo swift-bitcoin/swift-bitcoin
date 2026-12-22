@@ -21,7 +21,11 @@ struct DescriptorPSBTTests {
             version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: .init(sequence))],
             outs: [.init(value: 90_000, script: prevout.script)])
         var psbt = try PartiallySignedTransaction(tx)
-        if legacy { psbt[input: 0].previousTransaction = funding } else { psbt[input: 0].witnessPrevout = prevout }
+        if legacy {
+            psbt[input: 0].previousTransaction = funding
+        } else {
+            psbt[input: 0].witnessPreviousOutput = prevout
+        }
         try psbt.update(input: 0, with: descriptor)
         return (psbt, prevout)
     }
@@ -147,7 +151,7 @@ struct DescriptorPSBTTests {
 
         #expect(throws: PartiallySignedTransactionError.descriptorNotDefinite) { try psbt.update(output: 0, with: tr) }
         #expect(throws: PartiallySignedTransactionError.descriptorMismatch) { try psbt.update(output: 0, with: wsh) }
-        psbt[input: 0].witnessPrevout = TransactionOutput(value: 1, script: try #require(change.outputScript))
+        psbt[input: 0].witnessPreviousOutput = TransactionOutput(value: 1, script: try #require(change.outputScript))
         #expect(throws: PartiallySignedTransactionError.descriptorMismatch) { try psbt.update(input: 0, with: wsh) }
     }
 
@@ -156,13 +160,14 @@ struct DescriptorPSBTTests {
         let tx = Transaction(version: .v2, ins: [.init(outpoint: .coinbase)], outs: [])
         var unknown = try PartiallySignedTransaction(tx)
         #expect(unknown.finalize() == [0: .missingPreviousOutput])
-        unknown[input: 0].witnessPrevout = TransactionOutput(value: 1, script: try #require(descriptor.outputScript))
+        unknown[input: 0].witnessPreviousOutput = TransactionOutput(
+            value: 1, script: try #require(descriptor.outputScript))
         #expect(unknown.finalize() == [0: .missingScript])
         unknown[input: 0].witnessScript = [.constant(1)]
         #expect(unknown.finalize() == [0: .wrongScript])
         // Not a standard output script.
         var other = try PartiallySignedTransaction(tx)
-        other[input: 0].witnessPrevout = TransactionOutput(value: 1, script: [.constant(1)])
+        other[input: 0].witnessPreviousOutput = TransactionOutput(value: 1, script: [.constant(1)])
         #expect(other.finalize() == [0: .unsupportedScript])
     }
 
@@ -287,7 +292,7 @@ struct DescriptorPSBTTests {
             outs: [.init(value: 190_000, script: prevout.script)])
         var psbt = try PartiallySignedTransaction(tx)
         for i in psbt.ins.indices {
-            psbt[input: i].witnessPrevout = prevout
+            psbt[input: i].witnessPreviousOutput = prevout
             try psbt.update(input: i, with: descriptor)
         }
         psbt[input: 1].sighashType = .sighash(.none)

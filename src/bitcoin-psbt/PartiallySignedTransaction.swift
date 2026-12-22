@@ -47,7 +47,7 @@ typealias KeyedValues = [PSBTMap.Key: [UInt8]]
 ///
 /// ```swift
 /// var psbt = try PartiallySignedTransaction(unsignedTransaction)   // Creator
-/// psbt[input: 0].witnessPrevout = previousOutput                    // Updater
+/// psbt[input: 0].witnessPreviousOutput = previousOutput                    // Updater
 /// try psbt.sign(input: 0, using: secretKey)                         // Signer
 /// psbt.finalize()                                                   // Input finalizer
 /// let transaction = try psbt.extractTransaction()                   // Transaction extractor
@@ -88,7 +88,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             requiredTimeLocktime: Transaction.Locktime? = nil,
             requiredHeightLocktime: Transaction.Locktime? = nil,
             previousTransaction: Transaction? = nil,
-            witnessPrevout: TransactionOutput? = nil,
+            witnessPreviousOutput: TransactionOutput? = nil,
             partialSignatures: [PublicKey: ECDSASignature.Extended] = [:],
             sighashType: SighashType? = nil,
             redeemScript: Script? = nil,
@@ -106,7 +106,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             tapDerivationPaths: [PublicKey: TapKeySource] = [:],
             tapInternalKey: PublicKey? = nil,
             tapMerkleRoot: TapNodeHash? = nil,
-            proprietaryInfo: ProprietaryInfo = [:]
+            proprietaryFields: [ProprietaryKey: [UInt8]] = [:]
         ) {
             self.outpoint = outpoint
             self.sequence = sequence
@@ -119,7 +119,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.tapInternalKey = tapInternalKey
             self.tapMerkleRoot = tapMerkleRoot
             self.previousTransaction = previousTransaction
-            self.witnessPrevout = witnessPrevout
+            self.witnessPreviousOutput = witnessPreviousOutput
             self.partialSignatures = partialSignatures
             self.sighashType = sighashType
             self.redeemScript = redeemScript
@@ -131,7 +131,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.sha256Preimages = sha256Preimages
             self.hash160Preimages = hash160Preimages
             self.hash256Preimages = hash256Preimages
-            self.proprietaryInfo = proprietaryInfo
+            self.proprietaryFields = proprietaryFields
             additionalTypes = [:]
         }
 
@@ -144,7 +144,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             } catch .duplicateKey {
                 throw .duplicateKey
             } catch {
-                throw .missingInputMaps
+                throw .invalidInputMaps
             }
             try self.init(from: map, spending: txIn)
         }
@@ -157,7 +157,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var requiredHeightLocktime = Transaction.Locktime?.none
 
             var previousTransaction = Transaction?.none
-            var witnessPrevout = TransactionOutput?.none
+            var witnessPreviousOutput = TransactionOutput?.none
 
             var partialSignatures = [PublicKey: ECDSASignature.Extended]()
             var sighashType = SighashType?.none
@@ -182,7 +182,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var tapInternalKey = PublicKey?.none
             var tapMerkleRoot = TapNodeHash?.none
 
-            var proprietaryInfo: ProprietaryInfo = [:]
+            var proprietaryFields: [ProprietaryKey: [UInt8]] = [:]
             var additionalTypes: KeyedValues = [:]
 
             for (k, v) in map.entries {
@@ -195,14 +195,14 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                         throw .invalidValue(.input(.previousTransaction))
                     }
                     previousTransaction = tx
-                case PartiallySignedTransaction.Input.KeyType.witnessPrevout.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.witnessPreviousOutput.rawValue:
                     guard k.data.isEmpty else {
-                        throw .invalidKey(.input(.witnessPrevout))
+                        throw .invalidKey(.input(.witnessPreviousOutput))
                     }
                     guard let out = PartiallySignedTransaction.decode(TransactionOutput.self, v) else {
-                        throw .invalidValue(.input(.witnessPrevout))
+                        throw .invalidValue(.input(.witnessPreviousOutput))
                     }
-                    witnessPrevout = out
+                    witnessPreviousOutput = out
                 case PartiallySignedTransaction.Input.KeyType.partialSignature.rawValue:
                     guard let pubkey = PublicKey(k.data) else {
                         throw .invalidKey(.input(.partialSignature))
@@ -359,8 +359,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     requiredHeightLocktime = value
                 case PartiallySignedTransaction.Input.KeyType.proprietary.rawValue:
                     guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidKey(.input(.proprietary)) }
-                    if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
-                    proprietaryInfo[key.id]![.init(key.subkey)] = v
+                    proprietaryFields[ProprietaryKey(key)] = v
                 default:
                     additionalTypes[k] = v
                 }
@@ -387,7 +386,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.requiredTimeLocktime = requiredTimeLocktime
             self.requiredHeightLocktime = requiredHeightLocktime
             self.previousTransaction = previousTransaction
-            self.witnessPrevout = witnessPrevout
+            self.witnessPreviousOutput = witnessPreviousOutput
             self.partialSignatures = partialSignatures
             self.sighashType = sighashType
             self.redeemScript = redeemScript
@@ -405,7 +404,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.tapDerivationPaths = tapDerivationPaths
             self.tapInternalKey = tapInternalKey
             self.tapMerkleRoot = tapMerkleRoot
-            self.proprietaryInfo = proprietaryInfo
+            self.proprietaryFields = proprietaryFields
             self.additionalTypes = additionalTypes
         }
 
@@ -437,13 +436,13 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         /// The whole transaction whose output the input spends (`PSBT_IN_NON_WITNESS_UTXO`).
         ///
         /// Signers need it to sign an input that spends a legacy output, since its signature doesn't commit to the
-        /// amount it spends. It's allowed for segwit outputs too, alongside ``witnessPrevout``.
+        /// amount it spends. It's allowed for segwit outputs too, alongside ``witnessPreviousOutput``.
         public var previousTransaction: Transaction?
         /// The output the input spends, when it's a segwit output (`PSBT_IN_WITNESS_UTXO`).
         ///
         /// Signers of segwit and taproot inputs need it; taproot signers need it for every input of the
         /// transaction.
-        public var witnessPrevout: TransactionOutput?
+        public var witnessPreviousOutput: TransactionOutput?
         /// The redeem script, when the input spends a pay-to-script-hash output (`PSBT_IN_REDEEM_SCRIPT`).
         public var redeemScript: Script?
         /// The witness script, when the input spends a pay-to-witness-script-hash output (`PSBT_IN_WITNESS_SCRIPT`).
@@ -508,8 +507,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
         // MARK: Other fields
 
-        /// Proprietary fields, by identifier and then by subtype and key data (`PSBT_IN_PROPRIETARY`).
-        public var proprietaryInfo: ProprietaryInfo
+        /// Proprietary fields, by key: identifier, subtype and key data (`PSBT_IN_PROPRIETARY`).
+        public var proprietaryFields: [ProprietaryKey: [UInt8]]
 
         var additionalTypes: KeyedValues
 
@@ -535,8 +534,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             if previousTransaction == nil, let newValue = other.previousTransaction {
                 previousTransaction = newValue
             }
-            if witnessPrevout == nil, let newValue = other.witnessPrevout {
-                witnessPrevout = newValue
+            if witnessPreviousOutput == nil, let newValue = other.witnessPreviousOutput {
+                witnessPreviousOutput = newValue
             }
             partialSignatures.merge(other.partialSignatures) { (current, _) in current }
             if sighashType == nil, let newValue = other.sighashType {
@@ -573,7 +572,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             tapDerivationPaths.merge(other.tapDerivationPaths) { (current, _) in current }
             if tapInternalKey == nil { tapInternalKey = other.tapInternalKey }
             if tapMerkleRoot == nil { tapMerkleRoot = other.tapMerkleRoot }
-            proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
+            proprietaryFields.merge(other.proprietaryFields) { (current, _) in current }
             additionalTypes.merge(other.additionalTypes) { (current, _) in current }
         }
 
@@ -597,8 +596,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             if let previousTransaction {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.previousTransaction)] = previousTransaction.data
             }
-            if let witnessPrevout {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.witnessPrevout)] = witnessPrevout.data
+            if let witnessPreviousOutput {
+                entries[.init(PartiallySignedTransaction.Input.KeyType.witnessPreviousOutput)] =
+                    witnessPreviousOutput.data
             }
             for (k, s) in partialSignatures {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.partialSignature, data: k.data)] = s.data
@@ -673,11 +673,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.tapMerkleRoot)] = tapMerkleRoot.data
             }
             var proprietaryTypes: KeyedValues = [:]
-            for (id, subkey) in proprietaryInfo {
-                for (k, v) in subkey {
-                    let keyData = ProprietarySuperKey(id: id, subkey: .init(type: k.type, data: k.data)).data
-                    proprietaryTypes[.init(PartiallySignedTransaction.Input.KeyType.proprietary, data: keyData)] = v
-                }
+            for (key, v) in proprietaryFields {
+                let keyData = ProprietarySuperKey(key).data
+                proprietaryTypes[.init(PartiallySignedTransaction.Input.KeyType.proprietary, data: keyData)] = v
             }
             entries.merge(proprietaryTypes) { lhs, _ in lhs }
             entries.merge(additionalTypes) { lhs, _ in lhs }
@@ -703,7 +701,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             tapInternalKey: PublicKey? = nil,
             tapTree: [TapTreeLeaf]? = nil,
             tapDerivationPaths: [PublicKey: TapKeySource] = [:],
-            proprietaryInfo: ProprietaryInfo = [:]
+            proprietaryFields: [ProprietaryKey: [UInt8]] = [:]
         ) {
             self.value = value
             self.script = script
@@ -713,7 +711,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.redeemScript = redeemScript
             self.witnessScript = witnessScript
             self.derivationPaths = derivationPaths
-            self.proprietaryInfo = proprietaryInfo
+            self.proprietaryFields = proprietaryFields
             additionalTypes = [:]
         }
 
@@ -727,7 +725,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             } catch .duplicateKey {
                 throw .duplicateKey
             } catch {
-                throw .missingOutputMaps
+                throw .invalidOutputMaps
             }
             try self.init(from: map, creating: txOut)
         }
@@ -743,7 +741,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var tapTree = [TapTreeLeaf]?.none
             var tapDerivationPaths = [PublicKey: TapKeySource]()
 
-            var proprietaryInfo: ProprietaryInfo = [:]
+            var proprietaryFields: [ProprietaryKey: [UInt8]] = [:]
             var additionalTypes: KeyedValues = [:]
             for (k, v) in map.entries {
                 switch k.type {
@@ -801,8 +799,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     script = outputScript
                 case PartiallySignedTransaction.Output.KeyType.proprietary.rawValue:
                     guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidKey(.output(.proprietary)) }
-                    if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
-                    proprietaryInfo[key.id]![.init(key.subkey)] = v
+                    proprietaryFields[ProprietaryKey(key)] = v
                 default:
                     additionalTypes[k] = v
                 }
@@ -824,7 +821,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.tapInternalKey = tapInternalKey
             self.tapTree = tapTree
             self.tapDerivationPaths = tapDerivationPaths
-            self.proprietaryInfo = proprietaryInfo
+            self.proprietaryFields = proprietaryFields
             self.additionalTypes = additionalTypes
         }
 
@@ -848,8 +845,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         public var tapTree: [TapTreeLeaf]?
         /// The BIP32 origins of a taproot output's x-only keys, by key (`PSBT_OUT_TAP_BIP32_DERIVATION`).
         public var tapDerivationPaths: [PublicKey: TapKeySource]
-        /// Proprietary fields, by identifier and then by subtype and key data (`PSBT_OUT_PROPRIETARY`).
-        public var proprietaryInfo: ProprietaryInfo
+        /// Proprietary fields, by key: identifier, subtype and key data (`PSBT_OUT_PROPRIETARY`).
+        public var proprietaryFields: [ProprietaryKey: [UInt8]]
 
         var additionalTypes: KeyedValues
 
@@ -884,11 +881,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     PartiallySignedTransaction.encode(source)
             }
             var proprietaryTypes = KeyedValues()
-            for (id, subkey) in proprietaryInfo {
-                for (k, v) in subkey {
-                    let keyData = ProprietarySuperKey(id: id, subkey: .init(type: k.type, data: k.data)).data
-                    proprietaryTypes[.init(PartiallySignedTransaction.Output.KeyType.proprietary, data: keyData)] = v
-                }
+            for (key, v) in proprietaryFields {
+                let keyData = ProprietarySuperKey(key).data
+                proprietaryTypes[.init(PartiallySignedTransaction.Output.KeyType.proprietary, data: keyData)] = v
             }
             entries.merge(proprietaryTypes) { lhs, _ in lhs }
             entries.merge(additionalTypes) { lhs, _ in lhs }
@@ -906,7 +901,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             if tapInternalKey == nil { tapInternalKey = other.tapInternalKey }
             if tapTree == nil { tapTree = other.tapTree }
             tapDerivationPaths.merge(other.tapDerivationPaths) { (current, _) in current }
-            proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
+            proprietaryFields.merge(other.proprietaryFields) { (current, _) in current }
             additionalTypes.merge(other.additionalTypes) { (current, _) in current }
         }
     }
@@ -917,14 +912,14 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     /// inputs and outputs are the transaction's, and can't change.
     ///
     /// - Parameter tx: The transaction to sign, without script signatures or witnesses.
-    /// - Throws: ``PartiallySignedTransactionError/unlockScriptNonEmpty`` or ``PartiallySignedTransactionError/witnessNonEmpty`` when an input of the transaction is
+    /// - Throws: ``PartiallySignedTransactionError/unsignedTransactionHasScriptSig`` or ``PartiallySignedTransactionError/unsignedTransactionHasWitness`` when an input of the transaction is
     ///   signed.
     public init(_ tx: Transaction) throws(PartiallySignedTransactionError) {
-        guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unlockScriptNonEmpty }
-        guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .witnessNonEmpty }
+        guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unsignedTransactionHasScriptSig }
+        guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .unsignedTransactionHasWitness }
         try self.init(
             version: .v0, transactionVersion: tx.version, fallbackLocktime: tx.locktime, modifiable: nil,
-            xpubDerivations: [:], proprietaryInfo: [:],
+            extendedPublicKeys: [:], proprietaryFields: [:],
             ins: tx.ins.map { Input(outpoint: $0.outpoint, sequence: $0.sequence) },
             outs: tx.outs.map { Output(value: $0.value, script: $0.script) }, additionalTypes: [:])
     }
@@ -936,7 +931,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     ///
     /// ```swift
     /// var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
-    /// try psbt.appendInput(.init(outpoint: outpoint, witnessPrevout: previousOutput))
+    /// try psbt.appendInput(.init(outpoint: outpoint, witnessPreviousOutput: previousOutput))
     /// ```
     ///
     /// - Parameters:
@@ -961,13 +956,14 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         try self.init(
             version: .v2, transactionVersion: transactionVersion, fallbackLocktime: fallbackLocktime,
             modifiable: modifiable,
-            xpubDerivations: [:], proprietaryInfo: [:], ins: ins, outs: outs,
+            extendedPublicKeys: [:], proprietaryFields: [:], ins: ins, outs: outs,
             additionalTypes: [:])
     }
 
     private init(
         version: Version, transactionVersion: Transaction.Version, fallbackLocktime: Transaction.Locktime?,
-        modifiable: Modifiable?, xpubDerivations: [ExtendedKey: DerivationPath], proprietaryInfo: ProprietaryInfo,
+        modifiable: Modifiable?, extendedPublicKeys: [ExtendedKey: DerivationPath],
+        proprietaryFields: [ProprietaryKey: [UInt8]],
         ins: [Input], outs: [Output], additionalTypes: KeyedValues
     ) throws(PartiallySignedTransactionError) {
         for input in ins {
@@ -979,8 +975,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         self.transactionVersion = transactionVersion
         self.fallbackLocktime = fallbackLocktime
         self.modifiable = modifiable
-        self.xpubDerivations = xpubDerivations
-        self.proprietaryInfo = proprietaryInfo
+        self.extendedPublicKeys = extendedPublicKeys
+        self.proprietaryFields = proprietaryFields
         self.ins = ins
         self.outs = outs
         self.additionalTypes = additionalTypes
@@ -1041,7 +1037,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         } catch .duplicateKey {
             throw .duplicateKey
         } catch {
-            throw .invalidOrMissingGlobalMap
+            throw .invalidGlobalMap
         }
 
         var tx = Transaction?.none
@@ -1051,8 +1047,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         var inputCount = Int?.none
         var outputCount = Int?.none
         var modifiable = Modifiable?.none
-        var xpubDerivations = [ExtendedKey: DerivationPath]()
-        var proprietaryInfo: ProprietaryInfo = [:]
+        var extendedPublicKeys = [ExtendedKey: DerivationPath]()
+        var proprietaryFields: [ProprietaryKey: [UInt8]] = [:]
         var additionalTypes: KeyedValues = [:]
         for (k, v) in globalMap.entries {
             switch k.type {
@@ -1071,7 +1067,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 guard v.count == (xpub.depth + 1) * MemoryLayout<UInt32>.size, let path = try? DerivationPath(v) else {
                     throw .invalidValue(.global(.extendedPublicKey))
                 }
-                xpubDerivations[xpub] = path
+                extendedPublicKeys[xpub] = path
             case PartiallySignedTransaction.KeyType.transactionVersion.rawValue:
                 guard k.data.isEmpty else { throw .invalidKey(.global(.transactionVersion)) }
                 guard let value = Self.decode(Transaction.Version.self, v) else {
@@ -1106,8 +1102,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 version = knownVersion
             case PartiallySignedTransaction.KeyType.proprietary.rawValue:
                 guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidKey(.global(.proprietary)) }
-                if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
-                proprietaryInfo[key.id]![.init(key.subkey)] = v
+                proprietaryFields[ProprietaryKey(key)] = v
             default:
                 additionalTypes[k] = v
             }
@@ -1122,8 +1117,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 transactionVersion == nil, fallbackLocktime == nil, inputCount == nil, outputCount == nil,
                 modifiable == nil
             else { throw .excludedField }
-            guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unlockScriptNonEmpty }
-            guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .witnessNonEmpty }
+            guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unsignedTransactionHasScriptSig }
+            guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .unsignedTransactionHasWitness }
             for txIn in tx.ins { ins.append(try Input(parsing: &input, spending: txIn)) }
             for txOut in tx.outs { outs.append(try Output(parsing: &input, creating: txOut)) }
             transactionVersion = tx.version
@@ -1143,7 +1138,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         try self.init(
             version: version ?? .v0, transactionVersion: transactionVersion, fallbackLocktime: fallbackLocktime,
             modifiable: modifiable,
-            xpubDerivations: xpubDerivations, proprietaryInfo: proprietaryInfo, ins: ins, outs: outs,
+            extendedPublicKeys: extendedPublicKeys, proprietaryFields: proprietaryFields, ins: ins, outs: outs,
             additionalTypes: additionalTypes)
     }
 
@@ -1166,9 +1161,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     /// with inputs or outputs clear them with ``disallowModifying(_:)``. Version 0 PSBTs have no flags.
     public internal(set) var modifiable: Modifiable?
     /// The BIP32 origins of extended public keys the transaction's keys derive from, by key (`PSBT_GLOBAL_XPUB`).
-    public var xpubDerivations: [ExtendedKey: DerivationPath]
-    /// Proprietary fields, by identifier and then by subtype and key data (`PSBT_GLOBAL_PROPRIETARY`).
-    public var proprietaryInfo: ProprietaryInfo
+    public var extendedPublicKeys: [ExtendedKey: DerivationPath]
+    /// Proprietary fields, by key: identifier, subtype and key data (`PSBT_GLOBAL_PROPRIETARY`).
+    public var proprietaryFields: [ProprietaryKey: [UInt8]]
     /// The inputs' maps, in the transaction's order of inputs.
     ///
     /// Change an input's map through ``subscript(input:)``.
@@ -1244,7 +1239,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     /// Accesses the map of the input at index `i`, whose fields updaters, signers and finalizers fill in.
     ///
     /// ```swift
-    /// psbt[input: 0].witnessPrevout = previousOutput
+    /// psbt[input: 0].witnessPreviousOutput = previousOutput
     /// psbt[input: 0].witnessScript = witnessScript
     /// ```
     ///
@@ -1315,7 +1310,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     ///
     /// - Parameter i: The index of the input.
     /// - Throws: ``PartiallySignedTransactionError/missingPreviousOutput``, ``PartiallySignedTransactionError/transactionIDMismatch``,
-    ///   ``PartiallySignedTransactionError/previousTransactionMissingOutput``, ``PartiallySignedTransactionError/witnessPrevoutMismatch``, ``PartiallySignedTransactionError/missingRedeemScript``,
+    ///   ``PartiallySignedTransactionError/previousTransactionMissingOutput``, ``PartiallySignedTransactionError/witnessPreviousOutputMismatch``, ``PartiallySignedTransactionError/missingRedeemScript``,
     ///   ``PartiallySignedTransactionError/wrongRedeemScript``, ``PartiallySignedTransactionError/missingWitnessScript``, ``PartiallySignedTransactionError/wrongWitnessScript``,
     ///   ``PartiallySignedTransactionError/missingWitnessPreviousOutput`` or ``PartiallySignedTransactionError/nonSegwitPreviousOutput``, for what's wrong with the input.
     public func checkForSigning(input i: Int) throws(PartiallySignedTransactionError) {
@@ -1325,11 +1320,11 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             guard previousTransaction.id == outpoint.txID else { throw .transactionIDMismatch }
             guard outpoint.out < previousTransaction.outs.count else { throw .previousTransactionMissingOutput }
         }
-        if let witnessPrevout = psbtIn.witnessPrevout {
+        if let witnessPreviousOutput = psbtIn.witnessPreviousOutput {
             let isPayToWitnessScriptHash: Bool
             let witnessProgram: Script
             // Signer checks
-            if witnessPrevout.script.isPayToScriptHash {
+            if witnessPreviousOutput.script.isPayToScriptHash {
                 guard let redeemScript = psbtIn.redeemScript else {
                     throw .missingRedeemScript
                 }
@@ -1339,18 +1334,18 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 witnessProgram = redeemScript
                 isPayToWitnessScriptHash = redeemScript.isPayToWitnessScriptHash
                 // Check the redeem script is not the correct one for P2SH
-                guard case .pushBytes(let hash) = witnessPrevout.script.ops[1] else {
+                guard case .pushBytes(let hash) = witnessPreviousOutput.script.ops[1] else {
                     preconditionFailure()
                 }
                 guard Hash160.hash(data: redeemScript.data).elementsEqual(hash) else {
                     throw .wrongRedeemScript
                 }
             } else {
-                guard witnessPrevout.script.isSegwit else {
+                guard witnessPreviousOutput.script.isSegwit else {
                     throw .nonSegwitPreviousOutput
                 }
-                witnessProgram = witnessPrevout.script
-                isPayToWitnessScriptHash = witnessPrevout.script.isPayToWitnessScriptHash
+                witnessProgram = witnessPreviousOutput.script
+                isPayToWitnessScriptHash = witnessPreviousOutput.script.isPayToWitnessScriptHash
             }
             if isPayToWitnessScriptHash {
                 guard let witnessScript = psbtIn.witnessScript else {
@@ -1366,8 +1361,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             // If there's a prevout transaction, the outpoint must match the witness previous output
             if let previousTransaction = psbtIn.previousTransaction {
                 let prevout = previousTransaction.outs[outpoint.out]
-                guard prevout == witnessPrevout else {
-                    throw .witnessPrevoutMismatch
+                guard prevout == witnessPreviousOutput else {
+                    throw .witnessPreviousOutputMismatch
                 }
             }
         } else {
@@ -1515,8 +1510,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             let sighashSingle = otherFlags.intersection(.hasSighashSingle)
             combined.modifiable = flags.subtracting([.inputs, .outputs]).union(sighashSingle).union(both)
         }
-        combined.xpubDerivations.merge(other.xpubDerivations) { (current, _) in current }
-        combined.proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
+        combined.extendedPublicKeys.merge(other.extendedPublicKeys) { (current, _) in current }
+        combined.proprietaryFields.merge(other.proprietaryFields) { (current, _) in current }
         combined.additionalTypes.merge(other.additionalTypes) { (current, _) in current }
         for i in ins.indices {
             combined.ins[i].combine(with: other.ins[i])
@@ -1598,15 +1593,13 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             if let modifiable { entries[.init(PartiallySignedTransaction.KeyType.modifiable)] = [modifiable.rawValue] }
             entries[.init(PartiallySignedTransaction.KeyType.version)] = version.data
         }
-        for (xpub, path) in xpubDerivations {
+        for (xpub, path) in extendedPublicKeys {
             entries[.init(PartiallySignedTransaction.KeyType.extendedPublicKey, data: xpub.data)] = path.data
         }
         var proprietaryTypes = KeyedValues()
-        for (id, subkey) in proprietaryInfo {
-            for (k, v) in subkey {
-                let keyData = ProprietarySuperKey(id: id, subkey: .init(type: k.type, data: k.data)).data
-                proprietaryTypes[.init(PartiallySignedTransaction.KeyType.proprietary, data: keyData)] = v
-            }
+        for (key, v) in proprietaryFields {
+            let keyData = ProprietarySuperKey(key).data
+            proprietaryTypes[.init(PartiallySignedTransaction.KeyType.proprietary, data: keyData)] = v
         }
         entries.merge(proprietaryTypes) { lhs, _ in lhs }
         entries.merge(additionalTypes) { lhs, _ in lhs }
@@ -1633,10 +1626,12 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     }
 }
 
+/// The key data of a proprietary field: a length-prefixed identifier, then a subtype as a compact size and the rest
+/// of the key data.
 private struct ProprietarySuperKey: Hashable, BinaryCodable {
-    init(id: [UInt8], subkey: PSBTMap.Key) {
-        self.id = id
-        self.subkey = subkey
+    init(_ key: PartiallySignedTransaction.ProprietaryKey) {
+        id = key.identifier
+        subkey = .init(type: key.subtype, data: key.data)
     }
 
     init(parsing input: inout ParserSpan, format: Never?) throws(PSBTMapError) {
@@ -1673,5 +1668,11 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
         out.append(contentsOf: id)
         try VarInt(subkey.type).encode(into: &out)
         out.append(contentsOf: subkey.data)
+    }
+}
+
+extension PartiallySignedTransaction.ProprietaryKey {
+    fileprivate init(_ key: ProprietarySuperKey) {
+        self.init(identifier: key.id, subtype: key.subkey.type, data: key.subkey.data)
     }
 }

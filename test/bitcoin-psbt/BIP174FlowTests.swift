@@ -229,7 +229,7 @@ struct BIP174FlowTests {
         psbt[input: 0].derivationPaths[pubkey0] = path0
         psbt[input: 0].derivationPaths[pubkey1] = path1
 
-        psbt[input: 1].witnessPrevout = fund0.outs[1]
+        psbt[input: 1].witnessPreviousOutput = fund0.outs[1]
         psbt[input: 1].redeemScript = redeem1
         psbt[input: 1].witnessScript = witness
         psbt[input: 1].derivationPaths[pubkey2] = path2
@@ -329,7 +329,7 @@ struct BIP174FlowTests {
 
         let sighashB = SignatureHash.Segwit(
             tx: try psbt.unsignedTransaction, input: 1, sighashType: sighashType1,
-            scriptCode: psbt.ins[1].witnessScript!.data, prevout: psbt.ins[1].witnessPrevout!
+            scriptCode: psbt.ins[1].witnessScript!.data, prevout: psbt.ins[1].witnessPreviousOutput!
         ).data
 
         let signatureB = try #require(psbt.ins[1].partialSignatures[secretKey1.pubkey])

@@ -27,7 +27,7 @@ struct DocumentationExampleTests {
         var psbt = try PartiallySignedTransaction(unsigned)
 
         // Updater.
-        psbt[input: 0].witnessPrevout = funding.outs[0]
+        psbt[input: 0].witnessPreviousOutput = funding.outs[0]
         let request = psbt.base64
 
         // Signer.
@@ -80,7 +80,7 @@ struct DocumentationExampleTests {
 
         // The coordinator creates and updates the PSBT.
         var psbt = try PartiallySignedTransaction(unsigned)
-        psbt[input: 0].witnessPrevout = funding.outs[0]
+        psbt[input: 0].witnessPreviousOutput = funding.outs[0]
         psbt[input: 0].witnessScript = witnessScript
         psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: 0x1111_1111, indices: [0, 7])
         psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: 0x2222_2222, indices: [0, 3])
@@ -133,9 +133,9 @@ struct DocumentationExampleTests {
         var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
 
         // Alice adds her input and output, and then Bob his.
-        try psbt.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPrevout: alicesFunding.outs[0]))
+        try psbt.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPreviousOutput: alicesFunding.outs[0]))
         try psbt.appendOutput(.init(value: 49_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey)))
-        try psbt.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPrevout: bobsFunding.outs[0]))
+        try psbt.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPreviousOutput: bobsFunding.outs[0]))
         try psbt.appendOutput(.init(value: 69_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey)))
 
         // Done: no more inputs or outputs.
@@ -162,7 +162,7 @@ struct DocumentationExampleTests {
 
         // Alice spends 50,000 satoshis to be paid 60,000: she signs her input with only the output it pays.
         var offer = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
-        try offer.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPrevout: alicesFunding.outs[0]))
+        try offer.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPreviousOutput: alicesFunding.outs[0]))
         try offer.appendOutput(.init(value: 60_000, script: .payToWitnessPubkeyHash(alice.pubkey)))
         offer[input: 0].sighashType = .sighash(.singleAnyCanPay)
         try offer.sign(input: 0, using: alice, allowing: [.singleAnyCanPay])
@@ -170,7 +170,7 @@ struct DocumentationExampleTests {
         #expect(offer.modifiable == [.inputs, .hasSighashSingle])
 
         // Bob takes the offer: he adds an input that pays the difference and the fee, and signs everything.
-        try offer.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPrevout: bobsFunding.outs[0]))
+        try offer.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPreviousOutput: bobsFunding.outs[0]))
         try offer.sign(input: 1, using: bob)
         #expect(offer.modifiable == [.hasSighashSingle])
 
@@ -187,7 +187,7 @@ struct DocumentationExampleTests {
         )
         var psbt = try PartiallySignedTransaction(
             fallbackLocktime: .disabled,
-            ins: [.init(outpoint: funding.outpoint(0), witnessPrevout: funding.outs[0])],
+            ins: [.init(outpoint: funding.outpoint(0), witnessPreviousOutput: funding.outs[0])],
             outs: [.init(value: 49_000, script: .payToWitnessPubkeyHash(key.pubkey))])
         let id = try psbt.uniqueID
         try psbt.setSequence(.init(0xffff_fffd), ofInput: 0)
@@ -214,7 +214,7 @@ struct DocumentationExampleTests {
             ins: [.init(outpoint: funding.outpoint(0))],
             outs: [.init(value: 99_000, script: previousOutput.script)])
         var psbt = try PartiallySignedTransaction(unsigned)
-        psbt[input: 0].witnessPrevout = previousOutput
+        psbt[input: 0].witnessPreviousOutput = previousOutput
         try psbt.update(input: 0, with: descriptor)
         #expect(psbt.ins[0].tapInternalKey != nil)
 
@@ -242,7 +242,7 @@ struct DocumentationExampleTests {
             outs: [.init(value: 99_000, script: previousOutput.script)])
 
         var psbt = try PartiallySignedTransaction(unsigned)
-        psbt[input: 0].witnessPrevout = previousOutput
+        psbt[input: 0].witnessPreviousOutput = previousOutput
         try psbt.update(input: 0, with: descriptor)
 
         try psbt.sign(using: alice)

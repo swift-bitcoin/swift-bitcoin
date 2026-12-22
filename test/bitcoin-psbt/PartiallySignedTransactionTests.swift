@@ -96,28 +96,29 @@ struct PartiallySignedTransactionTests {
             outs: [.init(value: 99_000, script: script)])
         var psbt = try PartiallySignedTransaction(tx)
         #expect(throws: PartiallySignedTransactionError.missingPreviousOutput) { try psbt.fee }
-        psbt[input: 0].witnessPrevout = funding.outs[0]
-        psbt[input: 1].witnessPrevout = funding.outs[1]
+        psbt[input: 0].witnessPreviousOutput = funding.outs[0]
+        psbt[input: 1].witnessPreviousOutput = funding.outs[1]
         #expect(try psbt.fee == 1_000)
 
         // A previous transaction proves its output's amount, so it wins over a witness previous output.
-        psbt[input: 1].witnessPrevout = .init(value: 140_000)
+        psbt[input: 1].witnessPreviousOutput = .init(value: 140_000)
         #expect(try psbt.fee == 101_000)
         psbt[input: 1].previousTransaction = funding
         #expect(try psbt.fee == 1_000)
-        psbt[input: 1].previousTransaction = Transaction(ins: [.init(outpoint: .coinbase)], outs: funding.outs.reversed())
+        psbt[input: 1].previousTransaction = Transaction(
+            ins: [.init(outpoint: .coinbase)], outs: funding.outs.reversed())
         #expect(throws: PartiallySignedTransactionError.transactionIDMismatch) { try psbt.fee }
         psbt[input: 1].previousTransaction = nil
 
         // Amounts, and what they add up to, from 0 to 21 million bitcoin.
         let maxMoney = 2_100_000_000_000_000
         for (amount0, amount1) in [(-1, 0), (maxMoney + 1, 0), (maxMoney, 1), (Int.max, Int.max)] {
-            psbt[input: 0].witnessPrevout = .init(value: amount0)
-            psbt[input: 1].witnessPrevout = .init(value: amount1)
+            psbt[input: 0].witnessPreviousOutput = .init(value: amount0)
+            psbt[input: 1].witnessPreviousOutput = .init(value: amount1)
             #expect(throws: PartiallySignedTransactionError.amountOutOfRange) { try psbt.fee }
         }
-        psbt[input: 0].witnessPrevout = .init(value: maxMoney)
-        psbt[input: 1].witnessPrevout = .init(value: 0)
+        psbt[input: 0].witnessPreviousOutput = .init(value: maxMoney)
+        psbt[input: 1].witnessPreviousOutput = .init(value: 0)
         #expect(try psbt.fee == maxMoney - 99_000)
     }
 
@@ -129,7 +130,7 @@ struct PartiallySignedTransactionTests {
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: funding.outpoint(0))], outs: [.init(value: 9_000, script: script)])
         var psbt = try PartiallySignedTransaction(tx)
-        psbt[input: 0].witnessPrevout = funding.outs[0]
+        psbt[input: 0].witnessPreviousOutput = funding.outs[0]
         #expect(psbt.description == psbt.base64 && "\(psbt)" == psbt.base64)
         try psbt.sign(input: 0, using: secretKey)
         #expect(!psbt.isFinalized && !psbt.ins[0].isFinalized)
@@ -138,15 +139,14 @@ struct PartiallySignedTransactionTests {
     }
 
     @Test func proprietary() throws {
-        let proprietaryInfo = [
-            Array("satoshi".utf8): [
-                ProprietaryKey(type: 0, data: .init([0])): [UInt8]([0, 0, 0]),
-                ProprietaryKey(type: .max, data: .init([1, 2, 3])): [UInt8]([1, 2, 3, 4, 5, 6]),
-            ],
-            Array("hal".utf8): [
-                ProprietaryKey(type: 101, data: .init([0, 0, 0])): [UInt8]([1, 0, 1]),
-                ProprietaryKey(type: 1, data: .init([1, 1, 1, 1])): [UInt8]([2, 3, 4, 5, 6]),
-            ],
+        typealias Key = PartiallySignedTransaction.ProprietaryKey
+        let (satoshi, hal) = (Array("satoshi".utf8), Array("hal".utf8))
+        let proprietaryFields: [Key: [UInt8]] = [
+            Key(identifier: satoshi, subtype: 0, data: [0]): [0, 0, 0],
+            Key(identifier: satoshi, subtype: .max, data: [1, 2, 3]): [1, 2, 3, 4, 5, 6],
+            Key(identifier: hal, subtype: 101, data: [0, 0, 0]): [1, 0, 1],
+            Key(identifier: hal, subtype: 1, data: [1, 1, 1, 1]): [2, 3, 4, 5, 6],
+            Key(identifier: [], subtype: 7): [8],
         ]
         let fund0 = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 3)])
         let fund1 = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 2), .init(value: 5)])
@@ -161,14 +161,24 @@ struct PartiallySignedTransactionTests {
                 .init(value: 4),
             ])
         var psbt = try PartiallySignedTransaction(tx)
-        psbt.proprietaryInfo = proprietaryInfo
+        psbt.proprietaryFields = proprietaryFields
         for i in psbt.ins.indices {
             psbt[input: i].previousTransaction = [fund0, fund1][i]
-            psbt[input: i].proprietaryInfo = proprietaryInfo
+            psbt[input: i].proprietaryFields = proprietaryFields
         }
-        for i in psbt.outs.indices { psbt[output: i].proprietaryInfo = proprietaryInfo }
+        for i in psbt.outs.indices { psbt[output: i].proprietaryFields = proprietaryFields }
         let psbtData = psbt.data
         let psbt2 = try PartiallySignedTransaction(psbtData)
         #expect(psbt == psbt2)
+
+        // The combiner merges the fields of one identifier, as any others.
+        var other = try PartiallySignedTransaction(tx)
+        let more = Key(identifier: satoshi, subtype: 2)
+        other.proprietaryFields = [more: [9]]
+        other[input: 0].proprietaryFields = [more: [9]]
+        other[output: 0].proprietaryFields = [more: [9]]
+        try psbt.combine(with: other)
+        #expect(psbt.proprietaryFields == proprietaryFields.merging([more: [9]]) { $1 })
+        #expect(psbt.ins[0].proprietaryFields[more] == [9] && psbt.outs[0].proprietaryFields[more] == [9])
     }
 }

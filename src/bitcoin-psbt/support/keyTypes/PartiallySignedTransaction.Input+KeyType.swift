@@ -11,8 +11,8 @@ extension PartiallySignedTransaction.Input {
 
         /// The segwit output the input spends, `PSBT_IN_WITNESS_UTXO` (BIP174).
         ///
-        /// See ``PartiallySignedTransaction/Input/witnessPrevout``.
-        case witnessPrevout = 0x01
+        /// See ``PartiallySignedTransaction/Input/witnessPreviousOutput``.
+        case witnessPreviousOutput = 0x01
 
         /// An ECDSA signature, `PSBT_IN_PARTIAL_SIG` (BIP174).
         ///
@@ -135,7 +135,7 @@ extension PartiallySignedTransaction.Input {
         /// A field for proprietary use, `PSBT_IN_PROPRIETARY` (BIP174).
         ///
         /// The key data is an identifier, a subtype and the subtype's key data. See
-        /// ``PartiallySignedTransaction/Input/proprietaryInfo``.
+        /// ``PartiallySignedTransaction/Input/proprietaryFields``.
         case proprietary = 0xfc
     }
 }
@@ -145,7 +145,7 @@ extension PartiallySignedTransaction.Input.KeyType: CustomStringConvertible {
     public var description: String {
         switch self {
         case .previousTransaction: "PSBT_IN_NON_WITNESS_UTXO"
-        case .witnessPrevout: "PSBT_IN_WITNESS_UTXO"
+        case .witnessPreviousOutput: "PSBT_IN_WITNESS_UTXO"
         case .partialSignature: "PSBT_IN_PARTIAL_SIG"
         case .sighashType: "PSBT_IN_SIGHASH_TYPE"
         case .redeemScript: "PSBT_IN_REDEEM_SCRIPT"

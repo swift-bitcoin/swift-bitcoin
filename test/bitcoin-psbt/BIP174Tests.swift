@@ -77,7 +77,7 @@ struct BIP174Tests {
                     0xf8, 0x4f, 0x2a, 0xb3, 0x00, 0x00, 0x00, 0x00, 0x00,
                 ],
                 "cHNidP8BAHUCAAAAASaBcTce3/KF6Tet7qSze3gADAVmy7OtZGQXE8pCFxv2AAAAAAD+////AtPf9QUAAAAAGXapFNDFmQPFusKGh2DpD9UhpGZap2UgiKwA4fUFAAAAABepFDVF5uM7gyxHBQ8k0+65PJwDlIvHh7MuEwAAAQD9pQEBAAAAAAECiaPHHqtNIOA3G7ukzGmPopXJRjr6Ljl/hTPMti+VZ+UBAAAAFxYAFL4Y0VKpsBIDna89p95PUzSe7LmF/////4b4qkOnHf8USIk6UwpyN+9rRgi7st0tAXHmOuxqSJC0AQAAABcWABT+Pp7xp0XpdNkCxDVZQ6vLNL1TU/////8CAMLrCwAAAAAZdqkUhc/xCX/Z4Ai7NK9wnGIZeziXikiIrHL++E4sAAAAF6kUM5cluiHv1irHU6m80GfWx6ajnQWHAkcwRAIgJxK+IuAnDzlPVoMR3HyppolwuAJf3TskAinwf4pfOiQCIAGLONfc0xTnNMkna9b7QPZzMlvEuqFEyADS8vAtsnZcASED0uFWdJQbrUqZY3LLh+GFbTZSYG2YVi/jnF6efkE/IQUCSDBFAiEA0SuFLYXc2WHS9fSrZgZU327tzHlMDDPOXMMJ/7X85Y0CIGczio4OFyXBl/saiK9Z9R5E5CVbIBZ8hoQDHAXR8lkqASECI7cr7vCWXRC+B3jv7NYfysb3mk6haTkzgHNEZPhPKrMAAAAAAA==",
-                .missingOutputMaps
+                .invalidOutputMaps
             ),
             // PSBT where one input has a filled scriptSig in the unsigned tx
             (
@@ -106,7 +106,7 @@ struct BIP174Tests {
                     0x23, 0x08, 0x00, 0x00, 0x00,
                 ],
                 "cHNidP8BAP0KAQIAAAACqwlJoIxa98SbghL0F+LxWrP1wz3PFTghqBOfh3pbe+QAAAAAakcwRAIgR1lmF5fAGwNrJZKJSGhiGDR9iYZLcZ4ff89X0eURZYcCIFMJ6r9Wqk2Ikf/REf3xM286KdqGbX+EhtdVRs7tr5MZASEDXNxh/HupccC1AaZGoqg7ECy0OIEhfKaC3Ibi1z+ogpL+////qwlJoIxa98SbghL0F+LxWrP1wz3PFTghqBOfh3pbe+QBAAAAAP7///8CYDvqCwAAAAAZdqkUdopAu9dAy+gdmI5x3ipNXHE5ax2IrI4kAAAAAAAAGXapFG9GILVT+glechue4O/p+gOcykWXiKwAAAAAAAABASAA4fUFAAAAABepFDVF5uM7gyxHBQ8k0+65PJwDlIvHhwEEFgAUhdE1N/LiZUBaNNuvqePdoB+4IwgAAAA=",
-                .unlockScriptNonEmpty
+                .unsignedTransactionHasScriptSig
             ),
             // PSBT where inputs and outputs are provided but without an unsigned tx
             (
@@ -259,7 +259,7 @@ struct BIP174Tests {
                     0x00, 0x00, 0x80, 0x00, 0x00,
                 ],
                 "cHNidP8BAFUCAAAAASeaIyOl37UfxF8iD6WLD8E+HjNCeSqF1+Ns1jM7XLw5AAAAAAD/////AaBa6gsAAAAAGXapFP/pwAYQl8w7Y28ssEYPpPxCfStFiKwAAAAAAAIBACCVXuoLAAAAABepFGNFIA9o0YnhrcDfHE0W6o8UwNvrhyICA7E0HMunaDtq9PEjjNbpfnFn1Wn6xH8eSNR1QYRDVb1GRjBDAiAEJLWO/6qmlOFVnqXJO7/UqJBkIkBVzfBwtncUaUQtBwIfXI6w/qZRbWC4rLM61k7eYOh4W/s6qUuZvfhhUduamgEBBCIAIHcf0YrUWWZt1J89Vk49vEL0yEd042CtoWgWqO1IjVaBAQVHUiEDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUYhA95V0eHayAXj+KWMH7+blMAvPbqv4Sf+/KSZXyb4IIO9Uq4iBgOxNBzLp2g7avTxI4zW6X5xZ9Vp+sR/HkjUdUGEQ1W9RhC0prpnAAAAgAAAAIAEAACAIgYD3lXR4drIBeP4pYwfv5uUwC89uq/hJ/78pJlfJvggg70QtKa6ZwAAAIAAAACABQAAgAAA",
-                .invalidKey(.input(.witnessPrevout))
+                .invalidKey(.input(.witnessPreviousOutput))
             ),
             // PSBT with invalid pubkey length for input partial signature typed key
             (
@@ -898,11 +898,11 @@ struct BIP174Tests {
         #expect(psbt.ins.count == 2)
         #expect(psbt.outs.count == 2)
         #expect(psbt.ins[0].finalScriptSig != nil)
-        #expect(psbt.ins[1].witnessPrevout?.script.isPayToScriptHash == true)
+        #expect(psbt.ins[1].witnessPreviousOutput?.script.isPayToScriptHash == true)
 
         // Check the redeem script is the correct one for P2SH
         let psbtIn = psbt.ins[1]
-        let prevout = try #require(psbtIn.witnessPrevout)
+        let prevout = try #require(psbtIn.witnessPreviousOutput)
         let redeemScript = try #require(psbtIn.redeemScript)
         guard case .pushBytes(let hash) = prevout.script.ops[1] else {
             Issue.record()
@@ -1020,8 +1020,8 @@ struct BIP174Tests {
         // TODO-009: Assert full P2PKH scripts in PSBT tests
         #expect(psbt.ins[0].previousTransaction?.outs[out0].script.ops.count == 5)
         #expect(psbt.ins[1].finalScriptSig == nil)
-        let witnessPrevout = try #require(psbt.ins[1].witnessPrevout)
-        #expect(witnessPrevout.script.isPayToScriptHash)
+        let witnessPreviousOutput = try #require(psbt.ins[1].witnessPreviousOutput)
+        #expect(witnessPreviousOutput.script.isPayToScriptHash)
         let redeemScript = try #require(psbt.ins[1].redeemScript)
         #expect(redeemScript.isSegwit) // TODO-010: Assert full P2WPKH script in PSBT test
         #expect(!psbt.outs.contains(where: Self.isBare))
@@ -1068,8 +1068,8 @@ struct BIP174Tests {
 
         #expect(psbt.ins.count == 1)
         #expect(psbt.ins[0].finalScriptSig == nil)
-        let witnessPrevout = try #require(psbt.ins[0].witnessPrevout)
-        #expect(witnessPrevout.script.isPayToScriptHash)
+        let witnessPreviousOutput = try #require(psbt.ins[0].witnessPreviousOutput)
+        #expect(witnessPreviousOutput.script.isPayToScriptHash)
         let redeemScript = try #require(psbt.ins[0].redeemScript)
         #expect(redeemScript.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
         let witnessScript = try #require(psbt.ins[0].witnessScript)
@@ -1084,7 +1084,7 @@ struct BIP174Tests {
 
         // Check the redeem script is the correct one for P2SH
         let psbtIn = psbt.ins[0]
-        let prevout = try #require(psbtIn.witnessPrevout)
+        let prevout = try #require(psbtIn.witnessPreviousOutput)
         guard case .pushBytes(let hash) = prevout.script.ops[1] else {
             Issue.record()
             return
@@ -1154,8 +1154,8 @@ struct BIP174Tests {
 
         #expect(psbt.ins.count == 1)
         #expect(psbt.ins[0].finalScriptSig == nil)
-        let witnessPrevout = try #require(psbt.ins[0].witnessPrevout)
-        #expect(witnessPrevout.script.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
+        let witnessPreviousOutput = try #require(psbt.ins[0].witnessPreviousOutput)
+        #expect(witnessPreviousOutput.script.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
         let witnessScript = try #require(psbt.ins[0].witnessScript)
         #expect(
             witnessScript.ops[0] == .constant(2) && witnessScript.ops[3] == .constant(2)
@@ -1172,7 +1172,7 @@ struct BIP174Tests {
         }
         _ = try #require(psbt.ins[0].derivationPaths[pubkey1])
 
-        #expect(psbt.xpubDerivations.count == 2)
+        #expect(psbt.extendedPublicKeys.count == 2)
         #expect(psbt.ins[0].partialSignatures.isEmpty)
         #expect(!psbt.outs.contains(where: Self.isBare))
     }
@@ -1254,7 +1254,7 @@ struct BIP174Tests {
         let d = psbt.data
         let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
-        #expect(psbt.xpubDerivations.count == 1)
+        #expect(psbt.extendedPublicKeys.count == 1)
     }
 
     @Test("PSBT with global unsigned tx that has 0 inputs and 0 outputs") func valid9() throws {

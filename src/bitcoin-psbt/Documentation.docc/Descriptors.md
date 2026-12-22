@@ -28,7 +28,7 @@ Then add the output the input spends, as for any input, and update the input fro
 
 ```swift
 var psbt = try PartiallySignedTransaction(unsigned)
-psbt[input: 0].witnessPrevout = previousOutput
+psbt[input: 0].witnessPreviousOutput = previousOutput
 try psbt.update(input: 0, with: descriptor)
 ```
 

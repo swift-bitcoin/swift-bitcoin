@@ -60,7 +60,7 @@ The PSBT has an empty map of fields for each input and output of the transaction
 A signer can't sign an input without knowing the output it spends: the signature of a segwit input commits to the amount it spends, and the output's script says what kind of signature to make. As the updater, the wallet adds the output to the input's map:
 
 ```swift
-psbt[input: 0].witnessPrevout = funding.outs[0]
+psbt[input: 0].witnessPreviousOutput = funding.outs[0]
 ```
 
 Inputs that spend legacy outputs need the whole previous transaction instead, in ``PartiallySignedTransaction/Input/previousTransaction``. Inputs that spend script hashes need their scripts, as ``PartiallySignedTransaction/Input/witnessScript``, and signers that derive their keys need the keys' origins in ``PartiallySignedTransaction/Input/derivationPaths``. To fill these in from an output descriptor, see <doc:Descriptors>.

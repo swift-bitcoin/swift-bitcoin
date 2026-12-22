@@ -6,9 +6,9 @@
 
 - ``invalidBase64``
 - ``invalidPrefix``
-- ``invalidOrMissingGlobalMap``
-- ``missingInputMaps``
-- ``missingOutputMaps``
+- ``invalidGlobalMap``
+- ``invalidInputMaps``
+- ``invalidOutputMaps``
 - ``extraDataAfterOutputMaps``
 - ``duplicateKey``
 - ``invalidKey(_:)``
@@ -28,8 +28,8 @@
 
 ### Creator and constructor
 
-- ``unlockScriptNonEmpty``
-- ``witnessNonEmpty``
+- ``unsignedTransactionHasScriptSig``
+- ``unsignedTransactionHasWitness``
 - ``transactionVersionTooLow``
 - ``requiresVersion2``
 - ``inputsNotModifiable``
@@ -50,7 +50,7 @@
 - ``missingWitnessPreviousOutput``
 - ``transactionIDMismatch``
 - ``previousTransactionMissingOutput``
-- ``witnessPrevoutMismatch``
+- ``witnessPreviousOutputMismatch``
 - ``missingRedeemScript``
 - ``wrongRedeemScript``
 - ``missingWitnessScript``

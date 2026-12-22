@@ -23,7 +23,7 @@ let unsigned = Transaction(
     outs: [.init(value: 99_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
 
 var psbt = try PartiallySignedTransaction(unsigned)
-psbt[input: 0].witnessPrevout = funding.outs[0]
+psbt[input: 0].witnessPreviousOutput = funding.outs[0]
 psbt[input: 0].witnessScript = witnessScript
 ```
 

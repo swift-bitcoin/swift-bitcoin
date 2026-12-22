@@ -21,11 +21,11 @@ public enum PartiallySignedTransactionError: Error, Equatable, Sendable {
     /// The data doesn't start with the PSBT magic bytes, `psbt` followed by `0xff`.
     case invalidPrefix
     /// The global map is missing, or one of its records is malformed.
-    case invalidOrMissingGlobalMap
+    case invalidGlobalMap
     /// There are fewer input maps than inputs, or one of their records is malformed.
-    case missingInputMaps
+    case invalidInputMaps
     /// There are fewer output maps than outputs, or one of their records is malformed.
-    case missingOutputMaps
+    case invalidOutputMaps
     /// There are bytes after the last output map.
     case extraDataAfterOutputMaps
     /// A map has two records with the same key.
@@ -66,9 +66,9 @@ public enum PartiallySignedTransactionError: Error, Equatable, Sendable {
     // MARK: Creator and constructor
 
     /// An unsigned transaction with an input that has a script signature.
-    case unlockScriptNonEmpty
+    case unsignedTransactionHasScriptSig
     /// An unsigned transaction with an input that has a witness.
-    case witnessNonEmpty
+    case unsignedTransactionHasWitness
     /// A transaction version under 2 for a PSBT whose inputs or outputs may be added or removed.
     case transactionVersionTooLow
     /// An operation only version 2 PSBTs allow, as adding an input or setting its sequence.
@@ -105,7 +105,7 @@ public enum PartiallySignedTransactionError: Error, Equatable, Sendable {
     /// The input's previous transaction has no output at the index the input spends.
     case previousTransactionMissingOutput
     /// The input's witness previous output isn't its previous transaction's output at that index.
-    case witnessPrevoutMismatch
+    case witnessPreviousOutputMismatch
     /// The input spends a pay-to-script-hash output but has no redeem script.
     case missingRedeemScript
     /// The input's redeem script doesn't hash to the one the output it spends commits to.
@@ -158,9 +158,9 @@ extension PartiallySignedTransactionError: CustomStringConvertible {
         // Parsing
         case .invalidBase64: "the text isn't base64"
         case .invalidPrefix: "the data doesn't start with the PSBT magic bytes"
-        case .invalidOrMissingGlobalMap: "the global map is missing or malformed"
-        case .missingInputMaps: "input maps are missing or malformed"
-        case .missingOutputMaps: "output maps are missing or malformed"
+        case .invalidGlobalMap: "the global map is missing or malformed"
+        case .invalidInputMaps: "input maps are missing or malformed"
+        case .invalidOutputMaps: "output maps are missing or malformed"
         case .extraDataAfterOutputMaps: "there's data after the last output map"
         case .duplicateKey: "a map has two records with the same key"
         case .invalidKey(let field): "invalid key data of \(field)"
@@ -178,8 +178,8 @@ extension PartiallySignedTransactionError: CustomStringConvertible {
         case .missingOutputScript: "a version 2 output without PSBT_OUT_SCRIPT"
         case .invalidRequiredLocktime: "a required lock time out of its kind's range"
         // Creator and constructor
-        case .unlockScriptNonEmpty: "an unsigned transaction's input has a script signature"
-        case .witnessNonEmpty: "an unsigned transaction's input has a witness"
+        case .unsignedTransactionHasScriptSig: "an unsigned transaction's input has a script signature"
+        case .unsignedTransactionHasWitness: "an unsigned transaction's input has a witness"
         case .transactionVersionTooLow: "a transaction version under 2 for a modifiable PSBT"
         case .requiresVersion2: "the operation needs a version 2 PSBT"
         case .inputsNotModifiable: "the PSBT's inputs can't be added or removed"
@@ -196,7 +196,7 @@ extension PartiallySignedTransactionError: CustomStringConvertible {
         case .missingWitnessPreviousOutput: "a segwit input without PSBT_IN_WITNESS_UTXO"
         case .transactionIDMismatch: "the input's previous transaction isn't the one it spends from"
         case .previousTransactionMissingOutput: "the input's previous transaction has no output at the input's index"
-        case .witnessPrevoutMismatch: "the input's witness previous output isn't its previous transaction's"
+        case .witnessPreviousOutputMismatch: "the input's witness previous output isn't its previous transaction's"
         case .missingRedeemScript: "a pay-to-script-hash input without PSBT_IN_REDEEM_SCRIPT"
         case .wrongRedeemScript: "the input's redeem script isn't the one the output commits to"
         case .missingWitnessScript: "a pay-to-witness-script-hash input without PSBT_IN_WITNESS_SCRIPT"

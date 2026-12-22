@@ -4,7 +4,7 @@
 
 ### Creating an output
 
-- ``init(value:script:redeemScript:witnessScript:derivationPaths:tapInternalKey:tapTree:tapDerivationPaths:proprietaryInfo:)``
+- ``init(value:script:redeemScript:witnessScript:derivationPaths:tapInternalKey:tapTree:tapDerivationPaths:proprietaryFields:)``
 
 ### The output
 
@@ -25,6 +25,6 @@
 
 ### Other fields
 
-- ``proprietaryInfo``
+- ``proprietaryFields``
 - ``unknownFields``
 - ``KeyType``

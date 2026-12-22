@@ -23,7 +23,7 @@ A ``PartiallySignedTransaction`` goes through each role in turn:
 
 ```swift
 var psbt = try PartiallySignedTransaction(unsigned)   // Creator
-psbt[input: 0].witnessPrevout = funding.outs[0]       // Updater
+psbt[input: 0].witnessPreviousOutput = funding.outs[0]       // Updater
 try psbt.sign(input: 0, using: secretKey)             // Signer
 psbt.finalize()                                       // Input finalizer
 let transaction = try psbt.extractTransaction()       // Transaction extractor
@@ -53,11 +53,7 @@ Start with <doc:GettingStarted>.
 - ``PartiallySignedTransaction/Field``
 - ``PartiallySignedTransaction/KeyType``
 - ``PartiallySignedTransaction/UnknownKey``
-- ``ProprietaryInfo``
-- ``ProprietaryKey``
-- ``ProprietaryID``
-- ``ProprietaryKeyType``
-- ``ProprietaryValue``
+- ``PartiallySignedTransaction/ProprietaryKey``
 
 ### Errors
 

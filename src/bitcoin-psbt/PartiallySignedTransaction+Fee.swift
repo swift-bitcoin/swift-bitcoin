@@ -15,7 +15,7 @@ extension PartiallySignedTransaction {
     /// ```
     ///
     /// Each input's amount is that of the output it spends: the output of its ``Input/previousTransaction``, which
-    /// proves the amount, or else its ``Input/witnessPrevout``. A segwit version 0 signature commits to its own
+    /// proves the amount, or else its ``Input/witnessPreviousOutput``. A segwit version 0 signature commits to its own
     /// input's amount but not to those of the other inputs, so only previous transactions prove the fee of a
     /// transaction with segwit version 0 inputs. Taproot signatures commit to every input's amount.
     ///
@@ -37,8 +37,8 @@ extension PartiallySignedTransaction {
                         throw .previousTransactionMissingOutput
                     }
                     amount = previousTransaction.outs[input.outpoint.out].value
-                } else if let witnessPrevout = input.witnessPrevout {
-                    amount = witnessPrevout.value
+                } else if let witnessPreviousOutput = input.witnessPreviousOutput {
+                    amount = witnessPreviousOutput.value
                 } else {
                     throw .missingPreviousOutput
                 }

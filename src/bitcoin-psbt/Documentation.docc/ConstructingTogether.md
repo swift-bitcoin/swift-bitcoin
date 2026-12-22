@@ -19,9 +19,9 @@ var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
 Each party, as a constructor, adds its inputs and outputs. An input's map has the outpoint it spends, and what signers need about the output there, as for any PSBT:
 
 ```swift
-try psbt.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPrevout: alicesFunding.outs[0]))
+try psbt.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPreviousOutput: alicesFunding.outs[0]))
 try psbt.appendOutput(.init(value: 49_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey)))
-try psbt.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPrevout: bobsFunding.outs[0]))
+try psbt.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPreviousOutput: bobsFunding.outs[0]))
 try psbt.appendOutput(.init(value: 69_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey)))
 ```
 
@@ -48,7 +48,7 @@ Some sighash types commit to only part of the transaction, which lets a party si
 
 ```swift
 var offer = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
-try offer.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPrevout: alicesFunding.outs[0]))
+try offer.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPreviousOutput: alicesFunding.outs[0]))
 try offer.appendOutput(.init(value: 60_000, script: .payToWitnessPubkeyHash(alice.pubkey)))
 offer[input: 0].sighashType = .sighash(.singleAnyCanPay)
 try offer.sign(input: 0, using: alice, allowing: [.singleAnyCanPay])
@@ -59,7 +59,7 @@ Alice's signature updates the flags as [BIP370](https://github.com/bitcoin/bips/
 Bob takes the offer: he adds an input that pays the difference and the fee, and signs it.
 
 ```swift
-try offer.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPrevout: bobsFunding.outs[0]))
+try offer.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPreviousOutput: bobsFunding.outs[0]))
 try offer.sign(input: 1, using: bob)
 ```
 
