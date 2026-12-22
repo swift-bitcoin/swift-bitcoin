@@ -30,7 +30,7 @@ struct NodeServiceTests: ~Copyable {
         self.satoshiChain = satoshiChain
         let satoshi = await NodeService(
             blockchain: satoshiChain,
-            config: .init(network: .regtest, feeFilterRate: .init(satoshisPerKilovirtualByte: 2)))
+            config: .init(network: .regtest, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 2)))
         self.satoshi = satoshi
         let halPeer = await satoshi.addPeer()
         self.halPeer = halPeer
@@ -39,7 +39,8 @@ struct NodeServiceTests: ~Copyable {
         let halChain = try await BlockchainService()
         self.halChain = halChain
         let hal = await NodeService(
-            blockchain: halChain, config: .init(network: .regtest, feeFilterRate: .init(satoshisPerKilovirtualByte: 2)))
+            blockchain: halChain,
+            config: .init(network: .regtest, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3)))
         self.hal = hal
         let satoshiPeer = await hal.addPeer(incoming: false)
         self.satoshiPeer = satoshiPeer
@@ -208,7 +209,8 @@ struct NodeServiceTests: ~Copyable {
 
         let halFeeRate = try FeeFilterMessage(messageHS7_feefilter.payload)
         halState = await hal.state
-        #expect(halFeeRate.feeRate == halState.feeFilterRate)
+        // Each node advertises its minimum relay fee rate.
+        #expect(halFeeRate.feeRate == FeeRate(satoshisPerKilovirtualByte: 3))
         #expect(halState.peers[satoshiPeer]!.versionAckReceived)
         #expect(halState.peers[satoshiPeer]!.handshakeComplete)
 
@@ -236,7 +238,7 @@ struct NodeServiceTests: ~Copyable {
 
         let satoshiFeeRate = try FeeFilterMessage(messageSH7_feefilter.payload)
         satoshiState = await satoshi.state
-        #expect(satoshiFeeRate.feeRate == satoshiState.feeFilterRate)
+        #expect(satoshiFeeRate.feeRate == FeeRate(satoshisPerKilovirtualByte: 2))
         #expect(satoshiState.peers[halPeer]!.versionAckReceived)
         #expect(satoshiState.peers[halPeer]!.handshakeComplete)
 

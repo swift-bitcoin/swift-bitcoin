@@ -28,6 +28,11 @@ enum PolicyConstants {
     /// `DUST_RELAY_TX_FEE`
     static let dustRelayFee = FeeRate(satoshisPerKilovirtualByte: 3_000)
 
+    /// See ``BitcoinBase/Transaction/defaultMinRelayFee``.
+    ///
+    /// `DEFAULT_MIN_RELAY_TX_FEE`
+    static let defaultMinRelayFee = FeeRate(satoshisPerKilovirtualByte: 100)
+
     /// See ``BitcoinBase/Transaction/minStandardNonWitnessSize``.
     ///
     /// `MIN_STANDARD_TX_NONWITNESS_SIZE`
@@ -98,6 +103,12 @@ extension Transaction {
     ///
     /// Changing the dust limit changes which transactions are standard and should be done with care and ideally rarely. It makes sense to only increase the dust limit after prior releases were already not creating outputs below the new threshold.
     public static let dustRelayFee = PolicyConstants.dustRelayFee
+
+    /// The default minimum fee rate of transactions to relay: 100 sat/kvB, that is 0.1 sat/vB.
+    ///
+    /// Bitcoin Core's `DEFAULT_MIN_RELAY_TX_FEE`, the default of its `-minrelaytxfee` option, lowered from 1,000
+    /// sat/kvB in 2025.
+    public static let defaultMinRelayFee = PolicyConstants.defaultMinRelayFee
 
     /// The minimum non-witness size for transactions we're willing to relay/mine: one larger than 64 .
     public static let minStandardNonWitnessSize = PolicyConstants.minStandardNonWitnessTransactionSize

@@ -243,7 +243,9 @@ actor ServerApp {
             throw .blockchainInitError(error)
         }
 
-        let node = await NodeService(blockchain: blockchain, config: .init(network: network), logger: logger)
+        let minRelayFeeRate = FeeRate(satoshisPerKilovirtualByte: Amount(satoshis: config.minRelayFeeRate))
+        let node = await NodeService(
+            blockchain: blockchain, config: .init(network: network, minRelayFeeRate: minRelayFeeRate), logger: logger)
         self.node = node
 
         eventLoopGroup = MultiThreadedEventLoopGroup(numberOfThreads: System.coreCount)

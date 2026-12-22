@@ -119,13 +119,13 @@ extension NodeConfig {
                 NodeConfig.default.logging
             }
 
-        let feeRate = config.int(forKey: "feeRate") ?? NodeConfig.default.feeRate
+        let minRelayFeeRate = config.int(forKey: "minRelayFeeRate") ?? NodeConfig.default.minRelayFeeRate
 
         self.init(
             network: network, signetChallenge: signetChallenge, rpc: rpc, dataLocation: dataLocation, bind: bind,
             connect: connect, autoConnect: autoConnect, logLevel: logLevel, metrics: metrics,
             enableProfiling: enableProfiling,
-            tracing: tracing, logging: logging, feeRate: feeRate)
+            tracing: tracing, logging: logging, minRelayFeeRate: minRelayFeeRate)
     }
 }
 

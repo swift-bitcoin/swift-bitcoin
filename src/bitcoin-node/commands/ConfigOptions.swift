@@ -74,6 +74,6 @@ struct ConfigOptions: ParsableArguments {
     @Option(help: "Logging Open Telemetry (OTel) conenction endpoint")
     var loggingEndpoint: String?
 
-    @Option(help: "Minimum fee rate to accept transactions")
-    var feeRate: Int?
+    @Option(help: "Lowest fee rate of transactions to relay, in satoshis per 1,000 virtual bytes (default: 100)")
+    var minRelayFeeRate: Int?
 }

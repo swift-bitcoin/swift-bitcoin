@@ -30,7 +30,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-010 | Assert full P2WPKH script in PSBT test | test/bitcoin-psbt/BIP174Tests.swift:1010 |
 | TODO-011 | Assert full P2WSH script in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:1058, test/bitcoin-psbt/BIP174Tests.swift:1142 |
 | TODO-012 | Assert full 2-of-2 multisig script in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:1062, test/bitcoin-psbt/BIP174Tests.swift:1146 |
-| TODO-013 | Allow fee filter rate to be set via RPC | src/bitcoin-transport/NodeState.swift:10 |
 | TODO-014 | Enable temp storage for sizeOnDisk assertions | test/bitcoin-rpc/CommandTests.swift:12 |
 | TODO-015 | Require strictly increasing timestamps in regtest blocks | test/bitcoin-blockchain/BlockchainServiceTests.swift:47 |
 | TODO-016 | Add fixed-size binary encoding protocol for size counting | src/bitcoin-transport/messages/InventoryMessage.swift:39, src/bitcoin-transport/messages/GetDataMessage.swift:40, src/bitcoin-transport/messages/NotFoundMessage.swift:40 |
@@ -224,19 +223,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 **Done when:**
 - Both tests assert the complete expected 2-of-2 multisig witness script (all ops/keys in order).
-
-### TODO-013 — Allow fee filter rate to be set via RPC
-
-**Where:** `src/bitcoin-transport/NodeState.swift:10`
-
-**What:** `NodeState.feeFilterRate` is stored as mutable node state (defaulting to 1 sat/vbyte) and is used when sending BIP133 `feefilter` messages. The TODO indicates this rate should be configurable through RPC, but there is no RPC surface referenced here.
-
-**Context:** BIP133 exposes a node's minimum fee filter for transaction relay. Exposing this via RPC would require defining/implementing the command, validating units/range, updating node state, and likely advertising the updated filter to peers.
-
-**Related:** GitHub issue [#189](https://github.com/swift-bitcoin/swift-bitcoin/issues/189).
-
-**Done when:**
-- An RPC can read/update the node's fee filter rate with appropriate validation, and node state/peer notifications use the updated value.
 
 ### TODO-014 — Enable temp storage for sizeOnDisk assertions
 
@@ -1005,6 +991,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 
 | ID | Task | Where |
 | --- | --- | --- |
+| TODO-013 | Allow fee filter rate to be set via RPC | src/bitcoin-transport/NodeState.swift:10 |
 | TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
 | TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript/dsl/Wrapper.swift:114 |
 | TODO-046 | Resolve conflicting miniscript protocol conformances | src/bitcoin-miniscript/dsl/Fragment.swift:221, src/bitcoin-miniscript/dsl/Fragment.swift:249, src/bitcoin-miniscript/dsl/Fragment.swift:252, src/bitcoin-miniscript/dsl/Fragment.swift:275, src/bitcoin-miniscript/dsl/Fragment.swift:278, src/bitcoin-miniscript/dsl/Fragment.swift:345, src/bitcoin-miniscript/dsl/Fragment.swift:423 |
@@ -1023,6 +1010,21 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-095 | Narrow VarInt bound for transport messages | src/bitcoin-crypto/codec/Binary/VarInt.swift:11 |
 
 ### Resolved entries
+
+#### TODO-013 — Allow fee filter rate to be set via RPC
+
+**Where:** `src/bitcoin-transport/NodeState.swift:10`
+
+**What:** `NodeState.feeFilterRate` is stored as mutable node state (defaulting to 1 sat/vbyte) and is used when sending BIP133 `feefilter` messages. The TODO indicates this rate should be configurable through RPC, but there is no RPC surface referenced here.
+
+**Context:** BIP133 exposes a node's minimum fee filter for transaction relay. Exposing this via RPC would require defining/implementing the command, validating units/range, updating node state, and likely advertising the updated filter to peers.
+
+**Related:** GitHub issue [#189](https://github.com/swift-bitcoin/swift-bitcoin/issues/189).
+
+**Done when:**
+- An RPC can read/update the node's fee filter rate with appropriate validation, and node state/peer notifications use the updated value.
+
+**Resolution:** Superseded by following Bitcoin Core, which has no fee filter setting: it advertises the higher of its mempool's minimum fee rate and its minimum relay fee rate (`-minrelaytxfee`), a startup option. `NodeState.feeFilterRate` is removed, and `NodeService` advertises `NodeParams.minRelayFeeRate`, which defaults to Core's 100 sat/kvB and comes from the node's `minRelayFeeRate` configuration option. The old rate was 1 sat/kvB, documented as 1 sat/vB, and `NodeParams.feeFilterRate` and the `feeRate` option were never read. A minimum fee rate of the mempool's own, raised as it fills, would be a separate item.
 
 #### TODO-035 — Reject invalid public keys in witness data during verification
 

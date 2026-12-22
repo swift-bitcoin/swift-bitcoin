@@ -42,13 +42,13 @@ public actor NodeService: Sendable {
         let messagesSent = Counter(label: "messages_sent")
     }
 
-    ///  Creates an instance of a bitcoin node service.
+    /// Creates a bitcoin node service.
+    ///
     /// - Parameters:
-    ///   - blockchain: The bitcoin service actor instance backing this node.
-    ///   - network: The type of bitcoin network this node is part of.
-    ///   - version: Protocol version number.
-    ///   - services: Supported services.
-    ///   - feeFilterRate: An arbitrary fee rate by which to filter transactions.
+    ///   - blockchain: The blockchain service backing this node.
+    ///   - config: The node's parameters, such as its network, protocol version and minimum relay fee rate.
+    ///   - logger: The logger for the node's events.
+    ///   - state: The node's initial state, such as peers already connected, mostly for tests.
     public init(
         blockchain: BlockchainService, config: NodeParams, logger: Logger = .init(label: "node"),
         state: NodeState = .initial
@@ -759,7 +759,9 @@ public actor NodeService: Sendable {
         await requestHeaders(id)
 
         // TODO-002: Set fee filter to max money during IBD, reset afterward
-        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: state.feeFilterRate).data, to: id)
+        // Bitcoin Core advertises the higher of its mempool's minimum fee rate and its minimum relay fee rate. Our
+        // mempool has no minimum of its own, so that's the minimum relay fee rate.
+        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: config.minRelayFeeRate).data, to: id)
     }
 
     private func processPing(_ message: NetworkMessage, from id: PeerID) async throws {
