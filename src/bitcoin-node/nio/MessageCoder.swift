@@ -13,8 +13,20 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
     typealias OutboundIn = NetworkMessage
     typealias OutboundOut = ByteBuffer
 
+    /// Creates a coder for the network whose messages start with `magicBytes`.
+    init(magicBytes: Int) {
+        // As sent: the low 4 bytes, little endian.
+        self.magicBytes = UInt32(truncatingIfNeeded: magicBytes)
+    }
+
+    /// The network's message start, which every inbound message has to begin with.
+    let magicBytes: UInt32
+
     /// A message from a peer that breaks the framing rules. The peer should be disconnected.
     enum Error: Swift.Error, Equatable {
+        /// The message doesn't start with this network's magic bytes.
+        case wrongMagicBytes
+
         /// The header announces a payload larger than ``NetworkMessage/maxPayloadSize``.
         case payloadTooLarge
 
@@ -27,13 +39,18 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
 
     func decode(context: ChannelHandlerContext, buffer: inout ByteBuffer) throws -> DecodingState {
         guard
+            let magic = buffer.getInteger(at: buffer.readerIndex, endianness: .little, as: UInt32.self),
             let payloadLength = buffer.getInteger(
                 at: buffer.readerIndex + NetworkMessage.payloadSizeStartIndex, endianness: .little, as: UInt32.self)
         else {
             return .needMoreData
         }
 
-        // Check the announced length before waiting for, or allocating, the payload.
+        // Check the header before waiting for, or allocating, the payload. As in Bitcoin Core, a peer on another
+        // network is disconnected.
+        guard magic == magicBytes else {
+            throw Error.wrongMagicBytes
+        }
         guard payloadLength <= NetworkMessage.maxPayloadSize else {
             throw Error.payloadTooLarge
         }

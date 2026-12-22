@@ -9,15 +9,17 @@ import Testing
 
 @Suite("MessageCoder integration with EmbeddedChannel")
 struct MessageCoderTests {
+    static let magicBytes = 0xD9B4_BEF9
+
     static func makeValidMessage(payload: [UInt8] = [1, 2, 3]) -> NetworkMessage {
-        NetworkMessage(.version, payload: payload, magicBytes: 0xD9B4_BEF9)
+        NetworkMessage(.version, payload: payload, magicBytes: magicBytes)
     }
 
     @Test("decode returns .needMoreData if not enough bytes")
     func decode_needMoreData() async throws {
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
-        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
         var buffer = channel.allocator.buffer(capacity: 4)
         buffer.writeBytes([0, 1, 2]) // Less than message base size
         try channel.writeInbound(buffer)
@@ -30,7 +32,7 @@ struct MessageCoderTests {
         let msg = Self.makeValidMessage()
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
-        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
         var buffer = channel.allocator.buffer(capacity: msg.data.count)
         buffer.writeBytes(msg.data)
         try channel.writeInbound(buffer)
@@ -43,7 +45,7 @@ struct MessageCoderTests {
         let msg = Self.makeValidMessage()
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
-        try channel.pipeline.syncOperations.addHandler(MessageToByteHandler(MessageCoder()))
+        try channel.pipeline.syncOperations.addHandler(MessageToByteHandler(MessageCoder(magicBytes: Self.magicBytes)))
         try channel.writeOutbound(msg)
         var written = try channel.readOutbound(as: ByteBuffer.self)
         #expect(written?.readableBytes == msg.data.count)
@@ -58,7 +60,7 @@ struct MessageCoderTests {
         data.removeLast(2) // Corrupt/truncate
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
-        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
         var buffer = channel.allocator.buffer(capacity: data.count)
         buffer.writeBytes(data)
         try channel.writeInbound(buffer)
@@ -82,7 +84,7 @@ struct MessageCoderTests {
         data[NetworkMessage.payloadSizeEndIndex] ^= 0xff // First checksum byte
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
-        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
         var buffer = channel.allocator.buffer(capacity: data.count)
         buffer.writeBytes(data)
         #expect(throws: MessageCoder.Error.invalidChecksum) {
@@ -91,13 +93,28 @@ struct MessageCoderTests {
         #expect(try channel.readInbound(as: NetworkMessage.self) == nil)
     }
 
+    @Test("decode throws on another network's magic bytes, before any payload arrives")
+    func decode_wrongMagicBytes() async throws {
+        // A valid testnet4 message, header only, to a mainnet coder.
+        let data = Array(NetworkMessage(.version, payload: [1, 2, 3], magicBytes: 0x283f_161c).data.prefix(20))
+        let channel = EmbeddedChannel()
+        defer { _ = try? channel.finish() }
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
+        var buffer = channel.allocator.buffer(capacity: data.count)
+        buffer.writeBytes(data)
+        #expect(throws: MessageCoder.Error.wrongMagicBytes) {
+            try channel.writeInbound(buffer)
+        }
+    }
+
     @Test("decode throws on a payload length over the limit, before any payload arrives")
     func decode_payloadTooLarge() async throws {
         for payloadLength in [UInt32(NetworkMessage.maxPayloadSize) + 1, .max] {
             let data = Self.header(payloadLength: payloadLength)
             let channel = EmbeddedChannel()
             defer { _ = try? channel.finish() }
-            try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+            try channel.pipeline.syncOperations.addHandler(
+                ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
             var buffer = channel.allocator.buffer(capacity: data.count)
             buffer.writeBytes(data)
             #expect(throws: MessageCoder.Error.payloadTooLarge) {
@@ -111,7 +128,7 @@ struct MessageCoderTests {
         let data = Self.header(payloadLength: UInt32(NetworkMessage.maxPayloadSize))
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
-        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
         var buffer = channel.allocator.buffer(capacity: data.count)
         buffer.writeBytes(data)
         try channel.writeInbound(buffer)
@@ -125,7 +142,8 @@ struct MessageCoderTests {
         data[NetworkMessage.payloadSizeEndIndex] ^= 0xff
         let channel = NIOAsyncTestingChannel()
         let asyncChannel = try await channel.testingEventLoop.executeInContext {
-            try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+            try channel.pipeline.syncOperations.addHandler(
+                ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
             return try NIOAsyncChannel<NetworkMessage, NetworkMessage>(wrappingChannelSynchronously: channel)
         }
         var buffer = channel.allocator.buffer(capacity: data.count)

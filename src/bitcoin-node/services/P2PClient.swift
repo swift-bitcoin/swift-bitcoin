@@ -39,13 +39,14 @@ actor P2PClient: Service {
 
     private func connectToPeer() async throws {
         let bootstrap = ClientBootstrap(group: eventLoopGroup)
+        let magicBytes = await node.config.network.magicBytes
         let clientChannel: NIOAsyncChannel<NetworkMessage, NetworkMessage>
         do {
             clientChannel = try await bootstrap.connect(host: remoteHost, port: remotePort) { [logger] connection in
                 connection.eventLoop.makeCompletedFuture {
                     try connection.pipeline.syncOperations.addHandlers([
-                        MessageToByteHandler(MessageCoder()),
-                        ByteToMessageHandler(MessageCoder()),
+                        MessageToByteHandler(MessageCoder(magicBytes: magicBytes)),
+                        ByteToMessageHandler(MessageCoder(magicBytes: magicBytes)),
                         DebugInboundEventsHandler(logger: logger),
                         DebugOutboundEventsHandler(logger: logger),
                     ])

@@ -75,6 +75,7 @@ actor P2PService: Service {
     private func startListening() async throws {
         // Bootstraping server channel.
         let bootstrap = ServerBootstrap(group: eventLoopGroup)
+        let magicBytes = await node.config.network.magicBytes
         let serverChannel = try await bootstrap.bind(
             host: host,
             port: port
@@ -82,8 +83,8 @@ actor P2PService: Service {
             // This closure is called for every inbound connection.
             connection.eventLoop.makeCompletedFuture {
                 try connection.pipeline.syncOperations.addHandlers([
-                    ByteToMessageHandler(MessageCoder()),
-                    MessageToByteHandler(MessageCoder()),
+                    ByteToMessageHandler(MessageCoder(magicBytes: magicBytes)),
+                    MessageToByteHandler(MessageCoder(magicBytes: magicBytes)),
                     DebugInboundEventsHandler(logger: logger),
                     DebugOutboundEventsHandler(logger: logger),
                 ])
