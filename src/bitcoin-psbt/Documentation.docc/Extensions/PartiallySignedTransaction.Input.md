@@ -45,6 +45,7 @@
 
 ### Finalized input
 
+- ``isFinalized``
 - ``finalScriptSig``
 - ``finalScriptWitness``
 

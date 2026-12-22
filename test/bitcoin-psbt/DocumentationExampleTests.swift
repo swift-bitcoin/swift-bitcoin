@@ -32,9 +32,7 @@ struct DocumentationExampleTests {
 
         // Signer.
         var received = try PartiallySignedTransaction(base64: request)
-        let spent = received.ins.compactMap(\.witnessPrevout).reduce(0) { $0 + $1.value }
-        let sent = received.outs.reduce(0) { $0 + $1.value }
-        let fee = spent - sent // 1,000 satoshis
+        let fee = try received.fee // 1,000 satoshis
         #expect(fee == 1_000)
         try received.sign(input: 0, using: secretKey)
         let response = received.base64

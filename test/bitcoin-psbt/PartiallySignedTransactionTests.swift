@@ -86,6 +86,57 @@ struct PartiallySignedTransactionTests {
         #expect(names.allSatisfy { $0.hasPrefix("PSBT_") })
     }
 
+    @Test("The fee is what the inputs spend minus what the outputs pay, with the amounts the PSBT proves")
+    func fee() throws {
+        let script = Script.payToWitnessPubkeyHash(SecretKey().pubkey)
+        let funding = Transaction(
+            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 60_000, script: script), .init(value: 40_000)])
+        let tx = Transaction(
+            version: .v2, ins: [.init(outpoint: funding.outpoint(0)), .init(outpoint: funding.outpoint(1))],
+            outs: [.init(value: 99_000, script: script)])
+        var psbt = try PartiallySignedTransaction(tx)
+        #expect(throws: PartiallySignedTransactionError.missingPreviousOutput) { try psbt.fee }
+        psbt[input: 0].witnessPrevout = funding.outs[0]
+        psbt[input: 1].witnessPrevout = funding.outs[1]
+        #expect(try psbt.fee == 1_000)
+
+        // A previous transaction proves its output's amount, so it wins over a witness previous output.
+        psbt[input: 1].witnessPrevout = .init(value: 140_000)
+        #expect(try psbt.fee == 101_000)
+        psbt[input: 1].previousTransaction = funding
+        #expect(try psbt.fee == 1_000)
+        psbt[input: 1].previousTransaction = Transaction(ins: [.init(outpoint: .coinbase)], outs: funding.outs.reversed())
+        #expect(throws: PartiallySignedTransactionError.transactionIDMismatch) { try psbt.fee }
+        psbt[input: 1].previousTransaction = nil
+
+        // Amounts, and what they add up to, from 0 to 21 million bitcoin.
+        let maxMoney = 2_100_000_000_000_000
+        for (amount0, amount1) in [(-1, 0), (maxMoney + 1, 0), (maxMoney, 1), (Int.max, Int.max)] {
+            psbt[input: 0].witnessPrevout = .init(value: amount0)
+            psbt[input: 1].witnessPrevout = .init(value: amount1)
+            #expect(throws: PartiallySignedTransactionError.amountOutOfRange) { try psbt.fee }
+        }
+        psbt[input: 0].witnessPrevout = .init(value: maxMoney)
+        psbt[input: 1].witnessPrevout = .init(value: 0)
+        #expect(try psbt.fee == maxMoney - 99_000)
+    }
+
+    @Test("A PSBT is finalized when each input is, and its description is its base64")
+    func finalizedAndDescription() throws {
+        let secretKey = SecretKey()
+        let script = Script.payToWitnessPubkeyHash(secretKey.pubkey)
+        let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 10_000, script: script)])
+        let tx = Transaction(
+            version: .v2, ins: [.init(outpoint: funding.outpoint(0))], outs: [.init(value: 9_000, script: script)])
+        var psbt = try PartiallySignedTransaction(tx)
+        psbt[input: 0].witnessPrevout = funding.outs[0]
+        #expect(psbt.description == psbt.base64 && "\(psbt)" == psbt.base64)
+        try psbt.sign(input: 0, using: secretKey)
+        #expect(!psbt.isFinalized && !psbt.ins[0].isFinalized)
+        #expect(psbt.finalize().isEmpty)
+        #expect(psbt.isFinalized && psbt.ins[0].isFinalized)
+    }
+
     @Test func proprietary() throws {
         let proprietaryInfo = [
             Array("satoshi".utf8): [

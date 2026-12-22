@@ -12,6 +12,7 @@
 - ``init(_:)-([UInt8])``
 - ``init(base64:)``
 - ``base64``
+- ``description``
 - ``init(parsing:format:)``
 - ``countBytes(into:format:)``
 - ``encode(into:format:)``
@@ -24,6 +25,7 @@
 - ``fallbackLocktime``
 - ``unsignedTransaction``
 - ``uniqueID``
+- ``fee``
 - ``Version``
 
 ### Updating inputs and outputs
@@ -71,6 +73,7 @@
 
 - ``finalize(allowMalleable:)``
 - ``finalize(input:allowMalleable:)``
+- ``isFinalized``
 - ``/BitcoinPSBT/FinalizationError``
 - ``extractTransaction()``
 

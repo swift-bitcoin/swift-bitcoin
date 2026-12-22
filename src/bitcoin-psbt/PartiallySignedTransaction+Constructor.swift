@@ -173,7 +173,7 @@ extension PartiallySignedTransaction {
         guard modifiable?.contains(.hasSighashSingle) ?? false else { return [] }
         return ins.indices.filter { i in
             let input = ins[i]
-            if input.finalScriptSig != nil || input.finalScriptWitness != nil { return true }
+            if input.isFinalized { return true }
             // A Schnorr signature without a sighash type is SIGHASH_DEFAULT's.
             let ecdsa = input.partialSignatures.values.map(\.sighashType)
             let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).compactMap(

@@ -1565,7 +1565,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     /// - Throws: ``PartiallySignedTransactionError/unfinalizedInput(_:)`` with the index of the first input that isn't finalized;
     ///   ``PartiallySignedTransactionError/indeterminateLocktime`` when a version 2 PSBT's inputs require lock times of different kinds.
     public func extractTransaction() throws(PartiallySignedTransactionError) -> Transaction {
-        if let i = ins.firstIndex(where: { $0.finalScriptSig == nil && $0.finalScriptWitness == nil }) {
+        if let i = ins.firstIndex(where: { !$0.isFinalized }) {
             throw .unfinalizedInput(i)
         }
         var tx = try unsignedTransaction

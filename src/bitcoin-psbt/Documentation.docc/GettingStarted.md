@@ -73,13 +73,11 @@ let request = psbt.base64
 
 ## Check and sign
 
-The signer reads the PSBT, and checks what it pays before it signs. Here, the fee is what the inputs spend minus what the outputs pay:
+The signer reads the PSBT, and checks what it pays before it signs: where its outputs go, and its ``PartiallySignedTransaction/fee``, what the inputs spend minus what the outputs pay:
 
 ```swift
 var received = try PartiallySignedTransaction(base64: request)
-let spent = received.ins.compactMap(\.witnessPrevout).reduce(0) { $0 + $1.value }
-let sent = received.outs.reduce(0) { $0 + $1.value }
-let fee = spent - sent  // 1,000 satoshis
+let fee = try received.fee  // 1,000 satoshis
 ```
 
 Then it signs the input and sends the PSBT back:
@@ -105,7 +103,7 @@ let failures = signed.finalize()
 let transaction = try signed.extractTransaction()
 ```
 
-``PartiallySignedTransaction/finalize(allowMalleable:)`` returns the inputs it couldn't finalize, with why, as a missing signature. It's empty here, since every input is signed.
+``PartiallySignedTransaction/finalize(allowMalleable:)`` returns the inputs it couldn't finalize, with why, as a missing signature. It's empty here, since every input is signed, and the PSBT ``PartiallySignedTransaction/isFinalized``.
 
 ## Handle errors
 

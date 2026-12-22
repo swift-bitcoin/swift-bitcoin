@@ -121,6 +121,9 @@ public enum PartiallySignedTransactionError: Error, Equatable, Sendable {
     case unsupportedSighashType
     /// The input's sighash type isn't one the signer allows.
     case sighashTypeNotAllowed
+    /// An amount an input spends or an output pays, or what they add up to, is negative or more than 21 million
+    /// bitcoin.
+    case amountOutOfRange
 
     // MARK: Combiner
 
@@ -201,6 +204,7 @@ extension PartiallySignedTransactionError: CustomStringConvertible {
         case .nonSegwitPreviousOutput: "the input's witness previous output isn't a segwit output"
         case .unsupportedSighashType: "the input's sighash type isn't one its signatures can have"
         case .sighashTypeNotAllowed: "the input's sighash type isn't one the signer allows"
+        case .amountOutOfRange: "an amount is negative or more than 21 million bitcoin"
         // Combiner
         case .combiningDifferentTransactions: "the PSBTs are of different transactions or versions"
         case .combiningConflictingValues(let field?): "the PSBTs have different values of \(field)"
