@@ -101,6 +101,18 @@ extension PartiallySignedTransaction {
         return ins.remove(at: i)
     }
 
+    /// Stops constructors from adding or removing inputs, outputs or both, as a constructor does once it's done
+    /// with them (BIP370).
+    ///
+    /// - Throws: `requiresVersion2`.
+    /// - Precondition: `flags` has no flag but ``Modifiable/inputs`` and ``Modifiable/outputs``: signatures set
+    ///   ``Modifiable/hasSighashSingle``.
+    public mutating func disallowModifying(_ flags: Modifiable) throws(PartiallySignedTransactionError) {
+        precondition(flags.isSubset(of: [.inputs, .outputs]), "Only inputs and outputs stop being modifiable")
+        guard version == .v2 else { throw .requiresVersion2 }
+        modifiable?.subtract(flags)
+    }
+
     /// Removes output `i` (BIP370's constructor).
     ///
     /// - Throws: `requiresVersion2`; `outputsNotModifiable` unless ``modifiable`` has ``Modifiable/outputs``;

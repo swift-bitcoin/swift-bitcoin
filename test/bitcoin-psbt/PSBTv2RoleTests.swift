@@ -177,6 +177,28 @@ struct PSBTv2RoleTests {
         #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.appendOutput(output) }
         #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.removeInput(at: 0) }
         #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.removeOutput(at: 0) }
+        #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.disallowModifying(.inputs) }
+    }
+
+    @Test("Constructors done with inputs or outputs clear their flags (BIP370)")
+    func constructorClearsFlags() async throws {
+        let input = PartiallySignedTransaction.Input(outpoint: .coinbase)
+        var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs, .hasSighashSingle])
+        try psbt.appendInput(input)
+        try psbt.disallowModifying(.inputs)
+        #expect(psbt.modifiable == [.outputs, .hasSighashSingle])
+        #expect(throws: PartiallySignedTransactionError.inputsNotModifiable) { try psbt.appendInput(input) }
+        try psbt.disallowModifying([.inputs, .outputs])
+        #expect(psbt.modifiable == [.hasSighashSingle])
+        // The flags round-trip, and a PSBT without them stays without them.
+        #expect(try PartiallySignedTransaction(psbt.data) == psbt)
+        var unflagged = try PartiallySignedTransaction()
+        try unflagged.disallowModifying(.outputs)
+        #expect(unflagged.modifiable == nil)
+        await #expect(processExitsWith: .failure) {
+            var psbt = try PartiallySignedTransaction(modifiable: [.hasSighashSingle])
+            try psbt.disallowModifying(.hasSighashSingle)
+        }
     }
 
     @Test("An input whose required lock time isn't compatible isn't added (BIP370)")
