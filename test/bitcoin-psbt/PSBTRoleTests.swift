@@ -65,6 +65,31 @@ struct PSBTRoleTests {
         #expect(psbt.ins[0].partialSigs.isEmpty)
     }
 
+    @Test("Other inputs needn't be ready for an input to be signed (BIP174)", arguments: Kind.allCases)
+    func otherInputsNotReady(_ kind: Kind) throws {
+        let secretKey = SecretKey()
+        var (psbt, _) = try Self.psbt(kind, secretKey.pubkey, count: 2)
+        // Input 1 is someone else's, with no previous output yet: as in a coinjoin.
+        let ready = psbt.ins[0]
+        psbt = try PartiallySignedTx(psbt.unsignedTx, ins: [ready, .init()])
+        try psbt.sign(input: 0, using: secretKey)
+        #expect(psbt.ins[0].partialSigs.count == 1)
+        #expect(throws: PartiallySignedTxError.missingPreviousOutput) { try psbt.checkForSigning() }
+    }
+
+    @Test("A previous transaction that isn't the one the input spends (BIP174)", arguments: Kind.allCases)
+    func wrongPreviousTransaction(_ kind: Kind) throws {
+        let secretKey = SecretKey()
+        var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
+        let (other, _) = try Self.psbt(kind, secretKey.pubkey)
+        let otherFunding = Transaction(
+            version: .v2, ins: [.init(outpoint: other.unsignedTx.ins[0].outpoint)],
+            outs: [Self.prevout(kind, secretKey.pubkey).0])
+        psbt.update(input: 0, otherFunding)
+        #expect(throws: PartiallySignedTxError.transactionIDMismatch) { try psbt.sign(input: 0, using: secretKey) }
+        #expect(psbt.ins[0].partialSigs.isEmpty)
+    }
+
     @Test("An outpoint past the previous transaction's outputs") func outpointPastOutputs() throws {
         let secretKey = SecretKey()
         let funding = Transaction(

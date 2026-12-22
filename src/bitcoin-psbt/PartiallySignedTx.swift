@@ -812,78 +812,88 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         ins[i].sighashType = sighashType
     }
 
+    /// Checks every input as ``checkForSigning(input:)`` does.
     public func checkForSigning() throws(PartiallySignedTxError) {
-        for (input, psbtIn) in zip(unsignedTx.ins, ins) {
-            if let witnessPrevout = psbtIn.witnessPrevout {
-                let isPayToWitnessScriptHash: Bool
-                let witnessProgram: Script
-                // Signer checks
-                if witnessPrevout.script.isPayToScriptHash {
-                    guard let redeemScript = psbtIn.redeemScript else {
-                        throw .missingInputRedeemScript
-                    }
-                    guard redeemScript.isSegwit else {
-                        throw .nonSegwitPreviousOutput
-                    }
-                    witnessProgram = redeemScript
-                    isPayToWitnessScriptHash = redeemScript.isPayToWitnessScriptHash
-                    // Check the redeem script is not the correct one for P2SH
-                    guard case .pushBytes(let hash) = witnessPrevout.script.ops[1] else {
-                        preconditionFailure()
-                    }
-                    guard Hash160.hash(data: redeemScript.data).elementsEqual(hash) else {
-                        throw .wrongRedeemScript
-                    }
-                } else {
-                    guard witnessPrevout.script.isSegwit else {
-                        throw .nonSegwitPreviousOutput
-                    }
-                    witnessProgram = witnessPrevout.script
-                    isPayToWitnessScriptHash = witnessPrevout.script.isPayToWitnessScriptHash
+        for i in ins.indices { try checkForSigning(input: i) }
+    }
+
+    /// Checks what BIP174's signer must before signing input `i`: that its previous transaction is the one the
+    /// input spends, that its scripts are those of the output it spends, and that a witness previous output is
+    /// a segwit one.
+    public func checkForSigning(input i: Int) throws(PartiallySignedTxError) {
+        let input = unsignedTx.ins[i]
+        let psbtIn = ins[i]
+        if let prevoutTx = psbtIn.prevoutTx {
+            guard prevoutTx.id == input.outpoint.txID else { throw .transactionIDMismatch }
+            guard input.outpoint.out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
+        }
+        if let witnessPrevout = psbtIn.witnessPrevout {
+            let isPayToWitnessScriptHash: Bool
+            let witnessProgram: Script
+            // Signer checks
+            if witnessPrevout.script.isPayToScriptHash {
+                guard let redeemScript = psbtIn.redeemScript else {
+                    throw .missingInputRedeemScript
                 }
-                if isPayToWitnessScriptHash {
-                    guard let witnessScript = psbtIn.witnessScript else {
-                        throw .missingWitnessRedeemScript
-                    }
-                    guard case .pushBytes(let hashWitness) = witnessProgram.ops[1] else {
-                        preconditionFailure()
-                    }
-                    guard SHA256.hash(data: witnessScript.data).elementsEqual(hashWitness) else {
-                        throw .wrongWitnessScript
-                    }
+                guard redeemScript.isSegwit else {
+                    throw .nonSegwitPreviousOutput
                 }
-                // If there's a prevout transaction, the outpoint must match the witness previous output
-                if let prevoutTx = psbtIn.prevoutTx {
-                    guard input.outpoint.out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
-                    let prevout = prevoutTx.outs[input.outpoint.out]
-                    guard prevout == witnessPrevout else {
-                        throw .invalidInputPreviousOutput
-                    }
+                witnessProgram = redeemScript
+                isPayToWitnessScriptHash = redeemScript.isPayToWitnessScriptHash
+                // Check the redeem script is not the correct one for P2SH
+                guard case .pushBytes(let hash) = witnessPrevout.script.ops[1] else {
+                    preconditionFailure()
+                }
+                guard Hash160.hash(data: redeemScript.data).elementsEqual(hash) else {
+                    throw .wrongRedeemScript
                 }
             } else {
-                // A witness previous output was _not_ provided.
-                guard let prevoutTx = psbtIn.prevoutTx else {
-                    throw .missingPreviousOutput
+                guard witnessPrevout.script.isSegwit else {
+                    throw .nonSegwitPreviousOutput
                 }
-                guard input.outpoint.out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
+                witnessProgram = witnessPrevout.script
+                isPayToWitnessScriptHash = witnessPrevout.script.isPayToWitnessScriptHash
+            }
+            if isPayToWitnessScriptHash {
+                guard let witnessScript = psbtIn.witnessScript else {
+                    throw .missingWitnessRedeemScript
+                }
+                guard case .pushBytes(let hashWitness) = witnessProgram.ops[1] else {
+                    preconditionFailure()
+                }
+                guard SHA256.hash(data: witnessScript.data).elementsEqual(hashWitness) else {
+                    throw .wrongWitnessScript
+                }
+            }
+            // If there's a prevout transaction, the outpoint must match the witness previous output
+            if let prevoutTx = psbtIn.prevoutTx {
                 let prevout = prevoutTx.outs[input.outpoint.out]
-                guard !prevout.script.isSegwit else {
+                guard prevout == witnessPrevout else {
+                    throw .invalidInputPreviousOutput
+                }
+            }
+        } else {
+            // A witness previous output was _not_ provided.
+            guard let prevoutTx = psbtIn.prevoutTx else {
+                throw .missingPreviousOutput
+            }
+            let prevout = prevoutTx.outs[input.outpoint.out]
+            guard !prevout.script.isSegwit else {
+                throw .missingWitnessPreviousOutput
+            }
+            if prevout.script.isPayToScriptHash {
+                guard let redeemScript = psbtIn.redeemScript else {
+                    throw .missingInputRedeemScript
+                }
+                guard !redeemScript.isSegwit else {
                     throw .missingWitnessPreviousOutput
                 }
-                if prevout.script.isPayToScriptHash {
-                    guard let redeemScript = psbtIn.redeemScript else {
-                        throw .missingInputRedeemScript
-                    }
-                    guard !redeemScript.isSegwit else {
-                        throw .missingWitnessPreviousOutput
-                    }
-                    // Check the redeem script is not the correct one for P2SH
-                    guard case .pushBytes(let hash) = prevout.script.ops[1] else {
-                        preconditionFailure()
-                    }
-                    guard Hash160.hash(data: redeemScript.data).elementsEqual(hash) else {
-                        throw .wrongRedeemScript
-                    }
+                // Check the redeem script is not the correct one for P2SH
+                guard case .pushBytes(let hash) = prevout.script.ops[1] else {
+                    preconditionFailure()
+                }
+                guard Hash160.hash(data: redeemScript.data).elementsEqual(hash) else {
+                    throw .wrongRedeemScript
                 }
             }
         }
@@ -896,8 +906,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
     /// are signed when they have the key or its hash. Without a sighash type, ECDSA signatures use `SIGHASH_ALL`
     /// and Schnorr signatures `SIGHASH_DEFAULT`.
     public mutating func sign(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTxError) {
-        // Signer checks for all inputs
-        try checkForSigning()
+        try checkForSigning(input: i)
         if let (version, _) = try prevout(i).script.witnessVersionProgram, version == 1 {
             try signTaproot(input: i, using: secretKey)
             return
