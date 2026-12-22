@@ -141,6 +141,20 @@ struct PSBTRoleTests {
 
     // MARK: Combiner
 
+    @Test("Every field of either PSBT, in either order (BIP174)", arguments: Kind.allCases)
+    func combineKeepsEveryField(_ kind: Kind) throws {
+        let secretKey = SecretKey()
+        let (updated, _) = try Self.psbt(kind, secretKey.pubkey)
+        let created = try PartiallySignedTx(updated.unsignedTx)
+        var signed = updated
+        try signed.sign(input: 0, using: secretKey)
+        for (first, second) in [(created, signed), (signed, created)] {
+            var combined = first
+            try combined.combine(with: second)
+            #expect(combined == signed)
+        }
+    }
+
     @Test("PSBTs of different transactions") func combineDifferentTransactions() throws {
         var (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
         let (other, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)

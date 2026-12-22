@@ -335,6 +335,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         }
 
         mutating func combine(with other: PartiallySignedTx.In) {
+            if prevoutTx == nil, let newValue = other.prevoutTx {
+                prevoutTx = newValue
+            }
             if witnessPrevout == nil, let newValue = other.witnessPrevout {
                 witnessPrevout = newValue
             }
