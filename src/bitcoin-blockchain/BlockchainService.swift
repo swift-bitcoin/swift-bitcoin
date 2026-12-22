@@ -3,7 +3,7 @@ import Metrics
 import Tracing
 
 public import class AsyncAlgorithms.AsyncChannel
-public import typealias BitcoinBase.Amount // Internal
+public import struct BitcoinBase.Amount // Internal
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Chainwork
@@ -2225,7 +2225,7 @@ extension BlockchainService {
                     logger.error("Failed transaction check:\n\n\(error)")
                     throw .failedTransactionCheck(error)
                 }
-                guard fees >= 0 && fees <= Transaction.maxMoney else {
+                guard fees.isInMoneyRange else {
                     throw .feesOutOfRange
                 }
 
@@ -2276,7 +2276,7 @@ extension BlockchainService {
         let unclaimed = blockReward - coinbaseTx.valueOut
 
         // coinbase "fee" our of range, can this ever happen??
-        precondition(unclaimed >= 0 && unclaimed <= Transaction.maxMoney)
+        precondition(unclaimed.isInMoneyRange)
 
         // Will now update chain tip and coins
         let newBlockHeight = activeTip.height + 1
@@ -2384,10 +2384,8 @@ extension BlockchainService {
             return 0
         }
 
-        var subsidy = params.blockSubsidy
         // Subsidy is cut in half every 210,000 blocks which will occur approximately every 4 years.
-        subsidy >>= halvings
-        return subsidy
+        return Amount(rawValue: params.blockSubsidy.rawValue >> halvings)
     }
 
     /// Checks if a mempool transaction still has all it's inputs available.

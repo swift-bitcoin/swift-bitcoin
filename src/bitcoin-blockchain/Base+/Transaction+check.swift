@@ -32,11 +32,11 @@ extension Transaction {
             guard out.value >= 0 else {
                 throw .negativeOutput
             }
-            guard out.value <= Transaction.maxMoney else {
+            guard out.value <= Amount.maxMoney else {
                 throw .outputTooLarge
             }
             valueOut += out.value
-            guard valueOut >= 0 && valueOut <= Transaction.maxMoney else {
+            guard valueOut.isInMoneyRange else {
                 throw .totalOutputsTooLarge
             }
         }
@@ -94,24 +94,24 @@ extension Transaction {
                 throw .prematureCoinbaseSpend
             }
             valueInAcc += coin.out.value
-            guard coin.out.value >= 0 && coin.out.value <= Transaction.maxMoney else {
+            guard coin.out.value.isInMoneyRange else {
                 throw .inputValueOutOfRange
             }
-            guard valueInAcc >= 0 && valueInAcc <= Transaction.maxMoney else {
+            guard valueInAcc.isInMoneyRange else {
                 throw .inputValueOutOfRange
             }
         }
         valueIn = valueInAcc
 
         // This is guaranteed by calling Transaction.check() before this function.
-        precondition(valueOut >= 0 && valueOut <= Transaction.maxMoney)
+        precondition(valueOut.isInMoneyRange)
 
         guard valueIn >= valueOut else {
             throw .inputsValueBelowOutput
         }
 
         let fee = valueIn - valueOut
-        guard fee >= 0 && fee <= Transaction.maxMoney else {
+        guard fee.isInMoneyRange else {
             throw .feeOutOfRange
         }
 
@@ -389,29 +389,29 @@ extension Transaction {
 
         // Fast path: guarantee (feeRate * atSize) fits in 64-bit.
         // 0x200000000 == 1 << 33
-        if feeRate >= 0 && feeRate < Amount(1 << 33) {
-            let a = UInt64(feeRate) // feeRate is non-negative in this branch
+        if feeRate.rawValue >= 0 && feeRate.rawValue < 1 << 33 {
+            let a = UInt64(feeRate.rawValue) // feeRate is non-negative in this branch
             let b = UInt64(atSize)
             if roundDown {
                 let q = (a &* b) / size
-                return Amount(q)
+                return Amount(rawValue: Int64(q))
             } else {
                 let q = ceilDiv(a &* b, size)
-                return Amount(q)
+                return Amount(rawValue: Int64(q))
             }
         } else {
             // Wide path: 128-bit product, then divide with rounding.
             // Use Swift’s full-width multiply and divide to avoid overflow.
-            let a = UInt64(bitPattern: Int64(clamping: feeRate.magnitude)) // adjust if Amount isn't Int64
+            let a = feeRate.rawValue.magnitude
             let b = UInt64(atSize)
 
             let product = a.multipliedFullWidth(by: b) // (high: UInt64, low: UInt64)
             let (q, r) = size.dividingFullWidth(product) // quotient and remainder
 
             if roundDown {
-                return Amount(q)
+                return Amount(rawValue: Int64(q))
             } else {
-                return Amount(q &+ (r == 0 ? 0 : 1))
+                return Amount(rawValue: Int64(q &+ (r == 0 ? 0 : 1)))
             }
         }
     }

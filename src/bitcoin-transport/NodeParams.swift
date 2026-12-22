@@ -1,4 +1,4 @@
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 
 public struct NodeParams: Sendable {
     public init(

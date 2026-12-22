@@ -1,4 +1,4 @@
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 
 public struct NodeState: Sendable {
     public init(feeFilterRate: Amount = 1, peers: [PeerID: PeerState] = [:]) {

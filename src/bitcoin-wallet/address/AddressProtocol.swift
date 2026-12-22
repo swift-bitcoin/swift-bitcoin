@@ -1,6 +1,6 @@
 import Foundation
 
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.TransactionOutput
 

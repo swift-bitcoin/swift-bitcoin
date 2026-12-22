@@ -1,4 +1,4 @@
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.TransactionIdentifier
 public import struct BitcoinBlockchain.BlockRef

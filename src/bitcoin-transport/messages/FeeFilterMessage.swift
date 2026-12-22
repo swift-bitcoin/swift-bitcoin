@@ -1,7 +1,7 @@
 import Foundation
 
 public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
@@ -13,14 +13,16 @@ public struct FeeFilterMessage: Equatable {
 
 extension FeeFilterMessage: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
-        feeRate = Amount(try UInt64(parsingLittleEndian: &input))
+        // A signed 64-bit amount, as in Bitcoin Core (`CAmount`). Read as unsigned and converted, a value above
+        // `Int64.max` would trap.
+        feeRate = Amount(rawValue: try Int64(parsingLittleEndian: &input))
     }
 
     public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-        counter.count(UInt64.self)
+        counter.count(Int64.self)
     }
 
     public func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt64(feeRate), as: UInt64.self, .littleEndian)
+        out.append(feeRate.rawValue, as: Int64.self, .littleEndian)
     }
 }

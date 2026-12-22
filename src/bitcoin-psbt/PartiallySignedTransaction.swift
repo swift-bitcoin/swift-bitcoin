@@ -1,7 +1,7 @@
 import Crypto
 
 public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.ScriptBool // Internal
@@ -792,7 +792,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 case PartiallySignedTransaction.Output.KeyType.amount.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.output(.amount)) }
                     guard v.count == 8 else { throw .invalidValue(.output(.amount)) }
-                    value = Amount(Int64(bitPattern: v.reversed().reduce(0) { $0 << 8 | UInt64($1) }))
+                    value = Amount(rawValue: Int64(bitPattern: v.reversed().reduce(0) { $0 << 8 | UInt64($1) }))
                 case PartiallySignedTransaction.Output.KeyType.script.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.output(.script)) }
                     guard let outputScript = try? Script(v) else { throw .invalidValue(.output(.script)) }
@@ -854,7 +854,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var entries: KeyedValues = [:]
             if version == .v2 {
                 entries[.init(PartiallySignedTransaction.Output.KeyType.amount)] = (0..<8).map {
-                    UInt8(truncatingIfNeeded: Int64(value) >> (8 * $0))
+                    UInt8(truncatingIfNeeded: value.rawValue >> (8 * $0))
                 }
                 entries[.init(PartiallySignedTransaction.Output.KeyType.script)] = script.data
             }

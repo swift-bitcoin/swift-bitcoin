@@ -17,7 +17,7 @@ struct InvalidTxTests {
                 return
             }
             let prevouts = vector.prevouts.map { prevout in
-                TransactionOutput(value: prevout.amount, script: Script(prevout.ops))
+                TransactionOutput(value: Amount(satoshis: prevout.amount), script: Script(prevout.ops))
             }
             var includeFlags = Set(vector.verifyFlags.split(separator: ","))
             includeFlags.remove("NONE")

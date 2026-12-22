@@ -215,7 +215,7 @@ struct BinaryCodableBaseTests {
                     0xb2, 0x20,
                 ]
             ),
-        ])
+        ] as [(Amount, [UInt8])])
     func outputRoundtrip(value: Amount, script: [UInt8]) throws {
         let txOut = TransactionOutput(value: value, script: try .init(script))
         var counter = BinarySizeCounter()

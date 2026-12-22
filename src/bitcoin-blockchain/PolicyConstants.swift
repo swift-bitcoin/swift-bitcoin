@@ -1,3 +1,4 @@
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.Transaction
 
@@ -25,7 +26,7 @@ enum PolicyConstants {
     /// See ``BitcoinBase/Transaction/dustRelayFee``.
     ///
     /// `DUST_RELAY_TX_FEE`
-    static let dustRelayFee = 3000
+    static let dustRelayFee: Amount = 3000 // Satoshis per 1,000 virtual bytes
 
     /// See ``BitcoinBase/Transaction/minStandardNonWitnessSize``.
     ///
