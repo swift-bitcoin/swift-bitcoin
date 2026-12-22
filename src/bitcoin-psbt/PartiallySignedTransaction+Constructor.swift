@@ -71,7 +71,9 @@ extension PartiallySignedTransaction {
     public mutating func appendInput(_ input: Input) throws(PartiallySignedTransactionError) {
         try checkModifiable(.inputs)
         try Self.checkRequiredLocktimes(input)
-        if let previousTransaction = input.previousTransaction, previousTransaction.id != input.outpoint.txID { throw .transactionIDMismatch }
+        if let previousTransaction = input.previousTransaction, previousTransaction.id != input.outpoint.txID {
+            throw .transactionIDMismatch
+        }
         try checkLocktime(ins + [input])
         ins.append(input)
     }

@@ -1,8 +1,8 @@
 import BitcoinBase
 import BitcoinCrypto
-import Crypto
 public import BitcoinMiniscript
 public import BitcoinWallet
+import Crypto
 
 // MARK: Updater
 
@@ -198,7 +198,9 @@ extension PartiallySignedTransaction {
         }
         switch (version, witnessProgram.count) {
         case (0, 20):
-            guard let (key, signature) = signature(i, keyHash: witnessProgram) else { throw .satisfaction(.unavailable) }
+            guard let (key, signature) = signature(i, keyHash: witnessProgram) else {
+                throw .satisfaction(.unavailable)
+            }
             return (scriptSig, .init([signature, key.data]))
         case (0, 32):
             guard let witnessScript = input.witnessScript else { throw .missingScript }
@@ -283,7 +285,9 @@ extension PartiallySignedTransaction {
 
     /// The signature of the key with HASH160 `hash`.
     private func signature(_ i: Int, keyHash hash: [UInt8]) -> (PublicKey, [UInt8])? {
-        ins[i].partialSignatures.first { [UInt8](Hash160.hash(data: $0.key.data)) == hash }.map { ($0.key, $0.value.data) }
+        ins[i].partialSignatures.first { [UInt8](Hash160.hash(data: $0.key.data)) == hash }.map {
+            ($0.key, $0.value.data)
+        }
     }
 
     /// The script signature operations of a legacy pay-to-pubkey, pay-to-pubkey-hash or multisig script.
@@ -342,11 +346,13 @@ extension PartiallySignedTransaction {
             }
             sighash =
                 SignatureHash.Segwit(
-                    tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPrevout
+                    tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: scriptCode,
+                    prevout: witnessPrevout
                 ).data
         } else {
             guard hasKey(script) else { return }
-            sighash = SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data).data
+            sighash =
+                SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data).data
         }
         ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.sign(hash: sighash), sighashType: sighashType)
     }
@@ -361,18 +367,24 @@ extension PartiallySignedTransaction {
         let key = secretKey.taprootInternalKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
             let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot ?? []))
-            let sighash = SignatureHash.Taproot(tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
-            ins[i].tapKeySignature = SchnorrSignature.Extended(
-                SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType).data
+            let sighash = SignatureHash.Taproot(
+                tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
+            ins[i].tapKeySignature =
+                SchnorrSignature.Extended(
+                    SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType
+                ).data
         }
         let xOnly = [UInt8](key.xOnlyData)
-        for leaf in ins[i].tapLeafScripts.values where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
+        for leaf in ins[i].tapLeafScripts.values
+        where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
             let leafHash = tapLeafHash(version: leaf.leafVersion, script: leaf.script.data.span)
             let sighash = SignatureHash.Taproot(
                 tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
                 tapscriptExtension: .init(tapLeafHash: leafHash))
-            ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
-                SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType).data
+            ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] =
+                SchnorrSignature.Extended(
+                    SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType
+                ).data
         }
     }
 }

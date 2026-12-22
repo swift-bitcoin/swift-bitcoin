@@ -23,8 +23,9 @@ struct PSBTRoleTests {
     }
 
     /// A PSBT spending `count` outputs of `kind` for `key`, updated with what signers need.
-    static func psbt(_ kind: Kind, _ key: PublicKey, count: Int = 1) throws -> (PartiallySignedTransaction, [TransactionOutput])
-    {
+    static func psbt(_ kind: Kind, _ key: PublicKey, count: Int = 1) throws -> (
+        PartiallySignedTransaction, [TransactionOutput]
+    ) {
         let (prevout, redeemScript) = Self.prevout(kind, key)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: Array(repeating: prevout, count: count))
         let tx = Transaction(
@@ -32,7 +33,11 @@ struct PSBTRoleTests {
             outs: [.init(value: 90_000, script: .payToWitnessPubkeyHash(key))])
         var psbt = try PartiallySignedTransaction(tx)
         for i in 0..<count {
-            if kind == .p2pkh { psbt[input: i].previousTransaction = funding } else { psbt[input: i].witnessPrevout = prevout }
+            if kind == .p2pkh {
+                psbt[input: i].previousTransaction = funding
+            } else {
+                psbt[input: i].witnessPrevout = prevout
+            }
             if let redeemScript { psbt[input: i].redeemScript = redeemScript }
         }
         return (psbt, Array(repeating: prevout, count: count))
@@ -93,7 +98,9 @@ struct PSBTRoleTests {
             version: .v2, ins: [.init(outpoint: other.ins[0].outpoint)],
             outs: [Self.prevout(kind, secretKey.pubkey).0])
         psbt[input: 0].previousTransaction = otherFunding
-        #expect(throws: PartiallySignedTransactionError.transactionIDMismatch) { try psbt.sign(input: 0, using: secretKey) }
+        #expect(throws: PartiallySignedTransactionError.transactionIDMismatch) {
+            try psbt.sign(input: 0, using: secretKey)
+        }
         #expect(psbt.ins[0].partialSignatures.isEmpty)
     }
 
@@ -105,7 +112,9 @@ struct PSBTRoleTests {
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
         for sighashType in [0, 4, 0x101] {
             psbt[input: 0].sighashType = sighashType
-            #expect(throws: PartiallySignedTransactionError.unsupportedSighashType) { try psbt.sign(input: 0, using: secretKey) }
+            #expect(throws: PartiallySignedTransactionError.unsupportedSighashType) {
+                try psbt.sign(input: 0, using: secretKey)
+            }
             #expect(psbt.ins[0].partialSignatures.isEmpty)
         }
     }
@@ -139,7 +148,8 @@ struct PSBTRoleTests {
             try psbt.sign(input: 0, using: secretKey)
         }
         // With a witness previous output too.
-        psbt[input: 0].witnessPrevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey))
+        psbt[input: 0].witnessPrevout = TransactionOutput(
+            value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey))
         #expect(throws: PartiallySignedTransactionError.invalidInputPreviousTransaction) {
             try psbt.sign(input: 0, using: secretKey)
         }
@@ -149,7 +159,9 @@ struct PSBTRoleTests {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
         psbt = try PartiallySignedTransaction(psbt.unsignedTransaction)
-        #expect(throws: PartiallySignedTransactionError.missingPreviousOutput) { try psbt.sign(input: 0, using: secretKey) }
+        #expect(throws: PartiallySignedTransactionError.missingPreviousOutput) {
+            try psbt.sign(input: 0, using: secretKey)
+        }
     }
 
     // MARK: Finalizer
@@ -243,6 +255,8 @@ struct PSBTRoleTests {
     @Test("PSBTs of different transactions") func combineDifferentTransactions() throws {
         var (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
         let (other, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
-        #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) { try psbt.combine(with: other) }
+        #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) {
+            try psbt.combine(with: other)
+        }
     }
 }

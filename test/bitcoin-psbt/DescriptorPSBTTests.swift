@@ -36,7 +36,10 @@ struct DescriptorPSBTTests {
         ).derived(at: 4)
         let secrets = descriptor.keys.compactMap(\.secretKey)
         var (psbt, prevout) = try Self.psbt(descriptor)
-        guard case .wsh(let template) = descriptor else { Issue.record(); return }
+        guard case .wsh(let template) = descriptor else {
+            Issue.record()
+            return
+        }
         #expect(psbt.ins[0].witnessScript == Script(try #require(template.miniscript).evaluated))
         // Without an origin, the derivation starts at the extended key: `/0/4`.
         #expect(psbt.ins[0].derivationPaths.values.map(\.indices) == [[0, 4], [0, 4]])
@@ -109,12 +112,17 @@ struct DescriptorPSBTTests {
     }
 
     @Test func outputs() throws {
-        let tr = try Descriptor(parsing: "tr(\(Self.xprv(1))/1/*,{pk(\(Self.xprv(2))/1/*),{pk(\(Self.xprv(3))/1/*),pk(\(Self.xprv(4))/1/*)}})")
+        let tr = try Descriptor(
+            parsing:
+                "tr(\(Self.xprv(1))/1/*,{pk(\(Self.xprv(2))/1/*),{pk(\(Self.xprv(3))/1/*),pk(\(Self.xprv(4))/1/*)}})")
         let change = tr.derived(at: 0)
         let wsh = try Descriptor(parsing: "wsh(pk(\(Self.xprv(5))/1/*))").derived(at: 0)
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: .coinbase)],
-            outs: [.init(value: 1, script: try #require(change.outputScript)), .init(value: 1, script: try #require(wsh.outputScript))])
+            outs: [
+                .init(value: 1, script: try #require(change.outputScript)),
+                .init(value: 1, script: try #require(wsh.outputScript)),
+            ])
         var psbt = try PartiallySignedTransaction(tx)
         try psbt.update(output: 0, with: change)
         try psbt.update(output: 1, with: wsh)
@@ -170,7 +178,10 @@ struct DescriptorPSBTTests {
             (input(entry(0x14, compressed + hash, signature)), .invalidPublicKey),
             (input(entry(0x14, key + hash, signature + [1, 1])), .invalidSignature),
             (input(entry(0x14, key + hash, Array(signature.dropLast()))), .invalidSignature),
-            (input(entry(0x15, [0xc0] + key + [UInt8](repeating: 0, count: 32 * 129), [0x51, 0xc0])), .invalidInputWitnessScript),
+            (
+                input(entry(0x15, [0xc0] + key + [UInt8](repeating: 0, count: 32 * 129), [0x51, 0xc0])),
+                .invalidInputWitnessScript
+            ),
             (input(entry(0x15, [0xc0] + key.dropLast(), [0x51, 0xc0])), .invalidInputWitnessScript),
         ] {
             #expect(throws: error) { try PartiallySignedTransaction(data) }
