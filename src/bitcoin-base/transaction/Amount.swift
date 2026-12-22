@@ -37,6 +37,7 @@
     /// be (Bitcoin Core's `MoneyRange`).
     @inlinable public var isInMoneyRange: Bool { rawValue >= 0 && rawValue <= Self.maxMoney.rawValue }
 
+    /// Whether `lhs` is fewer satoshis than `rhs`.
     @inlinable public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 
     /// No bitcoin.
@@ -52,13 +53,24 @@
 }
 
 extension Amount: AdditiveArithmetic {
+    /// The sum of two amounts.
+    ///
+    /// Traps if the sum doesn't fit in 64 bits, which two amounts in money range never reach.
     @inlinable public static func + (lhs: Self, rhs: Self) -> Self { Self(rawValue: lhs.rawValue + rhs.rawValue) }
+
+    /// The difference of two amounts, such as a fee: what a transaction's inputs spend minus what its outputs pay.
+    ///
+    /// Traps if the difference doesn't fit in 64 bits, which two amounts in money range never reach.
     @inlinable public static func - (lhs: Self, rhs: Self) -> Self { Self(rawValue: lhs.rawValue - rhs.rawValue) }
 
+    /// The amount with its sign flipped.
+    ///
+    /// Traps for the smallest 64-bit value, whose negation doesn't fit.
     @inlinable public static prefix func - (operand: Self) -> Self { Self(rawValue: -operand.rawValue) }
 }
 
 extension Amount: ExpressibleByIntegerLiteral {
+    /// Creates an amount of `value` satoshis from an integer literal, such as `let fee: Amount = 1_000`.
     @inlinable public init(integerLiteral value: Int64) {
         rawValue = value
     }

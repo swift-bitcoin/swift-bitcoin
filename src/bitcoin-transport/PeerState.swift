@@ -75,9 +75,11 @@ public struct PeerState: Sendable {
     var nextPingTask: Task<(), Never>?
     var checkPongTask: Task<(), Never>?
 
-    /// BIP133
-
     // TODO-007: Apply peer fee filter when relaying inventory (#188)
+
+    /// The fee rate the peer asked for in its last BIP133 `feefilter` message, if it sent one.
+    ///
+    /// Transactions paying less shouldn't be announced to the peer.
     public internal(set) var feeFilterRate = FeeRate?.none
 
     var outgoing: Bool { !incoming }

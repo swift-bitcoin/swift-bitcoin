@@ -30,7 +30,7 @@ public struct NodeParams: Sendable {
     /// The lowest fee rate of transactions the node relays (Bitcoin Core's `-minrelaytxfee`).
     ///
     /// The node advertises it to each peer in a BIP133 `feefilter` message, so peers don't announce transactions that
-    /// pay less. Defaults to ``BitcoinBase/Transaction/defaultMinRelayFee``.
+    /// pay less. Defaults to `Transaction.defaultMinRelayFee`, 100 sat/kvB, as in Bitcoin Core.
     public let minRelayFeeRate: FeeRate
     public let highBandwidthCompactBlocks: Bool
 

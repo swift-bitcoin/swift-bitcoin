@@ -48,6 +48,7 @@
         return fee
     }
 
+    /// Whether `lhs` is a lower rate than `rhs`.
     @inlinable public static func < (lhs: Self, rhs: Self) -> Bool {
         lhs.satoshisPerKilovirtualByte < rhs.satoshisPerKilovirtualByte
     }

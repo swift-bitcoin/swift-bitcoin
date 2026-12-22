@@ -27,7 +27,7 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
         /// The message doesn't start with this network's magic bytes.
         case wrongMagicBytes
 
-        /// The header announces a payload larger than ``NetworkMessage/maxPayloadSize``.
+        /// The header announces a payload larger than `NetworkMessage.maxPayloadSize`, 4,000,000 bytes.
         case payloadTooLarge
 
         /// The message could not be parsed.

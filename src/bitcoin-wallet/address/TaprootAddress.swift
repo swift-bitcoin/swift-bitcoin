@@ -7,6 +7,10 @@ public import struct BitcoinCrypto.SecretKey
 
 /// Witness version 1 or higher Bitcoin address.
 public struct TaprootAddress: AddressProtocol {
+    /// Parses a bech32m address of witness version 1 or higher, for any network.
+    ///
+    /// Returns `nil` unless the address decodes and its witness program is an x-only public key on the curve. An
+    /// output to a program that isn't on the curve could never be spent, though Bitcoin Core accepts the address.
     public init?(_ address: String) {
         walletLoop: for network in WalletNetwork.allCases {
             var version: Int

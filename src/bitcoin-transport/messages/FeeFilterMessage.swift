@@ -6,7 +6,12 @@ public import struct BitcoinBase.FeeRate
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
-/// BIP133 - https://github.com/bitcoin/bips/blob/master/bip-0133.mediawiki
+/// A `feefilter` message: asks the peer not to announce transactions below a fee rate ([BIP133]).
+///
+/// A node sends it after the handshake, and can send it again when its minimum changes. ``NodeService`` sends its
+/// ``NodeParams/minRelayFeeRate``, and keeps the rate each peer sends in ``PeerState/feeFilterRate``.
+///
+/// [BIP133]: https://github.com/bitcoin/bips/blob/master/bip-0133.mediawiki
 public struct FeeFilterMessage: Equatable {
     /// The lowest fee rate of transactions the sender wants announced to it.
     ///
