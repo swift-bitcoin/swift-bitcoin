@@ -19,17 +19,17 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 | ID | Task | Where |
 | --- | --- | --- |
-| TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:756 |
-| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:967 |
-| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:986 |
-| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1129, src/bitcoin-transport/NodeService.swift:1182 |
+| TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:761 |
+| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:974 |
+| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:993 |
+| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1136, src/bitcoin-transport/NodeService.swift:1189 |
 | TODO-006 | Drop explicit nil format argument | test/bitcoin-crypto/VarInt.swift:41 |
-| TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:80 |
+| TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:78 |
 | TODO-008 | Derive signet genesis block and message header | src/bitcoin-transport/NodeNetwork.swift:10 |
-| TODO-009 | Assert full P2PKH scripts in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:950, test/bitcoin-psbt/BIP174Tests.swift:1004 |
-| TODO-010 | Assert full P2WPKH script in PSBT test | test/bitcoin-psbt/BIP174Tests.swift:1010 |
-| TODO-011 | Assert full P2WSH script in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:1058, test/bitcoin-psbt/BIP174Tests.swift:1142 |
-| TODO-012 | Assert full 2-of-2 multisig script in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:1062, test/bitcoin-psbt/BIP174Tests.swift:1146 |
+| TODO-009 | Assert full P2PKH scripts in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:966, test/bitcoin-psbt/BIP174Tests.swift:1020 |
+| TODO-010 | Assert full P2WPKH script in PSBT test | test/bitcoin-psbt/BIP174Tests.swift:1026 |
+| TODO-011 | Assert full P2WSH script in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:1074, test/bitcoin-psbt/BIP174Tests.swift:1158 |
+| TODO-012 | Assert full 2-of-2 multisig script in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:1078, test/bitcoin-psbt/BIP174Tests.swift:1162 |
 | TODO-014 | Enable temp storage for sizeOnDisk assertions | test/bitcoin-rpc/CommandTests.swift:12 |
 | TODO-015 | Require strictly increasing timestamps in regtest blocks | test/bitcoin-blockchain/BlockchainServiceTests.swift:47 |
 | TODO-016 | Add fixed-size binary encoding protocol for size counting | src/bitcoin-transport/messages/InventoryMessage.swift:39, src/bitcoin-transport/messages/GetDataMessage.swift:40, src/bitcoin-transport/messages/NotFoundMessage.swift:40 |
@@ -101,7 +101,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-002 — Set fee filter to max money during IBD, reset afterward
 
-**Where:** `src/bitcoin-transport/NodeService.swift:756`
+**Where:** `src/bitcoin-transport/NodeService.swift:761`
 
 **What:** After a peer handshake completes, `NodeService` unconditionally sends a BIP133 `feefilter` message using `state.feeFilterRate`. The TODO suggests that while initial block download (IBD) is in progress the node should advertise a "max money" fee filter (effectively suppressing fee-filter-based relay expectations) and then reset the filter to the normal rate once IBD finishes. The current code has no IBD-conditional behavior.
 
@@ -112,7 +112,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-003 — Remove dead single-peer block download code
 
-**Where:** `src/bitcoin-transport/NodeService.swift:967`
+**Where:** `src/bitcoin-transport/NodeService.swift:974`
 
 **What:** `processBlock` contains a commented-out block that would request the next missing blocks from the same peer when that peer has no in-transit blocks. The active implementation instead selects among peers (preferring one with no in-transit blocks and sufficient chainwork) to request missing blocks. The TODO marks the commented-out single-peer path as dead code to remove.
 
@@ -123,7 +123,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-004 — Limit block requests to peers with nothing in transit
 
-**Where:** `src/bitcoin-transport/NodeService.swift:986`
+**Where:** `src/bitcoin-transport/NodeService.swift:993`
 
 **What:** When selecting a peer to request the next missing blocks, the code already filters to peers whose `bestKnownHeader` has more chainwork than the local chain and then picks a peer with `inTransitBlocks.count == 0` (while also tracking a `lowestInTransitBlocks` threshold). The TODO suggests tightening or clarifying this selection so requests are only made to peers that have nothing in transit. The exact intended change is not fully spelled out in code.
 
@@ -136,7 +136,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-005 — Make handshake sends non-blocking
 
-**Where:** `src/bitcoin-transport/NodeService.swift:1129`, `src/bitcoin-transport/NodeService.swift:1182`
+**Where:** `src/bitcoin-transport/NodeService.swift:1136`, `src/bitcoin-transport/NodeService.swift:1189`
 
 **What:** In both the compact-block processing path (`processCompactBlock`) and the block-transactions path (`processBlockTxs`), the code awaits `blockchain.processBlock(..., immediate: true)` before continuing. The TODO labels these awaits as handshake/block-response sends that should be non-blocking. The comment is vague about which send is problematic and what "non-blocking" means in this actor context.
 
@@ -158,7 +158,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-007 — Apply peer fee filter when relaying inventory
 
-**Where:** `src/bitcoin-transport/PeerState.swift:80`
+**Where:** `src/bitcoin-transport/PeerState.swift:78`
 
 **What:** `PeerState` stores a per-peer `feeFilterRate` (BIP133) but the value is not applied when relaying inventory. The TODO indicates that transaction inventory relay should respect the peer's fee filter rate. The codebase location for the actual relay filtering is not identified by this comment.
 
@@ -182,7 +182,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-009 — Assert full P2PKH scripts in PSBT tests
 
-**Where:** `test/bitcoin-psbt/BIP174Tests.swift:950`, `test/bitcoin-psbt/BIP174Tests.swift:1004`
+**Where:** `test/bitcoin-psbt/BIP174Tests.swift:966`, `test/bitcoin-psbt/BIP174Tests.swift:1020`
 
 **What:** The BIP174 PSBT tests currently assert P2PKH prevout scripts only by opcode count (`ops.count == 5`). The TODO requests asserting the full expected script structure/content instead. This would make the tests more specific about the expected P2PKH script.
 
@@ -193,7 +193,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-010 — Assert full P2WPKH script in PSBT test
 
-**Where:** `test/bitcoin-psbt/BIP174Tests.swift:1010`
+**Where:** `test/bitcoin-psbt/BIP174Tests.swift:1026`
 
 **What:** The PSBT test for a P2SH-P2WPKH input currently checks only `redeemScript.isSegwit`. The TODO requests asserting the full expected P2WPKH redeem script. This is a test-strengthening change.
 
@@ -204,7 +204,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-011 — Assert full P2WSH script in PSBT tests
 
-**Where:** `test/bitcoin-psbt/BIP174Tests.swift:1058`, `test/bitcoin-psbt/BIP174Tests.swift:1142`
+**Where:** `test/bitcoin-psbt/BIP174Tests.swift:1074`, `test/bitcoin-psbt/BIP174Tests.swift:1158`
 
 **What:** Two PSBT tests verify segwit script form with `redeemScript.isSegwit` or `witnessPrevout.script.isSegwit` but do not assert the full expected P2WSH script. The TODO requests full script assertions for these P2WSH cases.
 
@@ -215,7 +215,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-012 — Assert full 2-of-2 multisig script in PSBT tests
 
-**Where:** `test/bitcoin-psbt/BIP174Tests.swift:1062`, `test/bitcoin-psbt/BIP174Tests.swift:1146`
+**Where:** `test/bitcoin-psbt/BIP174Tests.swift:1078`, `test/bitcoin-psbt/BIP174Tests.swift:1162`
 
 **What:** The P2WSH multisig PSBT tests partially assert the witness script by checking `OP_2`, `OP_2`, and `OP_CHECKMULTISIG` at specific positions. The TODO requests asserting the full 2-of-2 multisig witness script, including the pushed pubkeys and overall script structure.
 
