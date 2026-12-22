@@ -109,10 +109,15 @@ extension PartiallySignedTx {
         /// What the input has doesn't satisfy its script: `unavailable` (missing signatures, preimages or
         /// timelocks), or `malleable`.
         case satisfaction(SatisfactionError)
+        /// A signature's sighash type isn't the input's `PSBT_IN_SIGHASH_TYPE` (BIP174).
+        case sighashTypeMismatch
     }
 
     /// Finalizes every input that can be (BIP174's input finalizer): builds its final script signature and witness
-    /// from its signatures, preimages and scripts, and clears what it no longer needs.
+    /// from its signatures, preimages and scripts, and clears what it no longer needs, keeping its previous output,
+    /// and its proprietary and unknown fields.
+    ///
+    /// An input with `PSBT_IN_SIGHASH_TYPE` isn't finalized while any of its signatures has another sighash type.
     ///
     /// Witness scripts and taproot leaf scripts are satisfied as Miniscript, as rust-miniscript's finalizer does:
     /// with the smallest non-malleable witness, and for taproot the key path when there is a key-path signature,
@@ -136,6 +141,7 @@ extension PartiallySignedTx {
     /// Finalizes input `i`; see ``finalize(allowMalleable:)``.
     public mutating func finalize(input i: Int, allowMalleable: Bool = false) throws(FinalizationError) {
         guard let prevout = try? prevout(i) else { throw .missingPreviousOutput }
+        guard signaturesMatchSighashType(input: i) else { throw .sighashTypeMismatch }
         let (scriptSig, witness) = try finalScripts(i, prevout.script, allowMalleable)
         ins[i].finalScriptSig = scriptSig
         ins[i].finalScriptWitness = witness
@@ -154,7 +160,18 @@ extension PartiallySignedTx {
         ins[i].tapDerivationPaths = [:]
         ins[i].tapInternalKey = nil
         ins[i].tapMerkleRoot = nil
-        ins[i].proprietaryInfo = [:]
+    }
+
+    /// Whether every signature of input `i` has its `PSBT_IN_SIGHASH_TYPE`, when it has one.
+    private func signaturesMatchSighashType(input i: Int) -> Bool {
+        guard let sighashType = ins[i].sighashType else { return true }
+        let input = ins[i]
+        // An ECDSA signature ends in its sighash type; a 64-byte Schnorr signature is SIGHASH_DEFAULT's.
+        let ecdsa = input.partialSigs.values.map { UInt32($0.data.last ?? 0) }
+        let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).map {
+            $0.count == 65 ? UInt32($0[64]) : 0
+        }
+        return (ecdsa + schnorr).allSatisfy { $0 == sighashType }
     }
 
     private func finalScripts(_ i: Int, _ script: Script, _ allowMalleable: Bool) throws(FinalizationError)

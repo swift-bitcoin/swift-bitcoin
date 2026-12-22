@@ -156,6 +156,56 @@ struct PSBTRoleTests {
         #expect(throws: PartiallySignedTxError.missingPreviousOutput) { try psbt.sign(input: 0, using: secretKey) }
     }
 
+    // MARK: Finalizer
+
+    @Test("Signatures of another sighash type than the input's aren't finalized (BIP174)", arguments: Kind.allCases)
+    func finalizeSighashTypeMismatch(_ kind: Kind) throws {
+        let secretKey = SecretKey()
+        var (psbt, prevouts) = try Self.psbt(kind, secretKey.pubkey)
+        psbt.update(input: 0, .all)
+        try psbt.sign(input: 0, using: secretKey)
+        var mismatched = psbt
+        mismatched.update(input: 0, SighashType.none)
+        #expect(mismatched.finalize() == [0: .sighashTypeMismatch])
+        #expect(mismatched.ins[0].finalScriptSig == nil && mismatched.ins[0].finalScriptWitness == nil)
+        #expect(mismatched.ins[0].partialSigs.count == 1)
+        #expect(psbt.finalize().isEmpty)
+        #expect(psbt.extractTx().verifyScripts(prevouts: prevouts))
+    }
+
+    @Test("Taproot signatures of another sighash type than the input's aren't finalized (BIP174)")
+    func finalizeTaprootSighashTypeMismatch() throws {
+        let descriptor = try Descriptor(parsing: "tr(\(DescriptorPSBTTests.xprv(1))/0/*)").derived(at: 0)
+        let secretKey = try #require(descriptor.keys.first?.secretKey)
+        var (psbt, _) = try DescriptorPSBTTests.psbt(descriptor)
+        try psbt.sign(input: 0, using: secretKey) // SIGHASH_DEFAULT
+        psbt.update(input: 0, .all)
+        #expect(psbt.finalize() == [0: .sighashTypeMismatch])
+        #expect(psbt.ins[0].tapKeySignature != nil)
+    }
+
+    @Test("The finalizer keeps the previous output, and proprietary and unknown fields (BIP174)")
+    func finalizeKeepsFields() throws {
+        let secretKey = SecretKey()
+        let (updated, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
+        let proprietary: ProprietaryInfo = [[0x61]: [.init(type: 1, data: [0x02]): [0x03]]]
+        // An unknown input type, 0x30, before the input map's end (the output map is empty).
+        let data =
+            Array(
+                try PartiallySignedTx(
+                    updated.unsignedTx,
+                    ins: [.init(witnessPrevout: updated.ins[0].witnessPrevout, proprietaryInfo: proprietary)]
+                ).data.dropLast(2)) + [0x02, 0x30, 0x01, 0x01, 0x42, 0x00, 0x00]
+        var psbt = try PartiallySignedTx(data)
+        try psbt.sign(input: 0, using: secretKey)
+        #expect(psbt.finalize().isEmpty)
+        #expect(psbt.ins[0].witnessPrevout == updated.ins[0].witnessPrevout)
+        #expect(psbt.ins[0].proprietaryInfo == proprietary)
+        #expect(psbt.data.firstRange(of: [0x02, 0x30, 0x01, 0x01, 0x42]) != nil)
+        let reparsed = try PartiallySignedTx(psbt.data)
+        #expect(reparsed == psbt)
+    }
+
     // MARK: Creator
 
     @Test("A signed transaction") func signedTransaction() throws {
