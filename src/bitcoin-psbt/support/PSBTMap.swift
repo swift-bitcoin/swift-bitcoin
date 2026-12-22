@@ -61,8 +61,12 @@ struct PSBTMap: BinaryCodable {
 
     let entries: [Key: [UInt8]]
 
+    /// The records by key type, then key data, so that a map always serializes the same.
     private var keypairs: [Keypair] {
-        entries.map { Keypair(key: $0, value: $1) }
+        entries.sorted { lhs, rhs in
+            guard lhs.key.type == rhs.key.type else { return lhs.key.type < rhs.key.type }
+            return lhs.key.data.lexicographicallyPrecedes(rhs.key.data)
+        }.map { Keypair(key: $0, value: $1) }
     }
 
     func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
