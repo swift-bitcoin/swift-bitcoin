@@ -81,10 +81,10 @@ Here `resigned` has a signature of Alice's with another sighash type, so the con
 
 ## Agree on a sighash type
 
-A PSBT can ask every signer of an input to sign with the same sighash type, with ``PartiallySignedTransaction/Input/setSighashType(_:)``. Each signer must allow it, since other sighash types than `SIGHASH_ALL` let parts of the transaction change after it's signed:
+A PSBT can ask every signer of an input to sign with the same sighash type, with ``PartiallySignedTransaction/Input/sighashType``. Each signer must allow it, since other sighash types than `SIGHASH_ALL` let parts of the transaction change after it's signed:
 
 ```swift
-resigned[input: 0].setSighashType(.allAnyCanPay)
+resigned[input: 0].sighashType = .sighash(.allAnyCanPay)
 try resigned.sign(input: 0, using: alice, allowing: [.all, .allAnyCanPay])
 ```
 

@@ -102,7 +102,7 @@ struct DocumentationExampleTests {
 
         // Conflicts.
         var resigned = psbt
-        resigned[input: 0].setSighashType(.allAnyCanPay)
+        resigned[input: 0].sighashType = .sighash(.allAnyCanPay)
         try resigned.sign(input: 0, using: alice, allowing: [.all, .allAnyCanPay])
         var outcome = ""
         func print(_ text: String) { outcome = text }
@@ -166,7 +166,7 @@ struct DocumentationExampleTests {
         var offer = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
         try offer.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPrevout: alicesFunding.outs[0]))
         try offer.appendOutput(.init(value: 60_000, script: .payToWitnessPubkeyHash(alice.pubkey)))
-        offer[input: 0].setSighashType(.singleAnyCanPay)
+        offer[input: 0].sighashType = .sighash(.singleAnyCanPay)
         try offer.sign(input: 0, using: alice, allowing: [.singleAnyCanPay])
         // Inputs may still be added, but no outputs.
         #expect(offer.modifiable == [.inputs, .hasSighashSingle])

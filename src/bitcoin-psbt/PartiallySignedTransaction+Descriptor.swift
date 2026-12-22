@@ -205,11 +205,11 @@ extension PartiallySignedTransaction {
         guard let sighashType = ins[i].sighashType else { return true }
         let input = ins[i]
         // An ECDSA signature ends in its sighash type; a 64-byte Schnorr signature is SIGHASH_DEFAULT's.
-        let ecdsa = input.partialSignatures.values.map { Int($0.data.last ?? 0) }
+        let ecdsa = input.partialSignatures.values.map { UInt32($0.data.last ?? 0) }
         let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).map {
-            $0.count == 65 ? Int($0[64]) : 0
+            $0.count == 65 ? UInt32($0[64]) : 0
         }
-        return (ecdsa + schnorr).allSatisfy { $0 == sighashType }
+        return (ecdsa + schnorr).allSatisfy { $0 == sighashType.rawValue }
     }
 
     private func finalScripts(_ i: Int, _ script: Script, _ tx: Transaction?, _ allowMalleable: Bool)
@@ -431,11 +431,11 @@ extension PartiallySignedTransaction {
     ///
     /// - Throws: `unsupportedSighashType` when the field isn't a sighash type of ECDSA signatures.
     func ecdsaSighashType(input i: Int) throws(PartiallySignedTransactionError) -> SighashType {
-        guard let value = ins[i].sighashType else { return .all }
-        guard let byte = UInt8(exactly: value), let sighashType = SighashType(byte) else {
-            throw .unsupportedSighashType
+        switch ins[i].sighashType {
+        case nil: return .all
+        case .sighash(let sighashType): return sighashType
+        case .default, .unknown: throw .unsupportedSighashType
         }
-        return sighashType
     }
 
     /// The sighash type of input `i`'s Schnorr signatures: its `PSBT_IN_SIGHASH_TYPE`, where `nil` (as without
@@ -443,10 +443,10 @@ extension PartiallySignedTransaction {
     ///
     /// - Throws: `unsupportedSighashType` when the field isn't a sighash type of BIP341 signatures.
     func taprootSighashType(input i: Int) throws(PartiallySignedTransactionError) -> SighashType? {
-        guard let value = ins[i].sighashType, value != 0 else { return nil }
-        guard let byte = UInt8(exactly: value), let sighashType = SighashType(byte) else {
-            throw .unsupportedSighashType
+        switch ins[i].sighashType {
+        case nil, .default: return nil
+        case .sighash(let sighashType): return sighashType
+        case .unknown: throw .unsupportedSighashType
         }
-        return sighashType
     }
 }

@@ -94,7 +94,7 @@ struct MalformedPSBTTests {
     func anySighashType(_ value: [UInt8]) throws {
         let data = try Self.psbt(input: Self.record(0x03, value: value))
         let psbt = try PartiallySignedTransaction(data)
-        #expect(psbt.ins[0].sighashType == value.reversed().reduce(0) { $0 << 8 | Int($1) })
+        #expect(psbt.ins[0].sighashType?.rawValue == value.reversed().reduce(0) { $0 << 8 | UInt32($1) })
         #expect(psbt.data == data)
     }
 

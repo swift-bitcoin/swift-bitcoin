@@ -110,7 +110,7 @@ struct PSBTRoleTests {
     func unsupportedECDSASighashType(_ kind: Kind) throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
-        for sighashType in [0, 4, 0x101] {
+        for sighashType: PartiallySignedTransaction.Input.SighashType in [.default, .unknown(4), .unknown(0x101)] {
             psbt[input: 0].sighashType = sighashType
             #expect(throws: PartiallySignedTransactionError.unsupportedSighashType) {
                 try psbt.sign(input: 0, using: secretKey)
@@ -123,7 +123,7 @@ struct PSBTRoleTests {
     func allowedSighashTypes(_ kind: Kind) throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
-        psbt[input: 0].setSighashType(SighashType.none)
+        psbt[input: 0].sighashType = .sighash(.none)
         // SIGHASH_ALL by default.
         #expect(throws: PartiallySignedTransactionError.sighashTypeNotAllowed) {
             try psbt.sign(input: 0, using: secretKey)
@@ -150,7 +150,7 @@ struct PSBTRoleTests {
         let secretKey = try #require(descriptor.keys.first?.secretKey)
         for (sighashType, signatureSize) in [(SighashType?.none, 64), (.all, 65), (.singleAnyCanPay, 65)] {
             var (psbt, prevout) = try DescriptorPSBTTests.psbt(descriptor)
-            psbt[input: 0].setSighashType(sighashType)
+            psbt[input: 0].sighashType = sighashType.map { .sighash($0) } ?? .default
             try psbt.sign(input: 0, using: secretKey, allowing: [sighashType ?? .all])
             let signature = try #require(psbt.ins[0].tapKeySignature)
             #expect(signature.count == signatureSize)
@@ -195,10 +195,10 @@ struct PSBTRoleTests {
     func finalizeSighashTypeMismatch(_ kind: Kind) throws {
         let secretKey = SecretKey()
         var (psbt, prevouts) = try Self.psbt(kind, secretKey.pubkey)
-        psbt[input: 0].setSighashType(.all)
+        psbt[input: 0].sighashType = .sighash(.all)
         try psbt.sign(input: 0, using: secretKey)
         var mismatched = psbt
-        mismatched[input: 0].setSighashType(SighashType.none)
+        mismatched[input: 0].sighashType = .sighash(.none)
         #expect(mismatched.finalize() == [0: .sighashTypeMismatch])
         #expect(mismatched.ins[0].finalScriptSig == nil && mismatched.ins[0].finalScriptWitness == nil)
         #expect(mismatched.ins[0].partialSignatures.count == 1)
@@ -212,7 +212,7 @@ struct PSBTRoleTests {
         let secretKey = try #require(descriptor.keys.first?.secretKey)
         var (psbt, _) = try DescriptorPSBTTests.psbt(descriptor)
         try psbt.sign(input: 0, using: secretKey) // SIGHASH_DEFAULT
-        psbt[input: 0].setSighashType(.all)
+        psbt[input: 0].sighashType = .sighash(.all)
         #expect(psbt.finalize() == [0: .sighashTypeMismatch])
         #expect(psbt.ins[0].tapKeySignature != nil)
     }

@@ -222,7 +222,7 @@ struct PSBTv2RoleTests {
     func constructorLocktimeOfSignedInputs() throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
-        psbt[input: 0].setSighashType(.allAnyCanPay)
+        psbt[input: 0].sighashType = .sighash(.allAnyCanPay)
         try psbt.sign(input: 0, using: secretKey, allowing: [.allAnyCanPay])
         #expect(psbt.modifiable == [.inputs])
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1)])
@@ -244,7 +244,7 @@ struct PSBTv2RoleTests {
     func constructorSighashSingle() throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
-        psbt[input: 0].setSighashType(.singleAnyCanPay)
+        psbt[input: 0].sighashType = .sighash(.singleAnyCanPay)
         try psbt.sign(input: 0, using: secretKey, allowing: [.singleAnyCanPay])
         #expect(psbt.modifiable == [.inputs, .hasSighashSingle])
         // An input added after the others keeps the pair.
@@ -257,7 +257,7 @@ struct PSBTv2RoleTests {
         let output = PartiallySignedTransaction.Output(value: 1, script: .empty)
         var (pair, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
         try pair.appendOutput(output)
-        pair[input: 1].setSighashType(.singleAnyCanPay)
+        pair[input: 1].sighashType = .sighash(.singleAnyCanPay)
         try pair.sign(input: 1, using: secretKey, allowing: [.singleAnyCanPay])
         var constructed = try PartiallySignedTransaction(
             modifiable: [.inputs, .outputs, .hasSighashSingle], ins: pair.ins, outs: pair.outs + [output])
@@ -286,7 +286,7 @@ struct PSBTv2RoleTests {
     {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
-        psbt[input: 0].setSighashType(sighashType)
+        psbt[input: 0].sighashType = .sighash(sighashType)
         // No signature, no change.
         try psbt.sign(input: 0, using: SecretKey(), allowing: [sighashType])
         #expect(psbt.modifiable == [.inputs, .outputs])
@@ -314,7 +314,7 @@ struct PSBTv2RoleTests {
     @Test("Signers don't add flags to a PSBT without them") func signerWithoutModifiable() throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, modifiable: nil)
-        psbt[input: 0].setSighashType(.single)
+        psbt[input: 0].sighashType = .sighash(.single)
         try psbt.sign(input: 0, using: secretKey, allowing: [.single])
         #expect(psbt.modifiable == nil)
     }
@@ -366,7 +366,7 @@ struct PSBTv2RoleTests {
         var sequenced = created
         try sequenced.setSequence(.secondFinal, ofInput: 0)
         var signed = created
-        signed[input: 0].setSighashType(.singleAnyCanPay)
+        signed[input: 0].sighashType = .sighash(.singleAnyCanPay)
         try signed.sign(input: 0, using: secretKey, allowing: [.singleAnyCanPay])
         for (first, second) in [(sequenced, signed), (signed, sequenced)] {
             var combined = first

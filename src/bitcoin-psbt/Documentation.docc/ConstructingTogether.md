@@ -50,7 +50,7 @@ Some sighash types commit to only part of the transaction, which lets a party si
 var offer = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
 try offer.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPrevout: alicesFunding.outs[0]))
 try offer.appendOutput(.init(value: 60_000, script: .payToWitnessPubkeyHash(alice.pubkey)))
-offer[input: 0].setSighashType(.singleAnyCanPay)
+offer[input: 0].sighashType = .sighash(.singleAnyCanPay)
 try offer.sign(input: 0, using: alice, allowing: [.singleAnyCanPay])
 ```
 

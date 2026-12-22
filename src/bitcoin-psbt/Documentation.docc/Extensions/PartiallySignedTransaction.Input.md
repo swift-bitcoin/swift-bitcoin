@@ -21,7 +21,7 @@
 - ``witnessScript``
 - ``derivationPaths``
 - ``sighashType``
-- ``setSighashType(_:)``
+- ``SighashType``
 
 ### Signatures
 

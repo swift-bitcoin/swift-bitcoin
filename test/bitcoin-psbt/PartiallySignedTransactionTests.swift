@@ -45,6 +45,22 @@ struct PartiallySignedTransactionTests {
         }
     }
 
+    @Test("Sighash types are the field's value: SIGHASH_DEFAULT, a sighash type, or another value")
+    func sighashTypes() {
+        typealias InputSighashType = PartiallySignedTransaction.Input.SighashType
+        #expect(InputSighashType(rawValue: 0) == .default)
+        #expect(InputSighashType(rawValue: 0x83) == .sighash(.singleAnyCanPay))
+        #expect(InputSighashType(rawValue: 0x101) == .unknown(0x101))
+        guard case .sighash(.allAnyCanPay) = InputSighashType(rawValue: 0x81) else {
+            Issue.record("0x81 isn't SIGHASH_ALL|SIGHASH_ANYONECANPAY.")
+            return
+        }
+        // Equal by value, however they're made.
+        #expect(InputSighashType.unknown(1) == .sighash(.all))
+        #expect(Set([InputSighashType.unknown(2), .sighash(.none)]).count == 1)
+        #expect(InputSighashType.sighash(.none).rawValue == 2)
+    }
+
     @Test func proprietary() throws {
         let proprietaryInfo = [
             Array("satoshi".utf8): [

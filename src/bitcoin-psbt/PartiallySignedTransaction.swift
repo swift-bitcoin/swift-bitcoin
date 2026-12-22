@@ -89,7 +89,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             previousTransaction: Transaction? = nil,
             witnessPrevout: TransactionOutput? = nil,
             partialSignatures: [PublicKey: ECDSASignature.Extended] = [:],
-            sighashType: Int? = nil,
+            sighashType: SighashType? = nil,
             redeemScript: Script? = nil,
             witnessScript: Script? = nil,
             derivationPaths: [PublicKey: DerivationPath] = [:],
@@ -159,7 +159,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var witnessPrevout = TransactionOutput?.none
 
             var partialSignatures = [PublicKey: ECDSASignature.Extended]()
-            var sighashType = Int?.none
+            var sighashType = SighashType?.none
 
             var redeemScript = Script?.none
             var witnessScript = Script?.none
@@ -216,11 +216,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     }
                     // Any 32-bit value: whether a signer can use it is the signer's to decide.
                     guard v.count == 4 else { throw .invalidValue(.input(.sighashType)) }
-                    // On 32-bit platforms, values past `Int.max` don't fit.
-                    guard let value = Int(exactly: v.reversed().reduce(0) { $0 << 8 | UInt32($1) }) else {
-                        throw .invalidValue(.input(.sighashType))
-                    }
-                    sighashType = value
+                    sighashType = SighashType(rawValue: v.reversed().reduce(0) { $0 << 8 | UInt32($1) })
                 case PartiallySignedTransaction.Input.KeyType.redeemScript.rawValue:
                     guard k.data.isEmpty else {
                         throw .invalidKey(.input(.redeemScript))
@@ -456,12 +452,12 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         ///
         /// A signer derives its keys from these: the master key fingerprint and derivation path of each.
         public var derivationPaths: [PublicKey: DerivationPath]
-        /// The sighash type the input's signatures must have, as the value of its `PSBT_IN_SIGHASH_TYPE` field.
+        /// The sighash type the input's signatures must have (`PSBT_IN_SIGHASH_TYPE`), or `nil` for none.
         ///
         /// Without one, signers use `SIGHASH_ALL` for ECDSA signatures and `SIGHASH_DEFAULT` for Schnorr signatures.
-        /// Set it to a `SighashType` with ``setSighashType(_:)``. The field holds any 32-bit value, so this may be
-        /// one that isn't a sighash type; signers refuse those.
-        public var sighashType: Int?
+        /// Signers sign only with the sighash types they allow; see
+        /// ``PartiallySignedTransaction/sign(input:using:allowing:)``.
+        public var sighashType: SighashType?
 
         // MARK: Signatures
 
@@ -513,14 +509,6 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         public var proprietaryInfo: ProprietaryInfo
 
         var additionalTypes: KeyedValues
-
-        /// Sets the sighash type the input's signatures must have.
-        ///
-        /// - Parameter sighashType: The sighash type, or `nil` for `SIGHASH_DEFAULT`, which only Schnorr signatures
-        ///   can have. To remove the field instead, set ``sighashType`` to `nil`.
-        public mutating func setSighashType(_ sighashType: SighashType?) {
-            self.sighashType = Int(sighashType?.value ?? 0)
-        }
 
         /// Whether the input has a signature, partial or in its final script signature or witness.
         var isSigned: Bool {
@@ -614,7 +602,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             }
             if let sighashType {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.sighashType)] = (0..<4).map {
-                    UInt8(truncatingIfNeeded: sighashType >> (8 * $0))
+                    UInt8(truncatingIfNeeded: sighashType.rawValue >> (8 * $0))
                 }
             }
             if let redeemScript {
