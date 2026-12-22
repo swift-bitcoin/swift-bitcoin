@@ -1236,20 +1236,50 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// Merges `other`'s fields into this PSBT (BIP174's combiner), keeping this PSBT's value of a field both have.
+    /// What the combiner does with a field both PSBTs have, with different values.
+    public enum ConflictResolution: Sendable {
+        /// Keeps the value of the PSBT that `other` is combined into, as BIP174 lets combiners pick either.
+        case keepCurrent
+        /// Throws `combiningConflictingValues`, combining nothing.
+        case reject
+    }
+
+    /// Merges `other`'s fields into this PSBT (BIP174's combiner).
     ///
     /// Two v0 PSBTs combine when they have the same unsigned transaction, and two v2 ones when they have the same
     /// ``uniqueID``. What v2 constructors may change is what both let them: a signature in either clears the flags
-    /// it should (see ``sign(input:using:)``).
+    /// it should (see ``sign(input:using:allowing:)``), so those flags never conflict.
     ///
+    /// - Parameters:
+    ///   - other: The PSBT to merge in.
+    ///   - resolution: What to do with a field both PSBTs have, with different values, as two signatures of one
+    ///     key or two sequences of one input.
     /// - Throws: `combiningDifferentTransactions` when `other` is for another transaction or of another version;
+    ///   `combiningConflictingValues` when the PSBTs conflict and `resolution` is ``ConflictResolution/reject``;
     ///   `indeterminateLocktime` when a v2 PSBT's lock time can't be determined.
-    public mutating func combine(with other: PartiallySignedTransaction) throws(PartiallySignedTransactionError) {
+    public mutating func combine(
+        with other: PartiallySignedTransaction, onConflict resolution: ConflictResolution = .keepCurrent
+    ) throws(PartiallySignedTransactionError) {
         guard version == other.version else { throw .combiningDifferentTransactions }
         switch version {
         case .v0:
             guard try unsignedTransaction == other.unsignedTransaction else { throw .combiningDifferentTransactions }
         case .v2: guard try uniqueID == other.uniqueID else { throw .combiningDifferentTransactions }
+        }
+        if resolution == .reject {
+            try Self.checkConflicts(globalMap, other.globalMap, ignoring: KeyType.modifiable.rawValue) {
+                KeyType(rawValue: $0).map(Field.global)
+            }
+            for i in ins.indices {
+                try Self.checkConflicts(ins[i].map(version), other.ins[i].map(version)) {
+                    Input.KeyType(rawValue: $0).map(Field.input)
+                }
+            }
+            for i in outs.indices {
+                try Self.checkConflicts(outs[i].map(version), other.outs[i].map(version)) {
+                    Output.KeyType(rawValue: $0).map(Field.output)
+                }
+            }
         }
         var combined = self
         if combined.fallbackLocktime == nil { combined.fallbackLocktime = other.fallbackLocktime }
@@ -1274,13 +1304,25 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         self = combined
     }
 
-    /// This PSBT with `other`'s fields merged in; see ``combine(with:)``.
-    public func combined(with other: PartiallySignedTransaction) throws(PartiallySignedTransactionError)
-        -> PartiallySignedTransaction
-    {
+    /// This PSBT with `other`'s fields merged in; see ``combine(with:onConflict:)``.
+    public func combined(
+        with other: PartiallySignedTransaction, onConflict resolution: ConflictResolution = .keepCurrent
+    ) throws(PartiallySignedTransactionError) -> PartiallySignedTransaction {
         var combined = self
-        try combined.combine(with: other)
+        try combined.combine(with: other, onConflict: resolution)
         return combined
+    }
+
+    /// Throws `combiningConflictingValues` with the field of type `field(type)` when `map` and `other` have a key
+    /// with different values, unless of type `ignoredType`.
+    private static func checkConflicts(
+        _ map: PSBTMap, _ other: PSBTMap, ignoring ignoredType: Int? = nil, field: (Int) -> Field?
+    ) throws(PartiallySignedTransactionError) {
+        for (key, value) in map.entries where key.type != ignoredType {
+            if let otherValue = other.entries[key], otherValue != value {
+                throw .combiningConflictingValues(field(key.type))
+            }
+        }
     }
 
     /// The network transaction, with every input's final script signature and witness (BIP174's extractor).

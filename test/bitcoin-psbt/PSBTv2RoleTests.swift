@@ -382,6 +382,63 @@ struct PSBTv2RoleTests {
         #expect(combined.modifiable == [])
     }
 
+    @Test("Combiners keep their own values of conflicting fields, or refuse them")
+    func combineConflicts() throws {
+        let key = SecretKey().pubkey
+        var (psbt, _) = try Self.psbt(.p2wpkh, key)
+        let xpub = DescriptorPSBTTests.master.neutered
+        psbt.xpubDerivations[xpub] = DerivationPath(fingerprint: 1, indices: [])
+        psbt[input: 0].redeemScript = [.constant(1)]
+        try psbt.setSequence(.init(0xffff_fffe), ofInput: 0)
+        // The same values, and modifiable flags that differ, don't conflict.
+        var same = psbt
+        try same.disallowModifying(.inputs)
+        try same.combine(with: psbt, onConflict: .reject)
+        #expect(same.modifiable == [.outputs])
+
+        let cases: [(PartiallySignedTransaction, PartiallySignedTransaction.Field)] = [
+            (
+                {
+                    var other = psbt
+                    other[input: 0].redeemScript = [.constant(2)]
+                    return other
+                }(),
+                .input(.redeemScript)
+            ),
+            (
+                {
+                    var other = psbt
+                    try! other.setSequence(.final, ofInput: 0)
+                    return other
+                }(),
+                .input(.sequence)
+            ),
+            (
+                {
+                    var other = psbt
+                    other.xpubDerivations[xpub] = DerivationPath(fingerprint: 2, indices: [])
+                    return other
+                }(),
+                .global(.extendedPublicKey)
+            ),
+        ]
+        for (other, field) in cases {
+            #expect(throws: PartiallySignedTransactionError.combiningConflictingValues(field)) {
+                try psbt.combined(with: other, onConflict: .reject)
+            }
+            #expect(try psbt.combined(with: other) == psbt)
+        }
+        // Outputs conflict too.
+        var current = psbt
+        current[output: 0].redeemScript = [.constant(1)]
+        var other = psbt
+        other[output: 0].redeemScript = [.constant(2)]
+        #expect(throws: PartiallySignedTransactionError.combiningConflictingValues(.output(.redeemScript))) {
+            try current.combined(with: other, onConflict: .reject)
+        }
+        #expect(try current.combined(with: other) == current)
+    }
+
     @Test("PSBTs of different transactions or versions don't combine")
     func combineDifferent() throws {
         let key = SecretKey().pubkey

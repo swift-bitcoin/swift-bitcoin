@@ -15,6 +15,9 @@ public enum PartiallySignedTransactionError: Error, Equatable {
     case witnessPrevoutMismatch
     /// Combiner: the PSBTs are for different transactions, or of different versions.
     case combiningDifferentTransactions
+    /// Combiner: both PSBTs have the field, with different values; `nil` for a field of a type this implementation
+    /// doesn't know.
+    case combiningConflictingValues(PartiallySignedTransaction.Field?)
     /// Signer: the input's `PSBT_IN_SIGHASH_TYPE` is one the signer can't sign with, as `0` (`SIGHASH_DEFAULT`) for
     /// an ECDSA signature.
     case unsupportedSighashType
