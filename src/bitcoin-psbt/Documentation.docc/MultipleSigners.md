@@ -34,6 +34,8 @@ psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: 0x111
 psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: 0x2222_2222, indices: [0, 3])
 ```
 
+Such a signer signs with its master key, with ``PartiallySignedTransaction/sign(using:allowing:)``: it derives the key of each origin that starts at the master key's fingerprint, and signs every input it can.
+
 Before it signs, the signer checks that the witness script is the one the output commits to, and throws an error if it isn't; see ``PartiallySignedTransaction/checkForSigning(input:)``.
 
 ## Sign separately

@@ -57,6 +57,7 @@
 ### Signing
 
 - ``sign(input:using:allowing:)``
+- ``sign(using:allowing:)``
 - ``checkForSigning()``
 - ``checkForSigning(input:)``
 

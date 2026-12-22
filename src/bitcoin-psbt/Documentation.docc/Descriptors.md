@@ -15,12 +15,12 @@ import BitcoinWallet
 
 ## Spend a taproot output
 
-A descriptor with a range, as `/0/*`, stands for many outputs. Derive the one the input spends before updating from it, so that every key of the descriptor stands for one public key. Here the wallet's keys come from its BIP32 `seed`:
+A descriptor with a range, as `/0/*`, stands for many outputs. Derive the one the input spends before updating from it, so that every key of the descriptor stands for one public key. Here the wallet's keys come from its BIP32 `seed`, and the descriptor has only the public account key:
 
 ```swift
 let master = try ExtendedKey(seed: seed)
-let account = master.derive(child: 86, harden: true).serialized
-let descriptor = try Descriptor(parsing: "tr(\(account)/0/*)").derived(at: 0)
+let account = master.derive(child: 86, harden: true)
+let descriptor = try Descriptor(parsing: "tr(\(account.neutered.serialized)/0/*)").derived(at: 0)
 let previousOutput = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
 ```
 
@@ -32,33 +32,34 @@ psbt[input: 0].witnessPrevout = previousOutput
 try psbt.update(input: 0, with: descriptor)
 ```
 
-For a `tr()` descriptor, that adds the internal key, the merkle root and the leaf scripts of its script tree, and the origin of each key, as [BIP371](https://github.com/bitcoin/bips/blob/master/bip-0371.mediawiki) defines. The signer signs by the key path when its key is the internal key, and by every leaf whose script has its key:
+For a `tr()` descriptor, that adds the internal key, the merkle root and the leaf scripts of its script tree, and the origin of each key, as [BIP371](https://github.com/bitcoin/bips/blob/master/bip-0371.mediawiki) defines. A signer with the private account key finds its keys by those origins, with ``PartiallySignedTransaction/sign(using:allowing:)``. It signs by the key path when its key is the internal key, and by every leaf whose script has its key:
 
 ```swift
-let secretKey = descriptor.keys[0].secretKey!
-try psbt.sign(input: 0, using: secretKey)
+try psbt.sign(using: account)
 psbt.finalize()
 ```
+
+Without key origins in the descriptor, as here, each origin starts at the account key, so the account key signs. When the descriptor has them, as `[d34db33f/86h]xpub…/0/*`, they start at the master key, which signs instead.
 
 The finalizer spends by the key path when there's a key-path signature, and otherwise by the leaf with the smallest witness.
 
 ## Spend a Miniscript output
 
-Miniscript describes spending conditions that combine keys, hashes and timelocks, as in this `wsh()` descriptor: Alice and Bob together, or Alice alone once the output is 144 blocks old. `alice` and `bob` are their extended keys:
+Miniscript describes spending conditions that combine keys, hashes and timelocks, as in this `wsh()` descriptor: Alice and Bob together, or Alice alone once the output is 144 blocks old. `alice` and `bob` are their private extended keys, and `aliceXpub` and `bobXpub` the public ones:
 
 ```swift
 let descriptor = try Descriptor(
-    parsing: "wsh(and_v(v:pk(\(alice)/0/*),or_d(pk(\(bob)/0/*),older(144))))"
+    parsing: "wsh(and_v(v:pk(\(aliceXpub)/0/*),or_d(pk(\(bobXpub)/0/*),older(144))))"
 ).derived(at: 4)
 ```
 
 Updating from it adds the witness script and the origins of its keys. Signers sign the witness script as any other, and the finalizer satisfies it as Miniscript: from the input's signatures and hash preimages, and the timelocks the transaction's lock time and the input's sequence allow, it builds the smallest witness that a third party can't change. When it can't satisfy the script, ``PartiallySignedTransaction/finalize(allowMalleable:)`` says why:
 
 ```swift
-try psbt.sign(input: 0, using: secretKeys[0])
+try psbt.sign(using: alice)
 psbt.finalize()  // [0: .satisfaction(.unavailable)]: Bob hasn't signed, and 144 blocks haven't passed.
 
-try psbt.sign(input: 0, using: secretKeys[1])
+try psbt.sign(using: bob)
 psbt.finalize()  // [:]
 ```
 

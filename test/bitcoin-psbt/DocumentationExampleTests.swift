@@ -206,8 +206,8 @@ struct DocumentationExampleTests {
     @Test("Descriptors: a taproot input, updated from its descriptor")
     func descriptorsTaproot() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let account = master.derive(child: 86, harden: true).serialized
-        let descriptor = try Descriptor(parsing: "tr(\(account)/0/*)").derived(at: 0)
+        let account = master.derive(child: 86, harden: true)
+        let descriptor = try Descriptor(parsing: "tr(\(account.neutered.serialized)/0/*)").derived(at: 0)
         let previousOutput = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [previousOutput])
 
@@ -220,8 +220,7 @@ struct DocumentationExampleTests {
         try psbt.update(input: 0, with: descriptor)
         #expect(psbt.ins[0].tapInternalKey != nil)
 
-        let secretKey = descriptor.keys[0].secretKey!
-        try psbt.sign(input: 0, using: secretKey)
+        try psbt.sign(using: account)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
         #expect(transaction.verifyScripts(prevouts: [previousOutput]))
@@ -230,11 +229,12 @@ struct DocumentationExampleTests {
     @Test("Descriptors: a Miniscript input, with a timelock")
     func descriptorsMiniscript() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let alice = master.derive(child: 1, harden: true).serialized
-        let bob = master.derive(child: 2, harden: true).serialized
+        let alice = master.derive(child: 1, harden: true)
+        let bob = master.derive(child: 2, harden: true)
         // Alice and Bob together, or Alice alone after 144 blocks.
+        let (aliceXpub, bobXpub) = (alice.neutered.serialized, bob.neutered.serialized)
         let descriptor = try Descriptor(
-            parsing: "wsh(and_v(v:pk(\(alice)/0/*),or_d(pk(\(bob)/0/*),older(144))))"
+            parsing: "wsh(and_v(v:pk(\(aliceXpub)/0/*),or_d(pk(\(bobXpub)/0/*),older(144))))"
         ).derived(at: 4)
         let previousOutput = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [previousOutput])
@@ -247,12 +247,11 @@ struct DocumentationExampleTests {
         psbt[input: 0].witnessPrevout = previousOutput
         try psbt.update(input: 0, with: descriptor)
 
-        let secretKeys = descriptor.keys.compactMap(\.secretKey)
-        try psbt.sign(input: 0, using: secretKeys[0])
+        try psbt.sign(using: alice)
         // Bob hasn't signed, and 144 blocks haven't passed.
         #expect(psbt.finalize() == [0: .satisfaction(.unavailable)])
 
-        try psbt.sign(input: 0, using: secretKeys[1])
+        try psbt.sign(using: bob)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
         #expect(transaction.verifyScripts(prevouts: [previousOutput]))

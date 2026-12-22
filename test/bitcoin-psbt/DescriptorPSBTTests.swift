@@ -222,5 +222,81 @@ struct DescriptorPSBTTests {
         #expect(try PartiallySignedTransaction(parsed.data) == parsed)
     }
 
+    // MARK: Signing with extended keys
+
+    static let alice = try! ExtendedKey(seed: [UInt8](repeating: 4, count: 32))
+    static let bob = try! ExtendedKey(seed: [UInt8](repeating: 5, count: 32))
+
+    /// A watch-only account key of `master` with its origin, as a coordinator has it: `[fingerprint/84h]xpub/0/*`.
+    static func account(_ master: ExtendedKey) -> String {
+        // A fingerprint is the first 4 bytes of a key's HASH160, read as a little-endian integer.
+        let origin = (0..<4).map { UInt8(truncatingIfNeeded: master.fingerprint >> (8 * $0)) }.hex
+        return "[\(origin)/84h]\(master.derive(child: 84, harden: true).neutered.serialized)/0/*"
+    }
+
+    @Test("Each signer signs with its master key, by the key origins") func extendedKeys() throws {
+        let descriptor = try Descriptor(
+            parsing: "wsh(multi(2,\(Self.account(Self.alice)),\(Self.account(Self.bob))))"
+        ).derived(at: 3)
+        var (psbt, prevout) = try Self.psbt(descriptor)
+        #expect(try psbt.sign(using: Self.alice) == [0])
+        #expect(psbt.ins[0].partialSignatures.count == 1)
+        // Signing again adds nothing new.
+        #expect(try psbt.sign(using: Self.alice) == [])
+
+        // A key that isn't in the PSBT signs nothing.
+        var stranger = psbt
+        #expect(try stranger.sign(using: ExtendedKey(seed: [UInt8](repeating: 6, count: 32))) == [])
+        #expect(stranger == psbt)
+
+        #expect(try psbt.sign(using: Self.bob) == [0])
+        #expect(psbt.finalize().isEmpty)
+        try Self.verify(psbt, prevout)
+    }
+
+    @Test("Extended keys sign a taproot output by its key path and its leaves") func extendedKeysTaproot() throws {
+        let descriptor = try Descriptor(
+            parsing: "tr(\(Self.account(Self.alice)),pk(\(Self.account(Self.bob))))"
+        ).derived(at: 0)
+        var (psbt, prevout) = try Self.psbt(descriptor)
+        #expect(try psbt.sign(using: Self.bob) == [0])
+        #expect(psbt.ins[0].tapKeySignature == nil && psbt.ins[0].tapScriptSignatures.count == 1)
+        #expect(try psbt.sign(using: Self.alice) == [0])
+        #expect(psbt.ins[0].tapKeySignature != nil)
+        #expect(psbt.finalize().isEmpty)
+        // The key path is the smallest witness.
+        #expect(psbt.ins[0].finalScriptWitness?.stack.count == 1)
+        try Self.verify(psbt, prevout)
+    }
+
+    @Test("An account key signs by paths that start at it") func extendedKeyWithoutOrigin() throws {
+        let account = try ExtendedKey(Self.xprv(1))
+        let descriptor = try Descriptor(parsing: "wpkh(\(account.neutered.serialized)/0/*)").derived(at: 2)
+        var (psbt, prevout) = try Self.psbt(descriptor)
+        #expect(try psbt.sign(using: account) == [0])
+        #expect(psbt.finalize().isEmpty)
+        try Self.verify(psbt, prevout)
+    }
+
+    @Test("Signing with an extended key is all or nothing") func extendedKeySigningIsAtomic() throws {
+        let descriptor = try Descriptor(parsing: "wpkh(\(Self.account(Self.alice)))").derived(at: 0)
+        let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
+        let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout, prevout])
+        let tx = Transaction(
+            version: .v2, ins: [.init(outpoint: funding.outpoint(0)), .init(outpoint: funding.outpoint(1))],
+            outs: [.init(value: 190_000, script: prevout.script)])
+        var psbt = try PartiallySignedTransaction(tx)
+        for i in psbt.ins.indices {
+            psbt[input: i].witnessPrevout = prevout
+            try psbt.update(input: i, with: descriptor)
+        }
+        psbt[input: 1].sighashType = .sighash(.none)
+        let unsigned = psbt
+        // Input 0 signs; input 1's SIGHASH_NONE isn't allowed, so neither keeps a signature.
+        #expect(throws: PartiallySignedTransactionError.sighashTypeNotAllowed) { try psbt.sign(using: Self.alice) }
+        #expect(psbt == unsigned)
+        #expect(try psbt.sign(using: Self.alice, allowing: [.all, .none]) == [0, 1])
+    }
+
     static func compactSize(_ n: Int) -> [UInt8] { n < 0xfd ? [UInt8(n)] : [0xfd, UInt8(n & 0xff), UInt8(n >> 8)] }
 }
