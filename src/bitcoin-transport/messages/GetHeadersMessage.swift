@@ -38,7 +38,7 @@ extension GetHeadersMessage: BinaryCodable {
         protocolVersion = try ProtocolVersion(parsing: &input)
 
         // number of block locator hash entries
-        let hashCount = try VarInt(parsing: &input).value
+        let hashCount = try VarInt.count(parsing: &input)
         guard hashCount <= 2_000 else {
             throw ParsingError(userError: ParseError.tooManyHashes)
         }

@@ -50,7 +50,7 @@ extension CompactBlockMessage: BinaryCodable {
         header = try Block(parsing: &input, format: .headerOnly)
         nonce = try UInt64(parsingLittleEndian: &input)
 
-        let txIDCount = try VarInt(parsing: &input).value
+        let txIDCount = try VarInt.count(parsing: &input)
         var txIDs = [UInt64]()
         for _ in 0..<txIDCount {
             let part1 = try UInt32(parsingLittleEndian: &input)
@@ -60,7 +60,7 @@ extension CompactBlockMessage: BinaryCodable {
         }
         self.txIDs = txIDs
 
-        let txCount = try VarInt(parsing: &input).value
+        let txCount = try VarInt.count(parsing: &input)
         var txs = [PrefilledTransaction]()
         var previousIndex = -1
         for _ in 0..<txCount {

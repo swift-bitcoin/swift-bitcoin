@@ -23,7 +23,7 @@ extension AddrV2Message: BinaryCodable {
 
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         // BIP155: One message can contain up to 1,000 addresses. Clients SHOULD reject messages with more addresses.
-        let addressesCount = try VarInt(parsing: &input).value
+        let addressesCount = try VarInt.count(parsing: &input)
         guard addressesCount <= 1_000 else {
             throw ParsingError(userError: ParseError.tooManyAddresses)
         }

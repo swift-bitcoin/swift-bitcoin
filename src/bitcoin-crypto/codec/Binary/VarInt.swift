@@ -8,13 +8,16 @@ public struct VarInt: Equatable, Sendable {
         rawValue = .init(value)
     }
 
-    // TODO-095: Narrow VarInt bound for transport messages
     package init(rawValue: UInt64) {
         self.rawValue = rawValue
     }
 
     package private(set) var rawValue: UInt64
 
+    /// The value as an `Int`.
+    ///
+    /// Traps for a value larger than `Int.max`, which a compact size can be. To read a count from untrusted data,
+    /// use `count(parsing:)`, which checks it against what's left of the input.
     public var value: Int {
         get { Int(rawValue) }
         set { rawValue = .init(newValue) }

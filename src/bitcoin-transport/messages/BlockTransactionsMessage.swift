@@ -36,7 +36,7 @@ public struct BlockTransactionsMessage: Equatable {
 extension BlockTransactionsMessage: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         blockHash = try BlockHash(parsing: &input)
-        let txCount = try VarInt(parsing: &input).value
+        let txCount = try VarInt.count(parsing: &input)
         var txs = [Transaction]()
         for _ in 0..<txCount {
             let tx = try Transaction(parsing: &input)
