@@ -124,14 +124,16 @@ struct PSBTv2RoleTests {
         #expect(psbt.outs[0].redeemScript == [.constant(2)])
         psbt[input: 0] = .init(outpoint: psbt.ins[0].outpoint, sequence: psbt.ins[0].sequence)
         #expect(psbt.ins[0].witnessScript == nil)
-        await #expect(processExitsWith: .failure) {
-            var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
-            psbt[input: 0] = .init(outpoint: .coinbase)
-        }
-        await #expect(processExitsWith: .failure) {
-            var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
-            psbt[output: 0] = .init(value: 1, script: psbt.outs[0].script)
-        }
+        #if os(macOS) || os(Linux)
+            await #expect(processExitsWith: .failure) {
+                var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
+                psbt[input: 0] = .init(outpoint: .coinbase)
+            }
+            await #expect(processExitsWith: .failure) {
+                var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
+                psbt[output: 0] = .init(value: 1, script: psbt.outs[0].script)
+            }
+        #endif
     }
 
     // MARK: Constructor
@@ -195,10 +197,12 @@ struct PSBTv2RoleTests {
         var unflagged = try PartiallySignedTransaction()
         try unflagged.disallowModifying(.outputs)
         #expect(unflagged.modifiable == nil)
-        await #expect(processExitsWith: .failure) {
-            var psbt = try PartiallySignedTransaction(modifiable: [.hasSighashSingle])
-            try psbt.disallowModifying(.hasSighashSingle)
-        }
+        #if os(macOS) || os(Linux)
+            await #expect(processExitsWith: .failure) {
+                var psbt = try PartiallySignedTransaction(modifiable: [.hasSighashSingle])
+                try psbt.disallowModifying(.hasSighashSingle)
+            }
+        #endif
     }
 
     @Test("An input whose required lock time isn't compatible isn't added (BIP370)")
