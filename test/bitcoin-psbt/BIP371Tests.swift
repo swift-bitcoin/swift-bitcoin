@@ -34,38 +34,8 @@ struct BIP371Tests {
     func valid(_ description: String, _ base64: String) throws {
         let data = [UInt8](try #require(Data(base64Encoded: base64)))
         let psbt = try PartiallySignedTx(data)
-        // Every record serializes back as it was; maps may order them differently.
-        #expect(Self.records(psbt.data) == Self.records(data), "\(description)")
+        // Records serialize back in order: by key type, then key data.
+        #expect(psbt.data == data, "\(description)")
         #expect(try PartiallySignedTx(psbt.data) == psbt)
-    }
-
-    /// The key-value records of each map, as raw bytes.
-    static func records(_ data: [UInt8]) -> [Set<[UInt8]>]? {
-        var bytes = data.dropFirst(5)[...]
-        func compactSize() -> Int? {
-            guard let first = bytes.popFirst() else { return nil }
-            let width = first == 0xfd ? 2 : first == 0xfe ? 4 : first == 0xff ? 8 : 0
-            guard width > 0 else { return Int(first) }
-            guard bytes.count >= width else { return nil }
-            defer { bytes = bytes.dropFirst(width) }
-            return bytes.prefix(width).reversed().reduce(0) { $0 << 8 | Int($1) }
-        }
-        var maps = [Set<[UInt8]>]()
-        var map = Set<[UInt8]>()
-        while !bytes.isEmpty {
-            let start = bytes.startIndex
-            guard let keyLength = compactSize() else { return nil }
-            if keyLength == 0 {
-                maps.append(map)
-                map = []
-                continue
-            }
-            guard bytes.count >= keyLength else { return nil }
-            bytes = bytes.dropFirst(keyLength)
-            guard let valueLength = compactSize(), bytes.count >= valueLength else { return nil }
-            bytes = bytes.dropFirst(valueLength)
-            map.insert(Array(data[start..<bytes.startIndex]))
-        }
-        return maps
     }
 }
