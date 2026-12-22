@@ -19,7 +19,8 @@ struct NodeServiceTests: ~Copyable {
     var halOut = AsyncChannel<NetworkMessage>.Iterator?.none
 
     init() async throws {
-        let satoshiChain = try await BlockchainService()
+        let satoshiChain = try await BlockchainService(
+            config: .init(minRelayFeeRate: .init(satoshisPerKilovirtualByte: 2)))
         let pubkey = try #require(
             PublicKey(compressed: [
                 0x03, 0x5a, 0xc9, 0xd1, 0x48, 0x78, 0x68, 0xec, 0xa6, 0x4e, 0x93, 0x2a, 0x06, 0xee, 0x8d, 0x6d, 0x2e,
@@ -28,15 +29,20 @@ struct NodeServiceTests: ~Copyable {
         await satoshiChain.generateTo(pubkey)
 
         self.satoshiChain = satoshiChain
-        let satoshi = await NodeService(blockchain: satoshiChain, config: .init(network: .regtest, feeFilterRate: 2))
+        let satoshi = await NodeService(
+            blockchain: satoshiChain,
+            config: .init(network: .regtest))
         self.satoshi = satoshi
         let halPeer = await satoshi.addPeer()
         self.halPeer = halPeer
         satoshiOut = await satoshi.channel(for: halPeer).makeAsyncIterator()
 
-        let halChain = try await BlockchainService()
+        let halChain = try await BlockchainService(
+            config: .init(minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3)))
         self.halChain = halChain
-        let hal = await NodeService(blockchain: halChain, config: .init(network: .regtest, feeFilterRate: 2))
+        let hal = await NodeService(
+            blockchain: halChain,
+            config: .init(network: .regtest))
         self.hal = hal
         let satoshiPeer = await hal.addPeer(incoming: false)
         self.satoshiPeer = satoshiPeer
@@ -205,7 +211,10 @@ struct NodeServiceTests: ~Copyable {
 
         let halFeeRate = try FeeFilterMessage(messageHS7_feefilter.payload)
         halState = await hal.state
-        #expect(halFeeRate.feeRate == halState.feeFilterRate)
+        // Hal's chain is only its genesis block, so it's in initial block download and advertises the maximum fee rate:
+        // it doesn't want transactions yet.
+        #expect(await halChain.isInitialBlockDownload)
+        #expect(halFeeRate.feeRate == FeeRate(satoshisPerKilovirtualByte: .maxMoney))
         #expect(halState.peers[satoshiPeer]!.versionAckReceived)
         #expect(halState.peers[satoshiPeer]!.handshakeComplete)
 
@@ -233,7 +242,9 @@ struct NodeServiceTests: ~Copyable {
 
         let satoshiFeeRate = try FeeFilterMessage(messageSH7_feefilter.payload)
         satoshiState = await satoshi.state
-        #expect(satoshiFeeRate.feeRate == satoshiState.feeFilterRate)
+        // Satoshi has a recent block, so it advertises its minimum relay fee rate.
+        #expect(await !satoshiChain.isInitialBlockDownload)
+        #expect(satoshiFeeRate.feeRate == FeeRate(satoshisPerKilovirtualByte: 2))
         #expect(satoshiState.peers[halPeer]!.versionAckReceived)
         #expect(satoshiState.peers[halPeer]!.handshakeComplete)
 
@@ -375,7 +386,12 @@ struct NodeServiceTests: ~Copyable {
         let halBlocksAfter = await halChain.height + 1
         #expect(halBlocksAfter == 2)
 
-        // No Response
+        // Hal --(feefilter)->> …
+        // With a recent block Hal has left initial block download, so it advertises its minimum relay fee rate.
+        #expect(await !halChain.isInitialBlockDownload)
+        let messageHS12_feefilter = try #require(await hal.popMessage(satoshiPeer))
+        #expect(messageHS12_feefilter.command == .feefilter)
+        #expect(try FeeFilterMessage(messageHS12_feefilter.payload).feeRate == FeeRate(satoshisPerKilovirtualByte: 3))
 
         // Oftern failing by hal sending a getData message to satoshi.. for a block it already has. This is after recent changes that started using BlockchainService.findNextBlocksToDownload() from the NodeService when receiving blocks
         #expect(await hal.popMessage(satoshiPeer) == nil)

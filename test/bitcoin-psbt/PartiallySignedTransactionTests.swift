@@ -111,8 +111,9 @@ struct PartiallySignedTransactionTests {
         psbt[input: 1].previousTransaction = nil
 
         // Amounts, and what they add up to, from 0 to 21 million bitcoin.
-        let maxMoney = 2_100_000_000_000_000
-        for (amount0, amount1) in [(-1, 0), (maxMoney + 1, 0), (maxMoney, 1), (Int.max, Int.max)] {
+        let maxMoney = Amount.maxMoney
+        let huge = Amount(rawValue: .max)
+        for (amount0, amount1) in [(-1, 0), (maxMoney + 1, 0), (maxMoney, 1), (huge, huge)] as [(Amount, Amount)] {
             psbt[input: 0].witnessPreviousOutput = .init(value: amount0)
             psbt[input: 1].witnessPreviousOutput = .init(value: amount1)
             #expect(throws: PartiallySignedTransactionError.amountOutOfRange) { try psbt.fee }

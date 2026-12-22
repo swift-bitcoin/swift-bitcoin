@@ -29,7 +29,7 @@ struct NodeConfigLoadConfigurationTests {
                 network: .regtest,
                 rpc: NodeConfig.RPCSettings(host: "127.0.0.1", port: 18444),
                 autoConnect: false,
-                feeRate: 7
+                minRelayFeeRate: 7
             )
             """
         try configFile.write(
@@ -41,7 +41,7 @@ struct NodeConfigLoadConfigurationTests {
         #expect(config.rpc.host == "127.0.0.1")
         #expect(config.rpc.port == 18444)
         #expect(!config.autoConnect)
-        #expect(config.feeRate == 7)
+        #expect(config.minRelayFeeRate == 7)
     }
 
     @Test func loadsJSONConfigFile() async throws {
@@ -54,7 +54,7 @@ struct NodeConfigLoadConfigurationTests {
                 "network": "regtest",
                 "rpc": { "host": "127.0.0.1", "port": 18444 },
                 "autoConnect": false,
-                "feeRate": 7
+                "minRelayFeeRate": 7
             }
             """
         try configFile.write(
@@ -66,7 +66,7 @@ struct NodeConfigLoadConfigurationTests {
         #expect(config.rpc.host == "127.0.0.1")
         #expect(config.rpc.port == 18444)
         #expect(!config.autoConnect)
-        #expect(config.feeRate == 7)
+        #expect(config.minRelayFeeRate == 7)
     }
 
     @Test func usesDefaultsWhenNoConfigurationFilesExist() async throws {
@@ -79,7 +79,7 @@ struct NodeConfigLoadConfigurationTests {
         #expect(config.rpc.host == NodeConfig.default.rpc.host)
         #expect(config.rpc.port == NodeConfig.default.rpc.port)
         #expect(config.autoConnect == NodeConfig.default.autoConnect)
-        #expect(config.feeRate == NodeConfig.default.feeRate)
+        #expect(config.minRelayFeeRate == NodeConfig.default.minRelayFeeRate)
     }
 
     @Test func rejectsConfigFileThatIsNotUTF8() async throws {

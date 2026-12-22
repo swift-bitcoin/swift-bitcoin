@@ -29,9 +29,18 @@ actor P2PClient: Service {
     private(set) var localPort = Int?.none
 
     /// Runs the stand-by client service but does not attempt to initiate a peer-to-peer connection.
+    ///
+    /// A failure of the connection, such as a timeout or a peer that misbehaves, ends this one peer: it's logged and
+    /// the peer removed, but `run()` doesn't throw, so it never shuts down the node's service group.
     func run() async throws {
-        try await withGracefulShutdownHandler {
-            try await connectToPeer()
+        await withGracefulShutdownHandler {
+            do {
+                try await connectToPeer()
+            } catch {
+                logger.warning("P2P client for peer \(peerID) @ \(remoteHost):\(remotePort) failed: \(error)")
+                localPort = nil
+            }
+            await node.removePeer(peerID) // In case the connection ended before the peer was removed
         } onGracefulShutdown: { [logger] in
             logger.info("P2P client shutting down gracefully…")
         }
@@ -39,13 +48,14 @@ actor P2PClient: Service {
 
     private func connectToPeer() async throws {
         let bootstrap = ClientBootstrap(group: eventLoopGroup)
+        let magicBytes = await node.config.network.magicBytes
         let clientChannel: NIOAsyncChannel<NetworkMessage, NetworkMessage>
         do {
             clientChannel = try await bootstrap.connect(host: remoteHost, port: remotePort) { [logger] connection in
                 connection.eventLoop.makeCompletedFuture {
                     try connection.pipeline.syncOperations.addHandlers([
-                        MessageToByteHandler(MessageCoder()),
-                        ByteToMessageHandler(MessageCoder()),
+                        MessageToByteHandler(MessageCoder(magicBytes: magicBytes)),
+                        ByteToMessageHandler(MessageCoder(magicBytes: magicBytes)),
                         DebugInboundEventsHandler(logger: logger),
                         DebugOutboundEventsHandler(logger: logger),
                     ])
@@ -53,9 +63,6 @@ actor P2PClient: Service {
                 }
             }
         } catch {
-            guard error is NIOConnectionError || error is ChannelError else {
-                throw error
-            }
             logger.warning("Could not connect to \(remoteHost):\(remotePort)")
             logger.warning("\(error)")
             await node.removePeer(peerID)
@@ -83,24 +90,30 @@ actor P2PClient: Service {
                     logger.debug("Done listening for spontaneous outgoing messages for \(peerID)")
                 }
                 group.addTask { [logger, peerID] in
-                    for try await message in inbound.cancelOnGracefulShutdown() {
-                        do {
-                            try await self.node.processMessage(message, from: peerID)
-                        } catch let error as NodeService.Error {
-                            logger.error("An error has occurred while processing message:\n\(error)")
-                            try await clientChannel.channel.close()
+                    do {
+                        for try await message in inbound.cancelOnGracefulShutdown() {
+                            do {
+                                try await self.node.processMessage(message, from: peerID)
+                            } catch let error as NodeService.Error {
+                                logger.error("An error has occurred while processing message:\n\(error)")
+                                try await clientChannel.channel.close()
 
-                            // Important that we don't return or continue here as the removal of the peer happens on this task but we don't want to process any more incoming/outgoing messages once an exception occurred.
-                            break
-                        }
-                        // Send all queued responses
-                        while let message = await self.node.popMessage(peerID) {
-                            guard clientChannel.channel.isActive else {
-                                logger.warning("Client channel became inactive")
-                                break // Break the loop manually as no `cancelOnGracefulShutdown()` on `while`.
+                                // Important that we don't return or continue here as the removal of the peer happens on this task but we don't want to process any more incoming/outgoing messages once an exception occurred.
+                                break
                             }
-                            try await outbound.write(message)
+                            // Send all queued responses
+                            while let message = await self.node.popMessage(peerID) {
+                                guard clientChannel.channel.isActive else {
+                                    logger.warning("Client channel became inactive")
+                                    break // Break the loop manually as no `cancelOnGracefulShutdown()` on `while`.
+                                }
+                                try await outbound.write(message)
+                            }
                         }
+                    } catch let error as MessageCoder.Error {
+                        // The peer broke the framing rules: drop it.
+                        logger.warning("Disconnecting outgoing peer \(peerID): \(error)")
+                        try? await clientChannel.channel.close()
                     }
                     // Channel was closed
                     logger.info("Removing outgoing peer \(peerID)")

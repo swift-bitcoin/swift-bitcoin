@@ -49,7 +49,7 @@ struct TransactionStandardnessTests {
             try tx.isStandard(
                 maxDatacarrierBytes: Script.maxOpReturnRelay,
                 permitBareMultisig: true,
-                dustRelayFeerate: 10_000)
+                dustRelayFeerate: .init(satoshisPerKilovirtualByte: 10_000))
         }
     }
 }

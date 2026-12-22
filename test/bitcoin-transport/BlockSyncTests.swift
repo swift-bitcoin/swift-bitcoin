@@ -30,7 +30,8 @@ struct BlockSyncTests {
         let aliceChain = try await BlockchainService(params: params)
         self.aliceChain = aliceChain
         let alice = await NodeService(
-            blockchain: aliceChain, config: .init(network: .regtest, maxInTransitBlocks: 2, feeFilterRate: 3))
+            blockchain: aliceChain,
+            config: .init(network: .regtest, maxInTransitBlocks: 2))
         self.alice = alice
         let peerB = await alice.addPeer(incoming: false)
         self.peerB = peerB
@@ -48,7 +49,8 @@ struct BlockSyncTests {
 
         self.bobChain = bobChain
         let bob = await NodeService(
-            blockchain: bobChain, config: .init(network: .regtest, maxInTransitBlocks: 2, feeFilterRate: 3))
+            blockchain: bobChain,
+            config: .init(network: .regtest, maxInTransitBlocks: 2))
         self.bob = bob
         let peerA = await bob.addPeer()
         self.peerA = peerA
@@ -370,7 +372,13 @@ struct BlockSyncTests {
         try await alice.processMessage(mBA13_block, from: peerB)
         _ = try #require(await task.value)
         #expect(await aliceChain.height == 3)
-        // No Response
+
+        // Alice --(feefilter)->> …
+        // Out of initial block download, Alice advertises its minimum relay fee rate instead of the maximum.
+        #expect(await !aliceChain.isInitialBlockDownload)
+        let mAB14_feefilter = try #require(await alice.popMessage(peerB))
+        #expect(mAB14_feefilter.command == .feefilter)
+        #expect(try FeeFilterMessage(mAB14_feefilter.payload).feeRate == Transaction.defaultMinRelayFee)
 
         #expect(await alice.popMessage(peerB) == nil)
     }

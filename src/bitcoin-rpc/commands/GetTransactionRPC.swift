@@ -24,7 +24,7 @@ extension GetTransactionRPC {
         let outs = tx.outs.map {
             Result.Output(
                 raw: $0.data.hex,
-                amount: $0.value,
+                amount: $0.value.satoshis,
                 script: $0.script.data.hex
             )
         }

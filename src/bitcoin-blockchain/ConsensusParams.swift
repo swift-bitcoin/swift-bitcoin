@@ -1,6 +1,6 @@
 import Crypto
 
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Chainwork

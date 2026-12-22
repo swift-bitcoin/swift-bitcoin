@@ -37,6 +37,11 @@ public struct NetworkMessage: Equatable, Sendable {
         return checksum == realChecksum
     }
 
+    /// The largest payload a peer may send, in bytes.
+    ///
+    /// Matches Bitcoin Core's `MAX_PROTOCOL_MESSAGE_LENGTH`. A peer that announces a longer payload is disconnected.
+    public static let maxPayloadSize = 4_000_000
+
     public static let baseSize = 24
     public static let payloadSizeStartIndex = 16
     public static let payloadSizeEndIndex = 20

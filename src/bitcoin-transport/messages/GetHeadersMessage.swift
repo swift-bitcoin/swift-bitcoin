@@ -30,16 +30,22 @@ public struct GetHeadersMessage: Equatable {
 
 extension GetHeadersMessage: BinaryCodable {
     public enum ParseError: Error {
-        /// Maximum hashes is 2000.
+        /// There are more than ``GetHeadersMessage/maxLocatorCount`` locator hashes.
         case tooManyHashes
     }
+
+    /// The most locator hashes a peer may send.
+    ///
+    /// Matches Bitcoin Core's `MAX_LOCATOR_SZ`. A locator needs about 10 plus log2 of the chain's height hashes, so
+    /// more is never legitimate, and each one costs the node a lookup.
+    public static let maxLocatorCount = 101
 
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         protocolVersion = try ProtocolVersion(parsing: &input)
 
         // number of block locator hash entries
         let hashCount = try VarInt.count(parsing: &input)
-        guard hashCount <= 2_000 else {
+        guard hashCount <= Self.maxLocatorCount else {
             throw ParsingError(userError: ParseError.tooManyHashes)
         }
 

@@ -64,8 +64,8 @@ actor AutoConnectService: Service {
         let config = ServiceGroupConfiguration.ServiceConfiguration(
             service: service,
             successTerminationBehavior: .ignore,
-            // TODO-087: Avoid shutting down on peer connection timeouts
-            failureTerminationBehavior: .gracefullyShutdownGroup
+            // A peer's failure ends just that peer, never the node.
+            failureTerminationBehavior: .ignore
         )
         await services.addServiceUnlessShutdown(config)
     }

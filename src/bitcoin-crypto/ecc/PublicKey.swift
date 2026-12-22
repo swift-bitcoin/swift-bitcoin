@@ -64,18 +64,22 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         self.init(data, skipCheck: skipCheck)
     }
 
+    /// Creates a public key from an x-only key (BIP340), with the given parity for its Y coordinate.
+    ///
+    /// Returns `nil` unless `data` is 32 bytes and the X coordinate of a point on the curve.
     public init?(xOnly data: [UInt8], hasEvenY: Bool = true) {
-        guard data.count == PublicKey.xOnlyLength else {
-            return nil
-        }
-        self.data = [hasEvenY ? Self.pubkeySerializationTagEven : Self.pubkeySerializationTagOdd] + data
+        self.init(xOnly: data.span, hasEvenY: hasEvenY)
     }
 
+    /// Creates a public key from an x-only key (BIP340), with the given parity for its Y coordinate.
+    ///
+    /// Returns `nil` unless `data` is 32 bytes and the X coordinate of a point on the curve.
     public init?(xOnly data: Span<UInt8>, hasEvenY: Bool = true) {
         guard data.count == PublicKey.xOnlyLength else {
             return nil
         }
         self.data = [hasEvenY ? Self.pubkeySerializationTagEven : Self.pubkeySerializationTagOdd] + [UInt8](data.bytes)
+        guard check(useXOnly: true) else { return nil }
     }
 
     /// BIP143: Checks that the public key is compressed.

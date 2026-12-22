@@ -197,10 +197,6 @@ extension Transaction {
         // If there is exactly one element left in the witness stack, key path spending is used:
         if stack.count == 1 {
             let extendedSig = try SchnorrSignature.Extended(stack[0])
-            // An output key that is not on the curve fails signature verification (as in Bitcoin Core).
-            guard let pubkey = PublicKey(xOnly: witnessProgram) else {
-                throw ScriptError.invalidSchnorrSignature
-            }
             // SIGHASH_SINGLE without a corresponding output has no signature hash (BIP341).
             if let type = extendedSig.sighashType, type.isSingle, input >= outs.count {
                 throw ScriptError.invalidSchnorrSighashType
@@ -209,7 +205,9 @@ extension Transaction {
                 tx: self, input: input, sighashType: extendedSig.sighashType, prevouts: prevouts,
                 sighashCache: &runtime.sighashCache
             ).data
-            guard extendedSig.sig.verify(hash: sighash, pubkey: pubkey) else {
+            // As in Bitcoin Core, an output key that isn't on the curve is checked last, and fails like a bad signature.
+            guard let pubkey = PublicKey(xOnly: witnessProgram), extendedSig.sig.verify(hash: sighash, pubkey: pubkey)
+            else {
                 throw ScriptError.invalidSchnorrSignature
             }
             return
@@ -235,10 +233,7 @@ extension Transaction {
         // Let p = c[1:33] and let P = lift_x(int(p)) where lift_x and [:] are defined as in BIP340. Fail if this point is not on the curve.
         // q is referred to as taproot output key and p as taproot internal key.
         // Fail if this point is not on the curve.
-        guard
-            let internalKey = PublicKey(xOnly: control.span.extracting(1..<(1 + PublicKey.xOnlyLength))),
-            internalKey.check(useXOnly: true)
-        else {
+        guard let internalKey = PublicKey(xOnly: control.span.extracting(1..<(1 + PublicKey.xOnlyLength))) else {
             throw ScriptError.invalidTaprootPublicKey
         }
 

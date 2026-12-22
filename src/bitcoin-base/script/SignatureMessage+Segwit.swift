@@ -75,7 +75,7 @@ extension SignatureMessage.Segwit {
         data.append(contentsOf: outpointData)
         data.append(contentsOf: VarInt(scriptCode.count).data)
         data.append(contentsOf: scriptCode)
-        var amountLE = Int64(amount).littleEndian
+        var amountLE = amount.rawValue.littleEndian
         withUnsafeBytes(of: &amountLE) { unsafe data.append(contentsOf: $0) }
         data.append(contentsOf: sequenceData)
         data.append(contentsOf: hashOuts)

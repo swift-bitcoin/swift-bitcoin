@@ -32,11 +32,11 @@ extension Transaction {
             guard out.value >= 0 else {
                 throw .negativeOutput
             }
-            guard out.value <= Transaction.maxMoney else {
+            guard out.value <= Amount.maxMoney else {
                 throw .outputTooLarge
             }
             valueOut += out.value
-            guard valueOut >= 0 && valueOut <= Transaction.maxMoney else {
+            guard valueOut.isInMoneyRange else {
                 throw .totalOutputsTooLarge
             }
         }
@@ -94,24 +94,24 @@ extension Transaction {
                 throw .prematureCoinbaseSpend
             }
             valueInAcc += coin.out.value
-            guard coin.out.value >= 0 && coin.out.value <= Transaction.maxMoney else {
+            guard coin.out.value.isInMoneyRange else {
                 throw .inputValueOutOfRange
             }
-            guard valueInAcc >= 0 && valueInAcc <= Transaction.maxMoney else {
+            guard valueInAcc.isInMoneyRange else {
                 throw .inputValueOutOfRange
             }
         }
         valueIn = valueInAcc
 
         // This is guaranteed by calling Transaction.check() before this function.
-        precondition(valueOut >= 0 && valueOut <= Transaction.maxMoney)
+        precondition(valueOut.isInMoneyRange)
 
         guard valueIn >= valueOut else {
             throw .inputsValueBelowOutput
         }
 
         let fee = valueIn - valueOut
-        guard fee >= 0 && fee <= Transaction.maxMoney else {
+        guard fee.isInMoneyRange else {
             throw .feeOutOfRange
         }
 
@@ -123,8 +123,8 @@ extension Transaction {
     /// - Parameters:
     ///   - maxDatacarrierBytes: Total OP_RETURN script bytes permitted; zero disables data carriers.
     ///   - permitBareMultisig: Whether bare multisig outputs are standard.
-    ///   - dustRelayFeerate: Dust relay rate in satoshis per kilobyte.
-    func isStandard(maxDatacarrierBytes: Int, permitBareMultisig: Bool, dustRelayFeerate: Amount)
+    ///   - dustRelayFeerate: The fee rate below whose cost to spend an output is dust.
+    func isStandard(maxDatacarrierBytes: Int, permitBareMultisig: Bool, dustRelayFeerate: FeeRate)
         throws(PolicyViolation)
     {
         guard version >= Transaction.Version.minStandard && version <= Transaction.Version.maxStandard else {
@@ -371,69 +371,8 @@ extension Transaction {
         return ins.allSatisfy { $0.sequence == .final }
     }
 
-    /* @inline(__always) */ private func ceilDiv(_ a: UInt64, _ b: UInt64) -> UInt64 {
-        precondition(b > 0)
-        return (a &+ (b &- 1)) / b
-    }
-
-    /// Compute the fee for a given size `at_size` using this object's feerate.
-    ///
-    /// This effectively corresponds to evaluating (this->fee * at_size) / this->size, with the result rounded towards negative infinity (if RoundDown) or towards positive infinity  (if !RoundDown).
-    ///
-    /// Requires this->size > 0, at_size >= 0, and that the correct result fits in a int64_t. This is guaranteed to be the case when 0 <= at_size <= this->size.
-    private func evaluateFee(_ feeRate: Amount, atSize: Int, roundDown: Bool) -> Amount {
-        // Computes floor/ceil((feeRate * atSize) / size) with overflow safety.
-        precondition(atSize >= 0)
-        // CFeeRate::size — denominator for the rate. 1000 for sat/kvB in Core.
-        let size: UInt64 = 1000
-
-        // Fast path: guarantee (feeRate * atSize) fits in 64-bit.
-        // 0x200000000 == 1 << 33
-        if feeRate >= 0 && feeRate < Amount(1 << 33) {
-            let a = UInt64(feeRate) // feeRate is non-negative in this branch
-            let b = UInt64(atSize)
-            if roundDown {
-                let q = (a &* b) / size
-                return Amount(q)
-            } else {
-                let q = ceilDiv(a &* b, size)
-                return Amount(q)
-            }
-        } else {
-            // Wide path: 128-bit product, then divide with rounding.
-            // Use Swift’s full-width multiply and divide to avoid overflow.
-            let a = UInt64(bitPattern: Int64(clamping: feeRate.magnitude)) // adjust if Amount isn't Int64
-            let b = UInt64(atSize)
-
-            let product = a.multipliedFullWidth(by: b) // (high: UInt64, low: UInt64)
-            let (q, r) = size.dividingFullWidth(product) // quotient and remainder
-
-            if roundDown {
-                return Amount(q)
-            } else {
-                return Amount(q &+ (r == 0 ? 0 : 1))
-            }
-        }
-    }
-
-    private func evaluateFeeUp(_ feeRate: Amount, virtualBytes: Int) -> Amount {
-        evaluateFee(feeRate, atSize: virtualBytes, roundDown: false)
-    }
-
-    private func getFee(_ feeRate: Amount, virtualBytes: Int) -> Amount {
-        // CAmount CFeeRate::GetFee(int32_t virtual_bytes) const
-        precondition(virtualBytes >= 0)
-        if feeRate == 0 { return 0 }
-        let fee = evaluateFeeUp(feeRate, virtualBytes: virtualBytes)
-        // Mirror Core’s special case for negative rates.
-        if fee == 0 && virtualBytes != 0 && feeRate < 0 {
-            return -1
-        }
-        return fee
-    }
-
     //CAmount GetDustThreshold(const CTxOut& txout, const CFeeRate& dustRelayFeeIn)
-    private func getDustThreshold(out: TransactionOutput, dustRelayFeeIn: Amount) -> Amount {
+    private func getDustThreshold(out: TransactionOutput, dustRelayFeeIn: FeeRate) -> Amount {
         // "Dust" is defined in terms of dustRelayFee, which has units satoshis-per-kilobyte.
         // If you'd pay more in fees than the value of the output to spend something, then we consider it dust.
         // A typical spendable non-segwit txout is 34 bytes big, and will need a CTxIn of at least 148 bytes to spend:
@@ -457,15 +396,15 @@ extension Transaction {
             size += 32 + 4 + 1 + 107 + 4 // the 148 mentioned above
         }
 
-        return getFee(dustRelayFeeIn, virtualBytes: size)
+        return dustRelayFeeIn.fee(forVirtualSize: size)
     }
 
-    private func isDust(out: TransactionOutput, dustRelayFeeIn: Amount) -> Bool {
+    private func isDust(out: TransactionOutput, dustRelayFeeIn: FeeRate) -> Bool {
         // bool IsDust(const CTxOut& txout, const CFeeRate& dustRelayFeeIn)
         out.value < getDustThreshold(out: out, dustRelayFeeIn: dustRelayFeeIn)
     }
 
-    private func getDust(dustRelayRate: Amount) -> [Int] {
+    private func getDust(dustRelayRate: FeeRate) -> [Int] {
         // std::vector<uint32_t> GetDust(const CTransaction& tx, CFeeRate dust_relay_rate)
         var dustOutputs = [Int]()
         for (i, out) in outs.enumerated() {

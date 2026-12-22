@@ -100,14 +100,14 @@ extension CustomStruct: BinaryCodable {
     init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         int = Int(try Int64(parsingLittleEndian: &input))
 
-        let arrayCount = try VarInt(parsing: &input)
-        intArray = [Int](repeating: 0, count: arrayCount.value)
+        let arrayCount = try VarInt.count(parsing: &input)
+        intArray = [Int](repeating: 0, count: arrayCount)
         for i in intArray.indices {
             intArray[i] = try Int(parsing: &input, storedAsLittleEndian: Int64.self)
         }
 
-        let dataCount = try VarInt(parsing: &input)
-        dataField = try [UInt8](parsing: &input, byteCount: dataCount.value)
+        let dataCount = try VarInt.count(parsing: &input)
+        dataField = try [UInt8](parsing: &input, byteCount: dataCount)
         uInt64 = try UInt64(parsingLittleEndian: &input)
     }
 

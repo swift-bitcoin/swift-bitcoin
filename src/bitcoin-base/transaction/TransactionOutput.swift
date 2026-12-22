@@ -29,7 +29,7 @@ extension TransactionOutput: BinaryCodable {
     }
 
     public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
-        value = try Int(parsing: &input, storedAsLittleEndian: Int64.self)
+        value = Amount(rawValue: try Int64(parsingLittleEndian: &input))
         if format == .valueOnly {
             preconditionFailure("Cannot parse an amount into a transaction output without a script.")
         } else {
@@ -45,7 +45,7 @@ extension TransactionOutput: BinaryCodable {
     }
 
     public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
-        out.append(Int64(value), as: Int64.self, .littleEndian)
+        out.append(value.rawValue, as: Int64.self, .littleEndian)
         if format != .valueOnly {
             try script.encode(into: &out, format: .prefixed)
         }

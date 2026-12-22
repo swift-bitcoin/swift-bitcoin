@@ -116,6 +116,33 @@ struct BitcoinCryptoTests {
         #expect(!valid3)
     }
 
+    @Test(
+        "An x-only key that is not on the curve is rejected",
+        arguments: [
+            // BIP340 test vector 5: not on the curve.
+            [UInt8](hex: "eefdea4cdb677750a420fee807eacf21eb9898ae79b9768766e4faa04a2d4a34")!,
+            // BIP340 test vector 14: exceeds the field size.
+            [UInt8](hex: "fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc30")!,
+        ])
+    func xOnlyOffCurve(_ data: [UInt8]) {
+        for hasEvenY in [true, false] {
+            #expect(PublicKey(xOnly: data, hasEvenY: hasEvenY) == nil)
+            #expect(PublicKey(xOnly: data.span, hasEvenY: hasEvenY) == nil)
+        }
+    }
+
+    @Test func xOnlyOnCurve() throws {
+        let xOnly = [UInt8](SecretKey().pubkey.xOnlyData)
+        for hasEvenY in [true, false] {
+            let key = try #require(PublicKey(xOnly: xOnly, hasEvenY: hasEvenY))
+            #expect(key.xOnlyData.elementsEqual(xOnly))
+            #expect(key.hasEvenY == hasEvenY)
+            #expect(PublicKey(xOnly: xOnly.span, hasEvenY: hasEvenY) == key)
+        }
+        #expect(PublicKey(xOnly: xOnly + [0]) == nil)
+        #expect(PublicKey(xOnly: Array(xOnly.dropLast())) == nil)
+    }
+
     @Test func recoverable() throws {
         let secretKey = SecretKey()
 

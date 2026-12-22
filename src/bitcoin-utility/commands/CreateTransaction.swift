@@ -20,7 +20,7 @@ struct CreateTransaction: ParsableCommand {
     var address: [String]
 
     @Option(name: [.customShort("s"), .long], help: "Amount in satoshis (sats) for each of the addresses.")
-    var amount: [Amount]
+    var amount: [Int]
 
     mutating func run() throws {
         guard inputTx.count == out.count else {
@@ -45,7 +45,7 @@ struct CreateTransaction: ParsableCommand {
             guard let address = LegacyAddress(address) else {
                 throw ValidationError("Invalid address: \(address)")
             }
-            return address.out(amount)
+            return address.out(Amount(satoshis: amount))
         }
 
         let tx = Transaction(

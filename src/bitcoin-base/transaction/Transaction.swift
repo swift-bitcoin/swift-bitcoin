@@ -97,9 +97,6 @@ public struct Transaction: Equatable, Sendable {
 
     // MARK: - Type Properties
 
-    /// The total amount of bitcoin supply is actually less than this number. But `maxMoney` as a limit for any amount is a  consensus-critical constant.
-    static package let maxMoney = 2_100_000_000_000_000
-
     // MARK: - Type Methods
 
     public static func genesis(_ params: GenesisParams) -> Self {

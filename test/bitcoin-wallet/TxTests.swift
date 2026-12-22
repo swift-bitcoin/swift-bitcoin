@@ -108,7 +108,7 @@ struct TxTests {
                 let out = tx.outs[i]
 
                 let expectedValue = voutData.value
-                #expect(Double(out.value) / 100_000_000 == expectedValue)
+                #expect(Double(out.value.satoshis) / Double(Amount.satoshisPerBitcoin) == expectedValue)
 
                 guard let expectedScriptData = [UInt8](hex: voutData.scriptPubKey.hex) else {
                     Issue.record("Transaction out \(i) script data could not be decoded.")

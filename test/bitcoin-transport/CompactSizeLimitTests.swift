@@ -36,6 +36,17 @@ struct CompactSizeLimitTests {
         #expect(!Self.parses(VersionMessage.self, [UInt8](repeating: 0, count: 80) + count))
     }
 
+    @Test("getheaders takes at most 101 locator hashes, as in Bitcoin Core")
+    func locatorCount() throws {
+        func payload(_ count: Int) -> [UInt8] {
+            [1, 0, 0, 0] + VarInt(count).data + [UInt8](repeating: 0, count: 32 * (count + 1))
+        }
+        let message = try GetHeadersMessage(payload(GetHeadersMessage.maxLocatorCount))
+        #expect(message.locatorHashes.count == 101)
+        #expect(!Self.parses(GetHeadersMessage.self, payload(GetHeadersMessage.maxLocatorCount + 1)))
+        #expect(!Self.parses(GetHeadersMessage.self, payload(2_000)))
+    }
+
     @Test("BIP152 indexes are at most 16 bits")
     func differentialIndexes() throws {
         // Index differences: 0, 4 and 65,529 are indexes 0, 5 and 65,535.

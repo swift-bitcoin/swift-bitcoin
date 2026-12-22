@@ -11,7 +11,7 @@ struct ValidTxTests {
         for vector in testVectors {
             let tx = try Transaction(vector.serializedTx)
             let prevouts = vector.prevouts.map { prevout in
-                TransactionOutput(value: prevout.amount, script: Script(prevout.ops))
+                TransactionOutput(value: Amount(satoshis: prevout.amount), script: Script(prevout.ops))
             }
             #expect(throws: Never.self) {
                 try tx.check()

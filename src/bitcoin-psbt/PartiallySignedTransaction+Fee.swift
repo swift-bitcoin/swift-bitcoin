@@ -1,4 +1,4 @@
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.Transaction // Internal
 
 // MARK: Fee
@@ -54,8 +54,7 @@ extension PartiallySignedTransaction {
     ///
     /// Checking each sum keeps a total of many amounts from overflowing.
     private static func add(_ total: Amount, _ amount: Amount) throws(PartiallySignedTransactionError) -> Amount {
-        let range = 0...Transaction.maxMoney
-        guard range.contains(amount), range.contains(total + amount) else { throw .amountOutOfRange }
+        guard amount.isInMoneyRange, (total + amount).isInMoneyRange else { throw .amountOutOfRange }
         return total + amount
     }
 }

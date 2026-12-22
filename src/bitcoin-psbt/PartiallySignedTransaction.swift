@@ -1,7 +1,7 @@
 import Crypto
 
 public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.ScriptBool // Internal
@@ -293,7 +293,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     }
                     tapKeySignature = signature
                 case PartiallySignedTransaction.Input.KeyType.tapScriptSignature.rawValue:
-                    guard k.data.count == 64, let key = PartiallySignedTransaction.xOnlyKey(Array(k.data.prefix(32))),
+                    guard k.data.count == 64, let key = PublicKey(xOnly: Array(k.data.prefix(32))),
                         let leafHash = TapLeafHash(Array(k.data.suffix(32)))
                     else {
                         throw .invalidKey(.input(.tapScriptSignature))
@@ -310,7 +310,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     else { throw .invalidValue(.input(.tapLeafScript)) }
                     tapLeafScripts[controlBlock] = .init(script: script, leafVersion: version)
                 case PartiallySignedTransaction.Input.KeyType.tapDerivationPath.rawValue:
-                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else {
+                    guard let key = PublicKey(xOnly: k.data) else {
                         throw .invalidKey(.input(.tapDerivationPath))
                     }
                     guard let source = PartiallySignedTransaction.decodeTapKeySource(v) else {
@@ -319,7 +319,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapDerivationPaths[key] = source
                 case PartiallySignedTransaction.Input.KeyType.tapInternalKey.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.input(.tapInternalKey)) }
-                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else {
+                    guard let key = PublicKey(xOnly: v) else {
                         throw .invalidValue(.input(.tapInternalKey))
                     }
                     tapInternalKey = key
@@ -771,7 +771,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     derivationPaths[pubkey] = path
                 case PartiallySignedTransaction.Output.KeyType.tapInternalKey.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.output(.tapInternalKey)) }
-                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else {
+                    guard let key = PublicKey(xOnly: v) else {
                         throw .invalidValue(.output(.tapInternalKey))
                     }
                     tapInternalKey = key
@@ -782,7 +782,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     }
                     tapTree = tree
                 case PartiallySignedTransaction.Output.KeyType.tapDerivationPath.rawValue:
-                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else {
+                    guard let key = PublicKey(xOnly: k.data) else {
                         throw .invalidKey(.output(.tapDerivationPath))
                     }
                     guard let source = PartiallySignedTransaction.decodeTapKeySource(v) else {
@@ -792,7 +792,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 case PartiallySignedTransaction.Output.KeyType.amount.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.output(.amount)) }
                     guard v.count == 8 else { throw .invalidValue(.output(.amount)) }
-                    value = Amount(Int64(bitPattern: v.reversed().reduce(0) { $0 << 8 | UInt64($1) }))
+                    value = Amount(rawValue: Int64(bitPattern: v.reversed().reduce(0) { $0 << 8 | UInt64($1) }))
                 case PartiallySignedTransaction.Output.KeyType.script.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.output(.script)) }
                     guard let outputScript = try? Script(v) else { throw .invalidValue(.output(.script)) }
@@ -854,7 +854,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var entries: KeyedValues = [:]
             if version == .v2 {
                 entries[.init(PartiallySignedTransaction.Output.KeyType.amount)] = (0..<8).map {
-                    UInt8(truncatingIfNeeded: Int64(value) >> (8 * $0))
+                    UInt8(truncatingIfNeeded: value.rawValue >> (8 * $0))
                 }
                 entries[.init(PartiallySignedTransaction.Output.KeyType.script)] = script.data
             }
@@ -1619,10 +1619,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
     /// The count that `bytes` are a minimally encoded compact size of, or `nil`.
     private static func count(_ bytes: [UInt8]) -> Int? {
-        guard let count = decode(VarInt.self, bytes), count.rawValue <= UInt64(Int.max),
-            VarInt(Int(count.rawValue)).data == bytes
-        else { return nil }
-        return Int(count.rawValue)
+        guard let count = decode(VarInt.self, bytes)?.value, VarInt(count).data == bytes else { return nil }
+        return count
     }
 }
 
@@ -1646,12 +1644,10 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
 
     /// The subtype and key data that follow the identifier: what's left of the key, not a length-prefixed key.
     private static func subkey(parsing input: inout ParserSpan) throws(PSBTMapError) -> PSBTMap.Key {
-        let countBeforeType = input.count
-        guard let type = try? VarInt(parsing: &input), type.rawValue <= UInt64(Int.max),
-            countBeforeType - input.count == VarInt(type.value).binarySize,
+        guard let type = (try? VarInt(parsing: &input))?.value,
             let data = try? [UInt8](parsing: &input, byteCount: input.count)
         else { throw .invalidKeyEncoding }
-        return .init(type: type.value, data: data)
+        return .init(type: type, data: data)
     }
 
     let id: [UInt8]

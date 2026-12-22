@@ -1,5 +1,6 @@
-public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Amount
 public import struct BitcoinBase.BlockHash
+public import struct BitcoinBase.FeeRate
 public import struct BitcoinBase.TransactionIdentifier
 public import struct BitcoinBlockchain.BlockRef
 
@@ -75,10 +76,29 @@ public struct PeerState: Sendable {
     var nextPingTask: Task<(), Never>?
     var checkPongTask: Task<(), Never>?
 
-    /// BIP133
+    /// The fee rate the peer asked for in its last BIP133 `feefilter` message, if it sent one.
+    ///
+    /// ``NodeService`` doesn't announce transactions paying less to the peer. See ``passesFeeFilter(fee:virtualSize:)``.
+    public internal(set) var feeFilterRate = FeeRate?.none
 
-    // TODO-007: Apply peer fee filter when relaying inventory (#188)
-    public internal(set) var feeFilterRate = Amount?.none
+    /// The fee rate of the last BIP133 `feefilter` message sent to the peer, if one was sent.
+    ///
+    /// Bitcoin Core's `Peer::m_fee_filter_sent`.
+    public internal(set) var sentFeeFilterRate = FeeRate?.none
+
+    /// Whether a transaction pays at least the peer's ``feeFilterRate``, so it may be announced to the peer.
+    ///
+    /// As Bitcoin Core, a transaction passes when its fee is at least the filter rate's fee for its virtual size, and
+    /// every transaction passes when the peer hasn't sent a `feefilter`.
+    ///
+    /// - Parameters:
+    ///   - fee: The transaction's fee.
+    ///   - virtualSize: The transaction's policy virtual size, sigops counted.
+    /// - Returns: `true` if the transaction may be announced to the peer.
+    public func passesFeeFilter(fee: Amount, virtualSize: Int) -> Bool {
+        guard let feeFilterRate else { return true }
+        return fee >= feeFilterRate.fee(forVirtualSize: virtualSize)
+    }
 
     var outgoing: Bool { !incoming }
 

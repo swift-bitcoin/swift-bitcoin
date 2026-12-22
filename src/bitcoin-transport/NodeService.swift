@@ -6,6 +6,7 @@ import Tracing
 public import class AsyncAlgorithms.AsyncChannel
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash // Internal
+public import struct BitcoinBase.FeeRate // Internal
 public import struct BitcoinBase.Transaction // Internal
 public import struct BitcoinBase.TransactionIdentifier // Internal
 public import struct BitcoinBlockchain.BlockRef // Internal
@@ -42,13 +43,13 @@ public actor NodeService: Sendable {
         let messagesSent = Counter(label: "messages_sent")
     }
 
-    ///  Creates an instance of a bitcoin node service.
+    /// Creates a bitcoin node service.
+    ///
     /// - Parameters:
-    ///   - blockchain: The bitcoin service actor instance backing this node.
-    ///   - network: The type of bitcoin network this node is part of.
-    ///   - version: Protocol version number.
-    ///   - services: Supported services.
-    ///   - feeFilterRate: An arbitrary fee rate by which to filter transactions.
+    ///   - blockchain: The blockchain service backing this node.
+    ///   - config: The node's parameters, such as its network, protocol version and minimum relay fee rate.
+    ///   - logger: The logger for the node's events.
+    ///   - state: The node's initial state, such as peers already connected, mostly for tests.
     public init(
         blockchain: BlockchainService, config: NodeParams, logger: Logger = .init(label: "node"),
         state: NodeState = .initial
@@ -262,7 +263,13 @@ public actor NodeService: Sendable {
     }
 
     /// Deregisters a peer and cleans up outbound channels.
+    /// Removes a peer and notifies disconnection subscribers.
+    ///
+    /// Removing a peer that's already gone does nothing and notifies no one, so every path that ends a connection can
+    /// call this.
     @discardableResult public func removePeer(_ id: PeerID) async -> Bool {
+        guard state.peers[id] != nil else { return false }
+
         // Notify subscriber that peer was disconnected
         await withDiscardingTaskGroup { g in
             for channel in disconnectionChannels {
@@ -272,7 +279,6 @@ public actor NodeService: Sendable {
             }
         }
 
-        guard state.peers[id] != nil else { return false }
         if headersSyncPeerID == id {
             headersSyncPeerID = nil
         }
@@ -528,6 +534,10 @@ public actor NodeService: Sendable {
             let ibd = await blockchain.isInitialBlockDownload
             if !ibd {
                 await handleBlockRelay(block)
+                // Peers that were told the maximum fee filter rate during initial block download get the real one.
+                for id in state.peers.keys where state.peers[id]?.sentFeeFilterRate != nil {
+                    await sendFeeFilterIfChanged(to: id)
+                }
             }
             // Notify subscribers of new tip
             Task {
@@ -540,6 +550,31 @@ public actor NodeService: Sendable {
                 }
             }
         }
+    }
+
+    /// The BIP133 fee filter rate to advertise to peers now.
+    ///
+    /// As Bitcoin Core's `MaybeSendFeefilter`: during initial block download it's the maximum, since the node
+    /// doesn't want transactions yet; afterwards, it's the higher of the mempool's minimum fee rate and the
+    /// minimum relay fee rate. Our mempool has no minimum of its own, so that's the minimum relay fee rate.
+    private func currentFeeFilterRate() async -> FeeRate {
+        if await blockchain.isInitialBlockDownload {
+            FeeRate(satoshisPerKilovirtualByte: .maxMoney)
+        } else {
+            await blockchain.config.minRelayFeeRate
+        }
+    }
+
+    /// Queues a `feefilter` message for a peer if the rate to advertise differs from the one last sent to it.
+    ///
+    /// The message is queued rather than sent, as Bitcoin Core sends it on its next pass over the peer's messages.
+    ///
+    /// - Parameter id: The peer.
+    private func sendFeeFilterIfChanged(to id: PeerID) async {
+        let feeRate = await currentFeeFilterRate()
+        guard let peer = state.peers[id], peer.sentFeeFilterRate != feeRate else { return }
+        state.peers[id]?.sentFeeFilterRate = feeRate
+        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: feeRate).data, to: id)
     }
 
     /// Called when the blockchain notifies us that a new block has been found. Relays blocks to peers.
@@ -570,11 +605,16 @@ public actor NodeService: Sendable {
     }
 
     /// Called when the blockchain notifies us that a new transaction has been accepted into the mempool. Relays transactions to peers.
+    /// Announces a new mempool transaction to each peer that doesn't know it and whose BIP133 fee filter it passes.
     private func handleTx(_ tx: Transaction) async {
+        // A transaction that has left the mempool, mined or replaced, isn't announced, as in Bitcoin Core.
+        guard let entry = await blockchain.mempoolEntry(for: tx.id) else { return }
         await withDiscardingTaskGroup {
             for id in state.peers.keys {
                 let peer = state.peers[id]!
-                guard !peer.knownTxs.contains(tx.id) else {
+                guard !peer.knownTxs.contains(tx.id),
+                    peer.passesFeeFilter(fee: entry.fee, virtualSize: entry.virtualSize)
+                else {
                     continue
                 }
                 $0.addTask {
@@ -753,8 +793,7 @@ public actor NodeService: Sendable {
 
         await requestHeaders(id)
 
-        // TODO-002: Set fee filter to max money during IBD, reset afterward
-        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: state.feeFilterRate).data, to: id)
+        await sendFeeFilterIfChanged(to: id)
     }
 
     private func processPing(_ message: NetworkMessage, from id: PeerID) async throws {

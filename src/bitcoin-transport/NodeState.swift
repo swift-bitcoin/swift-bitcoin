@@ -1,13 +1,9 @@
-public import typealias BitcoinBase.Amount
-
+/// The mutable state of a ``NodeService``: what it knows about its peers.
 public struct NodeState: Sendable {
-    public init(feeFilterRate: Amount = 1, peers: [PeerID: PeerState] = [:]) {
-        self.feeFilterRate = feeFilterRate
+    /// Creates a node state with the given peers.
+    public init(peers: [PeerID: PeerState] = [:]) {
         self.peers = peers
     }
-
-    /// BIP133: Our current fee filter rate for transactions relayed to us by state.state.peers. Default: 1 satoshi per virtual byte (sat/vbyte).
-    public var feeFilterRate: Amount // TODO-013: Allow fee filter rate to be set via RPC (#189)
 
     /// Peer information.
     public internal(set) var peers = [PeerID: PeerState]()

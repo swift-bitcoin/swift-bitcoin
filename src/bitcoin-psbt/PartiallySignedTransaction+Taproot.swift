@@ -78,7 +78,7 @@ extension PartiallySignedTransaction {
         public init?(_ data: [UInt8]) {
             guard data.count >= 33, (data.count - 33).isMultiple(of: 32),
                 (data.count - 33) / 32 <= Self.maxPathCount,
-                PartiallySignedTransaction.xOnlyKey(Array(data[1..<33])) != nil
+                PublicKey(xOnly: Array(data[1..<33])) != nil
             else { return nil }
             self.data = data
         }
@@ -211,7 +211,8 @@ extension PartiallySignedTransaction {
     /// Reads a compact size at the start of `bytes`, which it removes.
     ///
     /// Every compact size in these fields counts bytes, or items of at least a byte, that follow it: one that is
-    /// larger than what is left is invalid, and is never converted to an `Int` that could overflow.
+    /// larger than what is left is invalid, and is never converted to an `Int` that could overflow. As in Bitcoin
+    /// Core, one written in more bytes than its value needs is invalid too.
     static func readCompactSize(_ bytes: inout ArraySlice<UInt8>) -> Int? {
         guard let first = bytes.popFirst() else { return nil }
         let width =
@@ -225,14 +226,15 @@ extension PartiallySignedTransaction {
         guard bytes.count >= width else { return nil }
         let value = bytes.prefix(width).reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
         bytes = bytes.dropFirst(width)
-        guard value <= UInt64(bytes.count) else { return nil }
+        // The smallest value each width is needed for.
+        let minimum: UInt64 =
+            switch width {
+            case 2: 0xfd
+            case 4: UInt64(UInt16.max) + 1
+            default: UInt64(UInt32.max) + 1
+            }
+        guard value >= minimum, value <= UInt64(bytes.count) else { return nil }
         return Int(value)
-    }
-
-    /// An x-only key, which has to be a point on the curve, as a public key with an even Y coordinate.
-    static func xOnlyKey(_ data: [UInt8]) -> PublicKey? {
-        // Unlike `PublicKey(xOnly:)`, the compressed key's initializer checks the point.
-        data.count == 32 ? PublicKey([0x02] + data) : nil
     }
 
     static func encode(_ source: TapKeySource) -> [UInt8] {

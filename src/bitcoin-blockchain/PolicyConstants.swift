@@ -1,3 +1,4 @@
+public import struct BitcoinBase.FeeRate
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.Transaction
 
@@ -25,7 +26,17 @@ enum PolicyConstants {
     /// See ``BitcoinBase/Transaction/dustRelayFee``.
     ///
     /// `DUST_RELAY_TX_FEE`
-    static let dustRelayFee = 3000
+    static let dustRelayFee = FeeRate(satoshisPerKilovirtualByte: 3_000)
+
+    /// See ``BitcoinBase/Transaction/defaultMinRelayFee``.
+    ///
+    /// `DEFAULT_MIN_RELAY_TX_FEE`
+    static let defaultMinRelayFee = FeeRate(satoshisPerKilovirtualByte: 100)
+
+    /// The virtual bytes each sigop counts as when computing a transaction's policy virtual size.
+    ///
+    /// `DEFAULT_BYTES_PER_SIGOP`
+    static let bytesPerSigop = 20
 
     /// See ``BitcoinBase/Transaction/minStandardNonWitnessSize``.
     ///
@@ -98,6 +109,12 @@ extension Transaction {
     /// Changing the dust limit changes which transactions are standard and should be done with care and ideally rarely. It makes sense to only increase the dust limit after prior releases were already not creating outputs below the new threshold.
     public static let dustRelayFee = PolicyConstants.dustRelayFee
 
+    /// The default minimum fee rate of transactions to relay: 100 sat/kvB, that is 0.1 sat/vB.
+    ///
+    /// Bitcoin Core's `DEFAULT_MIN_RELAY_TX_FEE`, the default of its `-minrelaytxfee` option, lowered from 1,000
+    /// sat/kvB in 2025.
+    public static let defaultMinRelayFee = PolicyConstants.defaultMinRelayFee
+
     /// The minimum non-witness size for transactions we're willing to relay/mine: one larger than 64 .
     public static let minStandardNonWitnessSize = PolicyConstants.minStandardNonWitnessTransactionSize
 
@@ -106,6 +123,22 @@ extension Transaction {
 
     /// The maximum number of potentially executed legacy signature operations in a single standard tx.
     public static let maxLegacySigops = PolicyConstants.maxTransactionLegacySigops
+
+    /// The virtual bytes each sigop counts as when computing a transaction's virtual size for policy.
+    ///
+    /// Bitcoin Core's `DEFAULT_BYTES_PER_SIGOP`, the default of its `-bytespersigop` option.
+    public static let bytesPerSigop = PolicyConstants.bytesPerSigop
+
+    /// The virtual size used by fee policy: the BIP141 virtual size, or the sigop cost times
+    /// ``bytesPerSigop`` over four, rounded up, whichever is larger.
+    ///
+    /// Analog to Bitcoin Core's `GetVirtualTransactionSize(weight, sigop_cost, bytes_per_sigop)`.
+    ///
+    /// - Parameter sigopCost: The transaction's sigop cost, as counted for block limits.
+    /// - Returns: The policy virtual size in virtual bytes.
+    public func virtualSize(sigopCost: Int) -> Int {
+        (max(weight, sigopCost * Self.bytesPerSigop) + Self.witnessScaleFactor - 1) / Self.witnessScaleFactor
+    }
 }
 
 /// Consensus.

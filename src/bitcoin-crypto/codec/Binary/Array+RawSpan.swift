@@ -16,7 +16,7 @@ extension Array where Element == UInt8 {
 
     /// Creates an array by copying the bytes written into `span`.
     ///
-    /// Covered by ``PolyfillTests``.
+    /// Covered by `PolyfillTests` in the BitcoinBase tests.
     public init(_ span: borrowing OutputRawSpan) {
         self = [UInt8](span.bytes)
     }

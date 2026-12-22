@@ -14,7 +14,7 @@ struct NodeConfig: Encodable {
         enableProfiling: Bool = false,
         tracing: OTelMetrics? = nil,
         logging: OTelMetrics? = nil,
-        feeRate: Int = 100
+        minRelayFeeRate: Int = 100
     ) {
         self.network = network
         self.signetChallenge = signetChallenge
@@ -28,7 +28,7 @@ struct NodeConfig: Encodable {
         self.enableProfiling = enableProfiling
         self.tracing = tracing
         self.logging = logging
-        self.feeRate = feeRate
+        self.minRelayFeeRate = minRelayFeeRate
     }
 
     let network: Network
@@ -48,7 +48,13 @@ struct NodeConfig: Encodable {
     let enableProfiling: Bool
     let tracing: OTelMetrics?
     let logging: OTelMetrics?
-    let feeRate: Int
+
+    /// The lowest fee rate of transactions to relay, in satoshis per 1,000 virtual bytes (Bitcoin Core's
+    /// `-minrelaytxfee`, which Core gives in BTC/kvB).
+    ///
+    /// Defaults to 100 sat/kvB, that is 0.1 sat/vB, as in Bitcoin Core. The node advertises it to peers in BIP133
+    /// `feefilter` messages.
+    let minRelayFeeRate: Int
 
     static let `default` = Self()
 
@@ -65,7 +71,7 @@ struct NodeConfig: Encodable {
         case enableProfiling
         case tracing
         case logging
-        case feeRate
+        case minRelayFeeRate
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -82,7 +88,7 @@ struct NodeConfig: Encodable {
         try container.encode(self.enableProfiling, forKey: .enableProfiling)
         try container.encode(self.tracing, forKey: .tracing)
         try container.encode(self.logging, forKey: .logging)
-        try container.encode(self.feeRate, forKey: .feeRate)
+        try container.encode(self.minRelayFeeRate, forKey: .minRelayFeeRate)
     }
 }
 

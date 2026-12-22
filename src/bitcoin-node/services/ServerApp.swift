@@ -231,11 +231,12 @@ actor ServerApp {
         let dataLocation = BlockchainService.Config.DataLocation(config.dataLocation)
         let port = config.rpc.port // ?? network.defaultRPCPort
 
+        let minRelayFeeRate = FeeRate(satoshisPerKilovirtualByte: Amount(satoshis: config.minRelayFeeRate))
         let blockchain: BlockchainService
         do {
             blockchain = try await BlockchainService(
                 params: network.params,
-                config: .init(dataLocation: dataLocation),
+                config: .init(dataLocation: dataLocation, minRelayFeeRate: minRelayFeeRate),
                 logger: logger
             )
         } catch {
@@ -399,10 +400,9 @@ actor ServerApp {
         let service = await P2PClient(
             eventLoopGroup: eventLoopGroup, node: node, logger: logger, host: params.host,
             port: params.port ?? network.defaultP2PPort)
+        // A peer's failure ends just that peer, never the node.
         let config = ServiceGroupConfiguration.ServiceConfiguration(
-
-            // TODO-087: Avoid shutting down on peer connection timeouts
-            service: service, successTerminationBehavior: .ignore, failureTerminationBehavior: .gracefullyShutdownGroup)
+            service: service, successTerminationBehavior: .ignore, failureTerminationBehavior: .ignore)
         await serviceGroup.addServiceUnlessShutdown(config)
         return service.peerID
     }
