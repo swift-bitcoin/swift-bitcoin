@@ -395,7 +395,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 entries[.init(PSBTInputKeyType.partialSig, data: k.data)] = s.data
             }
             if let sighashType {
-                entries[.init(PSBTInputKeyType.sighashType)] = (0..<4).map { UInt8(truncatingIfNeeded: sighashType >> (8 * $0)) }
+                entries[.init(PSBTInputKeyType.sighashType)] = (0..<4).map {
+                    UInt8(truncatingIfNeeded: sighashType >> (8 * $0))
+                }
             }
             if let redeemScript {
                 entries[.init(PSBTInputKeyType.redeemScript)] = redeemScript.data

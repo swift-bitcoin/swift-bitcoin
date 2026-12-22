@@ -331,9 +331,10 @@ extension PartiallySignedTx {
             } else {
                 return
             }
-            sighash = SignatureHash.Segwit(
-                tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPrevout
-            ).data
+            sighash =
+                SignatureHash.Segwit(
+                    tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPrevout
+                ).data
         } else {
             guard hasKey(script) else { return }
             sighash = SignatureHash(tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: script.data).data
