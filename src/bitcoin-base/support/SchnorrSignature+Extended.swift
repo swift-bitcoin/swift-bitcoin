@@ -19,6 +19,13 @@ extension SchnorrSignature.Extended {
         try self.init(data.span)
     }
 
+    /// A signature as it appears in a witness, or `nil` if it isn't one: of the wrong length, or with an
+    /// undefined sighash type.
+    package init?(checking data: [UInt8]) {
+        guard let signature = try? Self(data) else { return nil }
+        self = signature
+    }
+
     init(_ data: Span<UInt8>) throws(ScriptError) {
         let sighashType: SighashType?
         let sigSpan: Span<UInt8>

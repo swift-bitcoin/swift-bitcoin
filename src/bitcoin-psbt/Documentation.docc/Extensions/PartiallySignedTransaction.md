@@ -90,3 +90,6 @@
 - ``TapLeafScript``
 - ``TapKeySource``
 - ``TapTreeLeaf``
+- ``ControlBlock``
+- ``TapLeafHash``
+- ``TapNodeHash``

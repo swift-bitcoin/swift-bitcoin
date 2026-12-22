@@ -19,6 +19,7 @@ public import struct BitcoinCrypto.PublicKey
 public import typealias BitcoinCrypto.RIPEMD160 // Internal
 public import typealias BitcoinCrypto.SHA256 // Internal
 public import struct BitcoinCrypto.SHA256d // Internal
+public import struct BitcoinCrypto.SchnorrSignature
 public import struct BitcoinCrypto.SecretKey
 public import struct BitcoinCrypto.VarInt // Internal
 public import struct BitcoinWallet.DerivationPath
@@ -99,12 +100,12 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             sha256Preimages: Set<[UInt8]> = [],
             hash160Preimages: Set<[UInt8]> = [],
             hash256Preimages: Set<[UInt8]> = [],
-            tapKeySignature: [UInt8]? = nil,
-            tapScriptSignatures: [TapScriptSignatureKey: [UInt8]] = [:],
-            tapLeafScripts: [[UInt8]: TapLeafScript] = [:],
+            tapKeySignature: SchnorrSignature.Extended? = nil,
+            tapScriptSignatures: [TapScriptSignatureKey: SchnorrSignature.Extended] = [:],
+            tapLeafScripts: [ControlBlock: TapLeafScript] = [:],
             tapDerivationPaths: [PublicKey: TapKeySource] = [:],
             tapInternalKey: PublicKey? = nil,
-            tapMerkleRoot: [UInt8]? = nil,
+            tapMerkleRoot: TapNodeHash? = nil,
             proprietaryInfo: ProprietaryInfo = [:]
         ) {
             self.outpoint = outpoint
@@ -174,12 +175,12 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var hash160Preimages = Set<[UInt8]>()
             var hash256Preimages = Set<[UInt8]>()
 
-            var tapKeySignature = [UInt8]?.none
-            var tapScriptSignatures = [TapScriptSignatureKey: [UInt8]]()
-            var tapLeafScripts = [[UInt8]: TapLeafScript]()
+            var tapKeySignature = SchnorrSignature.Extended?.none
+            var tapScriptSignatures = [TapScriptSignatureKey: SchnorrSignature.Extended]()
+            var tapLeafScripts = [ControlBlock: TapLeafScript]()
             var tapDerivationPaths = [PublicKey: TapKeySource]()
             var tapInternalKey = PublicKey?.none
-            var tapMerkleRoot = [UInt8]?.none
+            var tapMerkleRoot = TapNodeHash?.none
 
             var proprietaryInfo: ProprietaryInfo = [:]
             var additionalTypes: KeyedValues = [:]
@@ -287,28 +288,27 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     hash256Preimages.insert(preimage)
                 case PartiallySignedTransaction.Input.KeyType.tapKeySignature.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.input(.tapKeySignature)) }
-                    guard PartiallySignedTransaction.isTaprootSignature(v) else {
+                    guard let signature = SchnorrSignature.Extended(checking: v) else {
                         throw .invalidValue(.input(.tapKeySignature))
                     }
-                    tapKeySignature = v
+                    tapKeySignature = signature
                 case PartiallySignedTransaction.Input.KeyType.tapScriptSignature.rawValue:
-                    guard k.data.count == 64, let key = PartiallySignedTransaction.xOnlyKey(Array(k.data.prefix(32)))
+                    guard k.data.count == 64, let key = PartiallySignedTransaction.xOnlyKey(Array(k.data.prefix(32))),
+                        let leafHash = TapLeafHash(Array(k.data.suffix(32)))
                     else {
                         throw .invalidKey(.input(.tapScriptSignature))
                     }
-                    guard PartiallySignedTransaction.isTaprootSignature(v) else {
+                    guard let signature = SchnorrSignature.Extended(checking: v) else {
                         throw .invalidValue(.input(.tapScriptSignature))
                     }
-                    tapScriptSignatures[.init(key: key, leafHash: Array(k.data.suffix(32)))] = v
+                    tapScriptSignatures[.init(key: key, leafHash: leafHash)] = signature
                 case PartiallySignedTransaction.Input.KeyType.tapLeafScript.rawValue:
-                    // A control block: the leaf version and internal key, and up to 128 hashes.
-                    guard k.data.count >= 33, k.data.count <= 33 + 32 * 128, (k.data.count - 33).isMultiple(of: 32)
-                    else { throw .invalidKey(.input(.tapLeafScript)) }
-                    // The script, then the leaf version, which the control block's first byte also has.
-                    guard let version = v.last, version == k.data[0] & 0xfe,
+                    guard let controlBlock = ControlBlock(k.data) else { throw .invalidKey(.input(.tapLeafScript)) }
+                    // The script, then the leaf version, which the control block also has.
+                    guard let version = v.last, version == controlBlock.leafVersion,
                         let script = try? Script(Array(v.dropLast()))
                     else { throw .invalidValue(.input(.tapLeafScript)) }
-                    tapLeafScripts[k.data] = .init(script: script, leafVersion: version)
+                    tapLeafScripts[controlBlock] = .init(script: script, leafVersion: version)
                 case PartiallySignedTransaction.Input.KeyType.tapDerivationPath.rawValue:
                     guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else {
                         throw .invalidKey(.input(.tapDerivationPath))
@@ -325,8 +325,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapInternalKey = key
                 case PartiallySignedTransaction.Input.KeyType.tapMerkleRoot.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.input(.tapMerkleRoot)) }
-                    guard v.count == 32 else { throw .invalidValue(.input(.tapMerkleRoot)) }
-                    tapMerkleRoot = v
+                    guard let merkleRoot = TapNodeHash(v) else { throw .invalidValue(.input(.tapMerkleRoot)) }
+                    tapMerkleRoot = merkleRoot
                 case PartiallySignedTransaction.Input.KeyType.previousTransactionID.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.input(.previousTransactionID)) }
                     guard v.count == 32 else { throw .invalidValue(.input(.previousTransactionID)) }
@@ -465,25 +465,28 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         public var partialSignatures: [PublicKey: ECDSASignature.Extended]
         /// The Schnorr signature for spending a taproot output by its key path (`PSBT_IN_TAP_KEY_SIG`).
         ///
-        /// 64 bytes for `SIGHASH_DEFAULT`, or 65 with the sighash type as the last byte.
-        public var tapKeySignature: [UInt8]?
+        /// A signature without a sighash type is a `SIGHASH_DEFAULT` signature.
+        public var tapKeySignature: SchnorrSignature.Extended?
         /// The Schnorr signatures for spending a taproot output by one of its leaves, by key and leaf
         /// (`PSBT_IN_TAP_SCRIPT_SIG`).
-        public var tapScriptSignatures: [TapScriptSignatureKey: [UInt8]]
+        public var tapScriptSignatures: [TapScriptSignatureKey: SchnorrSignature.Extended]
 
         // MARK: Taproot
 
         /// The leaves of the taproot output that the input may spend, by the control block of each
         /// (`PSBT_IN_TAP_LEAF_SCRIPT`).
-        public var tapLeafScripts: [[UInt8]: TapLeafScript]
+        ///
+        /// The parser checks that each leaf's version is its control block's; a leaf that you add should have
+        /// it too.
+        public var tapLeafScripts: [ControlBlock: TapLeafScript]
         /// The BIP32 origins of the x-only keys that sign the input, by key (`PSBT_IN_TAP_BIP32_DERIVATION`).
         public var tapDerivationPaths: [PublicKey: TapKeySource]
         /// The internal key of the taproot output, as an x-only key (`PSBT_IN_TAP_INTERNAL_KEY`).
         ///
         /// A signer whose key it is signs the key path.
         public var tapInternalKey: PublicKey?
-        /// The 32-byte merkle root of the taproot output's script tree (`PSBT_IN_TAP_MERKLE_ROOT`).
-        public var tapMerkleRoot: [UInt8]?
+        /// The merkle root of the taproot output's script tree (`PSBT_IN_TAP_MERKLE_ROOT`).
+        public var tapMerkleRoot: TapNodeHash?
 
         // MARK: Hash preimages
 
@@ -646,16 +649,16 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                         data: [UInt8](SHA256d.hash(data: preimage)))] = preimage
             }
             if let tapKeySignature {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.tapKeySignature)] = tapKeySignature
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapKeySignature)] = tapKeySignature.data
             }
             for (k, sig) in tapScriptSignatures {
                 entries[
                     .init(
                         PartiallySignedTransaction.Input.KeyType.tapScriptSignature,
-                        data: [UInt8](k.key.xOnlyData) + k.leafHash)] = sig
+                        data: [UInt8](k.key.xOnlyData) + k.leafHash.data)] = sig.data
             }
             for (controlBlock, leaf) in tapLeafScripts {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.tapLeafScript, data: controlBlock)] =
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapLeafScript, data: controlBlock.data)] =
                     leaf.script.data + [leaf.leafVersion]
             }
             for (k, source) in tapDerivationPaths {
@@ -667,7 +670,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapInternalKey.xOnlyData)
             }
             if let tapMerkleRoot {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.tapMerkleRoot)] = tapMerkleRoot
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapMerkleRoot)] = tapMerkleRoot.data
             }
             var proprietaryTypes: KeyedValues = [:]
             for (id, subkey) in proprietaryInfo {

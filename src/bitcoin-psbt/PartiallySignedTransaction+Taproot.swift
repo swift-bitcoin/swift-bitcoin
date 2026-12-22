@@ -1,9 +1,112 @@
 public import struct BitcoinBase.Script
+public import func BitcoinBase.tapLeafHash // Internal
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinWallet.DerivationPath
 
 // Taproot fields (BIP371).
 extension PartiallySignedTransaction {
+    /// The hash of a leaf of a taproot script tree: BIP341's `TapLeaf` tagged hash of its leaf version and script.
+    ///
+    /// Leaf hashes are part of the keys of ``Input/tapScriptSignatures``, and of the origins of x-only keys in
+    /// ``TapKeySource``.
+    ///
+    /// ```swift
+    /// let leafHash = PartiallySignedTransaction.TapLeafHash(script: script)
+    /// let signature = psbt[input: 0].tapScriptSignatures[.init(key: key, leafHash: leafHash)]
+    /// ```
+    public struct TapLeafHash: Hashable, Sendable, CustomStringConvertible {
+        /// Creates a leaf hash from its 32 bytes, or returns `nil` for any other number of bytes.
+        public init?(_ data: [UInt8]) {
+            guard data.count == 32 else { return nil }
+            self.data = data
+        }
+
+        /// Computes the hash of a leaf.
+        ///
+        /// - Parameters:
+        ///   - leafVersion: The leaf's version: `0xc0` for tapscript.
+        ///   - script: The leaf's script.
+        public init(leafVersion: UInt8 = 0xc0, script: Script) {
+            data = BitcoinBase.tapLeafHash(version: leafVersion, script: script.data.span)
+        }
+
+        /// The hash's 32 bytes.
+        public let data: [UInt8]
+
+        /// The hash's bytes in hexadecimal.
+        public var description: String { data.hex }
+    }
+
+    /// The hash of a node of a taproot script tree: a leaf's hash, or BIP341's `TapBranch` tagged hash of two
+    /// nodes.
+    ///
+    /// The hash of the tree's root is its merkle root: an input's ``Input/tapMerkleRoot``. The path in a
+    /// ``ControlBlock`` is the hashes of the nodes that, with a leaf's hash, prove that the leaf is in the tree.
+    public struct TapNodeHash: Hashable, Sendable, CustomStringConvertible {
+        /// Creates a node hash from its 32 bytes, or returns `nil` for any other number of bytes.
+        public init?(_ data: [UInt8]) {
+            guard data.count == 32 else { return nil }
+            self.data = data
+        }
+
+        /// The hash of a leaf, as a node of the tree. In a tree of one leaf, it's the tree's merkle root.
+        public init(_ leafHash: TapLeafHash) {
+            data = leafHash.data
+        }
+
+        /// The hash's 32 bytes.
+        public let data: [UInt8]
+
+        /// The hash's bytes in hexadecimal.
+        public var description: String { data.hex }
+    }
+
+    /// The proof that a leaf is in a taproot output's script tree, which spending the leaf puts in the witness
+    /// (BIP341).
+    ///
+    /// The keys of ``Input/tapLeafScripts`` (`PSBT_IN_TAP_LEAF_SCRIPT`). A control block holds the leaf's version,
+    /// the parity of the output key, the internal key, and the hashes of the nodes on the leaf's path to the
+    /// root.
+    public struct ControlBlock: Hashable, Sendable, CustomStringConvertible {
+        /// The largest number of nodes in a control block's path: the depth of the deepest script tree.
+        static let maxPathCount = 128
+
+        /// Creates a control block from its bytes, or returns `nil` if they aren't one.
+        ///
+        /// A control block is 33 bytes, for its first byte and internal key, and 32 for each node of its path,
+        /// to at most 128 nodes. The internal key is an x-only key, which has to be a point on the curve.
+        public init?(_ data: [UInt8]) {
+            guard data.count >= 33, (data.count - 33).isMultiple(of: 32),
+                (data.count - 33) / 32 <= Self.maxPathCount,
+                PartiallySignedTransaction.xOnlyKey(Array(data[1..<33])) != nil
+            else { return nil }
+            self.data = data
+        }
+
+        /// The control block's bytes.
+        public let data: [UInt8]
+
+        /// The version of the leaf the control block is for: `0xc0` for tapscript.
+        public var leafVersion: UInt8 { data[0] & 0xfe }
+
+        /// Whether the taproot output key has an odd Y coordinate.
+        public var hasOddOutputKey: Bool { data[0] & 1 == 1 }
+
+        /// The taproot output's internal key, as an x-only key.
+        public var internalKey: PublicKey {
+            // The initializer checked that the key is valid.
+            PublicKey(xOnly: Array(data[1..<33]))!
+        }
+
+        /// The hashes of the nodes that, with the leaf's hash, compute the tree's merkle root, from the leaf up.
+        public var path: [TapNodeHash] {
+            stride(from: 33, to: data.count, by: 32).map { TapNodeHash(Array(data[$0..<($0 + 32)]))! }
+        }
+
+        /// The control block's bytes in hexadecimal.
+        public var description: String { data.hex }
+    }
+
     /// The key of a taproot script-path signature: the key that signs and the leaf it signs for.
     ///
     /// The keys of ``Input/tapScriptSignatures`` (`PSBT_IN_TAP_SCRIPT_SIG`).
@@ -12,16 +115,16 @@ extension PartiallySignedTransaction {
         ///
         /// - Parameters:
         ///   - key: The x-only key that signs, as a public key with an even Y coordinate.
-        ///   - leafHash: The 32-byte hash of the leaf it signs for.
-        public init(key: PublicKey, leafHash: [UInt8]) {
+        ///   - leafHash: The hash of the leaf it signs for.
+        public init(key: PublicKey, leafHash: TapLeafHash) {
             self.key = key
             self.leafHash = leafHash
         }
 
         /// The x-only key that signs, as a public key with an even Y coordinate.
         public let key: PublicKey
-        /// The 32-byte hash of the leaf the signature is for.
-        public let leafHash: [UInt8]
+        /// The hash of the leaf the signature is for.
+        public let leafHash: TapLeafHash
     }
 
     /// A leaf of a taproot output's script tree that an input may spend: its script and leaf version.
@@ -53,15 +156,15 @@ extension PartiallySignedTransaction {
         /// Creates the origin of an x-only key.
         ///
         /// - Parameters:
-        ///   - leafHashes: The 32-byte hashes of the leaves the key is used in.
+        ///   - leafHashes: The hashes of the leaves the key is used in.
         ///   - path: The master key fingerprint and derivation path of the key.
-        public init(leafHashes: [[UInt8]], path: DerivationPath) {
+        public init(leafHashes: [TapLeafHash], path: DerivationPath) {
             self.leafHashes = leafHashes
             self.path = path
         }
 
-        /// The 32-byte hashes of the leaves the key is used in; empty for an internal key used in no leaf.
-        public let leafHashes: [[UInt8]]
+        /// The hashes of the leaves the key is used in; empty for an internal key used in no leaf.
+        public let leafHashes: [TapLeafHash]
         /// The master key fingerprint and derivation path of the key.
         public let path: DerivationPath
     }
@@ -126,23 +229,20 @@ extension PartiallySignedTransaction {
         return Int(value)
     }
 
-    /// A Schnorr signature with an optional sighash byte, which isn't `SIGHASH_DEFAULT` when present.
-    static func isTaprootSignature(_ data: [UInt8]) -> Bool {
-        data.count == 64 || (data.count == 65 && data[64] != 0)
-    }
-
+    /// An x-only key, which has to be a point on the curve, as a public key with an even Y coordinate.
     static func xOnlyKey(_ data: [UInt8]) -> PublicKey? {
-        data.count == 32 ? PublicKey(xOnly: data) : nil
+        // Unlike `PublicKey(xOnly:)`, the compressed key's initializer checks the point.
+        data.count == 32 ? PublicKey([0x02] + data) : nil
     }
 
     static func encode(_ source: TapKeySource) -> [UInt8] {
-        compactSize(source.leafHashes.count) + source.leafHashes.flatMap { $0 } + source.path.data
+        compactSize(source.leafHashes.count) + source.leafHashes.flatMap(\.data) + source.path.data
     }
 
     static func decodeTapKeySource(_ data: [UInt8]) -> TapKeySource? {
         var bytes = data[...]
         guard let count = readCompactSize(&bytes), bytes.count >= 32 * count + 4 else { return nil }
-        let hashes = (0..<count).map { Array(bytes.dropFirst(32 * $0).prefix(32)) }
+        let hashes = (0..<count).map { TapLeafHash(Array(bytes.dropFirst(32 * $0).prefix(32)))! }
         let rest = Array(bytes.dropFirst(32 * count))
         guard rest.count.isMultiple(of: 4), let path = try? DerivationPath(rest) else { return nil }
         return TapKeySource(leafHashes: hashes, path: path)

@@ -174,12 +174,11 @@ extension PartiallySignedTransaction {
         return ins.indices.filter { i in
             let input = ins[i]
             if input.finalScriptSig != nil || input.finalScriptWitness != nil { return true }
-            // An ECDSA signature ends in its sighash type, as does a 65-byte Schnorr signature.
-            let ecdsa = input.partialSignatures.values.compactMap { $0.data.last }
-            let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).compactMap {
-                $0.count == 65 ? $0[64] : nil
-            }
-            return (ecdsa + schnorr).contains { $0 & 0x1f == 0x03 }
+            // A Schnorr signature without a sighash type is SIGHASH_DEFAULT's.
+            let ecdsa = input.partialSignatures.values.map(\.sighashType)
+            let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).compactMap(
+                \.sighashType)
+            return (ecdsa + schnorr).contains { $0.value & 0x1f == 0x03 }
         }
     }
 }

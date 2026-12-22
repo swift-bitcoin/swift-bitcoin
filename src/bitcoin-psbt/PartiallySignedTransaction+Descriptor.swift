@@ -31,9 +31,10 @@ extension PartiallySignedTransaction {
         }
         if descriptor.tapInternalKey != nil {
             ins[i].tapInternalKey = descriptor.tapInternalKey
-            ins[i].tapMerkleRoot = descriptor.tapMerkleRoot
+            // The descriptor computes the merkle root and control blocks, which are valid.
+            ins[i].tapMerkleRoot = descriptor.tapMerkleRoot.map { TapNodeHash($0)! }
             for leaf in descriptor.tapLeaves {
-                ins[i].tapLeafScripts[leaf.controlBlock] = TapLeafScript(script: leaf.script)
+                ins[i].tapLeafScripts[ControlBlock(leaf.controlBlock)!] = TapLeafScript(script: leaf.script)
             }
             ins[i].tapDerivationPaths.merge(Self.tapKeySources(descriptor)) { _, new in new }
         } else {
@@ -78,9 +79,9 @@ extension PartiallySignedTransaction {
     /// The origins of the x-only keys of a `tr()` descriptor, with the leaves each is used in.
     private static func tapKeySources(_ descriptor: Descriptor) -> [PublicKey: TapKeySource] {
         guard case .tr(let internalKey, let tree) = descriptor else { return [:] }
-        var leafHashes = [PublicKey: [[UInt8]]]()
+        var leafHashes = [PublicKey: [TapLeafHash]]()
         var paths = [PublicKey: DerivationPath]()
-        func add(_ key: DescriptorKey, leafHash: [UInt8]?) {
+        func add(_ key: DescriptorKey, leafHash: TapLeafHash?) {
             guard let publicKey = (try? key.resolved()) ?? nil, let path = key.keySource,
                 let xOnly = PublicKey(xOnly: [UInt8](publicKey.xOnlyData))
             else { return }
@@ -89,7 +90,7 @@ extension PartiallySignedTransaction {
         }
         add(internalKey, leafHash: nil)
         for (leaf, tapLeaf) in zip(tree?.leaves ?? [], descriptor.tapLeaves) {
-            for key in leaf.keys { add(key, leafHash: tapLeaf.leafHash) }
+            for key in leaf.keys { add(key, leafHash: TapLeafHash(tapLeaf.leafHash)!) }
         }
         return paths.reduce(into: [:]) { sources, entry in
             sources[entry.key] = TapKeySource(leafHashes: leafHashes[entry.key] ?? [], path: entry.value)
@@ -207,7 +208,7 @@ extension PartiallySignedTransaction {
         // An ECDSA signature ends in its sighash type; a 64-byte Schnorr signature is SIGHASH_DEFAULT's.
         let ecdsa = input.partialSignatures.values.map { UInt32($0.data.last ?? 0) }
         let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).map {
-            $0.count == 65 ? UInt32($0[64]) : 0
+            $0.sighashType.map { UInt32($0.value) } ?? 0
         }
         return (ecdsa + schnorr).allSatisfy { $0 == sighashType.rawValue }
     }
@@ -257,22 +258,22 @@ extension PartiallySignedTransaction {
         -> [[UInt8]]
     {
         let input = ins[i]
-        if let signature = input.tapKeySignature { return [signature] }
+        if let signature = input.tapKeySignature { return [signature.data] }
         guard !input.tapLeafScripts.isEmpty else { throw .missingScript }
         let keys = input.tapScriptSignatures.keys.map(\.key) + Array(input.tapDerivationPaths.keys)
         var best = [[UInt8]]?.none
         var failure = FinalizationError.satisfaction(.unavailable)
         for (controlBlock, leaf) in input.tapLeafScripts where leaf.leafVersion == 0xc0 {
-            let leafHash = tapLeafHash(version: leaf.leafVersion, script: leaf.script.data.span)
+            let leafHash = TapLeafHash(leafVersion: leaf.leafVersion, script: leaf.script)
             var signatures = [PublicKey: [UInt8]]()
             for (key, signature) in input.tapScriptSignatures where key.leafHash == leafHash {
-                signatures[key.key] = signature
+                signatures[key.key] = signature.data
             }
             do throws(FinalizationError) {
                 let miniscript = try Self.miniscript(leaf.script, .tapscript, keys)
                 let satisfier = satisfier(i, tx, signatures: signatures)
                 let satisfaction = try Self.satisfy(miniscript, satisfier, allowMalleable)
-                let witness = satisfaction.witness + [leaf.script.data, controlBlock]
+                let witness = satisfaction.witness + [leaf.script.data, controlBlock.data]
                 if best.map({ Self.size($0) > Self.size(witness) }) ?? true { best = witness }
             } catch {
                 if error == .satisfaction(.malleable) || failure == .satisfaction(.unavailable) { failure = error }
@@ -401,25 +402,21 @@ extension PartiallySignedTransaction {
         let unsignedTransaction = try unsignedTransaction
         let key = secretKey.taprootInternalKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
-            let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot ?? []))
+            let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? []))
             let sighash = SignatureHash.Taproot(
                 tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
-            ins[i].tapKeySignature =
-                SchnorrSignature.Extended(
-                    SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType
-                ).data
+            ins[i].tapKeySignature = SchnorrSignature.Extended(
+                SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType)
         }
         let xOnly = [UInt8](key.xOnlyData)
         for leaf in ins[i].tapLeafScripts.values
         where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
-            let leafHash = tapLeafHash(version: leaf.leafVersion, script: leaf.script.data.span)
+            let leafHash = TapLeafHash(leafVersion: leaf.leafVersion, script: leaf.script)
             let sighash = SignatureHash.Taproot(
                 tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
-                tapscriptExtension: .init(tapLeafHash: leafHash))
-            ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] =
-                SchnorrSignature.Extended(
-                    SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType
-                ).data
+                tapscriptExtension: .init(tapLeafHash: leafHash.data))
+            ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
+                SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType)
         }
     }
 }

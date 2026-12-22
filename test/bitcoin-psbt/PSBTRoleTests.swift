@@ -153,8 +153,8 @@ struct PSBTRoleTests {
             psbt[input: 0].sighashType = sighashType.map { .sighash($0) } ?? .default
             try psbt.sign(input: 0, using: secretKey, allowing: [sighashType ?? .all])
             let signature = try #require(psbt.ins[0].tapKeySignature)
-            #expect(signature.count == signatureSize)
-            if let sighashType { #expect(signature.last == sighashType.value) }
+            #expect(signature.data.count == signatureSize)
+            #expect(signature.sighashType == sighashType)
             #expect(psbt.finalize().isEmpty)
             try DescriptorPSBTTests.verify(psbt, prevout)
         }

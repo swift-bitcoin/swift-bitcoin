@@ -68,14 +68,27 @@ struct DescriptorPSBTTests {
         let secrets = descriptor.keys.compactMap(\.secretKey)
         var (psbt, prevout) = try Self.psbt(descriptor)
         #expect(psbt.ins[0].tapInternalKey == descriptor.tapInternalKey)
-        #expect(psbt.ins[0].tapMerkleRoot == descriptor.tapMerkleRoot)
+        #expect(psbt.ins[0].tapMerkleRoot?.data == descriptor.tapMerkleRoot)
         #expect(psbt.ins[0].tapLeafScripts.count == 2)
+        // Each leaf of a tree of two is one node away from the root: the other leaf.
+        let leafHashes = psbt.ins[0].tapLeafScripts.values.map {
+            PartiallySignedTransaction.TapLeafHash(script: $0.script)
+        }
+        for (controlBlock, leaf) in psbt.ins[0].tapLeafScripts {
+            #expect(controlBlock.internalKey == descriptor.tapInternalKey)
+            #expect(controlBlock.leafVersion == leaf.leafVersion)
+            #expect(PartiallySignedTransaction.ControlBlock(controlBlock.data) == controlBlock)
+            let other = try #require(leafHashes.first { $0 != .init(script: leaf.script) })
+            #expect(controlBlock.path == [.init(other)])
+        }
         // The internal key is in no leaf; each leaf key is in one.
         #expect(psbt.ins[0].tapDerivationPaths.values.map(\.leafHashes.count).sorted() == [0, 1, 1])
+        #expect(Set(psbt.ins[0].tapDerivationPaths.values.flatMap(\.leafHashes)) == Set(leafHashes))
 
         // The script path, with the first leaf's key.
         try psbt.sign(input: 0, using: secrets[1])
         #expect(psbt.ins[0].tapKeySignature == nil && psbt.ins[0].tapScriptSignatures.count == 1)
+        #expect(psbt.ins[0].tapScriptSignatures.keys.allSatisfy { leafHashes.contains($0.leafHash) })
         #expect(try PartiallySignedTransaction(psbt.data) == psbt)
         #expect(psbt.finalize().isEmpty)
         #expect(psbt.ins[0].finalScriptWitness?.stack.count == 3)
@@ -167,11 +180,15 @@ struct DescriptorPSBTTests {
         let compressed = SecretKey().pubkey.data
         let signature = [UInt8](repeating: 1, count: 64)
         let hash = [UInt8](repeating: 2, count: 32)
+        let notAKey = [UInt8](repeating: 0xff, count: 32)
         let derivation = [0] + [UInt8](repeating: 0, count: 4)
         for (data, error) in [
             (input(entry(0x17, [], compressed)), PartiallySignedTransactionError.invalidValue(.input(.tapInternalKey))),
             (input(entry(0x13, [], Array(signature.dropLast()))), .invalidValue(.input(.tapKeySignature))),
             (input(entry(0x13, [], signature + [1, 1])), .invalidValue(.input(.tapKeySignature))),
+            // A sighash byte that isn't a sighash type.
+            (input(entry(0x13, [], signature + [0x04])), .invalidValue(.input(.tapKeySignature))),
+            (input(entry(0x14, key + hash, signature + [0])), .invalidValue(.input(.tapScriptSignature))),
             (input(entry(0x16, compressed, derivation)), .invalidKey(.input(.tapDerivationPath))),
             (output(entry(0x05, [], compressed)), .invalidValue(.output(.tapInternalKey))),
             (output(entry(0x07, compressed, derivation)), .invalidKey(.output(.tapDerivationPath))),
@@ -183,6 +200,11 @@ struct DescriptorPSBTTests {
                 .invalidKey(.input(.tapLeafScript))
             ),
             (input(entry(0x15, [0xc0] + key.dropLast(), [0x51, 0xc0])), .invalidKey(.input(.tapLeafScript))),
+            // An internal key that isn't on the curve.
+            (input(entry(0x15, [0xc0] + notAKey, [0x51, 0xc0])), .invalidKey(.input(.tapLeafScript))),
+            (input(entry(0x17, [], notAKey)), .invalidValue(.input(.tapInternalKey))),
+            (output(entry(0x05, [], notAKey)), .invalidValue(.output(.tapInternalKey))),
+            (input(entry(0x15, [0xc0] + key, [0x51, 0xc2])), .invalidValue(.input(.tapLeafScript))),
         ] {
             #expect(throws: error) { try PartiallySignedTransaction(data) }
         }
@@ -193,7 +215,10 @@ struct DescriptorPSBTTests {
                 + entry(0x18, [], hash))
         let parsed = try PartiallySignedTransaction(valid)
         #expect(parsed.ins[0].tapLeafScripts.first?.value.script == [.constant(1)])
-        #expect(parsed.ins[0].tapDerivationPaths.first?.value.leafHashes == [hash])
+        #expect(parsed.ins[0].tapDerivationPaths.first?.value.leafHashes.map(\.data) == [hash])
+        #expect(parsed.ins[0].tapKeySignature?.sighashType == nil)
+        #expect(parsed.ins[0].tapScriptSignatures.first?.value.sighashType == .allAnyCanPay)
+        #expect(parsed.ins[0].tapMerkleRoot?.data == hash)
         #expect(try PartiallySignedTransaction(parsed.data) == parsed)
     }
 
