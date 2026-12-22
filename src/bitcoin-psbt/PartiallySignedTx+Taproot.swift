@@ -127,6 +127,26 @@ extension PartiallySignedTx {
             bytes = bytes.dropFirst(length)
             leaves.append(TapTreeLeaf(depth: depth, leafVersion: version, script: script))
         }
-        return leaves.isEmpty ? nil : leaves
+        return isTree(leaves.map(\.depth)) ? leaves : nil
+    }
+
+    /// Whether leaves at `depths`, in depth-first order, make a whole binary tree (BIP371's `PSBT_OUT_TAP_TREE`).
+    ///
+    /// The stack holds the depths of the subtrees still waiting for a right sibling, deepest last. A leaf can't be
+    /// shallower than the last of them, since it's in that subtree's sibling; two subtrees at one depth make their
+    /// parent. The tree is whole when only the root is left.
+    static func isTree(_ depths: [Int]) -> Bool {
+        var pending = [Int]()
+        for leafDepth in depths {
+            if let last = pending.last, leafDepth < last { return false }
+            var depth = leafDepth
+            while pending.last == depth {
+                pending.removeLast()
+                depth -= 1
+                if depth < 0 { return false }
+            }
+            pending.append(depth)
+        }
+        return pending == [0]
     }
 }

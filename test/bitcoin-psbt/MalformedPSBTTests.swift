@@ -98,6 +98,23 @@ struct MalformedPSBTTests {
         #expect(psbt.data == data)
     }
 
+    @Test(
+        "Taproot trees whose leaf depths make a whole tree, in depth-first order (BIP371)",
+        arguments: [
+            ([0], true), ([1, 1], true), ([1, 2, 2], true), ([2, 2, 1], true), ([2, 2, 2, 2], true),
+            ([1, 2, 3, 3], true), ([1], false), ([2, 1], false), ([1, 1, 1], false), ([0, 0], false), ([1, 2], false),
+            ([2, 2], false), ([1, 2, 2, 1], false),
+        ] as [([UInt8], Bool)])
+    func tapTreeShape(_ depths: [UInt8], _ isTree: Bool) throws {
+        // Each leaf is OP_TRUE, with leaf version 0xc0.
+        let data = try Self.psbt(output: Self.record(0x06, value: depths.flatMap { [$0, 0xc0, 0x01, 0x51] }))
+        if isTree {
+            #expect(try PartiallySignedTx(data).outs[0].tapTree?.map(\.depth) == depths.map(Int.init))
+        } else {
+            #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        }
+    }
+
     // MARK: Values in their format (BIP174)
 
     static let prevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))
