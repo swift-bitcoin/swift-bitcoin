@@ -65,4 +65,77 @@ struct MessageCoderTests {
         let output = try channel.readInbound(as: NetworkMessage.self)
         #expect(output == nil)
     }
+
+    /// A header whose payload length field says `payloadLength`, with no payload after it.
+    static func header(payloadLength: UInt32) -> [UInt8] {
+        var data = Array(Self.makeValidMessage().data.prefix(NetworkMessage.baseSize))
+        withUnsafeBytes(of: payloadLength.littleEndian) { bytes in
+            data.replaceSubrange(
+                NetworkMessage.payloadSizeStartIndex..<NetworkMessage.payloadSizeEndIndex, with: bytes)
+        }
+        return data
+    }
+
+    // Regression test for TODO-088: a bad checksum used to call fatalError() and take the whole node down.
+    @Test("decode throws on a bad checksum")
+    func decode_invalidChecksum() async throws {
+        var data = Self.makeValidMessage().data
+        data[NetworkMessage.payloadSizeEndIndex] ^= 0xff // First checksum byte
+        let channel = EmbeddedChannel()
+        defer { _ = try? channel.finish() }
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+        var buffer = channel.allocator.buffer(capacity: data.count)
+        buffer.writeBytes(data)
+        #expect(throws: MessageCoder.Error.invalidChecksum) {
+            try channel.writeInbound(buffer)
+        }
+        #expect(try channel.readInbound(as: NetworkMessage.self) == nil)
+    }
+
+    @Test("decode throws on a payload length over the limit, before any payload arrives")
+    func decode_payloadTooLarge() async throws {
+        for payloadLength in [UInt32(NetworkMessage.maxPayloadSize) + 1, .max] {
+            let data = Self.header(payloadLength: payloadLength)
+            let channel = EmbeddedChannel()
+            defer { _ = try? channel.finish() }
+            try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+            var buffer = channel.allocator.buffer(capacity: data.count)
+            buffer.writeBytes(data)
+            #expect(throws: MessageCoder.Error.payloadTooLarge) {
+                try channel.writeInbound(buffer)
+            }
+        }
+    }
+
+    @Test("decode waits for a payload at exactly the limit")
+    func decode_payloadAtLimit() async throws {
+        let data = Self.header(payloadLength: UInt32(NetworkMessage.maxPayloadSize))
+        let channel = EmbeddedChannel()
+        defer { _ = try? channel.finish() }
+        try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+        var buffer = channel.allocator.buffer(capacity: data.count)
+        buffer.writeBytes(data)
+        try channel.writeInbound(buffer)
+        #expect(try channel.readInbound(as: NetworkMessage.self) == nil)
+    }
+
+    @Test("a decoding error reaches the async inbound stream as a MessageCoder.Error")
+    func decode_errorReachesAsyncStream() async throws {
+        // P2PService and P2PClient catch `MessageCoder.Error` from the inbound stream to drop just that peer.
+        var data = Self.makeValidMessage().data
+        data[NetworkMessage.payloadSizeEndIndex] ^= 0xff
+        let channel = NIOAsyncTestingChannel()
+        let asyncChannel = try await channel.testingEventLoop.executeInContext {
+            try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder()))
+            return try NIOAsyncChannel<NetworkMessage, NetworkMessage>(wrappingChannelSynchronously: channel)
+        }
+        var buffer = channel.allocator.buffer(capacity: data.count)
+        buffer.writeBytes(data)
+        try? await channel.writeInbound(buffer)
+        await #expect(throws: MessageCoder.Error.invalidChecksum) {
+            try await asyncChannel.executeThenClose { inbound, _ in
+                for try await _ in inbound {}
+            }
+        }
+    }
 }

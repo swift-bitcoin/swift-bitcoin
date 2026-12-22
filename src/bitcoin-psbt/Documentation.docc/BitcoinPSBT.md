@@ -22,11 +22,11 @@ BitcoinPSBT implements PSBTs as these Bitcoin Improvement Proposals define them:
 A ``PartiallySignedTransaction`` goes through each role in turn:
 
 ```swift
-var psbt = try PartiallySignedTransaction(unsigned)   // Creator
-psbt[input: 0].witnessPreviousOutput = funding.outs[0]       // Updater
-try psbt.sign(input: 0, using: secretKey)             // Signer
-psbt.finalize()                                       // Input finalizer
-let transaction = try psbt.extractTransaction()       // Transaction extractor
+var psbt = try PartiallySignedTransaction(unsigned)    // Creator
+psbt[input: 0].witnessPreviousOutput = funding.outs[0] // Updater
+try psbt.sign(input: 0, using: secretKey)              // Signer
+psbt.finalize()                                        // Input finalizer
+let transaction = try psbt.extractTransaction()        // Transaction extractor
 ```
 
 Signers sign legacy, segwit and taproot inputs, and the finalizer completes standard scripts, multisig scripts and Miniscript. So a PSBT that spends outputs of [output descriptors][wallet] goes from creator to extractor without other code.

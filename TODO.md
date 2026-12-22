@@ -96,7 +96,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-085 | Investigate zero-length RPC decoder callbacks | src/bitcoin-node/nio/RequestDecoder.swift:13, src/bitcoin-utility/node/ResponseDecoder.swift:15 |
 | TODO-086 | Add explicit stdout logging option | src/bitcoin-node/services/ServerApp.swift:97 |
 | TODO-087 | Avoid shutting down on peer connection timeouts | src/bitcoin-node/services/ServerApp.swift:404, src/bitcoin-node/services/AutoConnectService.swift:67 |
-| TODO-088 | Throw coder errors instead of fatalError | src/bitcoin-node/nio/MessageCoder.swift:32, src/bitcoin-node/nio/MessageCoder.swift:36 |
 | TODO-089 | Use byte arrays for signet challenge config | src/bitcoin-node/config/NodeConfig.swift:37 |
 | TODO-090 | Verify public key normalization assumption | src/bitcoin-crypto/ecc/ECDSASignature.swift:357 |
 
@@ -987,27 +986,6 @@ guard await header.time > medianTimePast(for: previousHeader) else {
 - A peer connection failure/timeout is handled as a per-peer failure, not a node-wide graceful shutdown trigger.
 - Node/RPC/auto-connect services continue running after an outbound peer fails.
 
-### TODO-088 — Throw coder errors instead of fatalError
-
-**Where:** `src/bitcoin-node/nio/MessageCoder.swift:32`, `src/bitcoin-node/nio/MessageCoder.swift:36`
-
-**What:** `MessageCoder.decode` currently prints "Malformed message" and returns `.continue` when `NetworkMessage` parsing fails, and it calls `fatalError()` when the checksum is invalid. Both cases should surface as decoder/channel errors instead of crashing or silently skipping bytes/state.
-
-**Context:** P2P input is untrusted network data. Malformed payloads or bad checksums must not terminate the node process; they should be reported through SwiftNIO error handling so the connection/channel can be closed or handled by pipeline policy.
-
-**Done when:**
-- Malformed-message and checksum-failure paths throw or fire appropriate errors.
-- No `fatalError()`/silent continue remains for invalid peer message framing in `MessageCoder`.
-
-```swift
-guard let message = try? NetworkMessage(messageData) else {
-    throw MessageDecodingError.malformedMessage
-}
-guard message.isChecksumOk else {
-    throw MessageDecodingError.invalidChecksum
-}
-```
-
 ### TODO-089 — Use byte arrays for signet challenge config
 
 **Where:** `src/bitcoin-node/config/NodeConfig.swift:37`
@@ -1049,6 +1027,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-077 | Reject undersized miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:49 |
 | TODO-078 | Parameterize tapscript mode in the AST | src/bitcoin-miniscript/parsing/ASTNode.swift:158 |
 | TODO-079 | Use x-only key data for tapscript keys | src/bitcoin-miniscript/parsing/ASTNode.swift:453 |
+| TODO-088 | Throw coder errors instead of fatalError | src/bitcoin-node/nio/MessageCoder.swift:32, src/bitcoin-node/nio/MessageCoder.swift:36 |
 | TODO-091 | Extract signatures from signed PSBTs | src/bitcoin-psbt/PartiallySignedTx.swift:510 |
 | TODO-092 | Fail PSBT signer checks instead of preconditioning | src/bitcoin-psbt/PartiallySignedTx.swift:771 |
 | TODO-093 | Validate pubkeys in Hash160 preimages | src/bitcoin-psbt/PartiallySignedTx.swift:821 |
@@ -1183,6 +1162,29 @@ extension Thresh: ModO /* where appropriate child modifiers hold */ {}
 **Done when:**
 - Tapscript `pk_h`/key handling uses x-only key representation where required.
 - Script compilation for tapscript key fragments matches the intended tapscript miniscript semantics.
+
+#### TODO-088 — Throw coder errors instead of fatalError
+
+**Where:** `src/bitcoin-node/nio/MessageCoder.swift:32`, `src/bitcoin-node/nio/MessageCoder.swift:36`
+
+**What:** `MessageCoder.decode` currently prints "Malformed message" and returns `.continue` when `NetworkMessage` parsing fails, and it calls `fatalError()` when the checksum is invalid. Both cases should surface as decoder/channel errors instead of crashing or silently skipping bytes/state.
+
+**Context:** P2P input is untrusted network data. Malformed payloads or bad checksums must not terminate the node process; they should be reported through SwiftNIO error handling so the connection/channel can be closed or handled by pipeline policy.
+
+**Done when:**
+- Malformed-message and checksum-failure paths throw or fire appropriate errors.
+- No `fatalError()`/silent continue remains for invalid peer message framing in `MessageCoder`.
+
+```swift
+guard let message = try? NetworkMessage(messageData) else {
+    throw MessageDecodingError.malformedMessage
+}
+guard message.isChecksumOk else {
+    throw MessageDecodingError.invalidChecksum
+}
+```
+
+**Resolution:** `MessageCoder.decode` throws a `MessageCoder.Error` instead of trapping or skipping: `invalidChecksum` for a bad checksum, `malformedMessage` when the message can't be parsed, and `payloadTooLarge` when the header announces more than `NetworkMessage.maxPayloadSize` (4,000,000 bytes, Bitcoin Core's `MAX_PROTOCOL_MESSAGE_LENGTH`), checked before the payload is waited for. `P2PService` and `P2PClient` catch it from the inbound stream, close that peer's connection and remove the peer; on the client side this also keeps the error from failing the service, which would shut down the node (TODO-087). `MessageCoderTests` covers each error and checks that it reaches the async inbound stream as a `MessageCoder.Error`.
 
 #### TODO-091 — Extract signatures from signed PSBTs
 

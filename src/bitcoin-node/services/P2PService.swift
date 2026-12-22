@@ -124,20 +124,26 @@ actor P2PService: Service {
                                         try? await connectionChannel.channel.close()
                                     }
                                     group.addTask { [logger] in
-                                        for try await message in inbound.cancelOnGracefulShutdown() {
-                                            do {
-                                                try await self.node.processMessage(message, from: peerID)
-                                            } catch let error as NodeService.Error {
-                                                logger.error(
-                                                    "An error has occurred while processing message:\n\(error)")
-                                                try await connectionChannel.channel.close()
+                                        do {
+                                            for try await message in inbound.cancelOnGracefulShutdown() {
+                                                do {
+                                                    try await self.node.processMessage(message, from: peerID)
+                                                } catch let error as NodeService.Error {
+                                                    logger.error(
+                                                        "An error has occurred while processing message:\n\(error)")
+                                                    try await connectionChannel.channel.close()
 
-                                                // Important that we don't return or continue here as the removal of the peer happens on this task but we don't want to process any more incoming/outgoing messages once an exception occurred.
-                                                break
+                                                    // Important that we don't return or continue here as the removal of the peer happens on this task but we don't want to process any more incoming/outgoing messages once an exception occurred.
+                                                    break
+                                                }
+                                                while let message = await self.node.popMessage(peerID) {
+                                                    try await outbound.write(message)
+                                                }
                                             }
-                                            while let message = await self.node.popMessage(peerID) {
-                                                try await outbound.write(message)
-                                            }
+                                        } catch let error as MessageCoder.Error {
+                                            // The peer broke the framing rules: drop it, but fall through so it's removed.
+                                            logger.warning("Disconnecting incoming peer \(peerID): \(error)")
+                                            try? await connectionChannel.channel.close()
                                         }
                                         // Channel was closed
                                         logger.info("Removing incoming peer \(peerID).")
