@@ -29,9 +29,18 @@ actor P2PClient: Service {
     private(set) var localPort = Int?.none
 
     /// Runs the stand-by client service but does not attempt to initiate a peer-to-peer connection.
+    ///
+    /// A failure of the connection, such as a timeout or a peer that misbehaves, ends this one peer: it's logged and
+    /// the peer removed, but `run()` doesn't throw, so it never shuts down the node's service group.
     func run() async throws {
-        try await withGracefulShutdownHandler {
-            try await connectToPeer()
+        await withGracefulShutdownHandler {
+            do {
+                try await connectToPeer()
+            } catch {
+                logger.warning("P2P client for peer \(peerID) @ \(remoteHost):\(remotePort) failed: \(error)")
+                localPort = nil
+            }
+            await node.removePeer(peerID) // In case the connection ended before the peer was removed
         } onGracefulShutdown: { [logger] in
             logger.info("P2P client shutting down gracefully…")
         }
@@ -54,9 +63,6 @@ actor P2PClient: Service {
                 }
             }
         } catch {
-            guard error is NIOConnectionError || error is ChannelError else {
-                throw error
-            }
             logger.warning("Could not connect to \(remoteHost):\(remotePort)")
             logger.warning("\(error)")
             await node.removePeer(peerID)
@@ -105,8 +111,7 @@ actor P2PClient: Service {
                             }
                         }
                     } catch let error as MessageCoder.Error {
-                        // The peer broke the framing rules: drop it, but don't let the error fail this service, which
-                        // would shut down the whole node (TODO-087).
+                        // The peer broke the framing rules: drop it.
                         logger.warning("Disconnecting outgoing peer \(peerID): \(error)")
                         try? await clientChannel.channel.close()
                     }

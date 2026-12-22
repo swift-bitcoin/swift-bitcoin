@@ -262,7 +262,13 @@ public actor NodeService: Sendable {
     }
 
     /// Deregisters a peer and cleans up outbound channels.
+    /// Removes a peer and notifies disconnection subscribers.
+    ///
+    /// Removing a peer that's already gone does nothing and notifies no one, so every path that ends a connection can
+    /// call this.
     @discardableResult public func removePeer(_ id: PeerID) async -> Bool {
+        guard state.peers[id] != nil else { return false }
+
         // Notify subscriber that peer was disconnected
         await withDiscardingTaskGroup { g in
             for channel in disconnectionChannels {
@@ -272,7 +278,6 @@ public actor NodeService: Sendable {
             }
         }
 
-        guard state.peers[id] != nil else { return false }
         if headersSyncPeerID == id {
             headersSyncPeerID = nil
         }

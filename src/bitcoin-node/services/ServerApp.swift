@@ -399,10 +399,9 @@ actor ServerApp {
         let service = await P2PClient(
             eventLoopGroup: eventLoopGroup, node: node, logger: logger, host: params.host,
             port: params.port ?? network.defaultP2PPort)
+        // A peer's failure ends just that peer, never the node.
         let config = ServiceGroupConfiguration.ServiceConfiguration(
-
-            // TODO-087: Avoid shutting down on peer connection timeouts
-            service: service, successTerminationBehavior: .ignore, failureTerminationBehavior: .gracefullyShutdownGroup)
+            service: service, successTerminationBehavior: .ignore, failureTerminationBehavior: .ignore)
         await serviceGroup.addServiceUnlessShutdown(config)
         return service.peerID
     }

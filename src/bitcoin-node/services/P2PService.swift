@@ -155,6 +155,8 @@ actor P2PService: Service {
                         } catch {
                             logger.error("An unexpected error has occurred:\n\(error)")
                         }
+                        // In case the connection ended before the peer was removed
+                        await self.node.removePeer(peerID)
                         // Disconnected
                         await self.clientDisconnected()
                     }

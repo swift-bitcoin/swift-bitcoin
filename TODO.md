@@ -95,7 +95,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-084 | Document maximum undo data size | src/bitcoin-blockchain/block/storage/PersistentBlockStorage.swift:434 |
 | TODO-085 | Investigate zero-length RPC decoder callbacks | src/bitcoin-node/nio/RequestDecoder.swift:13, src/bitcoin-utility/node/ResponseDecoder.swift:15 |
 | TODO-086 | Add explicit stdout logging option | src/bitcoin-node/services/ServerApp.swift:97 |
-| TODO-087 | Avoid shutting down on peer connection timeouts | src/bitcoin-node/services/ServerApp.swift:404, src/bitcoin-node/services/AutoConnectService.swift:67 |
 | TODO-089 | Use byte arrays for signet challenge config | src/bitcoin-node/config/NodeConfig.swift:37 |
 | TODO-090 | Verify public key normalization assumption | src/bitcoin-crypto/ecc/ECDSASignature.swift:357 |
 
@@ -974,18 +973,6 @@ guard await header.time > medianTimePast(for: previousHeader) else {
 - Node configuration exposes an explicit stdout-logging option or an unambiguous logging-mode rule.
 - `ServerApp` uses that option to decide whether to include the stdout log handler.
 
-### TODO-087 — Avoid shutting down on peer connection timeouts
-
-**Where:** `src/bitcoin-node/services/ServerApp.swift:404`, `src/bitcoin-node/services/AutoConnectService.swift:67`
-
-**What:** Outbound peer client services are added to the `ServiceGroup` with `failureTerminationBehavior: .gracefullyShutdownGroup`. The TODO notes that peer connection timeouts/failures should not bring down the whole node service group.
-
-**Context:** Outbound peer connections are expected to fail occasionally due to unreachable hosts, timeouts, or protocol mismatches. Treating a single `P2PClient` failure as group-fatal makes RPC/manual connect and auto-connect brittle, especially when multiple peers are configured.
-
-**Done when:**
-- A peer connection failure/timeout is handled as a per-peer failure, not a node-wide graceful shutdown trigger.
-- Node/RPC/auto-connect services continue running after an outbound peer fails.
-
 ### TODO-089 — Use byte arrays for signet challenge config
 
 **Where:** `src/bitcoin-node/config/NodeConfig.swift:37`
@@ -1027,6 +1014,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-077 | Reject undersized miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:49 |
 | TODO-078 | Parameterize tapscript mode in the AST | src/bitcoin-miniscript/parsing/ASTNode.swift:158 |
 | TODO-079 | Use x-only key data for tapscript keys | src/bitcoin-miniscript/parsing/ASTNode.swift:453 |
+| TODO-087 | Avoid shutting down on peer connection timeouts | src/bitcoin-node/services/ServerApp.swift:404, src/bitcoin-node/services/AutoConnectService.swift:67 |
 | TODO-088 | Throw coder errors instead of fatalError | src/bitcoin-node/nio/MessageCoder.swift:32, src/bitcoin-node/nio/MessageCoder.swift:36 |
 | TODO-091 | Extract signatures from signed PSBTs | src/bitcoin-psbt/PartiallySignedTx.swift:510 |
 | TODO-092 | Fail PSBT signer checks instead of preconditioning | src/bitcoin-psbt/PartiallySignedTx.swift:771 |
@@ -1162,6 +1150,20 @@ extension Thresh: ModO /* where appropriate child modifiers hold */ {}
 **Done when:**
 - Tapscript `pk_h`/key handling uses x-only key representation where required.
 - Script compilation for tapscript key fragments matches the intended tapscript miniscript semantics.
+
+#### TODO-087 — Avoid shutting down on peer connection timeouts
+
+**Where:** `src/bitcoin-node/services/ServerApp.swift:404`, `src/bitcoin-node/services/AutoConnectService.swift:67`
+
+**What:** Outbound peer client services are added to the `ServiceGroup` with `failureTerminationBehavior: .gracefullyShutdownGroup`. The TODO notes that peer connection timeouts/failures should not bring down the whole node service group.
+
+**Context:** Outbound peer connections are expected to fail occasionally due to unreachable hosts, timeouts, or protocol mismatches. Treating a single `P2PClient` failure as group-fatal makes RPC/manual connect and auto-connect brittle, especially when multiple peers are configured.
+
+**Done when:**
+- A peer connection failure/timeout is handled as a per-peer failure, not a node-wide graceful shutdown trigger.
+- Node/RPC/auto-connect services continue running after an outbound peer fails.
+
+**Resolution:** `P2PClient.run()` no longer throws: any failure of its connection (refused, timed out, reset, or a peer that breaks the framing rules) is logged and the peer removed. Both outbound client registrations, in `ServerApp.rpcConnect` and `AutoConnectService`, now use `failureTerminationBehavior: .ignore`, so a peer's failure can't shut down the service group. `NodeService.removePeer` now notifies disconnection subscribers only when it removes a peer, so the services can call it on every path that ends a connection without `AutoConnectService` counting a disconnection twice; `P2PService` does so after a connection's handlers finish, whatever ended them. `P2PClientTests` checks that `run()` returns and the peer is removed for a refused connection and for a peer on another network; `RemovePeerTests` checks the single notification.
 
 #### TODO-088 — Throw coder errors instead of fatalError
 

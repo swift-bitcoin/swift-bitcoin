@@ -236,9 +236,12 @@ let package = Package(
             dependencies: [
                 "BitcoinTransport",
                 "BitcoinNode",
+                "BitcoinBlockchain",
                 "BitcoinCrypto",
+                .product(name: "Logging", package: "swift-log"),
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOEmbedded", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
             ],
             path: "test/bitcoin-node",
             swiftSettings: swiftSettings
