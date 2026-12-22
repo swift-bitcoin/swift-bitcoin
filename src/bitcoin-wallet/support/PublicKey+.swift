@@ -19,10 +19,5 @@ extension PublicKey {
         [UInt8](Hash160.hash(data: data))
     }
 
-    package var fingerprint: Int {
-        let fingerprint32 = try! id.withParserSpan { input in
-            try UInt32(parsingLittleEndian: &input)
-        }
-        return Int(fingerprint32)
-    }
+    package var fingerprint: Fingerprint { Fingerprint(self) }
 }

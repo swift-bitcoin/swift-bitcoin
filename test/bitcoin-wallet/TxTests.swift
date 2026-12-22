@@ -2,6 +2,7 @@ import BitcoinBase
 import BitcoinCrypto
 import Foundation
 import Testing
+
 @testable import BitcoinWallet
 
 struct TxTests {

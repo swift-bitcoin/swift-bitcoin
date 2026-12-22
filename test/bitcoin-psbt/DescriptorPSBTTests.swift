@@ -234,9 +234,7 @@ struct DescriptorPSBTTests {
 
     /// A watch-only account key of `master` with its origin, as a coordinator has it: `[fingerprint/84h]xpub/0/*`.
     static func account(_ master: ExtendedKey) -> String {
-        // A fingerprint is the first 4 bytes of a key's HASH160, read as a little-endian integer.
-        let origin = (0..<4).map { UInt8(truncatingIfNeeded: master.fingerprint >> (8 * $0)) }.hex
-        return "[\(origin)/84h]\(master.derive(child: 84, harden: true).neutered.serialized)/0/*"
+        return "[\(master.fingerprint)/84h]\(master.derive(child: 84, harden: true).neutered.serialized)/0/*"
     }
 
     @Test("Each signer signs with its master key, by the key origins") func extendedKeys() throws {

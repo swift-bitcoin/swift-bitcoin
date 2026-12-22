@@ -387,7 +387,7 @@ struct PSBTv2RoleTests {
         let key = SecretKey().pubkey
         var (psbt, _) = try Self.psbt(.p2wpkh, key)
         let xpub = DescriptorPSBTTests.master.neutered
-        psbt.extendedPublicKeys[xpub] = DerivationPath(fingerprint: 1, indices: [])
+        psbt.extendedPublicKeys[xpub] = DerivationPath(fingerprint: Fingerprint("00000001")!, indices: [])
         psbt[input: 0].redeemScript = [.constant(1)]
         try psbt.setSequence(.init(0xffff_fffe), ofInput: 0)
         // The same values, and modifiable flags that differ, don't conflict.
@@ -416,7 +416,7 @@ struct PSBTv2RoleTests {
             (
                 {
                     var other = psbt
-                    other.extendedPublicKeys[xpub] = DerivationPath(fingerprint: 2, indices: [])
+                    other.extendedPublicKeys[xpub] = DerivationPath(fingerprint: Fingerprint("00000002")!, indices: [])
                     return other
                 }(),
                 .global(.extendedPublicKey)

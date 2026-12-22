@@ -30,8 +30,10 @@ psbt[input: 0].witnessScript = witnessScript
 Signers that derive their keys from a master key, as hardware wallets do, find the keys to sign with by their origins: the fingerprint of the master key, and the derivation path from it. Add the origin of each key:
 
 ```swift
-psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: 0x1111_1111, indices: [0, 7])
-psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: 0x2222_2222, indices: [0, 3])
+let aliceMaster = Fingerprint("d34db33f")!  // The fingerprints of their master keys.
+let bobMaster = Fingerprint("b0b0b0b0")!
+psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: aliceMaster, indices: [0, 7])
+psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: bobMaster, indices: [0, 3])
 ```
 
 Such a signer signs with its master key, with ``PartiallySignedTransaction/sign(using:allowing:)``: it derives the key of each origin that starts at the master key's fingerprint, and signs every input it can.

@@ -67,7 +67,8 @@ struct DescriptorTests {
 
     @Test func treesKeepTheirShape() throws {
         let keys = (0..<3).map { _ in SecretKey().pubkey.xOnlyData.hex }
-        let descriptor = try Descriptor(parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0])),{pk(\(keys[1])),pk(\(keys[2]))}})")
+        let descriptor = try Descriptor(
+            parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0])),{pk(\(keys[1])),pk(\(keys[2]))}})")
         #expect(descriptor.tapLeaves.map { "\($0.miniscript)" } == keys.map { "pk(\($0))" })
         // Depth 1, then 2 and 2: a 32-byte hash per level after the control byte and internal key.
         #expect(descriptor.tapLeaves.map(\.controlBlock.count) == [33 + 32, 33 + 64, 33 + 64])
@@ -112,8 +113,10 @@ struct DescriptorTests {
                 ).data
                 var signatures = [PublicKey: [UInt8]]()
                 for secret in signers {
-                    signatures[secret.pubkey] = SchnorrSignature.Extended(
-                        SchnorrSignature(hash: sighash, secretKey: secret)).data
+                    signatures[secret.pubkey] =
+                        SchnorrSignature.Extended(
+                            SchnorrSignature(hash: sighash, secretKey: secret)
+                        ).data
                 }
                 return Satisfier(signatures: signatures, sequence: sequence)
             }
@@ -170,7 +173,8 @@ struct DescriptorTests {
 
     @Test(arguments: [
         ("pk(00)", DescriptorError.invalidKey), ("multi(3,\(bipKey),\(bipKey))", .invalidSyntax),
-        ("multi(1,00)", .invalidKey), ("addr(bc1notanaddress)", .invalidAddress),         ("raw(abc)", .invalidSyntax), ("wsh(pk(\(bipKey)),pk(\(bipKey)))", .invalidSyntax), ("pk(\(bipKey)", .invalidSyntax),
+        ("multi(1,00)", .invalidKey), ("addr(bc1notanaddress)", .invalidAddress), ("raw(abc)", .invalidSyntax),
+        ("wsh(pk(\(bipKey)),pk(\(bipKey)))", .invalidSyntax), ("pk(\(bipKey)", .invalidSyntax),
         ("tr(\(bipXOnlyKey),pk(\(bipXOnlyKey)),pk(\(bipXOnlyKey)))", .invalidSyntax), ("sh(\(bipKey))", .invalidSyntax),
         // rust-miniscript's extension isn't part of descriptors.
         ("wsh(expr_raw_pkh(\(String(repeating: "ab", count: 20))))", .invalidMiniscript(.rawKeyHashNotAllowed)),

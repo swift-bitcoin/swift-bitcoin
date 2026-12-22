@@ -6,7 +6,7 @@ public import struct BitcoinCrypto.BinarySizeCounter
 
 public struct DerivationPath: Hashable, Sendable {
     /// Creates a derivation path from a key fingerprint and its (optionally hardened) step indices.
-    public init(fingerprint: Int, indices: [Int], harden: [Bool]? = nil) {
+    public init(fingerprint: Fingerprint, indices: [Int], harden: [Bool]? = nil) {
         let resolvedHarden: [Bool]
         if let harden {
             precondition(harden.count == indices.count)
@@ -21,7 +21,8 @@ public struct DerivationPath: Hashable, Sendable {
         }
     }
 
-    public let fingerprint: Int
+    /// The fingerprint of the key the path starts at, as a master key.
+    public let fingerprint: Fingerprint
     public let indices: [Int]
 }
 
@@ -31,10 +32,10 @@ extension DerivationPath: BinaryCodable {
     }
 
     public init(parsing input: inout ParserSpan, format: Never?) throws(DecodingError) {
-        guard let fingerprintRaw = try? UInt32(parsingLittleEndian: &input) else {
+        guard let fingerprint = try? Fingerprint(parsing: &input) else {
             throw .invalidFingerprint
         }
-        fingerprint = Int(fingerprintRaw)
+        self.fingerprint = fingerprint
         var indicesRaw = [UInt32]()
         while !input.isEmpty {
             let indexElement: UInt32
@@ -54,7 +55,7 @@ extension DerivationPath: BinaryCodable {
     }
 
     public func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt32(fingerprint), as: UInt32.self, .littleEndian)
+        fingerprint.encode(into: &out)
         for i in indices.map(UInt32.init) {
             out.append(i, as: UInt32.self, .littleEndian)
         }

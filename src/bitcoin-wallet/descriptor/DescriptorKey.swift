@@ -140,10 +140,11 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     /// `d34db33f/48h/0h`.
     private static func origin(_ text: Substring) throws(DescriptorError) -> DerivationPath {
         let parts = text.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts[0].count == 8, let bytes = [UInt8](hex: String(parts[0])) else { throw .invalidKey }
+        guard let fingerprint = Fingerprint(String(parts[0])) else { throw .invalidKey }
         var indices = [Int]()
         for part in parts.dropFirst() { indices.append(try step(part)) }
-        return DerivationPath(fingerprint: fingerprint(bytes), indices: indices.map { $0 & ~hardenedBit },
+        return DerivationPath(
+            fingerprint: fingerprint, indices: indices.map { $0 & ~hardenedBit },
             harden: indices.map { $0 & hardenedBit != 0 })
     }
 
@@ -170,20 +171,12 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     }
 
     /// The fingerprint as ``ExtendedKey`` and ``DerivationPath`` hold it: its 4 bytes, little-endian.
-    private static func fingerprint(_ bytes: [UInt8]) -> Int {
-        bytes.reversed().reduce(0) { $0 << 8 | Int($1) }
-    }
-
-    private static func fingerprintBytes(_ fingerprint: Int) -> [UInt8] {
-        (0..<4).map { UInt8(truncatingIfNeeded: fingerprint >> (8 * $0)) }
-    }
-
     // MARK: Text
 
     public var description: String {
         var text = ""
         if let origin {
-            text += "[" + Self.fingerprintBytes(origin.fingerprint).hex
+            text += "[\(origin.fingerprint)"
             for index in origin.indices { text += "/" + step(index) }
             text += "]"
         }
@@ -194,7 +187,8 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         case .extended(let extended): text += extended.serialized
         }
         for step in steps {
-            text += "/" + (step.count == 1 ? self.step(step[0]) : "<" + step.map(self.step).joined(separator: ";") + ">")
+            text +=
+                "/" + (step.count == 1 ? self.step(step[0]) : "<" + step.map(self.step).joined(separator: ";") + ">")
         }
         switch wildcard {
         case .none: break
@@ -252,8 +246,10 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         guard extended.hasSecretKey || path.allSatisfy({ $0 & Self.hardenedBit == 0 }) else {
             throw .hardenedDerivationNeedsPrivateKey
         }
-        return extended.derive(DerivationPath(fingerprint: 0, indices: path.map { $0 & ~Self.hardenedBit },
-            harden: path.map { $0 & Self.hardenedBit != 0 }))
+        return extended.derive(
+            DerivationPath(
+                fingerprint: .zero, indices: path.map { $0 & ~Self.hardenedBit },
+                harden: path.map { $0 & Self.hardenedBit != 0 }))
     }
 
     /// The key a single-path key that isn't ranged stands for; `nil` for a ranged or multipath key.
@@ -287,7 +283,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     /// starts at the key itself.
     public var keySource: DerivationPath? {
         guard let path else { return nil }
-        let fingerprint: Int
+        let fingerprint: Fingerprint
         var indices: [Int]
         if let origin {
             fingerprint = origin.fingerprint
@@ -302,7 +298,8 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
             indices = []
         }
         indices += path
-        return DerivationPath(fingerprint: fingerprint, indices: indices.map { $0 & ~Self.hardenedBit },
+        return DerivationPath(
+            fingerprint: fingerprint, indices: indices.map { $0 & ~Self.hardenedBit },
             harden: indices.map { $0 & Self.hardenedBit != 0 })
     }
 }

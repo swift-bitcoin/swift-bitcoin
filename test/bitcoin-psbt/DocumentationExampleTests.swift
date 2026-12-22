@@ -82,8 +82,10 @@ struct DocumentationExampleTests {
         var psbt = try PartiallySignedTransaction(unsigned)
         psbt[input: 0].witnessPreviousOutput = funding.outs[0]
         psbt[input: 0].witnessScript = witnessScript
-        psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: 0x1111_1111, indices: [0, 7])
-        psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: 0x2222_2222, indices: [0, 3])
+        let aliceMaster = Fingerprint("d34db33f")! // The fingerprints of their master keys.
+        let bobMaster = Fingerprint("b0b0b0b0")!
+        psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: aliceMaster, indices: [0, 7])
+        psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: bobMaster, indices: [0, 3])
 
         // Each signer signs its own copy.
         var signedByAlice = psbt

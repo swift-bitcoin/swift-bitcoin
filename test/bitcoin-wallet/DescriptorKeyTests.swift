@@ -39,7 +39,8 @@ struct DescriptorKeyTests {
         "[deadbeef/0h/0h/0h/*]\(key)", "[deadbeef/0h/0h/0h/]\(key)", "[deadbef/0h/0h/0h]\(key)",
         "[deadbeeef/0h/0h/0h]\(key)", "[deadbeef/0f/0f/0f]\(key)", "[deadbeef/-0/-0/-0]\(key)",
         "[deadbeef/0H/0H/0H]\(key)", "[deadbeef/0h/1h/2]\(xprv)/3H/4h/5h/*H",
-        "L4rK1yDtCWekvXuE6oXD9jCYfFNV2cWRpVuPLBcCU2z8TrisoyY1/0", "L4rK1yDtCWekvXuE6oXD9jCYfFNV2cWRpVuPLBcCU2z8TrisoyY1/*",
+        "L4rK1yDtCWekvXuE6oXD9jCYfFNV2cWRpVuPLBcCU2z8TrisoyY1/0",
+        "L4rK1yDtCWekvXuE6oXD9jCYfFNV2cWRpVuPLBcCU2z8TrisoyY1/*",
         "\(master)/2147483648", "\(master)/1aa", "[aaaaaaaa][aaaaaaaa]\(master)/2147483647'/0",
         "aaaaaaaa]\(master)/2147483647'/0", "[gaaaaaaa]\(master)/2147483647'/0", "[deadbeef]",
         // Wildcards only last, and not in hex keys.
@@ -123,8 +124,9 @@ struct DescriptorKeyTests {
         #expect(bip44.derived(at: 0).address() == "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA")
 
         // A watch-only descriptor: the account's public key, with its origin.
-        let account = master.derive(child: 84, harden: true).derive(child: 0, harden: true).derive(child: 0, harden: true)
-        let origin = "[\(String(format: master.fingerprint))/84h/0h/0h]"
+        let account = master.derive(child: 84, harden: true).derive(child: 0, harden: true).derive(
+            child: 0, harden: true)
+        let origin = "[\(master.fingerprint)/84h/0h/0h]"
         let bip84 = try Descriptor(parsing: "wpkh(\(origin)\(account.neutered.serialized)/<0;1>/*)")
         let (receive, change) = (bip84.singlePathDescriptors[0], bip84.singlePathDescriptors[1])
         #expect(receive.derived(at: 0).address() == "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu")
@@ -135,7 +137,8 @@ struct DescriptorKeyTests {
         #expect(derived.description == "\(origin)\(account.neutered.serialized)/1/5")
         #expect(
             derived.keySource
-                == DerivationPath(fingerprint: master.fingerprint, indices: [84, 0, 0, 1, 5],
+                == DerivationPath(
+                    fingerprint: master.fingerprint, indices: [84, 0, 0, 1, 5],
                     harden: [true, true, true, false, false]))
 
         let bip86 = try Descriptor(parsing: "tr(\(master.serialized)/86h/0h/0h/<0;1>/*)")
@@ -150,8 +153,9 @@ struct DescriptorKeyTests {
     @Test func keySources() throws {
         // Without an origin, the derivation starts at the key itself.
         let xpub = try ExtendedKey(Self.xpub)
-        #expect(try DescriptorKey("\(Self.xpub)/1/2").keySource
-            == DerivationPath(fingerprint: xpub.fingerprint, indices: [1, 2]))
+        #expect(
+            try DescriptorKey("\(Self.xpub)/1/2").keySource
+                == DerivationPath(fingerprint: xpub.fingerprint, indices: [1, 2]))
         let key = try #require(PublicKey(Self.key))
         #expect(try DescriptorKey(Self.key).keySource == DerivationPath(fingerprint: key.fingerprint, indices: []))
         #expect(try DescriptorKey("[deadbeef/1h]\(Self.key)").keySource?.indices == [1 + (1 << 31)])
@@ -172,17 +176,23 @@ struct DescriptorKeyTests {
 
     @Test func miniscriptWithExtendedKeys() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let a = "[\(String(format: master.fingerprint))/48'/0'/0'/2']\(master.serialized)/48h/0h/0h/2h/<0;1>/*"
+        let a = "[\(master.fingerprint)/48'/0'/0'/2']\(master.serialized)/48h/0h/0h/2h/<0;1>/*"
         let b = "\(master.derive(child: 9, harden: true).serialized)/<0;1>/*"
         let descriptor = try Descriptor(parsing: "wsh(and_v(v:pk(\(a)),or_d(pk(\(b)),older(144))))")
         #expect(descriptor.keys.count == 2)
-        guard case .wsh(let template) = descriptor else { Issue.record(); return }
+        guard case .wsh(let template) = descriptor else {
+            Issue.record()
+            return
+        }
         #expect(template.miniscript == nil)
         // Keys print as `DescriptorKey` prints them: every hardened step of `a` with `'`.
         #expect(template.description.contains("/48'/0'/0'/2'/<0;1>/*"))
 
         let change = descriptor.singlePathDescriptors[1].derived(at: 3)
-        guard case .wsh(let derived) = change, let miniscript = derived.miniscript else { Issue.record(); return }
+        guard case .wsh(let derived) = change, let miniscript = derived.miniscript else {
+            Issue.record()
+            return
+        }
         let keys = change.keys.compactMap { (try? $0.resolved()) ?? nil }
         #expect(keys.count == 2)
         #expect(miniscript.description == "and_v(v:pk(\(keys[0].data.hex)),or_d(pk(\(keys[1].data.hex)),older(144)))")
@@ -196,12 +206,5 @@ struct DescriptorKeyTests {
         let leaves = taproot.singlePathDescriptors[0].derived(at: 11)
         #expect(leaves.tapLeaves.count == 2)
         _ = try DescriptorTests.spend(leaves, signers: [try #require(leaves.keys[1].secretKey)])
-    }
-}
-
-extension String {
-    /// The 8 hex characters of a fingerprint, as ``ExtendedKey`` holds it.
-    fileprivate init(format fingerprint: Int) {
-        self = (0..<4).map { UInt8(truncatingIfNeeded: fingerprint >> (8 * $0)) }.hex
     }
 }

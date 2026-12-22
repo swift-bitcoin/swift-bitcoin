@@ -16,7 +16,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
     public let secretKey: SecretKey?
     public let pubkey: PublicKey?
     public let chaincode: [UInt8]
-    public let parentFingerprint: Int
+    public let parentFingerprint: Fingerprint
     public let depth: Int
     public let keyIndex: Int
 
@@ -42,17 +42,19 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
             throw Error.invalidSeed
         }
         try self.init(
-            secretKey: secretKey, chaincode: chaincode, parentFingerprint: 0, depth: 0, keyIndex: 0, mainnet: mainnet)
+            secretKey: secretKey, chaincode: chaincode, parentFingerprint: .zero, depth: 0, keyIndex: 0,
+            mainnet: mainnet)
     }
 
     fileprivate init(
-        secretKey: SecretKey? = nil, pubkey: PublicKey? = nil, chaincode: [UInt8], parentFingerprint: Int, depth: Int,
+        secretKey: SecretKey? = nil, pubkey: PublicKey? = nil, chaincode: [UInt8], parentFingerprint: Fingerprint,
+        depth: Int,
         keyIndex: Int, mainnet: Bool
     ) throws(Error) {
         guard secretKey == nil && pubkey != nil || (secretKey != nil && pubkey == nil) else {
             preconditionFailure()
         }
-        guard depth != 0 || parentFingerprint == 0 else {
+        guard depth != 0 || parentFingerprint == .zero else {
             throw Error.zeroDepthNonZeroFingerprint
         }
         guard depth != 0 || keyIndex == 0 else {
@@ -175,7 +177,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
     }
 
     /// The BIP32 fingerprint of this key — the first 32 bits of the hash of its public key.
-    public var fingerprint: Int {
+    public var fingerprint: Fingerprint {
         if let secretKey {
             PublicKey(secretKey).fingerprint
         } else if let pubkey {
@@ -222,12 +224,12 @@ extension ExtendedKey: BinaryCodable {
         let isPrivate = version == mainHDKeyVersionPrivate || version == testHDKeyVersionPrivate
 
         let depth: Int
-        let parentFingerprint: Int
+        let parentFingerprint: Fingerprint
         let keyIndex: Int
         let chaincode: [UInt8]
         do {
             depth = Int(try UInt8(parsing: &input))
-            parentFingerprint = Int(try UInt32(parsingLittleEndian: &input))
+            parentFingerprint = try Fingerprint(parsing: &input)
             keyIndex = Int(try UInt32(parsingBigEndian: &input))
             chaincode = try [UInt8](parsing: &input, byteCount: 32)
         } catch {
@@ -299,7 +301,7 @@ extension ExtendedKey: BinaryCodable {
         }
 
         out.append(UInt8(depth))
-        out.append(UInt32(parentFingerprint), as: UInt32.self, .littleEndian)
+        parentFingerprint.encode(into: &out)
         out.append(UInt32(keyIndex), as: UInt32.self, .bigEndian)
         out.append(contentsOf: chaincode)
         if let secretKey {
