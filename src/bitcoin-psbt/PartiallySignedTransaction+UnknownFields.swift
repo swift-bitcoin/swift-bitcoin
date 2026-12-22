@@ -1,5 +1,8 @@
 extension PartiallySignedTransaction {
     /// The key of a field whose type this implementation doesn't know.
+    ///
+    /// The keys of ``PartiallySignedTransaction/unknownFields``, ``Input/unknownFields`` and
+    /// ``Output/unknownFields``.
     public struct UnknownKey: Hashable, Sendable {
         /// The key type.
         public let type: Int

@@ -2,46 +2,81 @@ public import struct BitcoinBase.Script
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinWallet.DerivationPath
 
-/// Taproot fields ([BIP371](https://github.com/bitcoin/bips/blob/master/bip-0371.mediawiki)).
+// Taproot fields (BIP371).
 extension PartiallySignedTransaction {
-    /// The key of a Tapscript signature: the x-only key and the leaf it signs for (`PSBT_IN_TAP_SCRIPT_SIG`).
+    /// The key of a taproot script-path signature: the key that signs and the leaf it signs for.
+    ///
+    /// The keys of ``Input/tapScriptSignatures`` (`PSBT_IN_TAP_SCRIPT_SIG`).
     public struct TapScriptSignatureKey: Hashable, Sendable {
+        /// Creates the key of a script-path signature.
+        ///
+        /// - Parameters:
+        ///   - key: The x-only key that signs, as a public key with an even Y coordinate.
+        ///   - leafHash: The 32-byte hash of the leaf it signs for.
         public init(key: PublicKey, leafHash: [UInt8]) {
             self.key = key
             self.leafHash = leafHash
         }
 
-        /// The x-only key, as a key with an even Y coordinate.
+        /// The x-only key that signs, as a public key with an even Y coordinate.
         public let key: PublicKey
+        /// The 32-byte hash of the leaf the signature is for.
         public let leafHash: [UInt8]
     }
 
-    /// A leaf of the script tree: its script and leaf version (`PSBT_IN_TAP_LEAF_SCRIPT`, by control block).
+    /// A leaf of a taproot output's script tree that an input may spend: its script and leaf version.
+    ///
+    /// The values of ``Input/tapLeafScripts`` (`PSBT_IN_TAP_LEAF_SCRIPT`), by the control block that proves the
+    /// leaf is in the tree.
     public struct TapLeafScript: Equatable, Sendable {
+        /// Creates a leaf script.
+        ///
+        /// - Parameters:
+        ///   - script: The leaf's script.
+        ///   - leafVersion: The leaf's version: `0xc0` for tapscript.
         public init(script: Script, leafVersion: UInt8 = 0xc0) {
             self.script = script
             self.leafVersion = leafVersion
         }
 
+        /// The leaf's script.
         public let script: Script
+        /// The leaf's version: `0xc0` for tapscript.
         public let leafVersion: UInt8
     }
 
-    /// The BIP32 origin of an x-only key, with the hashes of the leaves it's used in
+    /// The BIP32 origin of an x-only key, with the leaves of the script tree that it's used in.
+    ///
+    /// The values of ``Input/tapDerivationPaths`` and ``Output/tapDerivationPaths``
     /// (`PSBT_IN_TAP_BIP32_DERIVATION`, `PSBT_OUT_TAP_BIP32_DERIVATION`).
     public struct TapKeySource: Equatable, Sendable {
+        /// Creates the origin of an x-only key.
+        ///
+        /// - Parameters:
+        ///   - leafHashes: The 32-byte hashes of the leaves the key is used in.
+        ///   - path: The master key fingerprint and derivation path of the key.
         public init(leafHashes: [[UInt8]], path: DerivationPath) {
             self.leafHashes = leafHashes
             self.path = path
         }
 
-        /// Empty for the internal key, unless it is used in a leaf too.
+        /// The 32-byte hashes of the leaves the key is used in; empty for an internal key used in no leaf.
         public let leafHashes: [[UInt8]]
+        /// The master key fingerprint and derivation path of the key.
         public let path: DerivationPath
     }
 
-    /// A leaf of an output's script tree, in depth-first order (`PSBT_OUT_TAP_TREE`).
+    /// A leaf of a taproot output's script tree, with its depth in the tree.
+    ///
+    /// The elements of ``Output/tapTree`` (`PSBT_OUT_TAP_TREE`), in depth-first order: the depths of the leaves
+    /// describe the shape of the tree.
     public struct TapTreeLeaf: Equatable, Sendable {
+        /// Creates a leaf of a script tree.
+        ///
+        /// - Parameters:
+        ///   - depth: The leaf's depth in the tree, 0 for a tree of one leaf.
+        ///   - leafVersion: The leaf's version: `0xc0` for tapscript.
+        ///   - script: The leaf's script.
         /// - Precondition: `depth` is from 0 to 128, the depths BIP341 allows.
         public init(depth: Int, leafVersion: UInt8 = 0xc0, script: Script) {
             precondition((0...128).contains(depth), "BIP341 script trees are at most 128 levels deep.")
@@ -50,8 +85,11 @@ extension PartiallySignedTransaction {
             self.script = script
         }
 
+        /// The leaf's depth in the tree, 0 for a tree of one leaf.
         public let depth: Int
+        /// The leaf's version: `0xc0` for tapscript.
         public let leafVersion: UInt8
+        /// The leaf's script.
         public let script: Script
     }
 }

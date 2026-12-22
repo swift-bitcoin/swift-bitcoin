@@ -7,11 +7,22 @@ import Crypto
 // MARK: Updater
 
 extension PartiallySignedTransaction {
-    /// Adds what signers and the finalizer need to spend input `i`, an output of `descriptor`: the witness script of
-    /// a `wsh()`, the BIP32 origins of its keys, and for a `tr()` its internal key, merkle root and leaf scripts.
+    /// Adds what signers and the finalizer need to spend an input, from the descriptor of the output it spends.
     ///
-    /// - Throws: `descriptorNotDefinite` while some key of the descriptor doesn't stand for a single public key
-    ///   (derive a ranged descriptor first); `descriptorMismatch` when the input spends a different output script.
+    /// For a `wsh()` descriptor it adds the witness script, and for a `tr()` descriptor the internal key, merkle
+    /// root and leaf scripts; for any descriptor, the BIP32 origins of its keys.
+    ///
+    /// ```swift
+    /// let descriptor = try Descriptor(parsing: "wpkh(\(xpub)/0/*)").derived(at: 7)
+    /// try psbt.update(input: 0, with: descriptor)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - i: The index of the input.
+    ///   - descriptor: The descriptor of the output the input spends, with every key standing for one public key.
+    /// - Throws: ``PartiallySignedTransactionError/descriptorNotDefinite`` when a key of the descriptor doesn't stand for one public key, as a
+    ///   ranged key before it's derived; ``PartiallySignedTransactionError/descriptorMismatch`` when the input spends an output with another
+    ///   script.
     public mutating func update(input i: Int, with descriptor: Descriptor) throws(PartiallySignedTransactionError) {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         if let prevout = try? prevout(i), prevout.script != script { throw .descriptorMismatch }
@@ -30,11 +41,16 @@ extension PartiallySignedTransaction {
         }
     }
 
-    /// Adds what a wallet needs to recognize output `i`, an output of `descriptor` such as its change: the witness
-    /// script of a `wsh()`, the BIP32 origins of its keys, and for a `tr()` its internal key and script tree.
+    /// Adds what a wallet needs to recognize an output as its own, as change, from the output's descriptor.
     ///
-    /// - Throws: `descriptorNotDefinite` while some key of the descriptor doesn't stand for a single public key;
-    ///   `descriptorMismatch` when the output has a different script.
+    /// For a `wsh()` descriptor it adds the witness script, and for a `tr()` descriptor the internal key and
+    /// script tree; for any descriptor, the BIP32 origins of its keys.
+    ///
+    /// - Parameters:
+    ///   - i: The index of the output.
+    ///   - descriptor: The descriptor of the output, with every key standing for one public key.
+    /// - Throws: ``PartiallySignedTransactionError/descriptorNotDefinite`` when a key of the descriptor doesn't stand for one public key;
+    ///   ``PartiallySignedTransactionError/descriptorMismatch`` when the output has another script.
     public mutating func update(output i: Int, with descriptor: Descriptor) throws(PartiallySignedTransactionError) {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         guard outs[i].script == script else { throw .descriptorMismatch }
@@ -97,34 +113,46 @@ extension PartiallySignedTransaction {
 extension PartiallySignedTransaction {
     /// Why an input couldn't be finalized.
     public enum FinalizationError: Error, Equatable, Sendable {
-        /// Neither the previous output nor its transaction is known.
+        /// Neither the output the input spends nor the transaction it's in is known.
         case missingPreviousOutput
-        /// The redeem script or witness script of a script hash output, or the leaf scripts of a taproot output
-        /// spent by its script path, is missing.
+        /// A script the input needs is missing: the redeem script or witness script of a script-hash output, or
+        /// the leaf scripts of a taproot output without a key-path signature.
         case missingScript
-        /// The redeem script or witness script doesn't hash to the output's.
+        /// The redeem script or witness script doesn't hash to the one the output commits to.
         case wrongScript
-        /// A script that isn't a standard output, a multisig, or Miniscript in its canonical encoding.
+        /// A script that isn't a standard output script, a multisig script, or Miniscript in its canonical
+        /// encoding.
         case unsupportedScript
-        /// What the input has doesn't satisfy its script: `unavailable` (missing signatures, preimages or
-        /// timelocks), or `malleable`.
+        /// What the input has doesn't satisfy its script: `unavailable` when signatures,
+        /// preimages or timelocks are missing, or `malleable` when the only satisfactions are
+        /// ones a third party could change.
         case satisfaction(SatisfactionError)
-        /// A signature's sighash type isn't the input's `PSBT_IN_SIGHASH_TYPE` (BIP174).
+        /// A signature's sighash type isn't the input's ``Input/sighashType``.
         case sighashTypeMismatch
     }
 
-    /// Finalizes every input that can be (BIP174's input finalizer): builds its final script signature and witness
-    /// from its signatures, preimages and scripts, and clears what it no longer needs, keeping its previous output,
-    /// and its proprietary and unknown fields.
+    /// Finalizes every input that can be finalized, as BIP174's input finalizer does.
     ///
-    /// An input with `PSBT_IN_SIGHASH_TYPE` isn't finalized while any of its signatures has another sighash type.
+    /// For each input not yet final, the finalizer builds its ``Input/finalScriptSig`` and
+    /// ``Input/finalScriptWitness`` from its signatures, preimages and scripts. It then clears the fields signers
+    /// needed, keeping the output it spends and its proprietary and unknown fields.
     ///
-    /// Witness scripts and taproot leaf scripts are satisfied as Miniscript, as rust-miniscript's finalizer does:
-    /// with the smallest non-malleable witness, and for taproot the key path when there is a key-path signature,
-    /// otherwise the cheapest leaf. Timelocks are satisfied when the unsigned transaction allows them.
+    /// ```swift
+    /// let failures = psbt.finalize()
+    /// if failures.isEmpty {
+    ///     let transaction = try psbt.extractTransaction()
+    /// }
+    /// ```
     ///
-    /// - Parameter allowMalleable: Also accept satisfactions a third party could change, when there are no others.
-    /// - Returns: The inputs that couldn't be finalized, with why; empty when every input is final.
+    /// Standard output scripts and multisig scripts are finalized with their signatures. Witness scripts and
+    /// taproot leaf scripts are satisfied as Miniscript, with the smallest witness a third party can't change; for
+    /// a taproot input, by the key path when it has a key-path signature, or else by its cheapest leaf. Timelocks
+    /// are satisfied when the unsigned transaction's lock time and the input's sequence allow them. An input with a
+    /// ``Input/sighashType`` isn't finalized while one of its signatures has another.
+    ///
+    /// - Parameter allowMalleable: Whether to accept a satisfaction a third party could change when there's no
+    ///   other.
+    /// - Returns: The inputs that couldn't be finalized, by index, with why; empty when every input is final.
     @discardableResult
     public mutating func finalize(allowMalleable: Bool = false) -> [Int: FinalizationError] {
         var failures = [Int: FinalizationError]()
@@ -138,7 +166,14 @@ extension PartiallySignedTransaction {
         return failures
     }
 
-    /// Finalizes input `i`; see ``finalize(allowMalleable:)``.
+    /// Finalizes one input.
+    ///
+    /// See ``finalize(allowMalleable:)``.
+    ///
+    /// - Parameters:
+    ///   - i: The index of the input.
+    ///   - allowMalleable: Whether to accept a satisfaction a third party could change when there's no other.
+    /// - Throws: Why the input couldn't be finalized.
     public mutating func finalize(input i: Int, allowMalleable: Bool = false) throws(FinalizationError) {
         guard let prevout = try? prevout(i) else { throw .missingPreviousOutput }
         guard signaturesMatchSighashType(input: i) else { throw .sighashTypeMismatch }

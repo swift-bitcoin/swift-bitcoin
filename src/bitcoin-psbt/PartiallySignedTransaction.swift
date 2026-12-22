@@ -9,6 +9,7 @@ public import struct BitcoinBase.SighashType
 public import struct BitcoinBase.Transaction
 public import struct BitcoinBase.TransactionIdentifier
 public import struct BitcoinBase.TransactionOutput
+public import enum BitcoinCrypto.Base64 // Internal
 public import typealias BitcoinCrypto.BinaryCodable
 public import protocol BitcoinCrypto.BinaryDecodable // Internal
 public import struct BitcoinCrypto.BinarySizeCounter
@@ -25,28 +26,61 @@ public import struct BitcoinWallet.ExtendedKey
 
 typealias KeyedValues = [PSBTMap.Key: [UInt8]]
 
-/// A Partially Signed Bitcoin Transaction (PSBT).
+/// A partially signed Bitcoin transaction (PSBT): a transaction together with what its signers need to sign it.
 ///
-/// The Partially Signed Bitcoin Transaction (PSBT) format consists of key-value maps. Each map consists of a sequence of key-value records, terminated by a `0x00` byte.
+/// A PSBT carries an unsigned transaction from wallet to wallet until it has every signature it needs. Each
+/// participant plays one or more roles, defined by [BIP174](https://github.com/bitcoin/bips/blob/master/bip-0174.mediawiki):
 ///
-///     <psbt> := <magic> <global-map> <input-map>* <output-map>*
-///     <magic> := 0x70 0x73 0x62 0x74 0xFF
-///     <global-map> := <keypair>* 0x00
-///     <input-map> := <keypair>* 0x00
-///     <output-map> := <keypair>* 0x00
-///     <keypair> := <key> <value>
-///     <key> := <keylen> <keytype> <keydata>
-///     <value> := <valuelen> <valuedata>
+/// - term Creator: Makes the PSBT, from an unsigned transaction with ``init(_:)-(Transaction)`` or, for a version 2
+///   PSBT, with ``init(transactionVersion:fallbackLocktime:modifiable:ins:outs:)``.
+/// - term Constructor: Adds and removes the inputs and outputs of a version 2 PSBT, with ``appendInput(_:)``,
+///   ``appendOutput(_:)``, ``removeInput(at:)`` and ``removeOutput(at:)``.
+/// - term Updater: Adds what signers need to know about each input, such as the output it spends and its scripts,
+///   through ``subscript(input:)`` and ``subscript(output:)``, or from a descriptor with ``update(input:with:)``.
+/// - term Signer: Signs the inputs it has keys for, with ``sign(input:using:allowing:)``.
+/// - term Combiner: Merges PSBTs that different signers signed, with ``combine(with:onConflict:)``.
+/// - term Input finalizer: Turns each input's signatures into its final script signature and witness, with
+///   ``finalize(allowMalleable:)``.
+/// - term Transaction extractor: Takes the signed transaction out, ready to broadcast, with
+///   ``extractTransaction()``.
 ///
-/// Where:
+/// ```swift
+/// var psbt = try PartiallySignedTransaction(unsignedTransaction)   // Creator
+/// psbt[input: 0].witnessPrevout = previousOutput                    // Updater
+/// try psbt.sign(input: 0, using: secretKey)                         // Signer
+/// psbt.finalize()                                                   // Input finalizer
+/// let transaction = try psbt.extractTransaction()                   // Transaction extractor
+/// ```
 ///
-/// `<keytype>` - A compact size unsigned integer representing the type. This compact size unsigned integer must be minimally encoded, i.e. if the value can be represented using one byte, it must be represented as one byte. There can be multiple entries with the same `<keytype>` within a specific `<map>`, but the `<key>` must be unique.
-/// `<keylen>` - The compact size unsigned integer containing the combined length of `<keytype>` and `<keydata>`
-/// `<valuelen>` - The compact size unsigned integer containing the length of `<valuedata>`.
-/// `<magic>` - Magic bytes which are ASCII for psbt [2] followed by a separator of `0xff`. This integer must be serialized in most significant byte order.
+/// PSBTs travel between participants serialized: as bytes with ``data`` and ``init(_:)-([UInt8])``, or as text
+/// with ``base64`` and ``init(base64:)``.
 ///
+/// ### Versions
+///
+/// A version 0 PSBT holds its unsigned transaction whole, so its inputs and outputs are fixed once created. A
+/// version 2 PSBT ([BIP370](https://github.com/bitcoin/bips/blob/master/bip-0370.mediawiki)) keeps each input's
+/// outpoint and sequence, and each output's amount and script, in their own maps instead, which lets constructors
+/// add inputs and outputs as its ``modifiable`` flags allow. Both versions are the same type: ``version`` tells
+/// them apart, and ``convert(to:)`` converts between them.
+///
+/// ### Fields
+///
+/// A PSBT is a global map and one map for each input and output, made of key-value records called fields. The
+/// type of each field has a property here, in ``Input`` or in ``Output``; fields of types this implementation
+/// doesn't know are kept as they are, and can be read in ``unknownFields``. Fields of the transaction itself, as an
+/// input's outpoint or an output's amount, can't be changed through the maps: creators and constructors set
+/// them, and updaters set version 2 sequences with ``setSequence(_:ofInput:)``.
 public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
+    /// An input's map: the input, and what signers and finalizers need to spend the output it spends.
+    ///
+    /// Read and change an input's map through the PSBT's ``PartiallySignedTransaction/subscript(input:)``. Most
+    /// fields are set by updaters, which tell signers what the input spends and how; signers add signatures, and
+    /// the finalizer turns them into ``finalScriptSig`` and ``finalScriptWitness``.
     public struct Input: Equatable, Sendable {
+        /// Creates an input map, to add to a version 2 PSBT with ``PartiallySignedTransaction/appendInput(_:)``.
+        ///
+        /// Each parameter sets the property of the same name; only `outpoint` is required. A version 0 PSBT's
+        /// input maps come from its unsigned transaction instead.
         public init(
             outpoint: Outpoint,
             sequence: Transaction.Input.Sequence? = nil,
@@ -345,7 +379,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 outpoint = txIn.outpoint
                 self.sequence = txIn.sequence
             } else {
-                guard let previousTxID else { throw .missingPreviousTxID }
+                guard let previousTxID else { throw .missingPreviousTransactionID }
                 guard let outputIndex else { throw .missingOutputIndex }
                 // The outpoint's serialization is the txid followed by the output index.
                 guard let outpoint = PartiallySignedTransaction.decode(Outpoint.self, previousTxID + outputIndex) else {
@@ -379,53 +413,111 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.additionalTypes = additionalTypes
         }
 
-        /// The output the input spends: `PSBT_IN_PREVIOUS_TXID` and `PSBT_IN_OUTPUT_INDEX` (BIP370), or the
-        /// unsigned transaction's in a v0 PSBT.
+        // MARK: The input
+
+        /// The output the input spends.
+        ///
+        /// In a version 0 PSBT it's the unsigned transaction's; in a version 2 PSBT, its `PSBT_IN_PREVIOUS_TXID` and
+        /// `PSBT_IN_OUTPUT_INDEX` fields.
         public internal(set) var outpoint: Outpoint
-        /// The input's sequence number: `PSBT_IN_SEQUENCE` (BIP370), or the unsigned transaction's in a v0 PSBT.
+        /// The input's sequence number, or `nil` for a final input (`0xffffffff`).
         ///
-        /// Without one, the input is final (`0xffffffff`).
+        /// In a version 0 PSBT it's the unsigned transaction's; in a version 2 PSBT, its `PSBT_IN_SEQUENCE` field,
+        /// which updaters set with ``PartiallySignedTransaction/setSequence(_:ofInput:)``.
         public internal(set) var sequence: Transaction.Input.Sequence?
-        /// The earliest time the input may be spent at, as the transaction's lock time
-        /// (`PSBT_IN_REQUIRED_TIME_LOCKTIME`, BIP370): at least 500000000.
-        public internal(set) var requiredTimeLocktime: Transaction.Locktime?
-        /// The earliest block height the input may be spent at, as the transaction's lock time
-        /// (`PSBT_IN_REQUIRED_HEIGHT_LOCKTIME`, BIP370): more than 0 and less than 500000000.
-        public internal(set) var requiredHeightLocktime: Transaction.Locktime?
-        public var previousTransaction: Transaction?
-        public var witnessPrevout: TransactionOutput?
-        public var partialSignatures: [PublicKey: ECDSASignature.Extended]
-        /// The sighash type signatures must use (`PSBT_IN_SIGHASH_TYPE`), as the 32-bit value of the field.
+        /// The earliest time the input may be spent at, as a lock time of at least 500,000,000.
         ///
-        /// Without one, signers use `SIGHASH_ALL` for ECDSA signatures and `SIGHASH_DEFAULT` for Schnorr ones. See
-        /// ``setSighashType(_:)``.
-        public var sighashType: Int?
+        /// A version 2 PSBT's `PSBT_IN_REQUIRED_TIME_LOCKTIME` field. The transaction's lock time is the latest the
+        /// inputs require; see ``PartiallySignedTransaction/locktime``.
+        public internal(set) var requiredTimeLocktime: Transaction.Locktime?
+        /// The earliest block height the input may be spent at, as a lock time from 1 to 499,999,999.
+        ///
+        /// A version 2 PSBT's `PSBT_IN_REQUIRED_HEIGHT_LOCKTIME` field. The transaction's lock time is the latest
+        /// the inputs require; see ``PartiallySignedTransaction/locktime``.
+        public internal(set) var requiredHeightLocktime: Transaction.Locktime?
+
+        // MARK: What the input spends
+
+        /// The whole transaction whose output the input spends (`PSBT_IN_NON_WITNESS_UTXO`).
+        ///
+        /// Signers need it to sign an input that spends a legacy output, since its signature doesn't commit to the
+        /// amount it spends. It's allowed for segwit outputs too, alongside ``witnessPrevout``.
+        public var previousTransaction: Transaction?
+        /// The output the input spends, when it's a segwit output (`PSBT_IN_WITNESS_UTXO`).
+        ///
+        /// Signers of segwit and taproot inputs need it; taproot signers need it for every input of the
+        /// transaction.
+        public var witnessPrevout: TransactionOutput?
+        /// The redeem script, when the input spends a pay-to-script-hash output (`PSBT_IN_REDEEM_SCRIPT`).
         public var redeemScript: Script?
+        /// The witness script, when the input spends a pay-to-witness-script-hash output (`PSBT_IN_WITNESS_SCRIPT`).
         public var witnessScript: Script?
+        /// The BIP32 origins of the public keys that sign the input, by key (`PSBT_IN_BIP32_DERIVATION`).
+        ///
+        /// A signer derives its keys from these: the master key fingerprint and derivation path of each.
         public var derivationPaths: [PublicKey: DerivationPath]
-        public var finalScriptSig: Script?
-        public var finalScriptWitness: Transaction.Witness?
-        public var ripemd160Preimages: Set<[UInt8]>
-        public var sha256Preimages: Set<[UInt8]>
-        public var hash160Preimages: Set<[UInt8]>
-        public var hash256Preimages: Set<[UInt8]>
-        /// The key-path signature (`PSBT_IN_TAP_KEY_SIG`).
+        /// The sighash type the input's signatures must have, as the value of its `PSBT_IN_SIGHASH_TYPE` field.
+        ///
+        /// Without one, signers use `SIGHASH_ALL` for ECDSA signatures and `SIGHASH_DEFAULT` for Schnorr signatures.
+        /// Set it to a `SighashType` with ``setSighashType(_:)``. The field holds any 32-bit value, so this may be
+        /// one that isn't a sighash type; signers refuse those.
+        public var sighashType: Int?
+
+        // MARK: Signatures
+
+        /// The ECDSA signatures of the input, by the public key of each (`PSBT_IN_PARTIAL_SIG`).
+        public var partialSignatures: [PublicKey: ECDSASignature.Extended]
+        /// The Schnorr signature for spending a taproot output by its key path (`PSBT_IN_TAP_KEY_SIG`).
+        ///
+        /// 64 bytes for `SIGHASH_DEFAULT`, or 65 with the sighash type as the last byte.
         public var tapKeySignature: [UInt8]?
-        /// Signatures for leaves of the script tree (`PSBT_IN_TAP_SCRIPT_SIG`).
+        /// The Schnorr signatures for spending a taproot output by one of its leaves, by key and leaf
+        /// (`PSBT_IN_TAP_SCRIPT_SIG`).
         public var tapScriptSignatures: [TapScriptSignatureKey: [UInt8]]
-        /// The leaves that may be spent, by control block (`PSBT_IN_TAP_LEAF_SCRIPT`).
+
+        // MARK: Taproot
+
+        /// The leaves of the taproot output that the input may spend, by the control block of each
+        /// (`PSBT_IN_TAP_LEAF_SCRIPT`).
         public var tapLeafScripts: [[UInt8]: TapLeafScript]
-        /// The origins of x-only keys (`PSBT_IN_TAP_BIP32_DERIVATION`).
+        /// The BIP32 origins of the x-only keys that sign the input, by key (`PSBT_IN_TAP_BIP32_DERIVATION`).
         public var tapDerivationPaths: [PublicKey: TapKeySource]
-        /// The x-only internal key (`PSBT_IN_TAP_INTERNAL_KEY`).
+        /// The internal key of the taproot output, as an x-only key (`PSBT_IN_TAP_INTERNAL_KEY`).
+        ///
+        /// A signer whose key it is signs the key path.
         public var tapInternalKey: PublicKey?
-        /// The merkle root of the script tree (`PSBT_IN_TAP_MERKLE_ROOT`).
+        /// The 32-byte merkle root of the taproot output's script tree (`PSBT_IN_TAP_MERKLE_ROOT`).
         public var tapMerkleRoot: [UInt8]?
+
+        // MARK: Hash preimages
+
+        /// Preimages of RIPEMD160 hashes that the input's script locks with (`PSBT_IN_RIPEMD160`).
+        public var ripemd160Preimages: Set<[UInt8]>
+        /// Preimages of SHA256 hashes that the input's script locks with (`PSBT_IN_SHA256`).
+        public var sha256Preimages: Set<[UInt8]>
+        /// Preimages of HASH160 hashes that the input's script locks with (`PSBT_IN_HASH160`).
+        public var hash160Preimages: Set<[UInt8]>
+        /// Preimages of HASH256 hashes that the input's script locks with (`PSBT_IN_HASH256`).
+        public var hash256Preimages: Set<[UInt8]>
+
+        // MARK: Finalized input
+
+        /// The input's script signature, once finalized (`PSBT_IN_FINAL_SCRIPTSIG`).
+        public var finalScriptSig: Script?
+        /// The input's witness, once finalized (`PSBT_IN_FINAL_SCRIPTWITNESS`).
+        public var finalScriptWitness: Transaction.Witness?
+
+        // MARK: Other fields
+
+        /// Proprietary fields, by identifier and then by subtype and key data (`PSBT_IN_PROPRIETARY`).
         public var proprietaryInfo: ProprietaryInfo
 
         var additionalTypes: KeyedValues
 
-        /// Sets ``sighashType`` to the value of `sighashType`, or to `0` (`SIGHASH_DEFAULT`) for `nil`.
+        /// Sets the sighash type the input's signatures must have.
+        ///
+        /// - Parameter sighashType: The sighash type, or `nil` for `SIGHASH_DEFAULT`, which only Schnorr signatures
+        ///   can have. To remove the field instead, set ``sighashType`` to `nil`.
         public mutating func setSighashType(_ sighashType: SighashType?) {
             self.sighashType = Int(sighashType?.value ?? 0)
         }
@@ -602,7 +694,15 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
+    /// An output's map: the output, and what wallets need to recognize it as theirs.
+    ///
+    /// Read and change an output's map through the PSBT's ``PartiallySignedTransaction/subscript(output:)``.
+    /// Updaters describe outputs such as change, so signers can check where the funds go.
     public struct Output: Equatable, Sendable {
+        /// Creates an output map, to add to a version 2 PSBT with ``PartiallySignedTransaction/appendOutput(_:)``.
+        ///
+        /// Each parameter sets the property of the same name. A version 0 PSBT's output maps come from its
+        /// unsigned transaction instead.
         public init(
             value: Amount,
             script: Script,
@@ -737,19 +837,27 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             self.additionalTypes = additionalTypes
         }
 
-        /// The output's amount: `PSBT_OUT_AMOUNT` (BIP370), or the unsigned transaction's in a v0 PSBT.
+        /// The output's amount, in satoshis.
+        ///
+        /// In a version 0 PSBT it's the unsigned transaction's; in a version 2 PSBT, its `PSBT_OUT_AMOUNT` field.
         public internal(set) var value: Amount
-        /// The output's script: `PSBT_OUT_SCRIPT` (BIP370), or the unsigned transaction's in a v0 PSBT.
+        /// The output's script.
+        ///
+        /// In a version 0 PSBT it's the unsigned transaction's; in a version 2 PSBT, its `PSBT_OUT_SCRIPT` field.
         public internal(set) var script: Script
+        /// The redeem script, when the output is pay-to-script-hash (`PSBT_OUT_REDEEM_SCRIPT`).
         public var redeemScript: Script?
+        /// The witness script, when the output is pay-to-witness-script-hash (`PSBT_OUT_WITNESS_SCRIPT`).
         public var witnessScript: Script?
+        /// The BIP32 origins of the public keys in the output's script, by key (`PSBT_OUT_BIP32_DERIVATION`).
         public var derivationPaths: [PublicKey: DerivationPath]
-        /// The x-only internal key (`PSBT_OUT_TAP_INTERNAL_KEY`).
+        /// The internal key of a taproot output, as an x-only key (`PSBT_OUT_TAP_INTERNAL_KEY`).
         public var tapInternalKey: PublicKey?
-        /// The script tree's leaves, in depth-first order (`PSBT_OUT_TAP_TREE`).
+        /// The leaves of a taproot output's script tree, in depth-first order (`PSBT_OUT_TAP_TREE`).
         public var tapTree: [TapTreeLeaf]?
-        /// The origins of x-only keys (`PSBT_OUT_TAP_BIP32_DERIVATION`).
+        /// The BIP32 origins of a taproot output's x-only keys, by key (`PSBT_OUT_TAP_BIP32_DERIVATION`).
         public var tapDerivationPaths: [PublicKey: TapKeySource]
+        /// Proprietary fields, by identifier and then by subtype and key data (`PSBT_OUT_PROPRIETARY`).
         public var proprietaryInfo: ProprietaryInfo
 
         var additionalTypes: KeyedValues
@@ -812,10 +920,14 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// Creates a v0 PSBT of an unsigned transaction (BIP174's creator), with an empty input and output map for
-    /// each of its inputs and outputs.
+    /// Creates a version 0 PSBT of an unsigned transaction, as BIP174's creator does.
     ///
-    /// - Throws: `unlockScriptNonEmpty` or `witnessNonEmpty` when the transaction is signed.
+    /// The PSBT has an empty map for each of the transaction's inputs and outputs, for updaters to fill in. Its
+    /// inputs and outputs are the transaction's, and can't change.
+    ///
+    /// - Parameter tx: The transaction to sign, without script signatures or witnesses.
+    /// - Throws: ``PartiallySignedTransactionError/unlockScriptNonEmpty`` or ``PartiallySignedTransactionError/witnessNonEmpty`` when an input of the transaction is
+    ///   signed.
     public init(_ tx: Transaction) throws(PartiallySignedTransactionError) {
         guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unlockScriptNonEmpty }
         guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .witnessNonEmpty }
@@ -826,14 +938,26 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             outs: tx.outs.map { Output(value: $0.value, script: $0.script) }, additionalTypes: [:])
     }
 
-    /// Creates a v2 PSBT (BIP370's creator), by default without inputs or outputs for constructors to add.
+    /// Creates a version 2 PSBT, as BIP370's creator does.
+    ///
+    /// By default the PSBT has no inputs or outputs. Let constructors add them with `modifiable`, or give them
+    /// here:
+    ///
+    /// ```swift
+    /// var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
+    /// try psbt.appendInput(.init(outpoint: outpoint, witnessPrevout: previousOutput))
+    /// ```
     ///
     /// - Parameters:
-    ///   - transactionVersion: The transaction's version, at least 2 when `modifiable` lets inputs or outputs be added.
+    ///   - transactionVersion: The transaction's version, which must be at least 2 when `modifiable` lets
+    ///     constructors add or remove inputs or outputs.
     ///   - fallbackLocktime: The transaction's lock time when no input requires one; `0` when `nil`.
-    ///   - modifiable: Whether constructors may add or remove inputs and outputs; neither when `nil`.
-    /// - Throws: `transactionVersionTooLow`; `invalidRequiredLocktime` or `indeterminateLocktime` when the inputs'
-    ///   required lock times are out of their ranges or of kinds no lock time satisfies.
+    ///   - modifiable: What constructors may change; nothing when `nil`.
+    ///   - ins: The inputs' maps.
+    ///   - outs: The outputs' maps.
+    /// - Throws: ``PartiallySignedTransactionError/transactionVersionTooLow``; ``PartiallySignedTransactionError/invalidRequiredLocktime`` when an input's required lock
+    ///   time is out of its range; ``PartiallySignedTransactionError/indeterminateLocktime`` when the inputs require lock times of different
+    ///   kinds.
     public init(
         transactionVersion: Transaction.Version = .v2, fallbackLocktime: Transaction.Locktime? = nil,
         modifiable: Modifiable? = nil, ins: [Input] = [], outs: [Output] = []
@@ -871,6 +995,43 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         self.additionalTypes = additionalTypes
     }
 
+    /// Parses a PSBT from its serialization.
+    ///
+    /// ```swift
+    /// let psbt = try PartiallySignedTransaction(data)
+    /// ```
+    ///
+    /// - Parameter data: The PSBT's bytes, all of them.
+    /// - Throws: An error that says what makes the data an invalid PSBT, as ``PartiallySignedTransactionError/invalidValue(_:)`` with the field
+    ///   whose value isn't valid.
+    public init(_ data: [UInt8]) throws(PartiallySignedTransactionError) {
+        var input = ParserSpan(data.span.bytes)
+        try self.init(parsing: &input, format: nil)
+    }
+
+    /// Parses a PSBT from its base64 encoding, the text form BIP174 defines.
+    ///
+    /// ```swift
+    /// let psbt = try PartiallySignedTransaction(base64: text)
+    /// ```
+    ///
+    /// - Parameter base64: The PSBT's bytes in base64.
+    /// - Throws: ``PartiallySignedTransactionError/invalidBase64`` when the text isn't base64; otherwise an error that says what makes the
+    ///   data an invalid PSBT, as ``init(_:)-([UInt8])`` does.
+    public init(base64: String) throws(PartiallySignedTransactionError) {
+        guard let data = Base64.decode(base64) else { throw .invalidBase64 }
+        try self.init(data)
+    }
+
+    /// The PSBT's serialization in base64, the text form BIP174 defines.
+    ///
+    /// Use it to show a PSBT, or to pass it to software that reads PSBTs as text. ``data`` is its serialization as
+    /// bytes.
+    public var base64: String { Base64.encode(data) }
+
+    /// Parses a PSBT from the start of `input`, which it must take whole.
+    ///
+    /// Prefer ``init(_:)-([UInt8])``, which parses a PSBT from its bytes.
     public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTransactionError) {
         let magic: [UInt8]
         do {
@@ -995,36 +1156,57 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             additionalTypes: additionalTypes)
     }
 
-    /// The PSBT's version (`PSBT_GLOBAL_VERSION`).
+    /// The PSBT's version, 0 or 2 (`PSBT_GLOBAL_VERSION`).
+    ///
+    /// Change it with ``convert(to:)``.
     public internal(set) var version: Version
-    /// The transaction's version: `PSBT_GLOBAL_TX_VERSION` (BIP370), or the unsigned transaction's in a v0 PSBT.
+    /// The version of the transaction.
+    ///
+    /// In a version 0 PSBT it's the unsigned transaction's; in a version 2 PSBT, its `PSBT_GLOBAL_TX_VERSION` field.
     public internal(set) var transactionVersion: Transaction.Version
-    /// The transaction's lock time when no input requires one: `PSBT_GLOBAL_FALLBACK_LOCKTIME` (BIP370), or the
-    /// unsigned transaction's lock time in a v0 PSBT. `0` when `nil`.
+    /// The transaction's lock time when no input requires one, or `nil` for `0`.
+    ///
+    /// In a version 0 PSBT it's the unsigned transaction's lock time; in a version 2 PSBT, its
+    /// `PSBT_GLOBAL_FALLBACK_LOCKTIME` field. The transaction's lock time is ``locktime``.
     public internal(set) var fallbackLocktime: Transaction.Locktime?
-    /// What constructors may change (`PSBT_GLOBAL_TX_MODIFIABLE`, BIP370); nothing when `nil`.
+    /// What constructors may change in a version 2 PSBT, or `nil` for nothing (`PSBT_GLOBAL_TX_MODIFIABLE`).
+    ///
+    /// Signers clear flags as they sign, so that the transaction they signed stays the same; constructors done
+    /// with inputs or outputs clear them with ``disallowModifying(_:)``. Version 0 PSBTs have no flags.
     public internal(set) var modifiable: Modifiable?
+    /// The BIP32 origins of extended public keys the transaction's keys derive from, by key (`PSBT_GLOBAL_XPUB`).
     public var xpubDerivations: [ExtendedKey: DerivationPath]
+    /// Proprietary fields, by identifier and then by subtype and key data (`PSBT_GLOBAL_PROPRIETARY`).
     public var proprietaryInfo: ProprietaryInfo
+    /// The inputs' maps, in the transaction's order of inputs.
+    ///
+    /// Change an input's map through ``subscript(input:)``.
     public internal(set) var ins: [Input]
+    /// The outputs' maps, in the transaction's order of outputs.
+    ///
+    /// Change an output's map through ``subscript(output:)``.
     public internal(set) var outs: [Output]
 
     var additionalTypes: KeyedValues
 
-    /// The unsigned transaction: the v0 PSBT's, or the one BIP370 constructs from a v2 PSBT's fields, with the lock
-    /// time of ``locktime``.
+    /// The transaction the PSBT is for, without signatures.
     ///
-    /// - Throws: `indeterminateLocktime`, when the inputs require lock times of different kinds.
+    /// A version 0 PSBT's unsigned transaction is its `PSBT_GLOBAL_UNSIGNED_TX` field. A version 2 PSBT's is the
+    /// transaction its inputs' and outputs' fields make, with the lock time ``locktime`` determines.
+    ///
+    /// - Throws: ``PartiallySignedTransactionError/indeterminateLocktime`` when the inputs require lock times of different kinds.
     public var unsignedTransaction: Transaction {
         get throws(PartiallySignedTransactionError) {
             transaction(locktime: try locktime)
         }
     }
 
-    /// The txid of the unsigned transaction with every sequence number `0`, which identifies the PSBT even as
-    /// updaters and combiners change its sequences (BIP370).
+    /// An identifier of the PSBT that stays the same as updaters change its inputs' sequences.
     ///
-    /// - Throws: `indeterminateLocktime`, when the inputs require lock times of different kinds.
+    /// It's the ID of the unsigned transaction with every sequence number `0`, as BIP370 defines. Two PSBTs with
+    /// the same unique ID are of the same transaction, and can be combined.
+    ///
+    /// - Throws: ``PartiallySignedTransactionError/indeterminateLocktime`` when the inputs require lock times of different kinds.
     public var uniqueID: TransactionIdentifier {
         get throws(PartiallySignedTransactionError) {
             var tx = try unsignedTransaction
@@ -1041,6 +1223,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             outs: outs.map { .init(value: $0.value, script: $0.script) })
     }
 
+    /// Counts the bytes of the PSBT's serialization.
     public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(Self.magic)
         counter.count(globalMap)
@@ -1052,6 +1235,10 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
+    /// Writes the PSBT's serialization to `out`.
+    ///
+    /// Prefer ``data`` or ``base64``. A PSBT always serializes the same: each map's fields in order of key type
+    /// and key data.
     public func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(contentsOf: Self.magic)
         try globalMap.encode(into: &out)
@@ -1063,11 +1250,18 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// Input `i`'s map, whose fields updaters, signers and finalizers fill in.
+    /// Accesses the map of the input at index `i`, whose fields updaters, signers and finalizers fill in.
     ///
-    /// The input's outpoint, sequence and required lock times are the transaction's: setting an input with others
-    /// is a programmer error. Set v2 sequences with ``setSequence(_:ofInput:)``, and add and remove inputs with
-    /// ``appendInput(_:)`` and ``removeInput(at:)``.
+    /// ```swift
+    /// psbt[input: 0].witnessPrevout = previousOutput
+    /// psbt[input: 0].witnessScript = witnessScript
+    /// ```
+    ///
+    /// The input's ``Input/outpoint``, ``Input/sequence`` and required lock times are the transaction's, and
+    /// setting a map with different ones is a programmer error. Set a version 2 input's sequence with
+    /// ``setSequence(_:ofInput:)``, and add and remove inputs with ``appendInput(_:)`` and ``removeInput(at:)``.
+    ///
+    /// - Precondition: `i` is a valid index of ``ins``.
     public subscript(input i: Int) -> Input {
         get { ins[i] }
         set {
@@ -1080,10 +1274,16 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// Output `i`'s map, whose fields updaters fill in.
+    /// Accesses the map of the output at index `i`, whose fields updaters fill in.
     ///
-    /// The output's amount and script are the transaction's: setting an output with others is a programmer error.
-    /// Add and remove outputs with ``appendOutput(_:)`` and ``removeOutput(at:)``.
+    /// ```swift
+    /// psbt[output: 1].derivationPaths[changeKey] = changePath
+    /// ```
+    ///
+    /// The output's ``Output/value`` and ``Output/script`` are the transaction's, and setting a map with different
+    /// ones is a programmer error. Add and remove outputs with ``appendOutput(_:)`` and ``removeOutput(at:)``.
+    ///
+    /// - Precondition: `i` is a valid index of ``outs``.
     public subscript(output i: Int) -> Output {
         get { outs[i] }
         set {
@@ -1094,9 +1294,14 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// Sets input `i`'s sequence number (`PSBT_IN_SEQUENCE`), as BIP370 lets updaters of v2 PSBTs do.
+    /// Sets the sequence number of an input of a version 2 PSBT, as BIP370 lets updaters do.
     ///
-    /// - Throws: `requiresVersion2` for a v0 PSBT, whose sequences are its unsigned transaction's.
+    /// The PSBT's ``uniqueID`` doesn't change.
+    ///
+    /// - Parameters:
+    ///   - sequence: The input's new sequence number.
+    ///   - i: The index of the input.
+    /// - Throws: ``PartiallySignedTransactionError/requiresVersion2`` for a version 0 PSBT, whose sequences are its unsigned transaction's.
     public mutating func setSequence(_ sequence: Transaction.Input.Sequence, ofInput i: Int)
         throws(PartiallySignedTransactionError)
     {
@@ -1104,14 +1309,24 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         ins[i].sequence = sequence
     }
 
-    /// Checks every input as ``checkForSigning(input:)`` does.
+    /// Checks that every input can be signed, as ``checkForSigning(input:)`` checks one.
+    ///
+    /// - Throws: The error of the first input that can't be signed.
     public func checkForSigning() throws(PartiallySignedTransactionError) {
         for i in ins.indices { try checkForSigning(input: i) }
     }
 
-    /// Checks what BIP174's signer must before signing input `i`: that its previous transaction is the one the
-    /// input spends, that its scripts are those of the output it spends, and that a witness previous output is
-    /// a segwit one.
+    /// Checks what BIP174's signer must before it signs an input.
+    ///
+    /// The input's previous transaction must be the one it spends from, its redeem and witness scripts those the
+    /// output it spends commits to, and its witness previous output a segwit output.
+    /// ``sign(input:using:allowing:)`` checks this itself.
+    ///
+    /// - Parameter i: The index of the input.
+    /// - Throws: ``PartiallySignedTransactionError/missingPreviousOutput``, ``PartiallySignedTransactionError/transactionIDMismatch``,
+    ///   ``PartiallySignedTransactionError/previousTransactionMissingOutput``, ``PartiallySignedTransactionError/witnessPrevoutMismatch``, ``PartiallySignedTransactionError/missingRedeemScript``,
+    ///   ``PartiallySignedTransactionError/wrongRedeemScript``, ``PartiallySignedTransactionError/missingWitnessScript``, ``PartiallySignedTransactionError/wrongWitnessScript``,
+    ///   ``PartiallySignedTransactionError/missingWitnessPreviousOutput`` or ``PartiallySignedTransactionError/nonSegwitPreviousOutput``, for what's wrong with the input.
     public func checkForSigning(input i: Int) throws(PartiallySignedTransactionError) {
         let psbtIn = ins[i]
         let outpoint = psbtIn.outpoint
@@ -1125,7 +1340,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             // Signer checks
             if witnessPrevout.script.isPayToScriptHash {
                 guard let redeemScript = psbtIn.redeemScript else {
-                    throw .missingInputRedeemScript
+                    throw .missingRedeemScript
                 }
                 guard redeemScript.isSegwit else {
                     throw .nonSegwitPreviousOutput
@@ -1148,7 +1363,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             }
             if isPayToWitnessScriptHash {
                 guard let witnessScript = psbtIn.witnessScript else {
-                    throw .missingWitnessRedeemScript
+                    throw .missingWitnessScript
                 }
                 guard case .pushBytes(let hashWitness) = witnessProgram.ops[1] else {
                     preconditionFailure()
@@ -1175,7 +1390,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             }
             if prevout.script.isPayToScriptHash {
                 guard let redeemScript = psbtIn.redeemScript else {
-                    throw .missingInputRedeemScript
+                    throw .missingRedeemScript
                 }
                 guard !redeemScript.isSegwit else {
                     throw .missingWitnessPreviousOutput
@@ -1191,28 +1406,39 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// Signs input `i` with `secretKey` (BIP174's signer), adding the signature to the input.
+    /// Signs an input with a key, as BIP174's signer does, and adds the signature to the input.
     ///
-    /// Taproot inputs are signed as BIP371 says: by the key path when `secretKey` is the internal key, and in every
-    /// leaf whose script has its x-only key. They need every input's previous output. Witness scripts of any kind
-    /// are signed when they have the key or its hash. Without a sighash type, ECDSA signatures use `SIGHASH_ALL`
-    /// and Schnorr signatures `SIGHASH_DEFAULT`.
+    /// The signer signs wherever the input's script has the key:
     ///
-    /// In a v2 PSBT, a new signature also updates ``modifiable`` as BIP370 says: inputs stop being modifiable
-    /// unless it's `SIGHASH_ANYONECANPAY`, outputs unless it's `SIGHASH_NONE`, and a `SIGHASH_SINGLE` one sets
-    /// ``Modifiable/hasSighashSingle``.
+    /// - A legacy or segwit version 0 input, when its script, redeem script or witness script has the public key
+    ///   or its hash. The signature goes to ``Input/partialSignatures``.
+    /// - A taproot input by its key path, when the key is ``Input/tapInternalKey``, and by every leaf of
+    ///   ``Input/tapLeafScripts`` whose script has its x-only key. Signing a taproot input takes the output each
+    ///   input of the transaction spends.
     ///
-    /// The signer signs only with the sighash types it's told to allow: a PSBT's sighash type decides what others
-    /// may change after the signature, as with `SIGHASH_NONE` the outputs, so it's the signer's to accept.
+    /// When the key isn't in the input's script, nothing is added. The signature has the input's
+    /// ``Input/sighashType``, or `SIGHASH_ALL` for ECDSA and `SIGHASH_DEFAULT` for Schnorr signatures without one.
+    /// The sighash type decides what others may change after the signature, as the outputs with `SIGHASH_NONE`,
+    /// so the signer signs only with those it allows:
+    ///
+    /// ```swift
+    /// try psbt.sign(input: 0, using: secretKey)  // SIGHASH_ALL only
+    /// try psbt.sign(input: 1, using: secretKey, allowing: [.all, .singleAnyCanPay])
+    /// ```
+    ///
+    /// In a version 2 PSBT, a signature also clears the ``modifiable`` flags it doesn't allow, as BIP370 says:
+    /// inputs stay modifiable only for `SIGHASH_ANYONECANPAY`, and outputs only for `SIGHASH_NONE`. A
+    /// `SIGHASH_SINGLE` signature sets ``Modifiable/hasSighashSingle``.
     ///
     /// - Parameters:
-    ///   - i: The input to sign.
+    ///   - i: The index of the input to sign.
     ///   - secretKey: The key to sign with.
-    ///   - allowedSighashTypes: The sighash types to sign with, of which a taproot input's `SIGHASH_DEFAULT` is
+    ///   - allowedSighashTypes: The sighash types the signer may sign with; `SIGHASH_DEFAULT` counts as
     ///     `SIGHASH_ALL`.
-    /// - Throws: `sighashTypeNotAllowed` when the input's sighash type isn't in `allowedSighashTypes`;
-    ///   `unsupportedSighashType` when it isn't one of the input's kind of signature; `indeterminateLocktime` when
-    ///   the inputs require lock times of different kinds.
+    /// - Throws: ``PartiallySignedTransactionError/sighashTypeNotAllowed`` when the input's sighash type isn't one of `allowedSighashTypes`;
+    ///   ``PartiallySignedTransactionError/unsupportedSighashType`` when it isn't one the input's kind of signature can have;
+    ///   ``PartiallySignedTransactionError/indeterminateLocktime`` when the inputs require lock times of different kinds; or an error of
+    ///   ``checkForSigning(input:)`` for an input that can't be signed.
     public mutating func sign(
         input i: Int, using secretKey: SecretKey, allowing allowedSighashTypes: [SighashType] = [.all]
     ) throws(PartiallySignedTransactionError) {
@@ -1236,27 +1462,35 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// What the combiner does with a field both PSBTs have, with different values.
+    /// What the combiner does with a field that both PSBTs have, with different values.
     public enum ConflictResolution: Sendable {
-        /// Keeps the value of the PSBT that `other` is combined into, as BIP174 lets combiners pick either.
+        /// Keeps the value of the PSBT being combined into, as BIP174 lets combiners do.
         case keepCurrent
-        /// Throws `combiningConflictingValues`, combining nothing.
+        /// Throws ``PartiallySignedTransactionError/combiningConflictingValues(_:)``, and combines nothing.
         case reject
     }
 
-    /// Merges `other`'s fields into this PSBT (BIP174's combiner).
+    /// Merges another PSBT of the same transaction into this one, as BIP174's combiner does.
     ///
-    /// Two v0 PSBTs combine when they have the same unsigned transaction, and two v2 ones when they have the same
-    /// ``uniqueID``. What v2 constructors may change is what both let them: a signature in either clears the flags
-    /// it should (see ``sign(input:using:allowing:)``), so those flags never conflict.
+    /// Combine the PSBTs that signers signed separately to collect their signatures in one:
+    ///
+    /// ```swift
+    /// var psbt = signedByAlice
+    /// try psbt.combine(with: signedByBob)
+    /// ```
+    ///
+    /// Two version 0 PSBTs combine when they have the same unsigned transaction, and two version 2 PSBTs when
+    /// they have the same ``uniqueID``. The combined version 2 PSBT's ``modifiable`` flags let constructors do what
+    /// both PSBTs let them, so its flags never conflict.
     ///
     /// - Parameters:
     ///   - other: The PSBT to merge in.
-    ///   - resolution: What to do with a field both PSBTs have, with different values, as two signatures of one
-    ///     key or two sequences of one input.
-    /// - Throws: `combiningDifferentTransactions` when `other` is for another transaction or of another version;
-    ///   `combiningConflictingValues` when the PSBTs conflict and `resolution` is ``ConflictResolution/reject``;
-    ///   `indeterminateLocktime` when a v2 PSBT's lock time can't be determined.
+    ///   - resolution: What to do with a field that both PSBTs have, with different values, as two signatures for
+    ///     one key.
+    /// - Throws: ``PartiallySignedTransactionError/combiningDifferentTransactions`` when `other` is of another transaction or version;
+    ///   ``PartiallySignedTransactionError/combiningConflictingValues(_:)`` when the PSBTs conflict and `resolution` is
+    ///   ``ConflictResolution/reject``; ``PartiallySignedTransactionError/indeterminateLocktime`` when a version 2 PSBT's lock time can't be
+    ///   determined.
     public mutating func combine(
         with other: PartiallySignedTransaction, onConflict resolution: ConflictResolution = .keepCurrent
     ) throws(PartiallySignedTransactionError) {
@@ -1304,7 +1538,14 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         self = combined
     }
 
-    /// This PSBT with `other`'s fields merged in; see ``combine(with:onConflict:)``.
+    /// Returns this PSBT with another PSBT of the same transaction merged in.
+    ///
+    /// See ``combine(with:onConflict:)``.
+    ///
+    /// - Parameters:
+    ///   - other: The PSBT to merge in.
+    ///   - resolution: What to do with a field that both PSBTs have, with different values.
+    /// - Returns: The combined PSBT.
     public func combined(
         with other: PartiallySignedTransaction, onConflict resolution: ConflictResolution = .keepCurrent
     ) throws(PartiallySignedTransactionError) -> PartiallySignedTransaction {
@@ -1325,10 +1566,13 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    /// The network transaction, with every input's final script signature and witness (BIP174's extractor).
+    /// Returns the signed transaction, ready to broadcast, as BIP174's transaction extractor does.
     ///
-    /// - Throws: `unfinalizedInput(i)` when input `i` has neither (see ``finalize(allowMalleable:)``);
-    ///   `indeterminateLocktime` when a v2 PSBT's inputs require lock times of different kinds.
+    /// Finalize every input first with ``finalize(allowMalleable:)``.
+    ///
+    /// - Returns: The unsigned transaction with each input's final script signature and witness.
+    /// - Throws: ``PartiallySignedTransactionError/unfinalizedInput(_:)`` with the index of the first input that isn't finalized;
+    ///   ``PartiallySignedTransactionError/indeterminateLocktime`` when a version 2 PSBT's inputs require lock times of different kinds.
     public func extractTransaction() throws(PartiallySignedTransactionError) -> Transaction {
         if let i = ins.firstIndex(where: { $0.finalScriptSig == nil && $0.finalScriptWitness == nil }) {
             throw .unfinalizedInput(i)

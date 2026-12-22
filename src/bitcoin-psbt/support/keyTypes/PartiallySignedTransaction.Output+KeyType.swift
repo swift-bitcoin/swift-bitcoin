@@ -1,56 +1,56 @@
 extension PartiallySignedTransaction.Output {
-    /// The type of an output field: the key type of a record in an output map.
+    /// The type of a field of an output map.
+    ///
+    /// Each case's raw value is the key type BIP174 and the BIPs that extend it assign. Errors about an output field
+    /// identify it as ``PartiallySignedTransaction/Field/output(_:)`` with one of these.
     public enum KeyType: Int, Hashable, Sendable, PSBTKeyType {
-        /// Redeem Script. `PSBT_OUT_REDEEM_SCRIPT` in BIP174.
+        /// The redeem script of a pay-to-script-hash output, `PSBT_OUT_REDEEM_SCRIPT` (BIP174).
         ///
-        /// The redeemScript for this output if it has one.
-        ///
-        /// Optional for v0 and v2.
+        /// See ``PartiallySignedTransaction/Output/redeemScript``.
         case redeemScript = 0x00
 
-        /// Witness Script. `PSBT_OUT_WITNESS_SCRIPT` in BIP174.
+        /// The witness script of a pay-to-witness-script-hash output, `PSBT_OUT_WITNESS_SCRIPT` (BIP174).
         ///
-        /// The witnessScript for this output if it has one.
-        ///
-        /// Optional for v0 and v2.
+        /// See ``PartiallySignedTransaction/Output/witnessScript``.
         case witnessScript = 0x01
 
-        /// BIP 32 Derivation Path. `PSBT_OUT_BIP32_DERIVATION` in BIP174.
+        /// The BIP32 origin of a public key, `PSBT_OUT_BIP32_DERIVATION` (BIP174).
         ///
-        /// The master key fingerprint concatenated with the derivation path of the public key. The derivation path is represented as 32-bit little endian unsigned integer indexes concatenated with each other. Public keys are those needed to spend this output. Format: `<4 byte fingerprint> <32-bit little endian uint path element>*`.
-        ///
-        /// Key data: The public key. Format: `<bytes public key>`.
-        ///
-        /// Optional for v0 and v2.
+        /// The key data is the public key. See ``PartiallySignedTransaction/Output/derivationPaths``.
         case derivationPath = 0x02
 
-        /// Output amount. `PSBT_OUT_AMOUNT` in BIP370: a 64-bit little endian signed number of satoshis.
+        /// The output's amount, `PSBT_OUT_AMOUNT` (BIP370).
         ///
-        /// Required for v2. Required exclusion on v0.
+        /// Required in version 2 PSBTs, and not allowed in version 0 PSBTs. See
+        /// ``PartiallySignedTransaction/Output/value``.
         case amount = 0x03
 
-        /// Output script. `PSBT_OUT_SCRIPT` in BIP370: the script public key.
+        /// The output's script, `PSBT_OUT_SCRIPT` (BIP370).
         ///
-        /// Required for v2. Required exclusion on v0.
+        /// Required in version 2 PSBTs, and not allowed in version 0 PSBTs. See
+        /// ``PartiallySignedTransaction/Output/script``.
         case script = 0x04
 
-        /// Taproot internal key. `PSBT_OUT_TAP_INTERNAL_KEY` in BIP371.
+        /// The taproot internal key, `PSBT_OUT_TAP_INTERNAL_KEY` (BIP371).
+        ///
+        /// See ``PartiallySignedTransaction/Output/tapInternalKey``.
         case tapInternalKey = 0x05
 
-        /// Taproot script tree, as depth, leaf version and script of each leaf. `PSBT_OUT_TAP_TREE` in BIP371.
+        /// The leaves of the taproot script tree, `PSBT_OUT_TAP_TREE` (BIP371).
+        ///
+        /// See ``PartiallySignedTransaction/Output/tapTree``.
         case tapTree = 0x06
 
-        /// Taproot key origin, with the leaves the key is used in. `PSBT_OUT_TAP_BIP32_DERIVATION` in BIP371.
+        /// The BIP32 origin of an x-only public key, with the leaves it's used in, `PSBT_OUT_TAP_BIP32_DERIVATION`
+        /// (BIP371).
+        ///
+        /// The key data is the x-only public key. See ``PartiallySignedTransaction/Output/tapDerivationPaths``.
         case tapDerivationPath = 0x07
 
-        /// Proprietary Use Type. `PSBT_OUT_PROPRIETARY` in BIP174.
+        /// A field for proprietary use, `PSBT_OUT_PROPRIETARY` (BIP174).
         ///
-        /// Any value data as defined by the proprietary type user.
-        ///
-        /// Key data: Compact size unsigned integer of the length of the identifier, followed by identifier prefix, followed by a compact size unsigned integer subtype, followed by the key data itself.
-        /// Key data format: `<compact size uint identifier length> <bytes identifier> <compact size uint subtype> <bytes subkeydata>`
-        ///
-        /// Optional for v0 and v2.
+        /// The key data is an identifier, a subtype and the subtype's key data. See
+        /// ``PartiallySignedTransaction/Output/proprietaryInfo``.
         case proprietary = 0xfc
     }
 }

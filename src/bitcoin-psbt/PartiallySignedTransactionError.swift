@@ -1,79 +1,149 @@
-public enum PartiallySignedTransactionError: Error, Equatable {
-    /// External errors / referenced in test vectors
-    case invalidPrefix, invalidOrMissingGlobalMap, missingInputMaps, missingOutputMaps,
-        unlockScriptNonEmpty, witnessNonEmpty, duplicateKey
-    /// A field whose key data isn't what its type allows: data where there must be none, or a malformed public key,
-    /// extended key or proprietary key.
-    case invalidKey(PartiallySignedTransaction.Field)
-    /// A field whose value isn't in its type's format.
-    case invalidValue(PartiallySignedTransaction.Field)
-    /// A previous transaction whose ID isn't the one the input spends.
-    case transactionIDMismatch
-    /// A previous transaction without the output the input spends.
-    case previousTransactionMissingOutput
-    /// A witness previous output that isn't the previous transaction's output the input spends.
-    case witnessPrevoutMismatch
-    /// Combiner: the PSBTs are for different transactions, or of different versions.
-    case combiningDifferentTransactions
-    /// Combiner: both PSBTs have the field, with different values; `nil` for a field of a type this implementation
-    /// doesn't know.
-    case combiningConflictingValues(PartiallySignedTransaction.Field?)
-    /// Signer: the input's `PSBT_IN_SIGHASH_TYPE` is one the signer can't sign with, as `0` (`SIGHASH_DEFAULT`) for
-    /// an ECDSA signature.
-    case unsupportedSighashType
-    /// Signer: the input's sighash type isn't one the signer was told it may sign with.
-    case sighashTypeNotAllowed
-    /// Extractor: the input has no final script signature or witness yet.
-    case unfinalizedInput(Int)
+/// An error in parsing a PSBT, or in carrying out one of its roles.
+///
+/// Errors are grouped by when they occur. Parsing errors mean the data isn't a valid PSBT; the others mean a role
+/// can't do what was asked with this PSBT. Errors about one field name it with a ``PartiallySignedTransaction/Field``,
+/// which says which map the field is in and its key type:
+///
+/// ```swift
+/// do {
+///     let psbt = try PartiallySignedTransaction(data)
+/// } catch .invalidValue(.input(.redeemScript)) {
+///     // An input's redeem script isn't a script.
+/// } catch {
+///     // Another error.
+/// }
+/// ```
+public enum PartiallySignedTransactionError: Error, Equatable, Sendable {
+    // MARK: Parsing
+
+    /// Text that isn't base64.
+    case invalidBase64
+    /// The data doesn't start with the PSBT magic bytes, `psbt` followed by `0xff`.
+    case invalidPrefix
+    /// The global map is missing, or one of its records is malformed.
+    case invalidOrMissingGlobalMap
+    /// There are fewer input maps than inputs, or one of their records is malformed.
+    case missingInputMaps
+    /// There are fewer output maps than outputs, or one of their records is malformed.
+    case missingOutputMaps
     /// There are bytes after the last output map.
     case extraDataAfterOutputMaps
-
-    // BIP370
-
-    /// A field the PSBT's version excludes: a v2 field in a v0 PSBT, or `PSBT_GLOBAL_UNSIGNED_TX` in a v2 one.
-    case excludedField
-    /// A v2 PSBT without one of its required fields.
-    case missingTransactionVersion, missingInputCount, missingOutputCount, missingPreviousTxID, missingOutputIndex,
-        missingOutputAmount, missingOutputScript
-    /// A required time-based lock time under 500000000, or a required height-based one of 0 or 500000000 or more.
-    case invalidRequiredLocktime
-    /// The inputs require lock times of different kinds, so the transaction's lock time can't be determined.
-    case indeterminateLocktime
-    /// Something only v2 PSBTs have or allow, as constructing or setting an input's sequence.
-    case requiresVersion2
-    /// Constructor: `PSBT_GLOBAL_TX_MODIFIABLE` doesn't let inputs be added or removed.
-    case inputsNotModifiable
-    /// Constructor: `PSBT_GLOBAL_TX_MODIFIABLE` doesn't let outputs be added or removed.
-    case outputsNotModifiable
-    /// Constructor: the change would change the lock time that inputs are already signed with.
-    case locktimeChangesSignedInputs
-    /// Constructor: the change would move a `SIGHASH_SINGLE` signature's input or the output it signs.
-    case sighashSinglePairChanged
-    /// Creator: the transaction's version is under 2 while inputs or outputs may be added (BIP370).
-    case transactionVersionTooLow
-    /// Conversion to v0 of a v2 PSBT whose inputs require lock times.
-    case requiredLocktimesInV0
-    /// A `PSBT_GLOBAL_VERSION` this implementation doesn't know.
-    case unsupportedVersion
-    case missingUnsignedTransaction, missingPreviousOutput, missingWitnessPreviousOutput, missingInputRedeemScript,
-        nonSegwitPreviousOutput
-    /// A hash preimage that doesn't hash to its key's hash.
+    /// A map has two records with the same key.
+    case duplicateKey
+    /// A field whose key data isn't what its type allows: data where there must be none, or a public key, extended
+    /// public key, control block or proprietary key that isn't valid.
+    case invalidKey(PartiallySignedTransaction.Field)
+    /// A field whose value isn't in its type's format, as a script that doesn't parse or a value with bytes left
+    /// over.
+    case invalidValue(PartiallySignedTransaction.Field)
+    /// A hash preimage that doesn't hash to the hash in its key.
     case hashPreimageMismatch
+    /// A `PSBT_GLOBAL_VERSION` other than 0 or 2.
+    case unsupportedVersion
+    /// A field the PSBT's version excludes: a version 2 field in a version 0 PSBT, or an unsigned transaction in a
+    /// version 2 one.
+    case excludedField
+    /// A version 0 PSBT without an unsigned transaction.
+    case missingUnsignedTransaction
+    /// A version 2 PSBT without a transaction version.
+    case missingTransactionVersion
+    /// A version 2 PSBT without an input count.
+    case missingInputCount
+    /// A version 2 PSBT without an output count.
+    case missingOutputCount
+    /// A version 2 input without the ID of the transaction it spends from.
+    case missingPreviousTransactionID
+    /// A version 2 input without the index of the output it spends.
+    case missingOutputIndex
+    /// A version 2 output without an amount.
+    case missingOutputAmount
+    /// A version 2 output without a script.
+    case missingOutputScript
+    /// A required time-based lock time under 500,000,000, or a required height-based lock time of 0 or of
+    /// 500,000,000 or more.
+    case invalidRequiredLocktime
 
-    /// Signer checks
-    case wrongRedeemScript, wrongWitnessScript, missingWitnessRedeemScript
+    // MARK: Creator and constructor
 
-    /// Updater: a descriptor with a key that doesn't stand for a single public key, such as a ranged key.
+    /// An unsigned transaction with an input that has a script signature.
+    case unlockScriptNonEmpty
+    /// An unsigned transaction with an input that has a witness.
+    case witnessNonEmpty
+    /// A transaction version under 2 for a PSBT whose inputs or outputs may be added or removed.
+    case transactionVersionTooLow
+    /// An operation only version 2 PSBTs allow, as adding an input or setting its sequence.
+    case requiresVersion2
+    /// The PSBT's ``PartiallySignedTransaction/modifiable`` flags don't let inputs be added or removed.
+    case inputsNotModifiable
+    /// The PSBT's ``PartiallySignedTransaction/modifiable`` flags don't let outputs be added or removed.
+    case outputsNotModifiable
+    /// The change would change the lock time that inputs are already signed with.
+    case locktimeChangesSignedInputs
+    /// The change would move the input of a `SIGHASH_SINGLE` signature, or the output it signs.
+    case sighashSinglePairChanged
+    /// The inputs require lock times of different kinds, a time and a block height, so the transaction can have no
+    /// lock time that satisfies them all.
+    case indeterminateLocktime
+    /// A version 2 PSBT with required lock times can't become a version 0 PSBT, which has no field for them.
+    case requiredLocktimesInV0
+
+    // MARK: Updater
+
+    /// A descriptor with a key that doesn't stand for a single public key, as a ranged key before it's derived.
     case descriptorNotDefinite
-    /// Updater: a descriptor for another output script.
+    /// A descriptor for a different script than the one of the output.
     case descriptorMismatch
+
+    // MARK: Signer
+
+    /// Neither the output the input spends nor the transaction it's in is known.
+    case missingPreviousOutput
+    /// The input spends a segwit output but has only its previous transaction, not the output itself.
+    case missingWitnessPreviousOutput
+    /// The input's previous transaction isn't the one it spends from.
+    case transactionIDMismatch
+    /// The input's previous transaction has no output at the index the input spends.
+    case previousTransactionMissingOutput
+    /// The input's witness previous output isn't its previous transaction's output at that index.
+    case witnessPrevoutMismatch
+    /// The input spends a pay-to-script-hash output but has no redeem script.
+    case missingRedeemScript
+    /// The input's redeem script doesn't hash to the one the output it spends commits to.
+    case wrongRedeemScript
+    /// The input spends a pay-to-witness-script-hash output but has no witness script.
+    case missingWitnessScript
+    /// The input's witness script doesn't hash to the one the output it spends commits to.
+    case wrongWitnessScript
+    /// The input has a witness previous output that isn't a segwit output.
+    case nonSegwitPreviousOutput
+    /// The input's sighash type isn't one its kind of signature can have, as `SIGHASH_DEFAULT` for an ECDSA
+    /// signature.
+    case unsupportedSighashType
+    /// The input's sighash type isn't one the signer allows.
+    case sighashTypeNotAllowed
+
+    // MARK: Combiner
+
+    /// The PSBTs are of different transactions, or of different versions.
+    case combiningDifferentTransactions
+    /// Both PSBTs have the field, with different values; `nil` for a field of a type this implementation doesn't
+    /// know.
+    case combiningConflictingValues(PartiallySignedTransaction.Field?)
+
+    // MARK: Extractor
+
+    /// The input at this index has no final script signature or witness yet.
+    case unfinalizedInput(Int)
 }
 
 extension PartiallySignedTransaction {
-    /// The type of a field of a PSBT, and the map it's in.
+    /// A field of a PSBT: the map it's in and its key type.
     public enum Field: Hashable, Sendable {
+        /// A field of the global map.
         case global(KeyType)
+        /// A field of an input map.
         case input(Input.KeyType)
+        /// A field of an output map.
         case output(Output.KeyType)
     }
 }
