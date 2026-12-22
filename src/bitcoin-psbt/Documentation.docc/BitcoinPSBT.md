@@ -75,6 +75,7 @@ var psbt = try PartiallySignedTransaction(fallbackLocktime: .disabled, modifiabl
 // Constructors
 try psbt.appendInput(.init(outpoint: funding.outpoint(0), witnessPrevout: funding.outs[0]))
 try psbt.appendOutput(.init(value: 90_000, script: .payToWitnessPubkeyHash(pubkey)))
+try psbt.disallowModifying([.inputs, .outputs])
 
 // Signer: a SIGHASH_ALL signature stops inputs and outputs from being added or removed.
 try psbt.sign(input: 0, using: secretKey)
@@ -83,6 +84,8 @@ try psbt.sign(input: 0, using: secretKey)
 psbt.finalize()
 let tx = try psbt.extractTransaction()
 ```
+
+Signers sign with `SIGHASH_ALL` only, unless told what else they may sign with: `sign(input: 0, using: secretKey, allowing: [.all, .singleAnyCanPay])`.
 
 ``PartiallySignedTransaction/convert(to:)`` converts between v0 and v2 PSBTs of the same transaction, and v2 updaters set sequences with ``PartiallySignedTransaction/setSequence(_:ofInput:)``.
 

@@ -223,7 +223,7 @@ struct PSBTv2RoleTests {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
         psbt[input: 0].setSighashType(.allAnyCanPay)
-        try psbt.sign(input: 0, using: secretKey)
+        try psbt.sign(input: 0, using: secretKey, allowing: [.allAnyCanPay])
         #expect(psbt.modifiable == [.inputs])
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1)])
         #expect(throws: PartiallySignedTransactionError.locktimeChangesSignedInputs) {
@@ -245,7 +245,7 @@ struct PSBTv2RoleTests {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
         psbt[input: 0].setSighashType(.singleAnyCanPay)
-        try psbt.sign(input: 0, using: secretKey)
+        try psbt.sign(input: 0, using: secretKey, allowing: [.singleAnyCanPay])
         #expect(psbt.modifiable == [.inputs, .hasSighashSingle])
         // An input added after the others keeps the pair.
         try psbt.appendInput(.init(outpoint: .coinbase))
@@ -258,7 +258,7 @@ struct PSBTv2RoleTests {
         var (pair, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
         try pair.appendOutput(output)
         pair[input: 1].setSighashType(.singleAnyCanPay)
-        try pair.sign(input: 1, using: secretKey)
+        try pair.sign(input: 1, using: secretKey, allowing: [.singleAnyCanPay])
         var constructed = try PartiallySignedTransaction(
             modifiable: [.inputs, .outputs, .hasSighashSingle], ins: pair.ins, outs: pair.outs + [output])
         #expect(throws: PartiallySignedTransactionError.sighashSinglePairChanged) { try constructed.removeInput(at: 0) }
@@ -288,9 +288,9 @@ struct PSBTv2RoleTests {
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
         psbt[input: 0].setSighashType(sighashType)
         // No signature, no change.
-        try psbt.sign(input: 0, using: SecretKey())
+        try psbt.sign(input: 0, using: SecretKey(), allowing: [sighashType])
         #expect(psbt.modifiable == [.inputs, .outputs])
-        try psbt.sign(input: 0, using: secretKey)
+        try psbt.sign(input: 0, using: secretKey, allowing: [sighashType])
         #expect(psbt.modifiable == modifiable)
         #expect(try PartiallySignedTransaction(psbt.data).modifiable == modifiable)
     }
@@ -315,7 +315,7 @@ struct PSBTv2RoleTests {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, modifiable: nil)
         psbt[input: 0].setSighashType(.single)
-        try psbt.sign(input: 0, using: secretKey)
+        try psbt.sign(input: 0, using: secretKey, allowing: [.single])
         #expect(psbt.modifiable == nil)
     }
 
@@ -367,7 +367,7 @@ struct PSBTv2RoleTests {
         try sequenced.setSequence(.secondFinal, ofInput: 0)
         var signed = created
         signed[input: 0].setSighashType(.singleAnyCanPay)
-        try signed.sign(input: 0, using: secretKey)
+        try signed.sign(input: 0, using: secretKey, allowing: [.singleAnyCanPay])
         for (first, second) in [(sequenced, signed), (signed, sequenced)] {
             var combined = first
             try combined.combine(with: second)

@@ -119,6 +119,31 @@ struct PSBTRoleTests {
         }
     }
 
+    @Test("A signer signs only with the sighash types it allows (BIP174)", arguments: Kind.allCases)
+    func allowedSighashTypes(_ kind: Kind) throws {
+        let secretKey = SecretKey()
+        var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
+        psbt[input: 0].setSighashType(SighashType.none)
+        // SIGHASH_ALL by default.
+        #expect(throws: PartiallySignedTransactionError.sighashTypeNotAllowed) {
+            try psbt.sign(input: 0, using: secretKey)
+        }
+        #expect(throws: PartiallySignedTransactionError.sighashTypeNotAllowed) {
+            try psbt.sign(input: 0, using: secretKey, allowing: [.all, .noneAnyCanPay])
+        }
+        #expect(psbt.ins[0].partialSignatures.isEmpty)
+        try psbt.sign(input: 0, using: secretKey, allowing: [.none])
+        #expect(psbt.ins[0].partialSignatures.count == 1)
+        // Without a sighash type, SIGHASH_ALL is to be allowed.
+        psbt[input: 0].sighashType = nil
+        psbt[input: 0].partialSignatures = [:]
+        #expect(throws: PartiallySignedTransactionError.sighashTypeNotAllowed) {
+            try psbt.sign(input: 0, using: secretKey, allowing: [.none])
+        }
+        try psbt.sign(input: 0, using: secretKey)
+        #expect(psbt.ins[0].partialSignatures.count == 1)
+    }
+
     @Test("A taproot signer signs with SIGHASH_DEFAULT, or the sighash type of the input (BIP371)")
     func taprootSighashTypes() throws {
         let descriptor = try Descriptor(parsing: "tr(\(DescriptorPSBTTests.xprv(1))/0/*)").derived(at: 0)
@@ -126,7 +151,7 @@ struct PSBTRoleTests {
         for (sighashType, signatureSize) in [(SighashType?.none, 64), (.all, 65), (.singleAnyCanPay, 65)] {
             var (psbt, prevout) = try DescriptorPSBTTests.psbt(descriptor)
             psbt[input: 0].setSighashType(sighashType)
-            try psbt.sign(input: 0, using: secretKey)
+            try psbt.sign(input: 0, using: secretKey, allowing: [sighashType ?? .all])
             let signature = try #require(psbt.ins[0].tapKeySignature)
             #expect(signature.count == signatureSize)
             if let sighashType { #expect(signature.last == sighashType.value) }

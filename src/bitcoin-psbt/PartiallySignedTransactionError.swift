@@ -18,6 +18,8 @@ public enum PartiallySignedTransactionError: Error, Equatable {
     /// Signer: the input's `PSBT_IN_SIGHASH_TYPE` is one the signer can't sign with, as `0` (`SIGHASH_DEFAULT`) for
     /// an ECDSA signature.
     case unsupportedSighashType
+    /// Signer: the input's sighash type isn't one the signer was told it may sign with.
+    case sighashTypeNotAllowed
     /// Extractor: the input has no final script signature or witness yet.
     case unfinalizedInput(Int)
     /// There are bytes after the last output map.

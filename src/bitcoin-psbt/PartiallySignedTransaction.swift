@@ -1202,16 +1202,29 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     /// unless it's `SIGHASH_ANYONECANPAY`, outputs unless it's `SIGHASH_NONE`, and a `SIGHASH_SINGLE` one sets
     /// ``Modifiable/hasSighashSingle``.
     ///
-    /// - Throws: `indeterminateLocktime` when the inputs require lock times of different kinds.
-    public mutating func sign(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTransactionError) {
+    /// The signer signs only with the sighash types it's told to allow: a PSBT's sighash type decides what others
+    /// may change after the signature, as with `SIGHASH_NONE` the outputs, so it's the signer's to accept.
+    ///
+    /// - Parameters:
+    ///   - i: The input to sign.
+    ///   - secretKey: The key to sign with.
+    ///   - allowedSighashTypes: The sighash types to sign with, of which a taproot input's `SIGHASH_DEFAULT` is
+    ///     `SIGHASH_ALL`.
+    /// - Throws: `sighashTypeNotAllowed` when the input's sighash type isn't in `allowedSighashTypes`;
+    ///   `unsupportedSighashType` when it isn't one of the input's kind of signature; `indeterminateLocktime` when
+    ///   the inputs require lock times of different kinds.
+    public mutating func sign(
+        input i: Int, using secretKey: SecretKey, allowing allowedSighashTypes: [SighashType] = [.all]
+    ) throws(PartiallySignedTransactionError) {
         try checkForSigning(input: i)
         let unsigned = ins[i]
-        let sighashType: SighashType?
-        if let (version, _) = try prevout(i).script.witnessVersionProgram, version == 1 {
-            sighashType = try taprootSighashType(input: i)
+        let isTaproot = try prevout(i).script.witnessVersionProgram?.0 == 1
+        let sighashType = isTaproot ? try taprootSighashType(input: i) : try ecdsaSighashType(input: i)
+        // SIGHASH_DEFAULT (`nil`) signs as SIGHASH_ALL does.
+        guard allowedSighashTypes.contains(sighashType ?? .all) else { throw .sighashTypeNotAllowed }
+        if isTaproot {
             try signTaproot(input: i, using: secretKey)
         } else {
-            sighashType = try ecdsaSighashType(input: i)
             try signECDSA(input: i, using: secretKey)
         }
         if version == .v2, ins[i] != unsigned, var flags = modifiable {
