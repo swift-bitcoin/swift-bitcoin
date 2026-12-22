@@ -69,9 +69,8 @@ struct MessageCoderTests {
     /// A header whose payload length field says `payloadLength`, with no payload after it.
     static func header(payloadLength: UInt32) -> [UInt8] {
         var data = Array(Self.makeValidMessage().data.prefix(NetworkMessage.baseSize))
-        withUnsafeBytes(of: payloadLength.littleEndian) { bytes in
-            data.replaceSubrange(
-                NetworkMessage.payloadSizeStartIndex..<NetworkMessage.payloadSizeEndIndex, with: bytes)
+        for i in 0..<4 {
+            data[NetworkMessage.payloadSizeStartIndex + i] = UInt8(truncatingIfNeeded: payloadLength >> (8 * i))
         }
         return data
     }
@@ -131,7 +130,8 @@ struct MessageCoderTests {
         }
         var buffer = channel.allocator.buffer(capacity: data.count)
         buffer.writeBytes(data)
-        try? await channel.writeInbound(buffer)
+        // The error is also rethrown here; what matters is that it reaches the stream.
+        _ = try? await channel.writeInbound(buffer)
         await #expect(throws: MessageCoder.Error.invalidChecksum) {
             try await asyncChannel.executeThenClose { inbound, _ in
                 for try await _ in inbound {}
