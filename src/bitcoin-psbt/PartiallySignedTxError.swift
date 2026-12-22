@@ -11,6 +11,9 @@ public enum PartiallySignedTxError: Error, Equatable {
     case outputMapCountMismatch
     /// Combiner: the PSBTs are for different transactions, or of different versions.
     case combiningDifferentTransactions
+    /// Signer: the input's `PSBT_IN_SIGHASH_TYPE` is one the signer can't sign with, as `0` (`SIGHASH_DEFAULT`) for
+    /// an ECDSA signature.
+    case unsupportedSighashType
     case unsupportedVersion, missingVersion, invalidVersionEncoding, invalidVersion, invalidUnsignedVersionKey,
         missingUnsignedTransaction, invalidUnsignedTransaction, invalidUnsignedTransactionKey, invalidProprietaryKey,
         invalidInputPreviousTransaction, invalidInputPreviousOutput, invalidInputSighashType, invalidInputRedeemScript,

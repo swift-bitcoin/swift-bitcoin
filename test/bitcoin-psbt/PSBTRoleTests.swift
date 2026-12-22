@@ -1,6 +1,7 @@
 import BitcoinBase
 import BitcoinCrypto
 import BitcoinPSBT
+import BitcoinWallet
 import Testing
 
 /// BIP174's roles with PSBTs they can't process: they throw, or (the signer) add nothing, and never trap.
@@ -13,12 +14,16 @@ struct PSBTRoleTests {
         case .p2pkh: (.init(value: 100_000, script: .payToPubkeyHash(key)), nil)
         case .p2wpkh: (.init(value: 100_000, script: .payToWitnessPubkeyHash(key)), nil)
         case .p2shP2wpkh:
-            (.init(value: 100_000, script: .payToScriptHash(.payToWitnessPubkeyHash(key))), .payToWitnessPubkeyHash(key))
+            (
+                .init(value: 100_000, script: .payToScriptHash(.payToWitnessPubkeyHash(key))),
+                .payToWitnessPubkeyHash(key)
+            )
         }
     }
 
     /// A PSBT spending `count` outputs of `kind` for `key`, updated with what signers need.
-    static func psbt(_ kind: Kind, _ key: PublicKey, count: Int = 1) throws -> (PartiallySignedTx, [TransactionOutput]) {
+    static func psbt(_ kind: Kind, _ key: PublicKey, count: Int = 1) throws -> (PartiallySignedTx, [TransactionOutput])
+    {
         let (prevout, redeemScript) = Self.prevout(kind, key)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: Array(repeating: prevout, count: count))
         let tx = Transaction(
@@ -88,6 +93,41 @@ struct PSBTRoleTests {
         psbt.update(input: 0, otherFunding)
         #expect(throws: PartiallySignedTxError.transactionIDMismatch) { try psbt.sign(input: 0, using: secretKey) }
         #expect(psbt.ins[0].partialSigs.isEmpty)
+    }
+
+    @Test(
+        "An ECDSA signer can't sign with SIGHASH_DEFAULT or an undefined sighash type (BIP174)",
+        arguments: Kind.allCases)
+    func unsupportedECDSASighashType(_ kind: Kind) throws {
+        let secretKey = SecretKey()
+        var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
+        for sighashType: UInt32 in [0, 4, 0x101] {
+            psbt = try PartiallySignedTx(
+                psbt.unsignedTx,
+                ins: [
+                    .init(
+                        prevoutTx: psbt.ins[0].prevoutTx, witnessPrevout: psbt.ins[0].witnessPrevout,
+                        sighashType: sighashType, redeemScript: psbt.ins[0].redeemScript)
+                ])
+            #expect(throws: PartiallySignedTxError.unsupportedSighashType) { try psbt.sign(input: 0, using: secretKey) }
+            #expect(psbt.ins[0].partialSigs.isEmpty)
+        }
+    }
+
+    @Test("A taproot signer signs with SIGHASH_DEFAULT, or the sighash type of the input (BIP371)")
+    func taprootSighashTypes() throws {
+        let descriptor = try Descriptor(parsing: "tr(\(DescriptorPSBTTests.xprv(1))/0/*)").derived(at: 0)
+        let secretKey = try #require(descriptor.keys.first?.secretKey)
+        for (sighashType, signatureSize) in [(SighashType?.none, 64), (.all, 65), (.singleAnyCanPay, 65)] {
+            var (psbt, prevout) = try DescriptorPSBTTests.psbt(descriptor)
+            psbt.update(input: 0, sighashType)
+            try psbt.sign(input: 0, using: secretKey)
+            let signature = try #require(psbt.ins[0].tapKeySignature)
+            #expect(signature.count == signatureSize)
+            if let sighashType { #expect(signature.last == sighashType.value) }
+            #expect(psbt.finalize().isEmpty)
+            DescriptorPSBTTests.verify(psbt, prevout)
+        }
     }
 
     @Test("An outpoint past the previous transaction's outputs") func outpointPastOutputs() throws {

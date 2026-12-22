@@ -85,6 +85,18 @@ struct MalformedPSBTTests {
         }
     }
 
+    @Test(
+        "Any 32-bit sighash type parses and serializes as it was (BIP174)",
+        arguments: [
+            [0x00, 0x00, 0x00, 0x00], [0x04, 0x00, 0x00, 0x00], [0x81, 0x00, 0x00, 0x00], [0x01, 0x02, 0x03, 0xff],
+        ] as [[UInt8]])
+    func anySighashType(_ value: [UInt8]) throws {
+        let data = try Self.psbt(input: Self.record(0x03, value: value))
+        let psbt = try PartiallySignedTx(data)
+        #expect(psbt.ins[0].sighashType == value.reversed().reduce(0) { $0 << 8 | UInt32($1) })
+        #expect(psbt.data == data)
+    }
+
     // MARK: Fuzzing
 
     /// BIP174 (P2SH-P2WSH multisig, global xpub, finalized inputs) and BIP371 (script path, tap tree) vectors.

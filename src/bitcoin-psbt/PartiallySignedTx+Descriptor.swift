@@ -299,7 +299,7 @@ extension PartiallySignedTx {
         func hasKey(_ script: Script) -> Bool {
             script.ops.contains(.pushBytes(key.data)) || script.ops.contains(.pushBytes(keyHash))
         }
-        let sighashType = ins[i].sighashType ?? .all
+        let sighashType = try ecdsaSighashType(input: i)
         // The redeem script stands for a pay-to-script-hash output.
         let script = prevout.script.isPayToScriptHash ? ins[i].redeemScript ?? prevout.script : prevout.script
         let sighash: [UInt8]
@@ -329,7 +329,7 @@ extension PartiallySignedTx {
         // BIP341 signatures commit to every input's previous output.
         var prevouts = [TransactionOutput]()
         for j in ins.indices { prevouts.append(try prevout(j)) }
-        let sighashType = ins[i].sighashType
+        let sighashType = try taprootSighashType(input: i)
         let key = secretKey.taprootInternalKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
             let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot ?? []))
@@ -346,5 +346,32 @@ extension PartiallySignedTx {
             ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
                 SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType).data
         }
+    }
+}
+
+// MARK: Sighash types
+
+extension PartiallySignedTx {
+    /// The sighash type of input `i`'s ECDSA signatures: its `PSBT_IN_SIGHASH_TYPE`, or `SIGHASH_ALL`.
+    ///
+    /// - Throws: `unsupportedSighashType` when the field isn't a sighash type of ECDSA signatures.
+    func ecdsaSighashType(input i: Int) throws(PartiallySignedTxError) -> SighashType {
+        guard let value = ins[i].sighashType else { return .all }
+        guard let byte = UInt8(exactly: value), let sighashType = SighashType(byte) else {
+            throw .unsupportedSighashType
+        }
+        return sighashType
+    }
+
+    /// The sighash type of input `i`'s Schnorr signatures: its `PSBT_IN_SIGHASH_TYPE`, where `nil` (as without
+    /// one) is `SIGHASH_DEFAULT`.
+    ///
+    /// - Throws: `unsupportedSighashType` when the field isn't a sighash type of BIP341 signatures.
+    func taprootSighashType(input i: Int) throws(PartiallySignedTxError) -> SighashType? {
+        guard let value = ins[i].sighashType, value != 0 else { return nil }
+        guard let byte = UInt8(exactly: value), let sighashType = SighashType(byte) else {
+            throw .unsupportedSighashType
+        }
+        return sighashType
     }
 }

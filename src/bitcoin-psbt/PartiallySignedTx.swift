@@ -51,7 +51,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             prevoutTx: Transaction? = nil,
             witnessPrevout: TransactionOutput? = nil,
             partialSigs: [PublicKey: ECDSASignature.Extended] = [:],
-            sighashType: SighashType? = nil,
+            sighashType: UInt32? = nil,
             redeemScript: Script? = nil,
             witnessScript: Script? = nil,
             derivationPaths: [PublicKey: DerivationPath] = [:],
@@ -109,7 +109,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             var witnessPrevout = TransactionOutput?.none
 
             var partialSigs = [PublicKey: ECDSASignature.Extended]()
-            var sighashType = SighashType?.none
+            var sighashType = UInt32?.none
 
             var redeemScript = Script?.none
             var witnessScript = Script?.none
@@ -164,10 +164,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard k.data.isEmpty else {
                         throw .nonEmptyInputKeyData("Sighath type")
                     }
-                    guard v.count == 4, let s = try? SighashType(v, binaryFormat: .fullLength) else {
-                        throw .invalidInputSighashType
-                    }
-                    sighashType = s
+                    // Any 32-bit value: whether a signer can use it is the signer's to decide.
+                    guard v.count == 4 else { throw .invalidInputSighashType }
+                    sighashType = v.reversed().reduce(0) { $0 << 8 | UInt32($1) }
                 case PSBTInputKeyType.redeemScript.rawValue:
                     guard k.data.isEmpty else {
                         throw .nonEmptyInputKeyData("Redeem script")
@@ -300,7 +299,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         public internal(set) var prevoutTx: Transaction?
         public internal(set) var witnessPrevout: TransactionOutput?
         public internal(set) var partialSigs: [PublicKey: ECDSASignature.Extended]
-        public internal(set) var sighashType: SighashType?
+        /// The sighash type signatures must use (`PSBT_IN_SIGHASH_TYPE`), as the 32-bit value of the field.
+        ///
+        /// Without one, signers use `SIGHASH_ALL` for ECDSA signatures and `SIGHASH_DEFAULT` for Schnorr ones.
+        public internal(set) var sighashType: UInt32?
         public internal(set) var redeemScript: Script?
         public internal(set) var witnessScript: Script?
         public internal(set) var derivationPaths: [PublicKey: DerivationPath]
@@ -392,7 +394,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 entries[.init(PSBTInputKeyType.partialSig, data: k.data)] = s.data
             }
             if let sighashType {
-                entries[.init(PSBTInputKeyType.sighashType)] = sighashType.data(binaryFormat: .fullLength)
+                entries[.init(PSBTInputKeyType.sighashType)] = (0..<4).map { UInt8(truncatingIfNeeded: sighashType >> (8 * $0)) }
             }
             if let redeemScript {
                 entries[.init(PSBTInputKeyType.redeemScript)] = redeemScript.data
@@ -811,8 +813,9 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         ins[i].derivationPaths[key] = path
     }
 
-    public mutating func update(input i: Int, _ sighashType: SighashType) {
-        ins[i].sighashType = sighashType
+    /// Sets the sighash type of input `i`'s signatures (`PSBT_IN_SIGHASH_TYPE`); `nil` is `SIGHASH_DEFAULT`.
+    public mutating func update(input i: Int, _ sighashType: SighashType?) {
+        ins[i].sighashType = UInt32(sighashType?.value ?? 0)
     }
 
     /// Checks every input as ``checkForSigning(input:)`` does.

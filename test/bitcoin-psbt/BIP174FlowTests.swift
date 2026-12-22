@@ -306,8 +306,12 @@ struct BIP174FlowTests {
         #expect(psbt != expectedPSBT) // Official test vector did not grind for low R signature
 
         // Let's check each signature instead.
+        let sighashValue0 = try #require(psbt.ins[0].sighashType)
+        let sighashType0 = try #require(SighashType(UInt8(sighashValue0)))
+        let sighashValue1 = try #require(psbt.ins[1].sighashType)
+        let sighashType1 = try #require(SighashType(UInt8(sighashValue1)))
         let sighash = SignatureHash(
-            tx: psbt.unsignedTx, input: 0, sighashType: psbt.ins[0].sighashType!,
+            tx: psbt.unsignedTx, input: 0, sighashType: sighashType0,
             scriptCode: psbt.ins[0].redeemScript!.data
         ).data
 
@@ -318,7 +322,7 @@ struct BIP174FlowTests {
         #expect(signatureA_.sig.verify(hash: sighash, pubkey: secretKey0.pubkey))
 
         let sighashB = SignatureHash.Segwit(
-            tx: psbt.unsignedTx, input: 1, sighashType: psbt.ins[1].sighashType!,
+            tx: psbt.unsignedTx, input: 1, sighashType: sighashType1,
             scriptCode: psbt.ins[1].witnessScript!.data, prevout: psbt.ins[1].witnessPrevout!
         ).data
 
