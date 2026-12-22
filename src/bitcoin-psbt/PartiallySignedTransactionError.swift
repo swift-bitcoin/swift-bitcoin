@@ -1,6 +1,6 @@
 public enum PartiallySignedTransactionError: Error, Equatable {
     /// External errors / referenced in test vectors
-    case invalidPrefix, invalidOrMissingGlobalMap, missingInputMaps, invalidInputMap, missingOutputMaps,
+    case invalidPrefix, invalidOrMissingGlobalMap, missingInputMaps, missingOutputMaps,
         unlockScriptNonEmpty, witnessNonEmpty, duplicateKey, invalidInputKeyData
     case nonEmptyInputKeyData(String)
     case nonEmptyOutputKeyData(String)
@@ -51,6 +51,13 @@ public enum PartiallySignedTransactionError: Error, Equatable {
         invalidInputFinalScriptSig, invalidInputFinalScriptWitness, nonSegwitPreviousOutput, invalidOutputRedeemScript,
         invalidOutputWitnessScript, invalidExtendedPublicKey, invalidPublicKeyDerivation, invalidPublicKey,
         invalidSignature, hashPreimageMismatch
+
+    /// BIP371: a leaf script whose control block or leaf version isn't valid (`PSBT_IN_TAP_LEAF_SCRIPT`).
+    case invalidTapLeafScript
+    /// BIP371: a merkle root that isn't 32 bytes (`PSBT_IN_TAP_MERKLE_ROOT`).
+    case invalidTapMerkleRoot
+    /// BIP371: leaves that don't make a whole script tree, or aren't encoded as BIP371 says (`PSBT_OUT_TAP_TREE`).
+    case invalidTapTree
 
     /// Signer checks
     case wrongRedeemScript, wrongWitnessScript, missingWitnessRedeemScript

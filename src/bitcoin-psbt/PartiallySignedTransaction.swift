@@ -178,7 +178,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     partialSignatures[pubkey] = sig
                 case PSBTInputKeyType.sighashType.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Sighath type")
+                        throw .nonEmptyInputKeyData("Sighash type")
                     }
                     // Any 32-bit value: whether a signer can use it is the signer's to decide.
                     guard v.count == 4 else { throw .invalidInputSighashType }
@@ -271,7 +271,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     guard k.data.count >= 33, k.data.count <= 33 + 32 * 128, (k.data.count - 33).isMultiple(of: 32),
                         let version = v.last,
                         version == k.data[0] & 0xfe, let script = try? Script(Array(v.dropLast()))
-                    else { throw .invalidInputWitnessScript }
+                    else { throw .invalidTapLeafScript }
                     tapLeafScripts[k.data] = .init(script: script, leafVersion: version)
                 case PSBTInputKeyType.tapDerivationPath.rawValue:
                     guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else { throw .invalidPublicKey }
@@ -285,7 +285,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapInternalKey = key
                 case PSBTInputKeyType.tapMerkleRoot.rawValue:
                     guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot merkle root") }
-                    guard v.count == 32 else { throw .invalidInputKeyData }
+                    guard v.count == 32 else { throw .invalidTapMerkleRoot }
                     tapMerkleRoot = v
                 case PSBTInputKeyType.previousTxID.rawValue:
                     guard k.data.isEmpty, v.count == 32 else { throw .invalidInputField("Previous TXID") }
@@ -652,9 +652,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapInternalKey = key
                 case PSBTOutputKeyType.tapTree.rawValue:
                     guard k.data.isEmpty else { throw .nonEmptyOutputKeyData("Taproot tree") }
-                    guard let tree = PartiallySignedTransaction.decodeTapTree(v) else {
-                        throw .invalidOutputWitnessScript
-                    }
+                    guard let tree = PartiallySignedTransaction.decodeTapTree(v) else { throw .invalidTapTree }
                     tapTree = tree
                 case PSBTOutputKeyType.tapDerivationPath.rawValue:
                     guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else { throw .invalidPublicKey }

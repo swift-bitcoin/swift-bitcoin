@@ -180,9 +180,9 @@ struct DescriptorPSBTTests {
             (input(entry(0x14, key + hash, Array(signature.dropLast()))), .invalidSignature),
             (
                 input(entry(0x15, [0xc0] + key + [UInt8](repeating: 0, count: 32 * 129), [0x51, 0xc0])),
-                .invalidInputWitnessScript
+                .invalidTapLeafScript
             ),
-            (input(entry(0x15, [0xc0] + key.dropLast(), [0x51, 0xc0])), .invalidInputWitnessScript),
+            (input(entry(0x15, [0xc0] + key.dropLast(), [0x51, 0xc0])), .invalidTapLeafScript),
         ] {
             #expect(throws: error) { try PartiallySignedTransaction(data) }
         }

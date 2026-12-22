@@ -42,7 +42,9 @@ extension PartiallySignedTransaction {
 
     /// A leaf of an output's script tree, in depth-first order (`PSBT_OUT_TAP_TREE`).
     public struct TapTreeLeaf: Equatable, Sendable {
+        /// - Precondition: `depth` is from 0 to 128, the depths BIP341 allows.
         public init(depth: Int, leafVersion: UInt8 = 0xc0, script: Script) {
+            precondition((0...128).contains(depth), "BIP341 script trees are at most 128 levels deep.")
             self.depth = depth
             self.leafVersion = leafVersion
             self.script = script

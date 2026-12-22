@@ -702,7 +702,7 @@ struct BIP174Tests {
                     0x74, 0x78, 0xef, 0x51, 0x30, 0x9d, 0x2b, 0xd5, 0x7f, 0x8a, 0x87, 0x51, 0xae, 0x00,
                 ],
                 "cHNidP8BAHMCAAAAATAa6YblFqHsisW0vGVz0y+DtGXiOtdhZ9aLOOcwtNvbAAAAAAD/////AnR7AQAAAAAAF6kUA6oXrogrXQ1Usl1jEE5P/s57nqKHYEOZOwAAAAAXqRS5IbG6b3IuS/qDtlV6MTmYakLsg4cAAAAAAAEBHwDKmjsAAAAAFgAU0tlLZK4IWH7vyO6xh8YB6Tn5A3wCAwABAAAAAAEAFgAUYunpgv/zTdgjlhAxawkM0qO3R8sAAQAiACCHa62DLx0WgBXtQSMqnqZaGBXZ7xPA74dZ9ktbKyeKZQEBJVEhA7fOI6AcW0vwCmQlN836uzFbZoMyhnR471EwnSvVf4qHUa4A",
-                .nonEmptyInputKeyData("Sighath type")
+                .nonEmptyInputKeyData("Sighash type")
             ),
             // PSBT with invalid output redeemScript typed key
             (
