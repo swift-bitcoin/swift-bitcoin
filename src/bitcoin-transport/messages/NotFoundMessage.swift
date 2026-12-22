@@ -23,7 +23,7 @@ extension NotFoundMessage: BinaryCodable {
     }
 
     public init(parsing input: inout ParserSpan, format: Never?) throws {
-        let itemCount = try VarInt(parsing: &input).value
+        let itemCount = try VarInt.count(parsing: &input)
         guard itemCount <= 50_000 else {
             throw ParsingError(userError: ParseError.tooManyItems)
         }

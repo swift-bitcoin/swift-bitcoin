@@ -99,6 +99,7 @@ Miniscript under `wsh()` and in `tr()` leaves takes key expressions too (``Descr
 
 - ``ExtendedKey``
 - ``DerivationPath``
+- ``Fingerprint``
 
 ### Mnemonic
 

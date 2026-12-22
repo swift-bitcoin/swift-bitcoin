@@ -8,13 +8,16 @@ public struct VarInt: Equatable, Sendable {
         rawValue = .init(value)
     }
 
-    // TODO-095: Narrow VarInt bound for transport messages
     package init(rawValue: UInt64) {
         self.rawValue = rawValue
     }
 
     package private(set) var rawValue: UInt64
 
+    /// The value as an `Int`.
+    ///
+    /// Traps for a value larger than `Int.max`, which a compact size can be. To read a count from untrusted data,
+    /// use `count(parsing:)`, which checks it against what's left of the input.
     public var value: Int {
         get { Int(rawValue) }
         set { rawValue = .init(newValue) }
@@ -63,5 +66,18 @@ extension VarInt: BinaryCodable {
             out.append(UInt8(0xff))
             out.append(rawValue, as: UInt64.self, .littleEndian)
         }
+    }
+}
+
+extension VarInt {
+    /// Reads a compact size that counts bytes, or elements of at least a byte, that follow it in `input`.
+    ///
+    /// The count comes from untrusted data, so it's checked before it is used: one larger than what is left of
+    /// `input` is malformed, and taken on trust it could overflow `Int` (and trap) or make room for elements that
+    /// aren't there.
+    package static func count(parsing input: inout ParserSpan) throws(BinaryDecodingError) -> Int {
+        guard let count = try? VarInt(parsing: &input) else { throw .outOfRange }
+        guard count.rawValue <= UInt64(input.count) else { throw .outOfRange }
+        return Int(count.rawValue)
     }
 }

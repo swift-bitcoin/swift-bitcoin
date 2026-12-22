@@ -12,10 +12,10 @@ extension Array: BinaryCodable where Element: BinaryCodable {
             preconditionFailure("Cannot decode an unprefixed array.")
         }
 
-        let count = try VarInt(parsing: &input)
+        let count = try VarInt.count(parsing: &input)
 
         self.init()
-        for _ in 0..<count.value {
+        for _ in 0..<count {
             let element = try Element(parsing: &input, format: format?.elementBinaryFormat)
             append(element)
         }

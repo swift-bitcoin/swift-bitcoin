@@ -32,8 +32,7 @@ extension PrefilledTransaction: BinaryCodable {
     }
 
     public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
-        let indexDiff = try VarInt(parsing: &input).value
-        index = indexDiff + (format?.previousIndex ?? -1) + 1
+        index = try DifferentialIndex.index(parsing: &input, after: format?.previousIndex ?? -1)
         tx = try Transaction(parsing: &input)
     }
 

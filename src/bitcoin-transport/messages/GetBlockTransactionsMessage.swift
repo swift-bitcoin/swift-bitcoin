@@ -35,13 +35,12 @@ public struct GetBlockTransactionsMessage: Equatable {
 extension GetBlockTransactionsMessage: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
         blockHash = try BlockHash(parsing: &input)
-        let txCount = try VarInt(parsing: &input).value
+        let txCount = try VarInt.count(parsing: &input)
 
         var txIndices = [Int]()
         var previousIndex = -1
         for _ in 0..<txCount {
-            let indexDiff = try VarInt(parsing: &input).value
-            let index = indexDiff + previousIndex + 1
+            let index = try DifferentialIndex.index(parsing: &input, after: previousIndex)
             txIndices.append(index)
             previousIndex = index
         }

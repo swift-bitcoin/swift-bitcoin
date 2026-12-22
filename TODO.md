@@ -99,9 +99,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-088 | Throw coder errors instead of fatalError | src/bitcoin-node/nio/MessageCoder.swift:32, src/bitcoin-node/nio/MessageCoder.swift:36 |
 | TODO-089 | Use byte arrays for signet challenge config | src/bitcoin-node/config/NodeConfig.swift:37 |
 | TODO-090 | Verify public key normalization assumption | src/bitcoin-crypto/ecc/ECDSASignature.swift:357 |
-| TODO-091 | Extract signatures from signed PSBTs | src/bitcoin-psbt/PartiallySignedTx.swift:510 |
-| TODO-092 | Fail PSBT signer checks instead of preconditioning | src/bitcoin-psbt/PartiallySignedTx.swift:771 |
-| TODO-095 | Narrow VarInt bound for transport messages | src/bitcoin-crypto/codec/Binary/VarInt.swift:11 |
 
 ## Entries
 
@@ -1035,49 +1032,6 @@ guard message.isChecksumOk else {
 - The public-key format/normalization assumption is confirmed and documented in code.
 - Any required guard or normalization step is implemented (or the stale TODO/comment is removed with justification).
 
-### TODO-091 — Extract signatures from signed PSBTs
-
-**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:510`
-
-**What:** `PartiallySignedTx` initialization from a `Transaction` preconditions that every input has an empty witness stack and empty scriptSig. This prevents constructing a PSBT view from an already-signed transaction and leaves signature extraction unimplemented.
-
-**Context:** PSBT (BIP 174 workflow) is commonly built from unsigned transactions, but importing/signature extraction from signed transactions can be useful for analysis or conversion. The current preconditions enforce "unsigned only" behavior.
-
-**Done when:**
-- Initialization can either import signed transaction data into PSBT fields or reject it with a clear typed error.
-- If import is supported, signatures/script data are extracted into the appropriate PSBT input fields instead of being discarded.
-
-### TODO-092 — Fail PSBT signer checks instead of preconditioning
-
-**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:771`
-
-**What:** `sign(input:using:)` traps with `preconditionFailure()` when neither witness UTXO nor non-witness UTXO data is available for the input. This is a runtime crash for invalid/incomplete PSBT state.
-
-**Context:** Signing can be requested on PSBTs supplied by callers; missing prevout data is an input/state error, not an internal invariant that should crash the process. The method already throws `PartiallySignedTxError` for other signer checks.
-
-**Done when:**
-- Missing-prevout signing cases throw a typed `PartiallySignedTxError`.
-- The precondition failure is removed from the signing path.
-
-### TODO-095 — Narrow VarInt bound for transport messages
-
-**Where:** `src/bitcoin-crypto/codec/Binary/VarInt.swift:11`
-
-**What:** `VarInt` accepts any `UInt64` value (including values larger than `Int.max` on 64-bit platforms when exposed as `Int`) and is used as the generic variable-integer codec. The TODO notes transport-message usage should enforce a narrower bound.
-
-**Context:** Bitcoin P2P messages and some other Bitcoin encodings use compact size integers, but valid ranges differ by context (for example, message payload/vector sizes are practically bounded). An overly permissive decode can accept malformed or resource-abusive lengths before higher-level validation.
-
-**Done when:**
-- Transport/message decoding paths enforce an appropriate maximum `VarInt` value.
-- Overlarge values are rejected with a decoding error instead of being accepted.
-
-```swift
-package init(rawValue: UInt64, max: UInt64 = .max) throws {
-    guard rawValue <= max else { throw BinaryDecodingError.limitExceeded }
-    self.rawValue = rawValue
-}
-```
-
 ## Resolved
 
 Completed items, kept for history instead of being deleted. The `Where` paths refer to the location at the time the item was resolved.
@@ -1095,8 +1049,11 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-077 | Reject undersized miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:49 |
 | TODO-078 | Parameterize tapscript mode in the AST | src/bitcoin-miniscript/parsing/ASTNode.swift:158 |
 | TODO-079 | Use x-only key data for tapscript keys | src/bitcoin-miniscript/parsing/ASTNode.swift:453 |
+| TODO-091 | Extract signatures from signed PSBTs | src/bitcoin-psbt/PartiallySignedTx.swift:510 |
+| TODO-092 | Fail PSBT signer checks instead of preconditioning | src/bitcoin-psbt/PartiallySignedTx.swift:771 |
 | TODO-093 | Validate pubkeys in Hash160 preimages | src/bitcoin-psbt/PartiallySignedTx.swift:821 |
 | TODO-094 | Remove test-only PSBT ordering | src/bitcoin-psbt/PartiallySignedTx.swift:856, src/bitcoin-psbt/PartiallySignedTx.swift:873 |
+| TODO-095 | Narrow VarInt bound for transport messages | src/bitcoin-crypto/codec/Binary/VarInt.swift:11 |
 
 ### Resolved entries
 
@@ -1227,6 +1184,30 @@ extension Thresh: ModO /* where appropriate child modifiers hold */ {}
 - Tapscript `pk_h`/key handling uses x-only key representation where required.
 - Script compilation for tapscript key fragments matches the intended tapscript miniscript semantics.
 
+#### TODO-091 — Extract signatures from signed PSBTs
+
+**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:510`
+
+**What:** `PartiallySignedTx` initialization from a `Transaction` preconditions that every input has an empty witness stack and empty scriptSig. This prevents constructing a PSBT view from an already-signed transaction and leaves signature extraction unimplemented.
+
+**Context:** PSBT (BIP 174 workflow) is commonly built from unsigned transactions, but importing/signature extraction from signed transactions can be useful for analysis or conversion. The current preconditions enforce "unsigned only" behavior.
+
+**Done when:**
+- Initialization can either import signed transaction data into PSBT fields or reject it with a clear typed error.
+- If import is supported, signatures/script data are extracted into the appropriate PSBT input fields instead of being discarded.
+
+#### TODO-092 — Fail PSBT signer checks instead of preconditioning
+
+**Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:771`
+
+**What:** `sign(input:using:)` traps with `preconditionFailure()` when neither witness UTXO nor non-witness UTXO data is available for the input. This is a runtime crash for invalid/incomplete PSBT state.
+
+**Context:** Signing can be requested on PSBTs supplied by callers; missing prevout data is an input/state error, not an internal invariant that should crash the process. The method already throws `PartiallySignedTxError` for other signer checks.
+
+**Done when:**
+- Missing-prevout signing cases throw a typed `PartiallySignedTxError`.
+- The precondition failure is removed from the signing path.
+
 #### TODO-093 — Validate pubkeys in Hash160 preimages
 
 **Where:** `src/bitcoin-psbt/PartiallySignedTx.swift:821`
@@ -1250,3 +1231,24 @@ extension Thresh: ModO /* where appropriate child modifiers hold */ {}
 **Done when:**
 - Finalization uses the correct signature ordering rule for the multisig script context.
 - Test fixtures are updated so production code no longer depends on lexicographic signature sorting.
+
+#### TODO-095 — Narrow VarInt bound for transport messages
+
+**Where:** `src/bitcoin-crypto/codec/Binary/VarInt.swift:11`
+
+**What:** `VarInt` accepts any `UInt64` value (including values larger than `Int.max` on 64-bit platforms when exposed as `Int`) and is used as the generic variable-integer codec. The TODO notes transport-message usage should enforce a narrower bound.
+
+**Context:** Bitcoin P2P messages and some other Bitcoin encodings use compact size integers, but valid ranges differ by context (for example, message payload/vector sizes are practically bounded). An overly permissive decode can accept malformed or resource-abusive lengths before higher-level validation.
+
+**Done when:**
+- Transport/message decoding paths enforce an appropriate maximum `VarInt` value.
+- Overlarge values are rejected with a decoding error instead of being accepted.
+
+```swift
+package init(rawValue: UInt64, max: UInt64 = .max) throws {
+    guard rawValue <= max else { throw BinaryDecodingError.limitExceeded }
+    self.rawValue = rawValue
+}
+```
+
+**Resolution:** The 13 transport sites that converted peer-supplied compact sizes with `VarInt.value`, which traps above `Int.max`, now check them first. Counts are read with `VarInt.count(parsing:)`, which rejects a count larger than the bytes left in the message, since every element is at least one byte; the protocol limits (50,000 inventory items, 2,000 headers, 1,000 addresses) still apply after it. BIP152 differential indexes, in `getblocktxn` and in compact blocks' prefilled transactions, are read with `DifferentialIndex`, which rejects an index past 16 bits as Bitcoin Core does. `CompactSizeLimitTests` covers each message.

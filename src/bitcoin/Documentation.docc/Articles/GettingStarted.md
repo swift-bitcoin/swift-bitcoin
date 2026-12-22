@@ -113,3 +113,7 @@ Finally let's make sure the transaction was confirmed in a block.
 ```
 
 We have effectively recreated the entire transaction lifecycle.
+
+## Sign with keys held elsewhere
+
+Here one program held the key and signed the transaction. When the keys are elsewhere, as in a hardware wallet, or when several parties sign, pass the transaction to the signers as a partially signed Bitcoin transaction (PSBT) instead. See [Getting Started with PSBTs](/documentation/bitcoinpsbt/gettingstarted).

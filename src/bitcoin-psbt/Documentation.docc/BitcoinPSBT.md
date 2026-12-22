@@ -5,82 +5,65 @@
     @TitleHeading("Swift Bitcoin framework")
 }
 
-Bitcoin PSBT (Partially Signed Bitcoin Transaction) corresponds to the implementation of BIP174, BIP370 and others.
+Create, update, sign, combine and finalize partially signed Bitcoin transactions (PSBTs).
 
 ## Overview
 
 > Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | PSBT | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
-_BitcoinPSBT_ example:
+A partially signed Bitcoin transaction is a transaction together with everything its signers need to sign it: the outputs it spends, their scripts, and the keys that can sign them. Wallets pass PSBTs to one another, and to hardware signers, so that each adds what it knows until the transaction is complete. That makes PSBTs the common format for watch-only wallets, multisig wallets and transactions that several parties fund together.
+
+BitcoinPSBT implements PSBTs as these Bitcoin Improvement Proposals define them:
+
+- [BIP174][bip174], the PSBT format and the roles that process it.
+- [BIP370][bip370], version 2 PSBTs, whose inputs and outputs can be added after they're created.
+- [BIP371][bip371], the fields of taproot inputs and outputs.
+
+A ``PartiallySignedTransaction`` goes through each role in turn:
 
 ```swift
-import BitcoinPSBT
-
-// Creator
-// `tx` is a multisig transaction with with P2SH and P2SH-P2WSH inputs and 2 outputs.
-let psbt = try PartiallySignedTx(tx)
-
-// Updater 1
-// …
-psbt.update(input: 0, fund1)
-psbt.update(input: 0, redeemScript: redeem0)
-psbt.update(input: 0, pubkey0, path0)
-psbt.update(input: 0, pubkey1, path1)
-
-psbt.update(input: 1, fund0.outs[1])
-psbt.update(input: 1, redeemScript: redeem1)
-psbt.update(input: 1, witnessScript: witness)
-psbt.update(input: 1, pubkey2, path2)
-psbt.update(input: 1, pubkey3, path3)
-
-psbt.update(out: 0, pubkey4, path4)
-psbt.update(out: 1, pubkey5, path5)
-
-// Second updater
-// …
-psbt.update(input: 0, SighashType.all)
-psbt.update(input: 1, SighashType.all)
-
-// Signer
-// …
-try psbt.sign(input: 0, using: secretKey0)
-try psbt.sign(input: 1, using: secretKey1)
-
-// Second signer
-// …
-try psbt.sign(input: 0, using: secretKey0)
-try psbt.sign(input: 1, using: secretKey1)
-
-// Combiner
-// …
-psbt.combine(with: psbt2)
-
-// Finalizer
-// …
-psbt.finalize()
-
-// Extractor
-// …
-let tx = psbt.extractTx()
+var psbt = try PartiallySignedTransaction(unsigned)   // Creator
+psbt[input: 0].witnessPreviousOutput = funding.outs[0]       // Updater
+try psbt.sign(input: 0, using: secretKey)             // Signer
+psbt.finalize()                                       // Input finalizer
+let transaction = try psbt.extractTransaction()       // Transaction extractor
 ```
 
-### With descriptors and Miniscript
+Signers sign legacy, segwit and taproot inputs, and the finalizer completes standard scripts, multisig scripts and Miniscript. So a PSBT that spends outputs of [output descriptors][wallet] goes from creator to extractor without other code.
 
-An updater can fill an input in from the `Descriptor` of the output it spends: ``PartiallySignedTx/update(input:with:)`` adds the witness script of a `wsh()` and the BIP32 origins of its keys, or for a `tr()` the internal key, merkle root, leaf scripts and key origins of [BIP371][bip371]. ``PartiallySignedTx/update(output:with:)`` does the same for an output, such as change.
+Start with <doc:GettingStarted>.
 
-The signer signs any witness script that has its key, and taproot inputs by their key path and in every leaf with their key. The finalizer satisfies witness scripts and taproot leaves as Miniscript, as rust-miniscript's does: it decodes the script and builds its smallest non-malleable witness from the input's signatures and preimages and the transaction's timelocks, and for taproot uses the key path when it can, otherwise the cheapest leaf. ``PartiallySignedTx/finalize(allowMalleable:)`` returns the inputs it couldn't finalize, with why.
+## Topics
 
-```swift
-let descriptor = try Descriptor(parsing: "wsh(and_v(v:pk(\(xprv1)/0/*),or_d(pk(\(xpub2)/0/*),older(144))))").derived(at: 4)
-var psbt = try PartiallySignedTx(tx)
-psbt.update(input: 0, prevout)
-try psbt.update(input: 0, with: descriptor)
-try psbt.sign(input: 0, using: descriptor.keys[0].secretKey!)
-let incomplete = psbt.finalize() // [0: .satisfaction(.unavailable)] before 144 blocks, without the second key
-```
+### Essentials
+
+- <doc:GettingStarted>
+- ``PartiallySignedTransaction``
+
+### Guides
+
+- <doc:MultipleSigners>
+- <doc:ConstructingTogether>
+- <doc:Descriptors>
+
+### Maps and fields
+
+- ``PartiallySignedTransaction/Input``
+- ``PartiallySignedTransaction/Output``
+- ``PartiallySignedTransaction/Field``
+- ``PartiallySignedTransaction/KeyType``
+- ``PartiallySignedTransaction/UnknownKey``
+- ``PartiallySignedTransaction/ProprietaryKey``
+
+### Errors
+
+- ``PartiallySignedTransactionError``
+- ``FinalizationError``
 
 <!-- links -->
 
+[bip174]: https://github.com/bitcoin/bips/blob/master/bip-0174.mediawiki
+[bip370]: https://github.com/bitcoin/bips/blob/master/bip-0370.mediawiki
 [bip371]: https://github.com/bitcoin/bips/blob/master/bip-0371.mediawiki
 
 [bitcoin]: /documentation/bitcoin

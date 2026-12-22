@@ -6,6 +6,11 @@ import Foundation
 import Testing
 
 struct BIP174Tests {
+    /// Whether `output` has no fields but its amount and script.
+    static func isBare(_ output: PartiallySignedTransaction.Output) -> Bool {
+        output == .init(value: output.value, script: output.script)
+    }
+
     // MARK: - Invalid PSBTs vectors.
 
     @Test(
@@ -30,7 +35,7 @@ struct BIP174Tests {
                     0x24, 0xd3, 0xee, 0xb9, 0x3c, 0x9c, 0x03, 0x94, 0x8b, 0xc7, 0x87, 0xb3, 0x2e, 0x13, 0x00,
                 ],
                 "AgAAAAEmgXE3Ht/yhek3re6ks3t4AAwFZsuzrWRkFxPKQhcb9gAAAABqRzBEAiBwsiRRI+a/R01gxbUMBD1MaRpdJDXwmjSnZiqdwlF5CgIgATKcqdrPKAvfMHQOwDkEIkIsgctFg5RXrrdvwS7dlbMBIQJlfRGNM1e44PTCzUbbezn22cONmnCry5st5dyNv+TOMf7///8C09/1BQAAAAAZdqkU0MWZA8W6woaHYOkP1SGkZlqnZSCIrADh9QUAAAAAF6kUNUXm4zuDLEcFDyTT7rk8nAOUi8eHsy4TAA==",
-                PartiallySignedTxError.invalidPrefix
+                PartiallySignedTransactionError.invalidPrefix
             ),
             // PSBT missing outputs
             (
@@ -72,7 +77,7 @@ struct BIP174Tests {
                     0xf8, 0x4f, 0x2a, 0xb3, 0x00, 0x00, 0x00, 0x00, 0x00,
                 ],
                 "cHNidP8BAHUCAAAAASaBcTce3/KF6Tet7qSze3gADAVmy7OtZGQXE8pCFxv2AAAAAAD+////AtPf9QUAAAAAGXapFNDFmQPFusKGh2DpD9UhpGZap2UgiKwA4fUFAAAAABepFDVF5uM7gyxHBQ8k0+65PJwDlIvHh7MuEwAAAQD9pQEBAAAAAAECiaPHHqtNIOA3G7ukzGmPopXJRjr6Ljl/hTPMti+VZ+UBAAAAFxYAFL4Y0VKpsBIDna89p95PUzSe7LmF/////4b4qkOnHf8USIk6UwpyN+9rRgi7st0tAXHmOuxqSJC0AQAAABcWABT+Pp7xp0XpdNkCxDVZQ6vLNL1TU/////8CAMLrCwAAAAAZdqkUhc/xCX/Z4Ai7NK9wnGIZeziXikiIrHL++E4sAAAAF6kUM5cluiHv1irHU6m80GfWx6ajnQWHAkcwRAIgJxK+IuAnDzlPVoMR3HyppolwuAJf3TskAinwf4pfOiQCIAGLONfc0xTnNMkna9b7QPZzMlvEuqFEyADS8vAtsnZcASED0uFWdJQbrUqZY3LLh+GFbTZSYG2YVi/jnF6efkE/IQUCSDBFAiEA0SuFLYXc2WHS9fSrZgZU327tzHlMDDPOXMMJ/7X85Y0CIGczio4OFyXBl/saiK9Z9R5E5CVbIBZ8hoQDHAXR8lkqASECI7cr7vCWXRC+B3jv7NYfysb3mk6haTkzgHNEZPhPKrMAAAAAAA==",
-                .missingOutputMaps
+                .invalidOutputMaps
             ),
             // PSBT where one input has a filled scriptSig in the unsigned tx
             (
@@ -101,7 +106,7 @@ struct BIP174Tests {
                     0x23, 0x08, 0x00, 0x00, 0x00,
                 ],
                 "cHNidP8BAP0KAQIAAAACqwlJoIxa98SbghL0F+LxWrP1wz3PFTghqBOfh3pbe+QAAAAAakcwRAIgR1lmF5fAGwNrJZKJSGhiGDR9iYZLcZ4ff89X0eURZYcCIFMJ6r9Wqk2Ikf/REf3xM286KdqGbX+EhtdVRs7tr5MZASEDXNxh/HupccC1AaZGoqg7ECy0OIEhfKaC3Ibi1z+ogpL+////qwlJoIxa98SbghL0F+LxWrP1wz3PFTghqBOfh3pbe+QBAAAAAP7///8CYDvqCwAAAAAZdqkUdopAu9dAy+gdmI5x3ipNXHE5ax2IrI4kAAAAAAAAGXapFG9GILVT+glechue4O/p+gOcykWXiKwAAAAAAAABASAA4fUFAAAAABepFDVF5uM7gyxHBQ8k0+65PJwDlIvHhwEEFgAUhdE1N/LiZUBaNNuvqePdoB+4IwgAAAA=",
-                .unlockScriptNonEmpty
+                .unsignedTransactionHasScriptSig
             ),
             // PSBT where inputs and outputs are provided but without an unsigned tx
             (
@@ -218,7 +223,7 @@ struct BIP174Tests {
                     0x00, 0x00, 0x80, 0x00, 0x00,
                 ],
                 "cHNidP8CAAFVAgAAAAEnmiMjpd+1H8RfIg+liw/BPh4zQnkqhdfjbNYzO1y8OQAAAAAA/////wGgWuoLAAAAABl2qRT/6cAGEJfMO2NvLLBGD6T8Qn0rRYisAAAAAAABASCVXuoLAAAAABepFGNFIA9o0YnhrcDfHE0W6o8UwNvrhyICA7E0HMunaDtq9PEjjNbpfnFn1Wn6xH8eSNR1QYRDVb1GRjBDAiAEJLWO/6qmlOFVnqXJO7/UqJBkIkBVzfBwtncUaUQtBwIfXI6w/qZRbWC4rLM61k7eYOh4W/s6qUuZvfhhUduamgEBBCIAIHcf0YrUWWZt1J89Vk49vEL0yEd042CtoWgWqO1IjVaBAQVHUiEDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUYhA95V0eHayAXj+KWMH7+blMAvPbqv4Sf+/KSZXyb4IIO9Uq4iBgOxNBzLp2g7avTxI4zW6X5xZ9Vp+sR/HkjUdUGEQ1W9RhC0prpnAAAAgAAAAIAEAACAIgYD3lXR4drIBeP4pYwfv5uUwC89uq/hJ/78pJlfJvggg70QtKa6ZwAAAIAAAACABQAAgAAA",
-                .invalidUnsignedTransactionKey
+                .invalidKey(.global(.unsignedTransaction))
             ),
             // PSBT with invalid input witness utxo typed key
             (
@@ -254,7 +259,7 @@ struct BIP174Tests {
                     0x00, 0x00, 0x80, 0x00, 0x00,
                 ],
                 "cHNidP8BAFUCAAAAASeaIyOl37UfxF8iD6WLD8E+HjNCeSqF1+Ns1jM7XLw5AAAAAAD/////AaBa6gsAAAAAGXapFP/pwAYQl8w7Y28ssEYPpPxCfStFiKwAAAAAAAIBACCVXuoLAAAAABepFGNFIA9o0YnhrcDfHE0W6o8UwNvrhyICA7E0HMunaDtq9PEjjNbpfnFn1Wn6xH8eSNR1QYRDVb1GRjBDAiAEJLWO/6qmlOFVnqXJO7/UqJBkIkBVzfBwtncUaUQtBwIfXI6w/qZRbWC4rLM61k7eYOh4W/s6qUuZvfhhUduamgEBBCIAIHcf0YrUWWZt1J89Vk49vEL0yEd042CtoWgWqO1IjVaBAQVHUiEDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUYhA95V0eHayAXj+KWMH7+blMAvPbqv4Sf+/KSZXyb4IIO9Uq4iBgOxNBzLp2g7avTxI4zW6X5xZ9Vp+sR/HkjUdUGEQ1W9RhC0prpnAAAAgAAAAIAEAACAIgYD3lXR4drIBeP4pYwfv5uUwC89uq/hJ/78pJlfJvggg70QtKa6ZwAAAIAAAACABQAAgAAA",
-                .nonEmptyInputKeyData("Witness UTXO")
+                .invalidKey(.input(.witnessPreviousOutput))
             ),
             // PSBT with invalid pubkey length for input partial signature typed key
             (
@@ -290,7 +295,7 @@ struct BIP174Tests {
                     0x80, 0x00, 0x00,
                 ],
                 "cHNidP8BAFUCAAAAASeaIyOl37UfxF8iD6WLD8E+HjNCeSqF1+Ns1jM7XLw5AAAAAAD/////AaBa6gsAAAAAGXapFP/pwAYQl8w7Y28ssEYPpPxCfStFiKwAAAAAAAEBIJVe6gsAAAAAF6kUY0UgD2jRieGtwN8cTRbqjxTA2+uHIQIDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUYwQwIgBCS1jv+qppThVZ6lyTu/1KiQZCJAVc3wcLZ3FGlELQcCH1yOsP6mUW1guKyzOtZO3mDoeFv7OqlLmb34YVHbmpoBAQQiACB3H9GK1FlmbdSfPVZOPbxC9MhHdONgraFoFqjtSI1WgQEFR1IhA7E0HMunaDtq9PEjjNbpfnFn1Wn6xH8eSNR1QYRDVb1GIQPeVdHh2sgF4/iljB+/m5TALz26r+En/vykmV8m+CCDvVKuIgYDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUYQtKa6ZwAAAIAAAACABAAAgCIGA95V0eHayAXj+KWMH7+blMAvPbqv4Sf+/KSZXyb4IIO9ELSmumcAAACAAAAAgAUAAIAAAA==",
-                .invalidPublicKey
+                .invalidKey(.input(.partialSignature))
             ),
             // PSBT with invalid redeemscript typed key
             (
@@ -326,7 +331,7 @@ struct BIP174Tests {
                     0x00, 0x00, 0x80, 0x00, 0x00,
                 ],
                 "cHNidP8BAFUCAAAAASeaIyOl37UfxF8iD6WLD8E+HjNCeSqF1+Ns1jM7XLw5AAAAAAD/////AaBa6gsAAAAAGXapFP/pwAYQl8w7Y28ssEYPpPxCfStFiKwAAAAAAAEBIJVe6gsAAAAAF6kUY0UgD2jRieGtwN8cTRbqjxTA2+uHIgIDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUZGMEMCIAQktY7/qqaU4VWepck7v9SokGQiQFXN8HC2dxRpRC0HAh9cjrD+plFtYLisszrWTt5g6Hhb+zqpS5m9+GFR25qaAQIEACIAIHcf0YrUWWZt1J89Vk49vEL0yEd042CtoWgWqO1IjVaBAQVHUiEDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUYhA95V0eHayAXj+KWMH7+blMAvPbqv4Sf+/KSZXyb4IIO9Uq4iBgOxNBzLp2g7avTxI4zW6X5xZ9Vp+sR/HkjUdUGEQ1W9RhC0prpnAAAAgAAAAIAEAACAIgYD3lXR4drIBeP4pYwfv5uUwC89uq/hJ/78pJlfJvggg70QtKa6ZwAAAIAAAACABQAAgAAA",
-                .nonEmptyInputKeyData("Redeem script")
+                .invalidKey(.input(.redeemScript))
             ),
             // PSBT with invalid witnessscript typed key
             (
@@ -362,7 +367,7 @@ struct BIP174Tests {
                     0x00, 0x00, 0x80, 0x00, 0x00,
                 ],
                 "cHNidP8BAFUCAAAAASeaIyOl37UfxF8iD6WLD8E+HjNCeSqF1+Ns1jM7XLw5AAAAAAD/////AaBa6gsAAAAAGXapFP/pwAYQl8w7Y28ssEYPpPxCfStFiKwAAAAAAAEBIJVe6gsAAAAAF6kUY0UgD2jRieGtwN8cTRbqjxTA2+uHIgIDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUZGMEMCIAQktY7/qqaU4VWepck7v9SokGQiQFXN8HC2dxRpRC0HAh9cjrD+plFtYLisszrWTt5g6Hhb+zqpS5m9+GFR25qaAQEEIgAgdx/RitRZZm3Unz1WTj28QvTIR3TjYK2haBao7UiNVoECBQBHUiEDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUYhA95V0eHayAXj+KWMH7+blMAvPbqv4Sf+/KSZXyb4IIO9Uq4iBgOxNBzLp2g7avTxI4zW6X5xZ9Vp+sR/HkjUdUGEQ1W9RhC0prpnAAAAgAAAAIAEAACAIgYD3lXR4drIBeP4pYwfv5uUwC89uq/hJ/78pJlfJvggg70QtKa6ZwAAAIAAAACABQAAgAAA",
-                .nonEmptyInputKeyData("Witness script")
+                .invalidKey(.input(.witnessScript))
             ),
             // PSBT with invalid pubkey in input BIP 32 derivation paths typed key
             (
@@ -398,7 +403,7 @@ struct BIP174Tests {
                     0x80, 0x00, 0x00,
                 ],
                 "cHNidP8BAFUCAAAAASeaIyOl37UfxF8iD6WLD8E+HjNCeSqF1+Ns1jM7XLw5AAAAAAD/////AaBa6gsAAAAAGXapFP/pwAYQl8w7Y28ssEYPpPxCfStFiKwAAAAAAAEBIJVe6gsAAAAAF6kUY0UgD2jRieGtwN8cTRbqjxTA2+uHIgIDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUZGMEMCIAQktY7/qqaU4VWepck7v9SokGQiQFXN8HC2dxRpRC0HAh9cjrD+plFtYLisszrWTt5g6Hhb+zqpS5m9+GFR25qaAQEEIgAgdx/RitRZZm3Unz1WTj28QvTIR3TjYK2haBao7UiNVoEBBUdSIQOxNBzLp2g7avTxI4zW6X5xZ9Vp+sR/HkjUdUGEQ1W9RiED3lXR4drIBeP4pYwfv5uUwC89uq/hJ/78pJlfJvggg71SriEGA7E0HMunaDtq9PEjjNbpfnFn1Wn6xH8eSNR1QYRDVb0QtKa6ZwAAAIAAAACABAAAgCIGA95V0eHayAXj+KWMH7+blMAvPbqv4Sf+/KSZXyb4IIO9ELSmumcAAACAAAAAgAUAAIAAAA==",
-                .invalidPublicKey
+                .invalidKey(.input(.derivationPath))
             ),
             // PSBT with invalid non-witness utxo typed key
             (
@@ -467,7 +472,7 @@ struct BIP174Tests {
                     0x00,
                 ],
                 "cHNidP8BAJoCAAAAAljoeiG1ba8MI76OcHBFbDNvfLqlyHV5JPVFiHuyq911AAAAAAD/////g40EJ9DsZQpoqka7CwmK6kQiwHGyyng1Kgd5WdB86h0BAAAAAP////8CcKrwCAAAAAAWABTYXCtx0AYLCcmIauuBXlCZHdoSTQDh9QUAAAAAFgAUAK6pouXw+HaliN9VRuh0LR2HAI8AAAAAAAIAALsCAAAAAarXOTEBi9JfhK5AC2iEi+CdtwbqwqwYKYur7nGrZW+LAAAAAEhHMEQCIFj2/HxqM+GzFUjUgcgmwBW9MBNarULNZ3kNq2bSrSQ7AiBKHO0mBMZzW2OT5bQWkd14sA8MWUL7n3UYVvqpOBV9ugH+////AoDw+gIAAAAAF6kUD7lGNCFpa4LIM68kHHjBfdveSTSH0PIKJwEAAAAXqRQpynT4oI+BmZQoGFyXtdhS5AY/YYdlAAAAAQfaAEcwRAIgdAGK1BgAl7hzMjwAFXILNoTMgSOJEEjn282bVa1nnJkCIHPTabdA4+tT3O+jOCPIBwUUylWn3ZVE8VfBZ5EyYRGMAUgwRQIhAPYQOLMI3B2oZaNIUnRvAVdyk0IIxtJEVDk82ZvfIhd3AiAFbmdaZ1ptCgK4WxTl4pB02KJam1dgvqKBb2YZEKAG6gFHUiEClYO/Oa4KYJdHrRma3dY0+mEIVZ1sXNObTCGD8auW4H8hAtq2H/SaFNtqfQKwzR+7ePxLGDErW05U2uTbovv+9TbXUq4AAQEgAMLrCwAAAAAXqRS39fr0Dj1ApaRZsds1NfK3L6kh6IcBByMiACCMI1MXN0O1ld+0oHtyuo5C43l9p06H/n2ddJfjsgKJAwEI2gQARzBEAiBi63pVYQenxz9FrEq1od3fb3B1+xJ1lpp/OD7/94S8sgIgDAXbt0cNvy8IVX3TVscyXB7TCRPpls04QJRdsSIo2l8BRzBEAiBl9FulmYtZon/+GnvtAWrx8fkNVLOqj3RQql9WolEDvQIgf3JHA60e25ZoCyhLVtT/y4j3+3Weq74IqjDym4UTg9IBR1IhAwidwQx6xttU+RMpr2FzM9s4jOrQwjH3IzedG5kDCwLcIQI63ZBPPW3PWd25BrDe4jUpt/+57VDl6GFRkmhgIh8Oc1KuACICA6mkw39ZltOqJdusa1cK8GUDlEkpQkYLNUdT7Z7spYdxENkMak8AAACAAAAAgAQAAIAAIgICf2OZdX0u/1WhNq0CxoSxg4tlVuXxtrNCgqlLa1AFEJYQ2QxqTwAAAIAAAACABQAAgAA=",
-                .nonEmptyInputKeyData("Non-witness UTXO")
+                .invalidKey(.input(.previousTransaction))
             ),
             // PSBT with invalid final scriptsig typed key
             (
@@ -536,7 +541,7 @@ struct BIP174Tests {
                     0x00,
                 ],
                 "cHNidP8BAJoCAAAAAljoeiG1ba8MI76OcHBFbDNvfLqlyHV5JPVFiHuyq911AAAAAAD/////g40EJ9DsZQpoqka7CwmK6kQiwHGyyng1Kgd5WdB86h0BAAAAAP////8CcKrwCAAAAAAWABTYXCtx0AYLCcmIauuBXlCZHdoSTQDh9QUAAAAAFgAUAK6pouXw+HaliN9VRuh0LR2HAI8AAAAAAAEAuwIAAAABqtc5MQGL0l+ErkALaISL4J23BurCrBgpi6vucatlb4sAAAAASEcwRAIgWPb8fGoz4bMVSNSByCbAFb0wE1qtQs1neQ2rZtKtJDsCIEoc7SYExnNbY5PltBaR3XiwDwxZQvufdRhW+qk4FX26Af7///8CgPD6AgAAAAAXqRQPuUY0IWlrgsgzryQceMF9295JNIfQ8gonAQAAABepFCnKdPigj4GZlCgYXJe12FLkBj9hh2UAAAACBwDaAEcwRAIgdAGK1BgAl7hzMjwAFXILNoTMgSOJEEjn282bVa1nnJkCIHPTabdA4+tT3O+jOCPIBwUUylWn3ZVE8VfBZ5EyYRGMAUgwRQIhAPYQOLMI3B2oZaNIUnRvAVdyk0IIxtJEVDk82ZvfIhd3AiAFbmdaZ1ptCgK4WxTl4pB02KJam1dgvqKBb2YZEKAG6gFHUiEClYO/Oa4KYJdHrRma3dY0+mEIVZ1sXNObTCGD8auW4H8hAtq2H/SaFNtqfQKwzR+7ePxLGDErW05U2uTbovv+9TbXUq4AAQEgAMLrCwAAAAAXqRS39fr0Dj1ApaRZsds1NfK3L6kh6IcBByMiACCMI1MXN0O1ld+0oHtyuo5C43l9p06H/n2ddJfjsgKJAwEI2gQARzBEAiBi63pVYQenxz9FrEq1od3fb3B1+xJ1lpp/OD7/94S8sgIgDAXbt0cNvy8IVX3TVscyXB7TCRPpls04QJRdsSIo2l8BRzBEAiBl9FulmYtZon/+GnvtAWrx8fkNVLOqj3RQql9WolEDvQIgf3JHA60e25ZoCyhLVtT/y4j3+3Weq74IqjDym4UTg9IBR1IhAwidwQx6xttU+RMpr2FzM9s4jOrQwjH3IzedG5kDCwLcIQI63ZBPPW3PWd25BrDe4jUpt/+57VDl6GFRkmhgIh8Oc1KuACICA6mkw39ZltOqJdusa1cK8GUDlEkpQkYLNUdT7Z7spYdxENkMak8AAACAAAAAgAQAAIAAIgICf2OZdX0u/1WhNq0CxoSxg4tlVuXxtrNCgqlLa1AFEJYQ2QxqTwAAAIAAAACABQAAgAA=",
-                .nonEmptyInputKeyData("Final scriptSig")
+                .invalidKey(.input(.finalScriptSig))
             ),
             // PSBT with invalid final script witness typed key
             (
@@ -605,7 +610,7 @@ struct BIP174Tests {
                     0x00,
                 ],
                 "cHNidP8BAJoCAAAAAljoeiG1ba8MI76OcHBFbDNvfLqlyHV5JPVFiHuyq911AAAAAAD/////g40EJ9DsZQpoqka7CwmK6kQiwHGyyng1Kgd5WdB86h0BAAAAAP////8CcKrwCAAAAAAWABTYXCtx0AYLCcmIauuBXlCZHdoSTQDh9QUAAAAAFgAUAK6pouXw+HaliN9VRuh0LR2HAI8AAAAAAAEAuwIAAAABqtc5MQGL0l+ErkALaISL4J23BurCrBgpi6vucatlb4sAAAAASEcwRAIgWPb8fGoz4bMVSNSByCbAFb0wE1qtQs1neQ2rZtKtJDsCIEoc7SYExnNbY5PltBaR3XiwDwxZQvufdRhW+qk4FX26Af7///8CgPD6AgAAAAAXqRQPuUY0IWlrgsgzryQceMF9295JNIfQ8gonAQAAABepFCnKdPigj4GZlCgYXJe12FLkBj9hh2UAAAABB9oARzBEAiB0AYrUGACXuHMyPAAVcgs2hMyBI4kQSOfbzZtVrWecmQIgc9Npt0Dj61Pc76M4I8gHBRTKVafdlUTxV8FnkTJhEYwBSDBFAiEA9hA4swjcHahlo0hSdG8BV3KTQgjG0kRUOTzZm98iF3cCIAVuZ1pnWm0KArhbFOXikHTYolqbV2C+ooFvZhkQoAbqAUdSIQKVg785rgpgl0etGZrd1jT6YQhVnWxc05tMIYPxq5bgfyEC2rYf9JoU22p9ArDNH7t4/EsYMStbTlTa5Nui+/71NtdSrgABASAAwusLAAAAABepFLf1+vQOPUClpFmx2zU18rcvqSHohwEHIyIAIIwjUxc3Q7WV37Sge3K6jkLjeX2nTof+fZ10l+OyAokDAggA2gQARzBEAiBi63pVYQenxz9FrEq1od3fb3B1+xJ1lpp/OD7/94S8sgIgDAXbt0cNvy8IVX3TVscyXB7TCRPpls04QJRdsSIo2l8BRzBEAiBl9FulmYtZon/+GnvtAWrx8fkNVLOqj3RQql9WolEDvQIgf3JHA60e25ZoCyhLVtT/y4j3+3Weq74IqjDym4UTg9IBR1IhAwidwQx6xttU+RMpr2FzM9s4jOrQwjH3IzedG5kDCwLcIQI63ZBPPW3PWd25BrDe4jUpt/+57VDl6GFRkmhgIh8Oc1KuACICA6mkw39ZltOqJdusa1cK8GUDlEkpQkYLNUdT7Z7spYdxENkMak8AAACAAAAAgAQAAIAAIgICf2OZdX0u/1WhNq0CxoSxg4tlVuXxtrNCgqlLa1AFEJYQ2QxqTwAAAIAAAACABQAAgAA=",
-                .nonEmptyInputKeyData("Final script witness")
+                .invalidKey(.input(.finalScriptWitness))
             ),
             // PSBT with invalid pubkey in output BIP 32 derivation paths typed key
             (
@@ -673,7 +678,7 @@ struct BIP174Tests {
                     0x6a, 0x4f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x80, 0x05, 0x00, 0x00, 0x80, 0x00,
                 ],
                 "cHNidP8BAJoCAAAAAljoeiG1ba8MI76OcHBFbDNvfLqlyHV5JPVFiHuyq911AAAAAAD/////g40EJ9DsZQpoqka7CwmK6kQiwHGyyng1Kgd5WdB86h0BAAAAAP////8CcKrwCAAAAAAWABTYXCtx0AYLCcmIauuBXlCZHdoSTQDh9QUAAAAAFgAUAK6pouXw+HaliN9VRuh0LR2HAI8AAAAAAAEAuwIAAAABqtc5MQGL0l+ErkALaISL4J23BurCrBgpi6vucatlb4sAAAAASEcwRAIgWPb8fGoz4bMVSNSByCbAFb0wE1qtQs1neQ2rZtKtJDsCIEoc7SYExnNbY5PltBaR3XiwDwxZQvufdRhW+qk4FX26Af7///8CgPD6AgAAAAAXqRQPuUY0IWlrgsgzryQceMF9295JNIfQ8gonAQAAABepFCnKdPigj4GZlCgYXJe12FLkBj9hh2UAAAABB9oARzBEAiB0AYrUGACXuHMyPAAVcgs2hMyBI4kQSOfbzZtVrWecmQIgc9Npt0Dj61Pc76M4I8gHBRTKVafdlUTxV8FnkTJhEYwBSDBFAiEA9hA4swjcHahlo0hSdG8BV3KTQgjG0kRUOTzZm98iF3cCIAVuZ1pnWm0KArhbFOXikHTYolqbV2C+ooFvZhkQoAbqAUdSIQKVg785rgpgl0etGZrd1jT6YQhVnWxc05tMIYPxq5bgfyEC2rYf9JoU22p9ArDNH7t4/EsYMStbTlTa5Nui+/71NtdSrgABASAAwusLAAAAABepFLf1+vQOPUClpFmx2zU18rcvqSHohwEHIyIAIIwjUxc3Q7WV37Sge3K6jkLjeX2nTof+fZ10l+OyAokDAQjaBABHMEQCIGLrelVhB6fHP0WsSrWh3d9vcHX7EnWWmn84Pv/3hLyyAiAMBdu3Rw2/LwhVfdNWxzJcHtMJE+mWzThAlF2xIijaXwFHMEQCIGX0W6WZi1mif/4ae+0BavHx+Q1Us6qPdFCqX1aiUQO9AiB/ckcDrR7blmgLKEtW1P/LiPf7dZ6rvgiqMPKbhROD0gFHUiEDCJ3BDHrG21T5EymvYXMz2ziM6tDCMfcjN50bmQMLAtwhAjrdkE89bc9Z3bkGsN7iNSm3/7ntUOXoYVGSaGAiHw5zUq4AIQIDqaTDf1mW06ol26xrVwrwZQOUSSlCRgs1R1PtnuylhxDZDGpPAAAAgAAAAIAEAACAACICAn9jmXV9Lv9VoTatAsaEsYOLZVbl8bazQoKpS2tQBRCWENkMak8AAACAAAAAgAUAAIAA",
-                .invalidPublicKey
+                .invalidKey(.output(.derivationPath))
             ),
             // Case: PSBT with invalid input sighash type typed key
             (
@@ -697,7 +702,7 @@ struct BIP174Tests {
                     0x74, 0x78, 0xef, 0x51, 0x30, 0x9d, 0x2b, 0xd5, 0x7f, 0x8a, 0x87, 0x51, 0xae, 0x00,
                 ],
                 "cHNidP8BAHMCAAAAATAa6YblFqHsisW0vGVz0y+DtGXiOtdhZ9aLOOcwtNvbAAAAAAD/////AnR7AQAAAAAAF6kUA6oXrogrXQ1Usl1jEE5P/s57nqKHYEOZOwAAAAAXqRS5IbG6b3IuS/qDtlV6MTmYakLsg4cAAAAAAAEBHwDKmjsAAAAAFgAU0tlLZK4IWH7vyO6xh8YB6Tn5A3wCAwABAAAAAAEAFgAUYunpgv/zTdgjlhAxawkM0qO3R8sAAQAiACCHa62DLx0WgBXtQSMqnqZaGBXZ7xPA74dZ9ktbKyeKZQEBJVEhA7fOI6AcW0vwCmQlN836uzFbZoMyhnR471EwnSvVf4qHUa4A",
-                .nonEmptyInputKeyData("Sighath type")
+                .invalidKey(.input(.sighashType))
             ),
             // PSBT with invalid output redeemScript typed key
             (
@@ -721,7 +726,7 @@ struct BIP174Tests {
                     0x2b, 0xd5, 0x7f, 0x8a, 0x87, 0x51, 0xae, 0x00,
                 ],
                 "cHNidP8BAHMCAAAAATAa6YblFqHsisW0vGVz0y+DtGXiOtdhZ9aLOOcwtNvbAAAAAAD/////AnR7AQAAAAAAF6kUA6oXrogrXQ1Usl1jEE5P/s57nqKHYEOZOwAAAAAXqRS5IbG6b3IuS/qDtlV6MTmYakLsg4cAAAAAAAEBHwDKmjsAAAAAFgAU0tlLZK4IWH7vyO6xh8YB6Tn5A3wAAgAAFgAUYunpgv/zTdgjlhAxawkM0qO3R8sAAQAiACCHa62DLx0WgBXtQSMqnqZaGBXZ7xPA74dZ9ktbKyeKZQEBJVEhA7fOI6AcW0vwCmQlN836uzFbZoMyhnR471EwnSvVf4qHUa4A",
-                .nonEmptyOutputKeyData("Redeem script")
+                .invalidKey(.output(.redeemScript))
             ),
             // PSBT with invalid output witnessScript typed key
             (
@@ -739,13 +744,13 @@ struct BIP174Tests {
                     0x00, 0x16, 0x00, 0x14, 0x62, 0xe9, 0xe9, 0x82, 0xff, 0xf3, 0x4d, 0xd8, 0x23, 0x96, 0x10, 0x31,
                     0x6b, 0x09, 0x0c, 0xd2, 0xa3, 0xb7, 0x47, 0xcb, 0x00, 0x01, 0x00, 0x22, 0x00, 0x20, 0x87, 0x6b,
                     0xad, 0x83, 0x2f, 0x1d, 0x16, 0x80, 0x15, 0xed, 0x41, 0x23, 0x2a, 0x9e, 0xa6, 0x5a, 0x18, 0x15,
-                    0xd9, 0xef, 0x13, 0xc0, 0xef, 0x87, 0x59, 0xf6, 0x4b, 0x5b, 0x2b, 0x27, 0x8a, 0x65, 0x21, 0x01,
+                    0xd9, 0xef, 0x13, 0xc0, 0xef, 0x87, 0x59, 0xf6, 0x4b, 0x5b, 0x2b, 0x27, 0x8a, 0x65, 0x02, 0x01,
                     0x00, 0x25, 0x51, 0x21, 0x03, 0xb7, 0xce, 0x23, 0xa0, 0x1c, 0x5b, 0x4b, 0xf0, 0x0a, 0x64, 0x25,
                     0x37, 0xcd, 0xfa, 0xbb, 0x31, 0x5b, 0x66, 0x83, 0x32, 0x86, 0x74, 0x78, 0xef, 0x51, 0x30, 0x9d,
-                    0x06, 0xd5, 0x7f, 0x8a, 0x87, 0x51, 0xae, 0x00,
+                    0x2b, 0xd5, 0x7f, 0x8a, 0x87, 0x51, 0xae, 0x00,
                 ],
-                "cHNidP8BAHMCAAAAATAa6YblFqHsisW0vGVz0y+DtGXiOtdhZ9aLOOcwtNvbAAAAAAD/////AnR7AQAAAAAAF6kUA6oXrogrXQ1Usl1jEE5P/s57nqKHYEOZOwAAAAAXqRS5IbG6b3IuS/qDtlV6MTmYakLsg4cAAAAAAAEBHwDKmjsAAAAAFgAU0tlLZK4IWH7vyO6xh8YB6Tn5A3wAAQAWABRi6emC//NN2COWEDFrCQzSo7dHywABACIAIIdrrYMvHRaAFe1BIyqeploYFdnvE8Dvh1n2S1srJ4plIQEAJVEhA7fOI6AcW0vwCmQlN836uzFbZoMyhnR471EwnQbVf4qHUa4A",
-                .nonEmptyOutputKeyData("Witness script")
+                "cHNidP8BAHMCAAAAATAa6YblFqHsisW0vGVz0y+DtGXiOtdhZ9aLOOcwtNvbAAAAAAD/////AnR7AQAAAAAAF6kUA6oXrogrXQ1Usl1jEE5P/s57nqKHYEOZOwAAAAAXqRS5IbG6b3IuS/qDtlV6MTmYakLsg4cAAAAAAAEBHwDKmjsAAAAAFgAU0tlLZK4IWH7vyO6xh8YB6Tn5A3wAAQAWABRi6emC//NN2COWEDFrCQzSo7dHywABACIAIIdrrYMvHRaAFe1BIyqeploYFdnvE8Dvh1n2S1srJ4plAgEAJVEhA7fOI6AcW0vwCmQlN836uzFbZoMyhnR471EwnSvVf4qHUa4A",
+                .invalidKey(.output(.witnessScript))
             ),
             //  PSBT with unsigned tx serialized with witness serialization format
             (
@@ -787,14 +792,25 @@ struct BIP174Tests {
                     0x73, 0x44, 0x64, 0xf8, 0x4f, 0x2a, 0xb3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                 ],
                 "cHNidP8BAHgCAAAAAAEBJoFxNx7f8oXpN63upLN7eAAMBWbLs61kZBcTykIXG/YAAAAAAP7///8C09/1BQAAAAAZdqkU0MWZA8W6woaHYOkP1SGkZlqnZSCIrADh9QUAAAAAF6kUNUXm4zuDLEcFDyTT7rk8nAOUi8eHALMuEwAAAQD9pQEBAAAAAAECiaPHHqtNIOA3G7ukzGmPopXJRjr6Ljl/hTPMti+VZ+UBAAAAFxYAFL4Y0VKpsBIDna89p95PUzSe7LmF/////4b4qkOnHf8USIk6UwpyN+9rRgi7st0tAXHmOuxqSJC0AQAAABcWABT+Pp7xp0XpdNkCxDVZQ6vLNL1TU/////8CAMLrCwAAAAAZdqkUhc/xCX/Z4Ai7NK9wnGIZeziXikiIrHL++E4sAAAAF6kUM5cluiHv1irHU6m80GfWx6ajnQWHAkcwRAIgJxK+IuAnDzlPVoMR3HyppolwuAJf3TskAinwf4pfOiQCIAGLONfc0xTnNMkna9b7QPZzMlvEuqFEyADS8vAtsnZcASED0uFWdJQbrUqZY3LLh+GFbTZSYG2YVi/jnF6efkE/IQUCSDBFAiEA0SuFLYXc2WHS9fSrZgZU327tzHlMDDPOXMMJ/7X85Y0CIGczio4OFyXBl/saiK9Z9R5E5CVbIBZ8hoQDHAXR8lkqASECI7cr7vCWXRC+B3jv7NYfysb3mk6haTkzgHNEZPhPKrMAAAAAAAAA",
-                .invalidUnsignedTransaction
+                .invalidValue(.global(.unsignedTransaction))
             ),
-        ]) func invalid(data: [UInt8], base64: String, error: PartiallySignedTxError) throws
+            // PSBT with an invalid value data due to its size being not the stated size
+            (
+                [
+                    0x70, 0x73, 0x62, 0x74, 0xff, 0x01, 0x00, 0x33, 0x74, 0x01, 0xff, 0x07, 0x00, 0x01, 0x00, 0x00,
+                    0x00, 0x01, 0x00, 0xff, 0x01, 0x00, 0x0a, 0x73, 0x31, 0x74, 0x28, 0xff, 0x00, 0x00, 0x00, 0x00,
+                    0x01, 0xff, 0x01, 0x03, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                    0x76, 0x01, 0x00, 0x00, 0x00, 0x41, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00,
+                ],
+                "cHNidP8BADN0Af8HAAEAAAABAP8BAApzMXQo/wAAAAAB/wEDAQAAAQAAAAAAAAAAdgEAAABBAAkAAAAAAA==",
+                .invalidValue(.global(.unsignedTransaction))
+            ),
+        ]) func invalid(data: [UInt8], base64: String, error: PartiallySignedTransactionError) throws
     {
         // Sanity check
         #expect(checkBase64(base64, data))
         #expect(throws: error) {
-            try PartiallySignedTx(data)
+            try PartiallySignedTransaction(data)
         }
         if error == .invalidPrefix { // First case only
             _ = try Transaction(data)
@@ -840,14 +856,14 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAHUCAAAAASaBcTce3/KF6Tet7qSze3gADAVmy7OtZGQXE8pCFxv2AAAAAAD+////AtPf9QUAAAAAGXapFNDFmQPFusKGh2DpD9UhpGZap2UgiKwA4fUFAAAAABepFDVF5uM7gyxHBQ8k0+65PJwDlIvHh7MuEwAAAQD9pQEBAAAAAAECiaPHHqtNIOA3G7ukzGmPopXJRjr6Ljl/hTPMti+VZ+UBAAAAFxYAFL4Y0VKpsBIDna89p95PUzSe7LmF/////4b4qkOnHf8USIk6UwpyN+9rRgi7st0tAXHmOuxqSJC0AQAAABcWABT+Pp7xp0XpdNkCxDVZQ6vLNL1TU/////8CAMLrCwAAAAAZdqkUhc/xCX/Z4Ai7NK9wnGIZeziXikiIrHL++E4sAAAAF6kUM5cluiHv1irHU6m80GfWx6ajnQWHAkcwRAIgJxK+IuAnDzlPVoMR3HyppolwuAJf3TskAinwf4pfOiQCIAGLONfc0xTnNMkna9b7QPZzMlvEuqFEyADS8vAtsnZcASED0uFWdJQbrUqZY3LLh+GFbTZSYG2YVi/jnF6efkE/IQUCSDBFAiEA0SuFLYXc2WHS9fSrZgZU327tzHlMDDPOXMMJ/7X85Y0CIGczio4OFyXBl/saiK9Z9R5E5CVbIBZ8hoQDHAXR8lkqASECI7cr7vCWXRC+B3jv7NYfysb3mk6haTkzgHNEZPhPKrMAAAAAAAAA"
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
-        let psbt2 = try PartiallySignedTx(psbt.data)
+        let psbt = try PartiallySignedTransaction(data)
+        let psbt2 = try PartiallySignedTransaction(psbt.data)
         #expect(psbt == psbt2)
         #expect(psbt.ins.count == 1)
         #expect(psbt.outs.count == 2)
-        #expect(psbt.ins[0].prevoutTx != nil)
+        #expect(psbt.ins[0].previousTransaction != nil)
         #expect(psbt.ins[0].witnessScript == nil)
-        #expect(psbt.outs.allSatisfy { $0.isEmpty })
+        #expect(psbt.outs.allSatisfy(Self.isBare))
     }
 
     @Test("PSBT with one P2PKH input and one P2SH-P2WPKH input. First input is signed and finalized. Outputs are empty")
@@ -876,17 +892,17 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAKACAAAAAqsJSaCMWvfEm4IS9Bfi8Vqz9cM9zxU4IagTn4d6W3vkAAAAAAD+////qwlJoIxa98SbghL0F+LxWrP1wz3PFTghqBOfh3pbe+QBAAAAAP7///8CYDvqCwAAAAAZdqkUdopAu9dAy+gdmI5x3ipNXHE5ax2IrI4kAAAAAAAAGXapFG9GILVT+glechue4O/p+gOcykWXiKwAAAAAAAEHakcwRAIgR1lmF5fAGwNrJZKJSGhiGDR9iYZLcZ4ff89X0eURZYcCIFMJ6r9Wqk2Ikf/REf3xM286KdqGbX+EhtdVRs7tr5MZASEDXNxh/HupccC1AaZGoqg7ECy0OIEhfKaC3Ibi1z+ogpIAAQEgAOH1BQAAAAAXqRQ1RebjO4MsRwUPJNPuuTycA5SLx4cBBBYAFIXRNTfy4mVAWjTbr6nj3aAfuCMIAAAA"
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
-        let psbt2 = try PartiallySignedTx(psbt.data)
+        let psbt = try PartiallySignedTransaction(data)
+        let psbt2 = try PartiallySignedTransaction(psbt.data)
         #expect(psbt == psbt2)
         #expect(psbt.ins.count == 2)
         #expect(psbt.outs.count == 2)
         #expect(psbt.ins[0].finalScriptSig != nil)
-        #expect(psbt.ins[1].witnessPrevout?.script.isPayToScriptHash == true)
+        #expect(psbt.ins[1].witnessPreviousOutput?.script.isPayToScriptHash == true)
 
         // Check the redeem script is the correct one for P2SH
         let psbtIn = psbt.ins[1]
-        let prevout = try #require(psbtIn.witnessPrevout)
+        let prevout = try #require(psbtIn.witnessPreviousOutput)
         let redeemScript = try #require(psbtIn.redeemScript)
         guard case .pushBytes(let hash) = prevout.script.ops[1] else {
             Issue.record()
@@ -896,7 +912,7 @@ struct BIP174Tests {
         #expect(hash == hash2)
 
         #expect(psbt.ins[1].redeemScript?.isSegwit == true)
-        #expect(psbt.outs.allSatisfy { $0.isEmpty })
+        #expect(psbt.outs.allSatisfy(Self.isBare))
     }
 
     @Test(
@@ -939,17 +955,17 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAHUCAAAAASaBcTce3/KF6Tet7qSze3gADAVmy7OtZGQXE8pCFxv2AAAAAAD+////AtPf9QUAAAAAGXapFNDFmQPFusKGh2DpD9UhpGZap2UgiKwA4fUFAAAAABepFDVF5uM7gyxHBQ8k0+65PJwDlIvHh7MuEwAAAQD9pQEBAAAAAAECiaPHHqtNIOA3G7ukzGmPopXJRjr6Ljl/hTPMti+VZ+UBAAAAFxYAFL4Y0VKpsBIDna89p95PUzSe7LmF/////4b4qkOnHf8USIk6UwpyN+9rRgi7st0tAXHmOuxqSJC0AQAAABcWABT+Pp7xp0XpdNkCxDVZQ6vLNL1TU/////8CAMLrCwAAAAAZdqkUhc/xCX/Z4Ai7NK9wnGIZeziXikiIrHL++E4sAAAAF6kUM5cluiHv1irHU6m80GfWx6ajnQWHAkcwRAIgJxK+IuAnDzlPVoMR3HyppolwuAJf3TskAinwf4pfOiQCIAGLONfc0xTnNMkna9b7QPZzMlvEuqFEyADS8vAtsnZcASED0uFWdJQbrUqZY3LLh+GFbTZSYG2YVi/jnF6efkE/IQUCSDBFAiEA0SuFLYXc2WHS9fSrZgZU327tzHlMDDPOXMMJ/7X85Y0CIGczio4OFyXBl/saiK9Z9R5E5CVbIBZ8hoQDHAXR8lkqASECI7cr7vCWXRC+B3jv7NYfysb3mk6haTkzgHNEZPhPKrMAAAAAAQMEAQAAAAAAAA=="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
-        let psbt2 = try PartiallySignedTx(psbt.data)
+        let psbt = try PartiallySignedTransaction(data)
+        let psbt2 = try PartiallySignedTransaction(psbt.data)
         #expect(psbt == psbt2)
         #expect(psbt.ins.count == 1)
         #expect(psbt.outs.count == 2)
         #expect(psbt.ins[0].finalScriptSig == nil)
         #expect(psbt.ins[0].sighashType != nil)
-        let out = psbt.unsignedTx.ins[0].outpoint.out
+        let out = psbt.ins[0].outpoint.out
         // TODO-009: Assert full P2PKH scripts in PSBT tests
-        #expect(psbt.ins[0].prevoutTx?.outs[out].script.ops.count == 5)
-        #expect(psbt.outs.allSatisfy { $0.isEmpty })
+        #expect(psbt.ins[0].previousTransaction?.outs[out].script.ops.count == 5)
+        #expect(psbt.outs.allSatisfy(Self.isBare))
     }
 
     @Test(
@@ -992,23 +1008,23 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAKACAAAAAqsJSaCMWvfEm4IS9Bfi8Vqz9cM9zxU4IagTn4d6W3vkAAAAAAD+////qwlJoIxa98SbghL0F+LxWrP1wz3PFTghqBOfh3pbe+QBAAAAAP7///8CYDvqCwAAAAAZdqkUdopAu9dAy+gdmI5x3ipNXHE5ax2IrI4kAAAAAAAAGXapFG9GILVT+glechue4O/p+gOcykWXiKwAAAAAAAEA3wIAAAABJoFxNx7f8oXpN63upLN7eAAMBWbLs61kZBcTykIXG/YAAAAAakcwRAIgcLIkUSPmv0dNYMW1DAQ9TGkaXSQ18Jo0p2YqncJReQoCIAEynKnazygL3zB0DsA5BCJCLIHLRYOUV663b8Eu3ZWzASECZX0RjTNXuOD0ws1G23s59tnDjZpwq8ubLeXcjb/kzjH+////AtPf9QUAAAAAGXapFNDFmQPFusKGh2DpD9UhpGZap2UgiKwA4fUFAAAAABepFDVF5uM7gyxHBQ8k0+65PJwDlIvHh7MuEwAAAQEgAOH1BQAAAAAXqRQ1RebjO4MsRwUPJNPuuTycA5SLx4cBBBYAFIXRNTfy4mVAWjTbr6nj3aAfuCMIACICAurVlmh8qAYEPtw94RbN8p1eklfBls0FXPaYyNAr8k6ZELSmumcAAACAAAAAgAIAAIAAIgIDlPYr6d8ZlSxVh3aK63aYBhrSxKJciU9H2MFitNchPQUQtKa6ZwAAAIABAACAAgAAgAA="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
         #expect(psbt.ins.count == 2)
         #expect(psbt.outs.count == 2)
         #expect(psbt.ins[0].finalScriptSig == nil)
         #expect(psbt.ins[0].sighashType == nil)
-        let out0 = psbt.unsignedTx.ins[0].outpoint.out
+        let out0 = psbt.ins[0].outpoint.out
         // TODO-009: Assert full P2PKH scripts in PSBT tests
-        #expect(psbt.ins[0].prevoutTx?.outs[out0].script.ops.count == 5)
+        #expect(psbt.ins[0].previousTransaction?.outs[out0].script.ops.count == 5)
         #expect(psbt.ins[1].finalScriptSig == nil)
-        let witnessPrevout = try #require(psbt.ins[1].witnessPrevout)
-        #expect(witnessPrevout.script.isPayToScriptHash)
+        let witnessPreviousOutput = try #require(psbt.ins[1].witnessPreviousOutput)
+        #expect(witnessPreviousOutput.script.isPayToScriptHash)
         let redeemScript = try #require(psbt.ins[1].redeemScript)
         #expect(redeemScript.isSegwit) // TODO-010: Assert full P2WPKH script in PSBT test
-        #expect(psbt.outs.allSatisfy { !$0.isEmpty })
+        #expect(!psbt.outs.contains(where: Self.isBare))
     }
 
     @Test(
@@ -1045,15 +1061,15 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAFUCAAAAASeaIyOl37UfxF8iD6WLD8E+HjNCeSqF1+Ns1jM7XLw5AAAAAAD/////AaBa6gsAAAAAGXapFP/pwAYQl8w7Y28ssEYPpPxCfStFiKwAAAAAAAEBIJVe6gsAAAAAF6kUY0UgD2jRieGtwN8cTRbqjxTA2+uHIgIDsTQcy6doO2r08SOM1ul+cWfVafrEfx5I1HVBhENVvUZGMEMCIAQktY7/qqaU4VWepck7v9SokGQiQFXN8HC2dxRpRC0HAh9cjrD+plFtYLisszrWTt5g6Hhb+zqpS5m9+GFR25qaAQEEIgAgdx/RitRZZm3Unz1WTj28QvTIR3TjYK2haBao7UiNVoEBBUdSIQOxNBzLp2g7avTxI4zW6X5xZ9Vp+sR/HkjUdUGEQ1W9RiED3lXR4drIBeP4pYwfv5uUwC89uq/hJ/78pJlfJvggg71SriIGA7E0HMunaDtq9PEjjNbpfnFn1Wn6xH8eSNR1QYRDVb1GELSmumcAAACAAAAAgAQAAIAiBgPeVdHh2sgF4/iljB+/m5TALz26r+En/vykmV8m+CCDvRC0prpnAAAAgAAAAIAFAACAAAA="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
 
         #expect(psbt.ins.count == 1)
         #expect(psbt.ins[0].finalScriptSig == nil)
-        let witnessPrevout = try #require(psbt.ins[0].witnessPrevout)
-        #expect(witnessPrevout.script.isPayToScriptHash)
+        let witnessPreviousOutput = try #require(psbt.ins[0].witnessPreviousOutput)
+        #expect(witnessPreviousOutput.script.isPayToScriptHash)
         let redeemScript = try #require(psbt.ins[0].redeemScript)
         #expect(redeemScript.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
         let witnessScript = try #require(psbt.ins[0].witnessScript)
@@ -1068,7 +1084,7 @@ struct BIP174Tests {
 
         // Check the redeem script is the correct one for P2SH
         let psbtIn = psbt.ins[0]
-        let prevout = try #require(psbtIn.witnessPrevout)
+        let prevout = try #require(psbtIn.witnessPreviousOutput)
         guard case .pushBytes(let hash) = prevout.script.ops[1] else {
             Issue.record()
             return
@@ -1089,7 +1105,7 @@ struct BIP174Tests {
         }
         _ = try #require(psbt.ins[0].derivationPaths[pubkey1])
 
-        #expect(psbt.ins[0].partialSigs.count == 1)
+        #expect(psbt.ins[0].partialSignatures.count == 1)
     }
 
     @Test(
@@ -1131,15 +1147,15 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAFICAAAAAZ38ZijCbFiZ/hvT3DOGZb/VXXraEPYiCXPfLTht7BJ2AQAAAAD/////AfA9zR0AAAAAFgAUezoAv9wU0neVwrdJAdCdpu8TNXkAAAAATwEENYfPAto/0AiAAAAAlwSLGtBEWx7IJ1UXcnyHtOTrwYogP/oPlMAVZr046QADUbdDiH7h1A3DKmBDck8tZFmztaTXPa7I+64EcvO8Q+IM2QxqT64AAIAAAACATwEENYfPAto/0AiAAAABuQRSQnE5zXjCz/JES+NTzVhgXj5RMoXlKLQH+uP2FzUD0wpel8itvFV9rCrZp+OcFyLrrGnmaLbyZnzB1nHIPKsM2QxqT64AAIABAACAAAEBKwBlzR0AAAAAIgAgLFSGEmxJeAeagU4TcV1l82RZ5NbMre0mbQUIZFuvpjIBBUdSIQKdoSzbWyNWkrkVNq/v5ckcOrlHPY5DtTODarRWKZyIcSEDNys0I07Xz5wf6l0F1EFVeSe+lUKxYusC4ass6AIkwAtSriIGAp2hLNtbI1aSuRU2r+/lyRw6uUc9jkO1M4NqtFYpnIhxENkMak+uAACAAAAAgAAAAAAiBgM3KzQjTtfPnB/qXQXUQVV5J76VQrFi6wLhqyzoAiTACxDZDGpPrgAAgAEAAIAAAAAAACICA57/H1R6HV+S36K6evaslxpL0DukpzSwMVaiVritOh75EO3kXMUAAACAAAAAgAEAAIAA"
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
 
         #expect(psbt.ins.count == 1)
         #expect(psbt.ins[0].finalScriptSig == nil)
-        let witnessPrevout = try #require(psbt.ins[0].witnessPrevout)
-        #expect(witnessPrevout.script.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
+        let witnessPreviousOutput = try #require(psbt.ins[0].witnessPreviousOutput)
+        #expect(witnessPreviousOutput.script.isSegwit) // TODO-011: Assert full P2WSH script in PSBT tests
         let witnessScript = try #require(psbt.ins[0].witnessScript)
         #expect(
             witnessScript.ops[0] == .constant(2) && witnessScript.ops[3] == .constant(2)
@@ -1156,9 +1172,9 @@ struct BIP174Tests {
         }
         _ = try #require(psbt.ins[0].derivationPaths[pubkey1])
 
-        #expect(psbt.xpubDerivations.count == 2)
-        #expect(psbt.ins[0].partialSigs.isEmpty)
-        #expect(psbt.outs.allSatisfy { !$0.isEmpty })
+        #expect(psbt.extendedPublicKeys.count == 2)
+        #expect(psbt.ins[0].partialSignatures.isEmpty)
+        #expect(!psbt.outs.contains(where: Self.isBare))
     }
 
     @Test("PSBT with unknown types in the inputs.") func valid7() throws {
@@ -1173,11 +1189,18 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAD8CAAAAAf//////////////////////////////////////////AAAAAAD/////AQAAAAAAAAAAA2oBAAAAAAAACvABAgMEBQYHCAkPAQIDBAUGBwgJCgsMDQ4PAAA="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
         #expect(d == data)
+        // The input's field of type 0xf0, which can be read.
+        let field = try #require(psbt[input: 0].unknownFields.first)
+        #expect(psbt[input: 0].unknownFields.count == 1)
+        #expect(field.key.type == 0xf0)
+        #expect(field.key.data == Array(1...9))
+        #expect(field.value == Array(1...15))
+        #expect(psbt.unknownFields.isEmpty && psbt[output: 0].unknownFields.isEmpty)
     }
 
     @Test("PSBT with `PSBT_GLOBAL_XPUB`.") func valid8() throws {
@@ -1227,11 +1250,11 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAJ0BAAAAAnEOp2q0XFy2Q45gflnMA3YmmBgFrp4N/ZCJASq7C+U1AQAAAAD/////GQmU1qizyMgsy8+y+6QQaqBmObhyqNRHRlwNQliNbWcAAAAAAP////8CAOH1BQAAAAAZdqkUtrwsDuVlWoQ9ea/t0MzD991kNAmIrGBa9AUAAAAAFgAUEYjvjkzgRJ6qyPsUHL9aEXbmoIgAAAAATwEEiLIeA55TDKyAAAAAPbyKXJdp8DGxfnf+oVGGAyIaGP0Y8rmlTGyMGsdcvDUC8jBYSxVdHH8c1FEgplPEjWULQxtnxbLBPyfXFCA3wWkQJ1acUDEAAIAAAACAAAAAgAABAR8A4fUFAAAAABYAFDO5gvkbKPFgySC0q5XljOUN2jpKIgIDMJaA8zx9446mpHzU7NZvH1pJdHxv+4gI7QkDkkPjrVxHMEQCIC1wTO2DDFapCTRL10K2hS3M0QPpY7rpLTjnUlTSu0JFAiAthsQ3GV30bAztoITyopHD2i1kBw92v5uQsZXn7yj3cgEiBgMwloDzPH3jjqakfNTs1m8fWkl0fG/7iAjtCQOSQ+OtXBgnVpxQMQAAgAAAAIAAAACAAAAAAAEAAAAAAQEfAOH1BQAAAAAWABQ4j7lEMH63fvRRl9CwskXgefAR3iICAsd3Fh9z0LfHK57nveZQKT0T8JW8dlatH1Jdpf0uELEQRzBEAiBMsftfhpyULg4mEAV2ElQ5F5rojcqKncO6CPeVOYj6pgIgUh9JynkcJ9cOJzybFGFphZCTYeJb4nTqIA1+CIJ+UU0BIgYCx3cWH3PQt8crnue95lApPRPwlbx2Vq0fUl2l/S4QsRAYJ1acUDEAAIAAAACAAAAAgAAAAAAAAAAAAAAiAgLSDKUC7iiWhtIYFb1DqAY3sGmOH7zb5MrtRF9sGgqQ7xgnVpxQMQAAgAAAAIAAAACAAAAAAAQAAAAA"
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
-        #expect(psbt.xpubDerivations.count == 1)
+        #expect(psbt.extendedPublicKeys.count == 1)
     }
 
     @Test("PSBT with global unsigned tx that has 0 inputs and 0 outputs") func valid9() throws {
@@ -1241,9 +1264,9 @@ struct BIP174Tests {
         ]
         let base64 = "cHNidP8BAAoAAAAAAAAAAAAAAA=="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
         #expect(d == data)
 
@@ -1262,9 +1285,9 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAEwCAAAAAALT3/UFAAAAABl2qRTQxZkDxbrChodg6Q/VIaRmWqdlIIisAOH1BQAAAAAXqRQ1RebjO4MsRwUPJNPuuTycA5SLx4ezLhMAAAAA"
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
         #expect(psbt.ins.isEmpty)
     }
@@ -1298,8 +1321,8 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAKACAAAAAqsJSaCMWvfEm4IS9Bfi8Vqz9cM9zxU4IagTn4d6W3vkAAAAAAD+////qwlJoIxa98SbghL0F+LxWrP1wz3PFTghqBOfh3pbe+QBAAAAAP7///8CYDvqCwAAAAAZdqkUdopAu9dAy+gdmI5x3ipNXHE5ax2IrI4kAAAAAAAAGXapFG9GILVT+glechue4O/p+gOcykWXiKwAAAAAAAEBItPf9QUAAAAAGXapFNSO0xELlAFMsRS9Mtb00GbcdCVriKwAAQEgAOH1BQAAAAAXqRQ1RebjO4MsRwUPJNPuuTycA5SLx4cBBBYAFIXRNTfy4mVAWjTbr6nj3aAfuCMIACICAurVlmh8qAYEPtw94RbN8p1eklfBls0FXPaYyNAr8k6ZELSmumcAAACAAAAAgAIAAIAAIgIDlPYr6d8ZlSxVh3aK63aYBhrSxKJciU9H2MFitNchPQUQtKa6ZwAAAIABAACAAgAAgAA="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
-        #expect(throws: PartiallySignedTxError.nonSegwitPreviousOutput) {
+        let psbt = try PartiallySignedTransaction(data)
+        #expect(throws: PartiallySignedTransactionError.nonSegwitPreviousOutput) {
             try psbt.checkForSigning()
         }
     }
@@ -1373,11 +1396,11 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAJoCAAAAAljoeiG1ba8MI76OcHBFbDNvfLqlyHV5JPVFiHuyq911AAAAAAD/////g40EJ9DsZQpoqka7CwmK6kQiwHGyyng1Kgd5WdB86h0BAAAAAP////8CcKrwCAAAAAAWABTYXCtx0AYLCcmIauuBXlCZHdoSTQDh9QUAAAAAFgAUAK6pouXw+HaliN9VRuh0LR2HAI8AAAAAAAEAuwIAAAABqtc5MQGL0l+ErkALaISL4J23BurCrBgpi6vucatlb4sAAAAASEcwRAIgWPb8fGoz4bMVSNSByCbAFb0wE1qtQs1neQ2rZtKtJDsCIEoc7SYExnNbY5PltBaR3XiwDwxZQvufdRhW+qk4FX26Af7///8CgPD6AgAAAAAXqRQPuUY0IWlrgsgzryQceMF9295JNIfQ8gonAQAAABepFCnKdPigj4GZlCgYXJe12FLkBj9hh2UAAAAiAgLath/0mhTban0CsM0fu3j8SxgxK1tOVNrk26L7/vU210gwRQIhAPYQOLMI3B2oZaNIUnRvAVdyk0IIxtJEVDk82ZvfIhd3AiAFbmdaZ1ptCgK4WxTl4pB02KJam1dgvqKBb2YZEKAG6gEBAwQBAAAAAQRHUiEClYO/Oa4KYJdHrRma3dY0+mEIVZ1sXNObTCGD8auW4H8hAtq2H/SaFNtqfQKwzR+7ePxLGDErW05U2uTbovv+9TbXUq8iBgKVg785rgpgl0etGZrd1jT6YQhVnWxc05tMIYPxq5bgfxDZDGpPAAAAgAAAAIAAAACAIgYC2rYf9JoU22p9ArDNH7t4/EsYMStbTlTa5Nui+/71NtcQ2QxqTwAAAIAAAACAAQAAgAABASAAwusLAAAAABepFLf1+vQOPUClpFmx2zU18rcvqSHohyICAjrdkE89bc9Z3bkGsN7iNSm3/7ntUOXoYVGSaGAiHw5zRzBEAiBl9FulmYtZon/+GnvtAWrx8fkNVLOqj3RQql9WolEDvQIgf3JHA60e25ZoCyhLVtT/y4j3+3Weq74IqjDym4UTg9IBAQMEAQAAAAEEIgAgjCNTFzdDtZXftKB7crqOQuN5fadOh/59nXSX47ICiQMBBUdSIQMIncEMesbbVPkTKa9hczPbOIzq0MIx9yM3nRuZAwsC3CECOt2QTz1tz1nduQaw3uI1Kbf/ue1Q5ehhUZJoYCIfDnNSriIGAjrdkE89bc9Z3bkGsN7iNSm3/7ntUOXoYVGSaGAiHw5zENkMak8AAACAAAAAgAMAAIAiBgMIncEMesbbVPkTKa9hczPbOIzq0MIx9yM3nRuZAwsC3BDZDGpPAAAAgAAAAIACAACAACICA6mkw39ZltOqJdusa1cK8GUDlEkpQkYLNUdT7Z7spYdxENkMak8AAACAAAAAgAQAAIAAIgICf2OZdX0u/1WhNq0CxoSxg4tlVuXxtrNCgqlLa1AFEJYQ2QxqTwAAAIAAAACABQAAgAA="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
-        #expect(throws: PartiallySignedTxError.wrongRedeemScript) {
+        #expect(throws: PartiallySignedTransactionError.wrongRedeemScript) {
             try psbt.checkForSigning()
         }
     }
@@ -1451,11 +1474,11 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAJoCAAAAAljoeiG1ba8MI76OcHBFbDNvfLqlyHV5JPVFiHuyq911AAAAAAD/////g40EJ9DsZQpoqka7CwmK6kQiwHGyyng1Kgd5WdB86h0BAAAAAP////8CcKrwCAAAAAAWABTYXCtx0AYLCcmIauuBXlCZHdoSTQDh9QUAAAAAFgAUAK6pouXw+HaliN9VRuh0LR2HAI8AAAAAAAEAuwIAAAABqtc5MQGL0l+ErkALaISL4J23BurCrBgpi6vucatlb4sAAAAASEcwRAIgWPb8fGoz4bMVSNSByCbAFb0wE1qtQs1neQ2rZtKtJDsCIEoc7SYExnNbY5PltBaR3XiwDwxZQvufdRhW+qk4FX26Af7///8CgPD6AgAAAAAXqRQPuUY0IWlrgsgzryQceMF9295JNIfQ8gonAQAAABepFCnKdPigj4GZlCgYXJe12FLkBj9hh2UAAAAiAgLath/0mhTban0CsM0fu3j8SxgxK1tOVNrk26L7/vU210gwRQIhAPYQOLMI3B2oZaNIUnRvAVdyk0IIxtJEVDk82ZvfIhd3AiAFbmdaZ1ptCgK4WxTl4pB02KJam1dgvqKBb2YZEKAG6gEBAwQBAAAAAQRHUiEClYO/Oa4KYJdHrRma3dY0+mEIVZ1sXNObTCGD8auW4H8hAtq2H/SaFNtqfQKwzR+7ePxLGDErW05U2uTbovv+9TbXUq4iBgKVg785rgpgl0etGZrd1jT6YQhVnWxc05tMIYPxq5bgfxDZDGpPAAAAgAAAAIAAAACAIgYC2rYf9JoU22p9ArDNH7t4/EsYMStbTlTa5Nui+/71NtcQ2QxqTwAAAIAAAACAAQAAgAABASAAwusLAAAAABepFLf1+vQOPUClpFmx2zU18rcvqSHohyICAjrdkE89bc9Z3bkGsN7iNSm3/7ntUOXoYVGSaGAiHw5zRzBEAiBl9FulmYtZon/+GnvtAWrx8fkNVLOqj3RQql9WolEDvQIgf3JHA60e25ZoCyhLVtT/y4j3+3Weq74IqjDym4UTg9IBAQMEAQAAAAEEIgAgjCNTFzdDtZXftKB7crqOQuN5fadOh/59nXSX47ICiQABBUdSIQMIncEMesbbVPkTKa9hczPbOIzq0MIx9yM3nRuZAwsC3CECOt2QTz1tz1nduQaw3uI1Kbf/ue1Q5ehhUZJoYCIfDnNSriIGAjrdkE89bc9Z3bkGsN7iNSm3/7ntUOXoYVGSaGAiHw5zENkMak8AAACAAAAAgAMAAIAiBgMIncEMesbbVPkTKa9hczPbOIzq0MIx9yM3nRuZAwsC3BDZDGpPAAAAgAAAAIACAACAACICA6mkw39ZltOqJdusa1cK8GUDlEkpQkYLNUdT7Z7spYdxENkMak8AAACAAAAAgAQAAIAAIgICf2OZdX0u/1WhNq0CxoSxg4tlVuXxtrNCgqlLa1AFEJYQ2QxqTwAAAIAAAACABQAAgAA="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
-        #expect(throws: PartiallySignedTxError.wrongRedeemScript) {
+        #expect(throws: PartiallySignedTransactionError.wrongRedeemScript) {
             try psbt.checkForSigning()
         }
     }
@@ -1529,11 +1552,11 @@ struct BIP174Tests {
         let base64 =
             "cHNidP8BAJoCAAAAAljoeiG1ba8MI76OcHBFbDNvfLqlyHV5JPVFiHuyq911AAAAAAD/////g40EJ9DsZQpoqka7CwmK6kQiwHGyyng1Kgd5WdB86h0BAAAAAP////8CcKrwCAAAAAAWABTYXCtx0AYLCcmIauuBXlCZHdoSTQDh9QUAAAAAFgAUAK6pouXw+HaliN9VRuh0LR2HAI8AAAAAAAEAuwIAAAABqtc5MQGL0l+ErkALaISL4J23BurCrBgpi6vucatlb4sAAAAASEcwRAIgWPb8fGoz4bMVSNSByCbAFb0wE1qtQs1neQ2rZtKtJDsCIEoc7SYExnNbY5PltBaR3XiwDwxZQvufdRhW+qk4FX26Af7///8CgPD6AgAAAAAXqRQPuUY0IWlrgsgzryQceMF9295JNIfQ8gonAQAAABepFCnKdPigj4GZlCgYXJe12FLkBj9hh2UAAAAiAgLath/0mhTban0CsM0fu3j8SxgxK1tOVNrk26L7/vU210gwRQIhAPYQOLMI3B2oZaNIUnRvAVdyk0IIxtJEVDk82ZvfIhd3AiAFbmdaZ1ptCgK4WxTl4pB02KJam1dgvqKBb2YZEKAG6gEBAwQBAAAAAQRHUiEClYO/Oa4KYJdHrRma3dY0+mEIVZ1sXNObTCGD8auW4H8hAtq2H/SaFNtqfQKwzR+7ePxLGDErW05U2uTbovv+9TbXUq4iBgKVg785rgpgl0etGZrd1jT6YQhVnWxc05tMIYPxq5bgfxDZDGpPAAAAgAAAAIAAAACAIgYC2rYf9JoU22p9ArDNH7t4/EsYMStbTlTa5Nui+/71NtcQ2QxqTwAAAIAAAACAAQAAgAABASAAwusLAAAAABepFLf1+vQOPUClpFmx2zU18rcvqSHohyICAjrdkE89bc9Z3bkGsN7iNSm3/7ntUOXoYVGSaGAiHw5zRzBEAiBl9FulmYtZon/+GnvtAWrx8fkNVLOqj3RQql9WolEDvQIgf3JHA60e25ZoCyhLVtT/y4j3+3Weq74IqjDym4UTg9IBAQMEAQAAAAEEIgAgjCNTFzdDtZXftKB7crqOQuN5fadOh/59nXSX47ICiQMBBUdSIQMIncEMesbbVPkTKa9hczPbOIzq0MIx9yM3nRuZAwsC3CECOt2QTz1tz1nduQaw3uI1Kbf/ue1Q5ehhUZJoYCIfDnNSrSIGAjrdkE89bc9Z3bkGsN7iNSm3/7ntUOXoYVGSaGAiHw5zENkMak8AAACAAAAAgAMAAIAiBgMIncEMesbbVPkTKa9hczPbOIzq0MIx9yM3nRuZAwsC3BDZDGpPAAAAgAAAAIACAACAACICA6mkw39ZltOqJdusa1cK8GUDlEkpQkYLNUdT7Z7spYdxENkMak8AAACAAAAAgAQAAIAAIgICf2OZdX0u/1WhNq0CxoSxg4tlVuXxtrNCgqlLa1AFEJYQ2QxqTwAAAIAAAACABQAAgAA="
         #expect(checkBase64(base64, data))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         let d = psbt.data
-        let psbt2 = try PartiallySignedTx(d)
+        let psbt2 = try PartiallySignedTransaction(d)
         #expect(psbt == psbt2)
-        #expect(throws: PartiallySignedTxError.wrongWitnessScript) {
+        #expect(throws: PartiallySignedTransactionError.wrongWitnessScript) {
             try psbt.checkForSigning()
         }
     }

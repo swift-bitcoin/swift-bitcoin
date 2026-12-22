@@ -354,9 +354,8 @@ extension Script: BinaryCodable, ExpressibleByParsing {
     public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         let upperBound: Int?
         if format == .prefixed {
-            let size = try VarInt(parsing: &input)
-            // decoder.setLimit(size.value)
-            let range = try input.sliceRange(byteCount: size.value)
+            let size = try VarInt.count(parsing: &input)
+            let range = try input.sliceRange(byteCount: size)
             try input.seek(toRange: range)
             upperBound = range.upperBound
         } else {

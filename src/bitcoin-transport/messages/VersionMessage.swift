@@ -55,7 +55,7 @@ extension VersionMessage: BinaryCodable {
         transmitterAddress = IPv6Address(try [UInt8](parsing: &input, byteCount: IPv6Address.size))
         transmitterPort = Int(try UInt16(parsingBigEndian: &input))
         nonce = try UInt64(parsingLittleEndian: &input)
-        let userAgentDataCount = try VarInt(parsing: &input).value
+        let userAgentDataCount = try VarInt.count(parsing: &input)
         let userAgentData = try [UInt8](parsing: &input, byteCount: userAgentDataCount)
         userAgent = String(decoding: userAgentData, as: Unicode.ASCII.self)
         startHeight = Int(try Int32(parsingLittleEndian: &input))

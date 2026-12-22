@@ -14,7 +14,7 @@ Pure-Swift Bitcoin client implementation with full node capabilities.
 
 The Swift Bitcoin package contains:
 - The _Bitcoin_ Swift umbrella library.
-- The _Crypto_, _Base_, _Wallet_, _Blockchain_ and _Transport_ area-specific libraries.
+- The _Crypto_, _Base_, _Miniscript_, _Wallet_, _PSBT_, _Blockchain_, _Transport_ and _RPC_ area-specific libraries.
 - The Bitcoin Utility (`bcutil`) command line too.
 - The Bitcoin Node (`bcnode`) full node service.
 
