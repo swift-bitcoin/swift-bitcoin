@@ -19,10 +19,9 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 | ID | Task | Where |
 | --- | --- | --- |
-| TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:766 |
-| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:980 |
-| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:999 |
-| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1142, src/bitcoin-transport/NodeService.swift:1195 |
+| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:1006 |
+| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:1025 |
+| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1168, src/bitcoin-transport/NodeService.swift:1221 |
 | TODO-006 | Drop explicit nil format argument | test/bitcoin-crypto/VarInt.swift:41 |
 | TODO-008 | Derive signet genesis block and message header | src/bitcoin-transport/NodeNetwork.swift:10 |
 | TODO-009 | Assert full P2PKH scripts in PSBT tests | test/bitcoin-psbt/BIP174Tests.swift:966, test/bitcoin-psbt/BIP174Tests.swift:1020 |
@@ -96,20 +95,9 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ## Entries
 
-### TODO-002 — Set fee filter to max money during IBD, reset afterward
-
-**Where:** `src/bitcoin-transport/NodeService.swift:766`
-
-**What:** After a peer handshake completes, `NodeService` unconditionally sends a BIP133 `feefilter` message using `state.feeFilterRate`. The TODO suggests that while initial block download (IBD) is in progress the node should advertise a "max money" fee filter (effectively suppressing fee-filter-based relay expectations) and then reset the filter to the normal rate once IBD finishes. The current code has no IBD-conditional behavior.
-
-**Context:** BIP133 defines `feefilter` so peers can avoid relaying transactions below a node's minimum fee rate. During IBD a node is focused on block sync and may not want to apply/advertise its normal mempool fee policy the same way; the comment's intent is consistent with that, but the code does not reference a concrete BIP133/Bitcoin Core rule. Any "max money" value and the IBD/reset trigger need to be chosen to match the project's blockchain/IBD state.
-
-**Done when:**
-- During IBD the node sends a fee filter representing the chosen "max money" rate, and after IBD completes it sends/uses the configured normal `feeFilterRate`.
-
 ### TODO-003 — Remove dead single-peer block download code
 
-**Where:** `src/bitcoin-transport/NodeService.swift:980`
+**Where:** `src/bitcoin-transport/NodeService.swift:1006`
 
 **What:** `processBlock` contains a commented-out block that would request the next missing blocks from the same peer when that peer has no in-transit blocks. The active implementation instead selects among peers (preferring one with no in-transit blocks and sufficient chainwork) to request missing blocks. The TODO marks the commented-out single-peer path as dead code to remove.
 
@@ -120,7 +108,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-004 — Limit block requests to peers with nothing in transit
 
-**Where:** `src/bitcoin-transport/NodeService.swift:999`
+**Where:** `src/bitcoin-transport/NodeService.swift:1025`
 
 **What:** When selecting a peer to request the next missing blocks, the code already filters to peers whose `bestKnownHeader` has more chainwork than the local chain and then picks a peer with `inTransitBlocks.count == 0` (while also tracking a `lowestInTransitBlocks` threshold). The TODO suggests tightening or clarifying this selection so requests are only made to peers that have nothing in transit. The exact intended change is not fully spelled out in code.
 
@@ -133,7 +121,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-005 — Make handshake sends non-blocking
 
-**Where:** `src/bitcoin-transport/NodeService.swift:1142`, `src/bitcoin-transport/NodeService.swift:1195`
+**Where:** `src/bitcoin-transport/NodeService.swift:1168`, `src/bitcoin-transport/NodeService.swift:1221`
 
 **What:** In both the compact-block processing path (`processCompactBlock`) and the block-transactions path (`processBlockTxs`), the code awaits `blockchain.processBlock(..., immediate: true)` before continuing. The TODO labels these awaits as handshake/block-response sends that should be non-blocking. The comment is vague about which send is problematic and what "non-blocking" means in this actor context.
 
@@ -955,6 +943,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 
 | ID | Task | Where |
 | --- | --- | --- |
+| TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:766 |
 | TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:78 |
 | TODO-013 | Allow fee filter rate to be set via RPC | src/bitcoin-transport/NodeState.swift:10 |
 | TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
@@ -977,6 +966,19 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-095 | Narrow VarInt bound for transport messages | src/bitcoin-crypto/codec/Binary/VarInt.swift:11 |
 
 ### Resolved entries
+
+#### TODO-002 — Set fee filter to max money during IBD, reset afterward
+
+**Where:** `src/bitcoin-transport/NodeService.swift:766`
+
+**What:** After a peer handshake completes, `NodeService` unconditionally sends a BIP133 `feefilter` message using `state.feeFilterRate`. The TODO suggests that while initial block download (IBD) is in progress the node should advertise a "max money" fee filter (effectively suppressing fee-filter-based relay expectations) and then reset the filter to the normal rate once IBD finishes. The current code has no IBD-conditional behavior.
+
+**Context:** BIP133 defines `feefilter` so peers can avoid relaying transactions below a node's minimum fee rate. During IBD a node is focused on block sync and may not want to apply/advertise its normal mempool fee policy the same way; the comment's intent is consistent with that, but the code does not reference a concrete BIP133/Bitcoin Core rule. Any "max money" value and the IBD/reset trigger need to be chosen to match the project's blockchain/IBD state.
+
+**Done when:**
+- During IBD the node sends a fee filter representing the chosen "max money" rate, and after IBD completes it sends/uses the configured normal `feeFilterRate`.
+
+**Resolution:** As Bitcoin Core's `MaybeSendFeefilter`, `NodeService` advertises the maximum fee rate (`Amount.maxMoney` sat/kvB) while its blockchain is in initial block download, since it doesn't want transactions yet, and its minimum relay fee rate afterwards. It records the rate last sent to each peer (`PeerState.sentFeeFilterRate`, Core's `m_fee_filter_sent`) and, when a new active block finds it out of initial block download, queues a `feefilter` for each peer whose rate changed. Core's periodic resend and `FeeFilterRounder` aren't adopted: with no dynamic mempool minimum, the rate only changes on leaving initial block download.
 
 #### TODO-007 — Apply peer fee filter when relaying inventory
 

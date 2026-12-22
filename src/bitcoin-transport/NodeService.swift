@@ -6,6 +6,7 @@ import Tracing
 public import class AsyncAlgorithms.AsyncChannel
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash // Internal
+public import struct BitcoinBase.FeeRate // Internal
 public import struct BitcoinBase.Transaction // Internal
 public import struct BitcoinBase.TransactionIdentifier // Internal
 public import struct BitcoinBlockchain.BlockRef // Internal
@@ -533,6 +534,10 @@ public actor NodeService: Sendable {
             let ibd = await blockchain.isInitialBlockDownload
             if !ibd {
                 await handleBlockRelay(block)
+                // Peers that were told the maximum fee filter rate during initial block download get the real one.
+                for id in state.peers.keys where state.peers[id]?.sentFeeFilterRate != nil {
+                    await sendFeeFilterIfChanged(to: id)
+                }
             }
             // Notify subscribers of new tip
             Task {
@@ -545,6 +550,31 @@ public actor NodeService: Sendable {
                 }
             }
         }
+    }
+
+    /// The BIP133 fee filter rate to advertise to peers now.
+    ///
+    /// As Bitcoin Core's `MaybeSendFeefilter`: during initial block download it's the maximum, since the node
+    /// doesn't want transactions yet; afterwards, it's the higher of the mempool's minimum fee rate and the
+    /// minimum relay fee rate. Our mempool has no minimum of its own, so that's the minimum relay fee rate.
+    private func currentFeeFilterRate() async -> FeeRate {
+        if await blockchain.isInitialBlockDownload {
+            FeeRate(satoshisPerKilovirtualByte: .maxMoney)
+        } else {
+            await blockchain.config.minRelayFeeRate
+        }
+    }
+
+    /// Queues a `feefilter` message for a peer if the rate to advertise differs from the one last sent to it.
+    ///
+    /// The message is queued rather than sent, as Bitcoin Core sends it on its next pass over the peer's messages.
+    ///
+    /// - Parameter id: The peer.
+    private func sendFeeFilterIfChanged(to id: PeerID) async {
+        let feeRate = await currentFeeFilterRate()
+        guard let peer = state.peers[id], peer.sentFeeFilterRate != feeRate else { return }
+        state.peers[id]?.sentFeeFilterRate = feeRate
+        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: feeRate).data, to: id)
     }
 
     /// Called when the blockchain notifies us that a new block has been found. Relays blocks to peers.
@@ -763,11 +793,7 @@ public actor NodeService: Sendable {
 
         await requestHeaders(id)
 
-        // TODO-002: Set fee filter to max money during IBD, reset afterward
-        // Bitcoin Core advertises the higher of its mempool's minimum fee rate and its minimum relay fee rate. Our
-        // mempool has no minimum of its own, so that's the minimum relay fee rate.
-        let feeRate = await blockchain.config.minRelayFeeRate
-        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: feeRate).data, to: id)
+        await sendFeeFilterIfChanged(to: id)
     }
 
     private func processPing(_ message: NetworkMessage, from id: PeerID) async throws {

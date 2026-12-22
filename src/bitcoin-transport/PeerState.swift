@@ -81,6 +81,11 @@ public struct PeerState: Sendable {
     /// ``NodeService`` doesn't announce transactions paying less to the peer. See ``passesFeeFilter(fee:virtualSize:)``.
     public internal(set) var feeFilterRate = FeeRate?.none
 
+    /// The fee rate of the last BIP133 `feefilter` message sent to the peer, if one was sent.
+    ///
+    /// Bitcoin Core's `Peer::m_fee_filter_sent`.
+    public internal(set) var sentFeeFilterRate = FeeRate?.none
+
     /// Whether a transaction pays at least the peer's ``feeFilterRate``, so it may be announced to the peer.
     ///
     /// As Bitcoin Core, a transaction passes when its fee is at least the filter rate's fee for its virtual size, and

@@ -211,8 +211,10 @@ struct NodeServiceTests: ~Copyable {
 
         let halFeeRate = try FeeFilterMessage(messageHS7_feefilter.payload)
         halState = await hal.state
-        // Each node advertises its minimum relay fee rate.
-        #expect(halFeeRate.feeRate == FeeRate(satoshisPerKilovirtualByte: 3))
+        // Hal's chain is only its genesis block, so it's in initial block download and advertises the maximum fee rate:
+        // it doesn't want transactions yet.
+        #expect(await halChain.isInitialBlockDownload)
+        #expect(halFeeRate.feeRate == FeeRate(satoshisPerKilovirtualByte: .maxMoney))
         #expect(halState.peers[satoshiPeer]!.versionAckReceived)
         #expect(halState.peers[satoshiPeer]!.handshakeComplete)
 
@@ -240,6 +242,8 @@ struct NodeServiceTests: ~Copyable {
 
         let satoshiFeeRate = try FeeFilterMessage(messageSH7_feefilter.payload)
         satoshiState = await satoshi.state
+        // Satoshi has a recent block, so it advertises its minimum relay fee rate.
+        #expect(await !satoshiChain.isInitialBlockDownload)
         #expect(satoshiFeeRate.feeRate == FeeRate(satoshisPerKilovirtualByte: 2))
         #expect(satoshiState.peers[halPeer]!.versionAckReceived)
         #expect(satoshiState.peers[halPeer]!.handshakeComplete)
@@ -382,7 +386,12 @@ struct NodeServiceTests: ~Copyable {
         let halBlocksAfter = await halChain.height + 1
         #expect(halBlocksAfter == 2)
 
-        // No Response
+        // Hal --(feefilter)->> …
+        // With a recent block Hal has left initial block download, so it advertises its minimum relay fee rate.
+        #expect(await !halChain.isInitialBlockDownload)
+        let messageHS12_feefilter = try #require(await hal.popMessage(satoshiPeer))
+        #expect(messageHS12_feefilter.command == .feefilter)
+        #expect(try FeeFilterMessage(messageHS12_feefilter.payload).feeRate == FeeRate(satoshisPerKilovirtualByte: 3))
 
         // Oftern failing by hal sending a getData message to satoshi.. for a block it already has. This is after recent changes that started using BlockchainService.findNextBlocksToDownload() from the NodeService when receiving blocks
         #expect(await hal.popMessage(satoshiPeer) == nil)
