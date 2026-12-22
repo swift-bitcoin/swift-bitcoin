@@ -940,7 +940,13 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    public func extractTx() -> Transaction {
+    /// The network transaction, with every input's final script signature and witness (BIP174's extractor).
+    ///
+    /// - Throws: `unfinalizedInput(i)` when input `i` has neither (see ``finalize(allowMalleable:)``).
+    public func extractTx() throws(PartiallySignedTxError) -> Transaction {
+        if let i = ins.firstIndex(where: { $0.finalScriptSig == nil && $0.finalScriptWitness == nil }) {
+            throw .unfinalizedInput(i)
+        }
         var tx = unsignedTx
         for i in ins.indices {
             let psbtIn = ins[i]

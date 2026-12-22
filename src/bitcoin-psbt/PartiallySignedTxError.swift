@@ -14,6 +14,8 @@ public enum PartiallySignedTxError: Error, Equatable {
     /// Signer: the input's `PSBT_IN_SIGHASH_TYPE` is one the signer can't sign with, as `0` (`SIGHASH_DEFAULT`) for
     /// an ECDSA signature.
     case unsupportedSighashType
+    /// Extractor: the input has no final script signature or witness yet.
+    case unfinalizedInput(Int)
     case unsupportedVersion, missingVersion, invalidVersionEncoding, invalidVersion, invalidUnsignedVersionKey,
         missingUnsignedTransaction, invalidUnsignedTransaction, invalidUnsignedTransactionKey, invalidProprietaryKey,
         invalidInputPreviousTransaction, invalidInputPreviousOutput, invalidInputSighashType, invalidInputRedeemScript,

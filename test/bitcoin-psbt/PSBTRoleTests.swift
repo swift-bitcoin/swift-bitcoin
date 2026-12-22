@@ -1,5 +1,6 @@
 import BitcoinBase
 import BitcoinCrypto
+import BitcoinMiniscript
 import BitcoinPSBT
 import BitcoinWallet
 import Testing
@@ -46,7 +47,7 @@ struct PSBTRoleTests {
         for i in psbt.ins.indices { try psbt.sign(input: i, using: secretKey) }
         #expect(psbt.ins.allSatisfy { $0.partialSigs.count == 1 })
         #expect(psbt.finalize().isEmpty)
-        #expect(psbt.extractTx().verifyScripts(prevouts: prevouts))
+        #expect(try psbt.extractTx().verifyScripts(prevouts: prevouts))
     }
 
     @Test("A key that isn't the input's adds no signature (BIP174)", arguments: Kind.allCases)
@@ -126,7 +127,7 @@ struct PSBTRoleTests {
             #expect(signature.count == signatureSize)
             if let sighashType { #expect(signature.last == sighashType.value) }
             #expect(psbt.finalize().isEmpty)
-            DescriptorPSBTTests.verify(psbt, prevout)
+            try DescriptorPSBTTests.verify(psbt, prevout)
         }
     }
 
@@ -170,7 +171,7 @@ struct PSBTRoleTests {
         #expect(mismatched.ins[0].finalScriptSig == nil && mismatched.ins[0].finalScriptWitness == nil)
         #expect(mismatched.ins[0].partialSigs.count == 1)
         #expect(psbt.finalize().isEmpty)
-        #expect(psbt.extractTx().verifyScripts(prevouts: prevouts))
+        #expect(try psbt.extractTx().verifyScripts(prevouts: prevouts))
     }
 
     @Test("Taproot signatures of another sighash type than the input's aren't finalized (BIP174)")
@@ -204,6 +205,17 @@ struct PSBTRoleTests {
         #expect(psbt.data.firstRange(of: [0x02, 0x30, 0x01, 0x01, 0x42]) != nil)
         let reparsed = try PartiallySignedTx(psbt.data)
         #expect(reparsed == psbt)
+    }
+
+    // MARK: Extractor
+
+    @Test("No transaction while an input isn't finalized (BIP174)") func extractUnfinalized() throws {
+        let secretKey = SecretKey()
+        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
+        #expect(throws: PartiallySignedTxError.unfinalizedInput(0)) { try psbt.extractTx() }
+        try psbt.sign(input: 0, using: secretKey)
+        #expect(psbt.finalize() == [1: .satisfaction(.unavailable)])
+        #expect(throws: PartiallySignedTxError.unfinalizedInput(1)) { try psbt.extractTx() }
     }
 
     // MARK: Creator

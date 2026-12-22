@@ -61,7 +61,7 @@ psbt.finalize()
 
 // Extractor
 // …
-let tx = psbt.extractTx()
+let tx = try psbt.extractTx()
 ```
 
 ### With descriptors and Miniscript

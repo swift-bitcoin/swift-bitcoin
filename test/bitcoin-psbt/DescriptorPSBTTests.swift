@@ -26,8 +26,8 @@ struct DescriptorPSBTTests {
         return (psbt, prevout)
     }
 
-    static func verify(_ psbt: PartiallySignedTx, _ prevout: TransactionOutput) {
-        #expect(psbt.extractTx().verifyScripts(prevouts: [prevout]))
+    static func verify(_ psbt: PartiallySignedTx, _ prevout: TransactionOutput) throws {
+        #expect(try psbt.extractTx().verifyScripts(prevouts: [prevout]))
     }
 
     @Test func wsh() throws {
@@ -48,13 +48,13 @@ struct DescriptorPSBTTests {
         try psbt.sign(input: 0, using: secrets[1])
         #expect(psbt.finalize().isEmpty)
         #expect(psbt.ins[0].partialSigs.isEmpty && psbt.ins[0].witnessScript == nil)
-        Self.verify(psbt, prevout)
+        try Self.verify(psbt, prevout)
 
         // After 144 blocks, the first key is enough.
         var (timelocked, timelockedPrevout) = try Self.psbt(descriptor, sequence: 144)
         try timelocked.sign(input: 0, using: secrets[0])
         #expect(timelocked.finalize().isEmpty)
-        Self.verify(timelocked, timelockedPrevout)
+        try Self.verify(timelocked, timelockedPrevout)
     }
 
     @Test func taproot() throws {
@@ -77,7 +77,7 @@ struct DescriptorPSBTTests {
         #expect(psbt.finalize().isEmpty)
         #expect(psbt.ins[0].finalScriptWitness?.stack.count == 3)
         #expect(psbt.ins[0].tapLeafScripts.isEmpty)
-        Self.verify(psbt, prevout)
+        try Self.verify(psbt, prevout)
 
         // The key path.
         var (keyPath, keyPathPrevout) = try Self.psbt(descriptor)
@@ -85,7 +85,7 @@ struct DescriptorPSBTTests {
         #expect(keyPath.ins[0].tapKeySignature != nil && keyPath.ins[0].tapScriptSignatures.isEmpty)
         #expect(keyPath.finalize().isEmpty)
         #expect(keyPath.ins[0].finalScriptWitness?.stack.count == 1)
-        Self.verify(keyPath, keyPathPrevout)
+        try Self.verify(keyPath, keyPathPrevout)
 
         // The second leaf needs 10 blocks.
         var (early, _) = try Self.psbt(descriptor)
@@ -94,7 +94,7 @@ struct DescriptorPSBTTests {
         var (late, latePrevout) = try Self.psbt(descriptor, sequence: 10)
         try late.sign(input: 0, using: secrets[2])
         #expect(late.finalize().isEmpty)
-        Self.verify(late, latePrevout)
+        try Self.verify(late, latePrevout)
     }
 
     @Test func singleKeys() throws {
@@ -104,7 +104,7 @@ struct DescriptorPSBTTests {
             #expect(psbt.ins[0].derivationPaths.count == 1)
             try psbt.sign(input: 0, using: try #require(descriptor.keys[0].secretKey))
             #expect(psbt.finalize().isEmpty, "\(text)")
-            Self.verify(psbt, prevout)
+            try Self.verify(psbt, prevout)
         }
     }
 

@@ -131,7 +131,7 @@ struct MalformedPSBTTests {
             var combined = psbt
             _ = try? combined.combine(with: psbt)
             psbt.finalize()
-            _ = psbt.extractTx()
+            _ = try? psbt.extractTx()
         }
     }
 }
