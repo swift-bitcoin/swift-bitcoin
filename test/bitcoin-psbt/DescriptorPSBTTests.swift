@@ -21,7 +21,7 @@ struct DescriptorPSBTTests {
             version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: .init(sequence))],
             outs: [.init(value: 90_000, script: prevout.script)])
         var psbt = try PartiallySignedTransaction(tx)
-        if legacy { psbt.update(input: 0, funding) } else { psbt.update(input: 0, prevout) }
+        if legacy { psbt[input: 0].previousTransaction = funding } else { psbt[input: 0].witnessPrevout = prevout }
         try psbt.update(input: 0, with: descriptor)
         return (psbt, prevout)
     }
@@ -126,7 +126,7 @@ struct DescriptorPSBTTests {
 
         #expect(throws: PartiallySignedTransactionError.descriptorNotDefinite) { try psbt.update(output: 0, with: tr) }
         #expect(throws: PartiallySignedTransactionError.descriptorMismatch) { try psbt.update(output: 0, with: wsh) }
-        psbt.update(input: 0, TransactionOutput(value: 1, script: try #require(change.outputScript)))
+        psbt[input: 0].witnessPrevout = TransactionOutput(value: 1, script: try #require(change.outputScript))
         #expect(throws: PartiallySignedTransactionError.descriptorMismatch) { try psbt.update(input: 0, with: wsh) }
     }
 
@@ -135,13 +135,13 @@ struct DescriptorPSBTTests {
         let tx = Transaction(version: .v2, ins: [.init(outpoint: .coinbase)], outs: [])
         var unknown = try PartiallySignedTransaction(tx)
         #expect(unknown.finalize() == [0: .missingPreviousOutput])
-        unknown.update(input: 0, TransactionOutput(value: 1, script: try #require(descriptor.outputScript)))
+        unknown[input: 0].witnessPrevout = TransactionOutput(value: 1, script: try #require(descriptor.outputScript))
         #expect(unknown.finalize() == [0: .missingScript])
-        unknown.update(input: 0, witnessScript: [.constant(1)])
+        unknown[input: 0].witnessScript = [.constant(1)]
         #expect(unknown.finalize() == [0: .wrongScript])
         // Not a standard output script.
         var other = try PartiallySignedTransaction(tx)
-        other.update(input: 0, TransactionOutput(value: 1, script: [.constant(1)]))
+        other[input: 0].witnessPrevout = TransactionOutput(value: 1, script: [.constant(1)])
         #expect(other.finalize() == [0: .unsupportedScript])
     }
 

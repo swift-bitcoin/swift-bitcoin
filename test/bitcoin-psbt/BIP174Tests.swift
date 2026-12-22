@@ -6,6 +6,11 @@ import Foundation
 import Testing
 
 struct BIP174Tests {
+    /// Whether `output` has no fields but its amount and script.
+    static func isBare(_ output: PartiallySignedTransaction.Output) -> Bool {
+        output == .init(value: output.value, script: output.script)
+    }
+
     // MARK: - Invalid PSBTs vectors.
 
     @Test(
@@ -858,7 +863,7 @@ struct BIP174Tests {
         #expect(psbt.outs.count == 2)
         #expect(psbt.ins[0].previousTransaction != nil)
         #expect(psbt.ins[0].witnessScript == nil)
-        #expect(psbt.outs.allSatisfy { $0.isEmpty })
+        #expect(psbt.outs.allSatisfy(Self.isBare))
     }
 
     @Test("PSBT with one P2PKH input and one P2SH-P2WPKH input. First input is signed and finalized. Outputs are empty")
@@ -907,7 +912,7 @@ struct BIP174Tests {
         #expect(hash == hash2)
 
         #expect(psbt.ins[1].redeemScript?.isSegwit == true)
-        #expect(psbt.outs.allSatisfy { $0.isEmpty })
+        #expect(psbt.outs.allSatisfy(Self.isBare))
     }
 
     @Test(
@@ -960,7 +965,7 @@ struct BIP174Tests {
         let out = psbt.ins[0].outpoint.out
         // TODO-009: Assert full P2PKH scripts in PSBT tests
         #expect(psbt.ins[0].previousTransaction?.outs[out].script.ops.count == 5)
-        #expect(psbt.outs.allSatisfy { $0.isEmpty })
+        #expect(psbt.outs.allSatisfy(Self.isBare))
     }
 
     @Test(
@@ -1019,7 +1024,7 @@ struct BIP174Tests {
         #expect(witnessPrevout.script.isPayToScriptHash)
         let redeemScript = try #require(psbt.ins[1].redeemScript)
         #expect(redeemScript.isSegwit) // TODO-010: Assert full P2WPKH script in PSBT test
-        #expect(psbt.outs.allSatisfy { !$0.isEmpty })
+        #expect(!psbt.outs.contains(where: Self.isBare))
     }
 
     @Test(
@@ -1169,7 +1174,7 @@ struct BIP174Tests {
 
         #expect(psbt.xpubDerivations.count == 2)
         #expect(psbt.ins[0].partialSignatures.isEmpty)
-        #expect(psbt.outs.allSatisfy { !$0.isEmpty })
+        #expect(!psbt.outs.contains(where: Self.isBare))
     }
 
     @Test("PSBT with unknown types in the inputs.") func valid7() throws {

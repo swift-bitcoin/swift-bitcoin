@@ -11,35 +11,35 @@ Bitcoin PSBT (Partially Signed Bitcoin Transaction) corresponds to the implement
 
 > Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | PSBT | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
-_BitcoinPSBT_ example:
+_BitcoinPSBT_ example. Updaters set the fields of input and output maps through ``PartiallySignedTransaction/subscript(input:)`` and ``PartiallySignedTransaction/subscript(output:)``; the transaction's own fields, as outpoints and amounts, stay as the creator or constructors made them.
 
 ```swift
 import BitcoinPSBT
 
 // Creator
-// `tx` is a multisig transaction with with P2SH and P2SH-P2WSH inputs and 2 outputs.
-let psbt = try PartiallySignedTransaction(tx)
+// `tx` is a multisig transaction with P2SH and P2SH-P2WSH inputs and 2 outputs.
+var psbt = try PartiallySignedTransaction(tx)
 
 // Updater 1
 // …
-psbt.update(input: 0, fund1)
-psbt.update(input: 0, redeemScript: redeem0)
-psbt.update(input: 0, pubkey0, path0)
-psbt.update(input: 0, pubkey1, path1)
+psbt[input: 0].previousTransaction = fund1
+psbt[input: 0].redeemScript = redeem0
+psbt[input: 0].derivationPaths[pubkey0] = path0
+psbt[input: 0].derivationPaths[pubkey1] = path1
 
-psbt.update(input: 1, fund0.outs[1])
-psbt.update(input: 1, redeemScript: redeem1)
-psbt.update(input: 1, witnessScript: witness)
-psbt.update(input: 1, pubkey2, path2)
-psbt.update(input: 1, pubkey3, path3)
+psbt[input: 1].witnessPrevout = fund0.outs[1]
+psbt[input: 1].redeemScript = redeem1
+psbt[input: 1].witnessScript = witness
+psbt[input: 1].derivationPaths[pubkey2] = path2
+psbt[input: 1].derivationPaths[pubkey3] = path3
 
-psbt.update(out: 0, pubkey4, path4)
-psbt.update(out: 1, pubkey5, path5)
+psbt[output: 0].derivationPaths[pubkey4] = path4
+psbt[output: 1].derivationPaths[pubkey5] = path5
 
 // Second updater
 // …
-psbt.update(input: 0, SighashType.all)
-psbt.update(input: 1, SighashType.all)
+psbt[input: 0].setSighashType(.all)
+psbt[input: 1].setSighashType(.all)
 
 // Signer
 // …
@@ -61,7 +61,7 @@ psbt.finalize()
 
 // Extractor
 // …
-let tx = try psbt.extractTransaction()
+let signed = try psbt.extractTransaction()
 ```
 
 ### Version 2
@@ -73,8 +73,8 @@ A v2 PSBT ([BIP370][bip370]) has no unsigned transaction: each input and output 
 var psbt = try PartiallySignedTransaction(fallbackLocktime: .disabled, modifiable: [.inputs, .outputs])
 
 // Constructors
-try psbt.append(input: .init(outpoint: funding.outpoint(0), witnessPrevout: funding.outs[0]))
-try psbt.append(output: .init(value: 90_000, script: .payToWitnessPubkeyHash(pubkey)))
+try psbt.appendInput(.init(outpoint: funding.outpoint(0), witnessPrevout: funding.outs[0]))
+try psbt.appendOutput(.init(value: 90_000, script: .payToWitnessPubkeyHash(pubkey)))
 
 // Signer: a SIGHASH_ALL signature stops inputs and outputs from being added or removed.
 try psbt.sign(input: 0, using: secretKey)
@@ -84,7 +84,7 @@ psbt.finalize()
 let tx = try psbt.extractTransaction()
 ```
 
-``PartiallySignedTransaction/convert(to:)`` converts between v0 and v2 PSBTs of the same transaction.
+``PartiallySignedTransaction/convert(to:)`` converts between v0 and v2 PSBTs of the same transaction, and v2 updaters set sequences with ``PartiallySignedTransaction/setSequence(_:ofInput:)``.
 
 ### With descriptors and Miniscript
 
@@ -95,7 +95,7 @@ The signer signs any witness script that has its key, and taproot inputs by thei
 ```swift
 let descriptor = try Descriptor(parsing: "wsh(and_v(v:pk(\(xprv1)/0/*),or_d(pk(\(xpub2)/0/*),older(144))))").derived(at: 4)
 var psbt = try PartiallySignedTransaction(tx)
-psbt.update(input: 0, prevout)
+psbt[input: 0].witnessPrevout = prevout
 try psbt.update(input: 0, with: descriptor)
 try psbt.sign(input: 0, using: descriptor.keys[0].secretKey!)
 let incomplete = psbt.finalize() // [0: .satisfaction(.unavailable)] before 144 blocks, without the second key

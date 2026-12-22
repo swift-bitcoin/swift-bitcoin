@@ -170,9 +170,9 @@ extension PartiallySignedTransaction {
         guard let sighashType = ins[i].sighashType else { return true }
         let input = ins[i]
         // An ECDSA signature ends in its sighash type; a 64-byte Schnorr signature is SIGHASH_DEFAULT's.
-        let ecdsa = input.partialSignatures.values.map { UInt32($0.data.last ?? 0) }
+        let ecdsa = input.partialSignatures.values.map { Int($0.data.last ?? 0) }
         let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).map {
-            $0.count == 65 ? UInt32($0[64]) : 0
+            $0.count == 65 ? Int($0[64]) : 0
         }
         return (ecdsa + schnorr).allSatisfy { $0 == sighashType }
     }

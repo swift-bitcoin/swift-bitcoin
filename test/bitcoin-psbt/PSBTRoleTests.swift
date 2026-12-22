@@ -32,8 +32,8 @@ struct PSBTRoleTests {
             outs: [.init(value: 90_000, script: .payToWitnessPubkeyHash(key))])
         var psbt = try PartiallySignedTransaction(tx)
         for i in 0..<count {
-            if kind == .p2pkh { psbt.update(input: i, funding) } else { psbt.update(input: i, prevout) }
-            if let redeemScript { psbt.update(input: i, redeemScript: redeemScript) }
+            if kind == .p2pkh { psbt[input: i].previousTransaction = funding } else { psbt[input: i].witnessPrevout = prevout }
+            if let redeemScript { psbt[input: i].redeemScript = redeemScript }
         }
         return (psbt, Array(repeating: prevout, count: count))
     }
@@ -65,8 +65,8 @@ struct PSBTRoleTests {
             version: .v2, ins: [.init(outpoint: funding.outpoint(0))],
             outs: [.init(value: 90_000, script: redeemScript)])
         var psbt = try PartiallySignedTransaction(tx)
-        psbt.update(input: 0, funding)
-        psbt.update(input: 0, redeemScript: redeemScript)
+        psbt[input: 0].previousTransaction = funding
+        psbt[input: 0].redeemScript = redeemScript
         try psbt.sign(input: 0, using: SecretKey())
         #expect(psbt.ins[0].partialSignatures.isEmpty)
     }
@@ -77,7 +77,8 @@ struct PSBTRoleTests {
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey, count: 2)
         // Input 1 is someone else's, with no previous output yet: as in a coinjoin.
         let ready = psbt.ins[0]
-        psbt = try PartiallySignedTransaction(psbt.unsignedTransaction, ins: [ready, .init(outpoint: psbt.ins[1].outpoint)])
+        psbt = try PartiallySignedTransaction(psbt.unsignedTransaction)
+        psbt[input: 0] = ready
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.ins[0].partialSignatures.count == 1)
         #expect(throws: PartiallySignedTransactionError.missingPreviousOutput) { try psbt.checkForSigning() }
@@ -91,7 +92,7 @@ struct PSBTRoleTests {
         let otherFunding = Transaction(
             version: .v2, ins: [.init(outpoint: other.ins[0].outpoint)],
             outs: [Self.prevout(kind, secretKey.pubkey).0])
-        psbt.update(input: 0, otherFunding)
+        psbt[input: 0].previousTransaction = otherFunding
         #expect(throws: PartiallySignedTransactionError.transactionIDMismatch) { try psbt.sign(input: 0, using: secretKey) }
         #expect(psbt.ins[0].partialSignatures.isEmpty)
     }
@@ -102,14 +103,8 @@ struct PSBTRoleTests {
     func unsupportedECDSASighashType(_ kind: Kind) throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
-        for sighashType: UInt32 in [0, 4, 0x101] {
-            psbt = try PartiallySignedTransaction(
-                psbt.unsignedTransaction,
-                ins: [
-                    .init(
-                        outpoint: psbt.ins[0].outpoint, previousTransaction: psbt.ins[0].previousTransaction,
-                        witnessPrevout: psbt.ins[0].witnessPrevout, sighashType: sighashType, redeemScript: psbt.ins[0].redeemScript)
-                ])
+        for sighashType in [0, 4, 0x101] {
+            psbt[input: 0].sighashType = sighashType
             #expect(throws: PartiallySignedTransactionError.unsupportedSighashType) { try psbt.sign(input: 0, using: secretKey) }
             #expect(psbt.ins[0].partialSignatures.isEmpty)
         }
@@ -121,7 +116,7 @@ struct PSBTRoleTests {
         let secretKey = try #require(descriptor.keys.first?.secretKey)
         for (sighashType, signatureSize) in [(SighashType?.none, 64), (.all, 65), (.singleAnyCanPay, 65)] {
             var (psbt, prevout) = try DescriptorPSBTTests.psbt(descriptor)
-            psbt.update(input: 0, sighashType)
+            psbt[input: 0].setSighashType(sighashType)
             try psbt.sign(input: 0, using: secretKey)
             let signature = try #require(psbt.ins[0].tapKeySignature)
             #expect(signature.count == signatureSize)
@@ -139,12 +134,12 @@ struct PSBTRoleTests {
             version: .v2, ins: [.init(outpoint: .init(tx: funding.id, out: 5))],
             outs: [.init(value: 900, script: .payToPubkeyHash(secretKey.pubkey))])
         var psbt = try PartiallySignedTransaction(tx)
-        psbt.update(input: 0, funding)
+        psbt[input: 0].previousTransaction = funding
         #expect(throws: PartiallySignedTransactionError.invalidInputPreviousTransaction) {
             try psbt.sign(input: 0, using: secretKey)
         }
         // With a witness previous output too.
-        psbt.update(input: 0, TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey)))
+        psbt[input: 0].witnessPrevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey))
         #expect(throws: PartiallySignedTransactionError.invalidInputPreviousTransaction) {
             try psbt.sign(input: 0, using: secretKey)
         }
@@ -163,10 +158,10 @@ struct PSBTRoleTests {
     func finalizeSighashTypeMismatch(_ kind: Kind) throws {
         let secretKey = SecretKey()
         var (psbt, prevouts) = try Self.psbt(kind, secretKey.pubkey)
-        psbt.update(input: 0, .all)
+        psbt[input: 0].setSighashType(.all)
         try psbt.sign(input: 0, using: secretKey)
         var mismatched = psbt
-        mismatched.update(input: 0, SighashType.none)
+        mismatched[input: 0].setSighashType(SighashType.none)
         #expect(mismatched.finalize() == [0: .sighashTypeMismatch])
         #expect(mismatched.ins[0].finalScriptSig == nil && mismatched.ins[0].finalScriptWitness == nil)
         #expect(mismatched.ins[0].partialSignatures.count == 1)
@@ -180,7 +175,7 @@ struct PSBTRoleTests {
         let secretKey = try #require(descriptor.keys.first?.secretKey)
         var (psbt, _) = try DescriptorPSBTTests.psbt(descriptor)
         try psbt.sign(input: 0, using: secretKey) // SIGHASH_DEFAULT
-        psbt.update(input: 0, .all)
+        psbt[input: 0].setSighashType(.all)
         #expect(psbt.finalize() == [0: .sighashTypeMismatch])
         #expect(psbt.ins[0].tapKeySignature != nil)
     }
@@ -191,16 +186,10 @@ struct PSBTRoleTests {
         let (updated, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
         let proprietary: ProprietaryInfo = [[0x61]: [.init(type: 1, data: [0x02]): [0x03]]]
         // An unknown input type, 0x30, before the input map's end (the output map is empty).
-        let data =
-            Array(
-                try PartiallySignedTransaction(
-                    updated.unsignedTransaction,
-                    ins: [
-                        .init(
-                            outpoint: updated.ins[0].outpoint, witnessPrevout: updated.ins[0].witnessPrevout,
-                            proprietaryInfo: proprietary)
-                    ]
-                ).data.dropLast(2)) + [0x02, 0x30, 0x01, 0x01, 0x42, 0x00, 0x00]
+        var created = try PartiallySignedTransaction(updated.unsignedTransaction)
+        created[input: 0].witnessPrevout = updated.ins[0].witnessPrevout
+        created[input: 0].proprietaryInfo = proprietary
+        let data = Array(created.data.dropLast(2)) + [0x02, 0x30, 0x01, 0x01, 0x42, 0x00, 0x00]
         var psbt = try PartiallySignedTransaction(data)
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize().isEmpty)
@@ -233,16 +222,6 @@ struct PSBTRoleTests {
         tx.ins[0].script = .empty
         tx.ins[0].witness = .init([[0x01]])
         #expect(throws: PartiallySignedTransactionError.witnessNonEmpty) { try PartiallySignedTransaction(tx) }
-    }
-
-    @Test("Maps that aren't one for each input and output") func mapCounts() throws {
-        let (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
-        #expect(throws: PartiallySignedTransactionError.inputMapCountMismatch) {
-            try PartiallySignedTransaction(psbt.unsignedTransaction, ins: [psbt.ins[0], psbt.ins[0]])
-        }
-        #expect(throws: PartiallySignedTransactionError.outputMapCountMismatch) {
-            try PartiallySignedTransaction(psbt.unsignedTransaction, outs: [])
-        }
     }
 
     // MARK: Combiner

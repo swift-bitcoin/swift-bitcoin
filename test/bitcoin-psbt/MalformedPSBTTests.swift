@@ -94,7 +94,7 @@ struct MalformedPSBTTests {
     func anySighashType(_ value: [UInt8]) throws {
         let data = try Self.psbt(input: Self.record(0x03, value: value))
         let psbt = try PartiallySignedTransaction(data)
-        #expect(psbt.ins[0].sighashType == value.reversed().reduce(0) { $0 << 8 | UInt32($1) })
+        #expect(psbt.ins[0].sighashType == value.reversed().reduce(0) { $0 << 8 | Int($1) })
         #expect(psbt.data == data)
     }
 
@@ -200,10 +200,10 @@ struct MalformedPSBTTests {
             _ = try? combined.combine(with: psbt)
             _ = try? psbt.uniqueID
             var constructed = psbt
-            if let input = psbt.ins.last { _ = try? constructed.append(input: input) }
-            if let output = psbt.outs.last { _ = try? constructed.append(output: output) }
-            if !psbt.ins.isEmpty { _ = try? constructed.remove(input: 0) }
-            if !psbt.outs.isEmpty { _ = try? constructed.remove(output: 0) }
+            if let input = psbt.ins.last { _ = try? constructed.appendInput(input) }
+            if let output = psbt.outs.last { _ = try? constructed.appendOutput(output) }
+            if !psbt.ins.isEmpty { _ = try? constructed.removeInput(at: 0) }
+            if !psbt.outs.isEmpty { _ = try? constructed.removeOutput(at: 0) }
             var converted = psbt
             _ = try? converted.convert(to: psbt.version == .v0 ? .v2 : .v0)
             _ = try? PartiallySignedTransaction(converted.data)

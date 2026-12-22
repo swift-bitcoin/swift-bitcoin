@@ -68,7 +68,7 @@ extension PartiallySignedTransaction {
     ///   `invalidRequiredLocktime` or `indeterminateLocktime` for a required lock time out of its range or of a kind
     ///   other inputs don't allow; `locktimeChangesSignedInputs` when it would change the lock time of signed
     ///   inputs; `transactionIDMismatch` when its previous transaction isn't the one it spends from.
-    public mutating func append(input: Input) throws(PartiallySignedTransactionError) {
+    public mutating func appendInput(_ input: Input) throws(PartiallySignedTransactionError) {
         try checkModifiable(.inputs)
         try Self.checkRequiredLocktimes(input)
         if let previousTransaction = input.previousTransaction, previousTransaction.id != input.outpoint.txID { throw .transactionIDMismatch }
@@ -79,7 +79,7 @@ extension PartiallySignedTransaction {
     /// Adds an output after the others (BIP370's constructor).
     ///
     /// - Throws: `requiresVersion2`; `outputsNotModifiable` unless ``modifiable`` has ``Modifiable/outputs``.
-    public mutating func append(output: Output) throws(PartiallySignedTransactionError) {
+    public mutating func appendOutput(_ output: Output) throws(PartiallySignedTransactionError) {
         try checkModifiable(.outputs)
         outs.append(output)
     }
@@ -90,7 +90,7 @@ extension PartiallySignedTransaction {
     ///   `sighashSinglePairChanged` when a later input may have a `SIGHASH_SINGLE` signature;
     ///   `locktimeChangesSignedInputs` when it would change the lock time of signed inputs.
     @discardableResult
-    public mutating func remove(input i: Int) throws(PartiallySignedTransactionError) -> Input {
+    public mutating func removeInput(at i: Int) throws(PartiallySignedTransactionError) -> Input {
         try checkModifiable(.inputs)
         if sighashSingleInputs.contains(where: { $0 > i }) { throw .sighashSinglePairChanged }
         var remaining = ins
@@ -104,7 +104,7 @@ extension PartiallySignedTransaction {
     /// - Throws: `requiresVersion2`; `outputsNotModifiable` unless ``modifiable`` has ``Modifiable/outputs``;
     ///   `sighashSinglePairChanged` when an input at `i` or later may have a `SIGHASH_SINGLE` signature.
     @discardableResult
-    public mutating func remove(output i: Int) throws(PartiallySignedTransactionError) -> Output {
+    public mutating func removeOutput(at i: Int) throws(PartiallySignedTransactionError) -> Output {
         try checkModifiable(.outputs)
         if sighashSingleInputs.contains(where: { $0 >= i }) { throw .sighashSinglePairChanged }
         return outs.remove(at: i)
@@ -162,5 +162,12 @@ extension PartiallySignedTransaction {
             modifiable = nil
         }
         self.version = version
+    }
+
+    /// This PSBT converted to `version`; see ``convert(to:)``.
+    public func converted(to version: Version) throws(PartiallySignedTransactionError) -> PartiallySignedTransaction {
+        var converted = self
+        try converted.convert(to: version)
+        return converted
     }
 }

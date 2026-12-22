@@ -5,10 +5,6 @@ public enum PartiallySignedTransactionError: Error, Equatable {
     case nonEmptyInputKeyData(String)
     case nonEmptyOutputKeyData(String)
     case transactionIDMismatch
-    /// Creator: there isn't one input map for each input of the transaction.
-    case inputMapCountMismatch
-    /// Creator: there isn't one output map for each output of the transaction.
-    case outputMapCountMismatch
     /// Combiner: the PSBTs are for different transactions, or of different versions.
     case combiningDifferentTransactions
     /// Signer: the input's `PSBT_IN_SIGHASH_TYPE` is one the signer can't sign with, as `0` (`SIGHASH_DEFAULT`) for
@@ -18,10 +14,6 @@ public enum PartiallySignedTransactionError: Error, Equatable {
     case unfinalizedInput(Int)
     /// There are bytes after the last output map.
     case extraDataAfterOutputMaps
-    /// Creator: an input map's outpoint, sequence or required lock time isn't the transaction's input's.
-    case inputMapMismatch
-    /// Creator: an output map's amount or script isn't the transaction's output's.
-    case outputMapMismatch
 
     // BIP370
 
