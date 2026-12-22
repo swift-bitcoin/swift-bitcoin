@@ -139,7 +139,7 @@ struct MalformedPSBTTests {
         let length = Int(valid[7])
         var data = Array(valid.prefix(7)) + [UInt8(length + 1)] + valid[8..<(8 + length)] + [0x00]
         data += valid[(8 + length)...]
-        #expect(throws: PartiallySignedTransactionError.invalidUnsignedTransaction) {
+        #expect(throws: PartiallySignedTransactionError.invalidValue(.global(.unsignedTransaction))) {
             try PartiallySignedTransaction(data)
         }
     }
@@ -149,14 +149,14 @@ struct MalformedPSBTTests {
         let path = [UInt8](repeating: 0, count: 4)
         _ = try PartiallySignedTransaction(try Self.psbt(global: Self.record(0x01, xpub.data, value: path)))
         let data = try Self.psbt(global: Self.record(0x01, xpub.data + [0x00], value: path))
-        #expect(throws: PartiallySignedTransactionError.invalidExtendedPublicKey) {
+        #expect(throws: PartiallySignedTransactionError.invalidKey(.global(.extendedPublicKey))) {
             try PartiallySignedTransaction(data)
         }
     }
 
     @Test("A version that isn't 32 bits, or isn't known") func versionEncoding() throws {
         let fiveBytes = try Self.psbt(global: Self.record(0xfb, value: [0, 0, 0, 0, 0]))
-        #expect(throws: PartiallySignedTransactionError.invalidVersionEncoding) {
+        #expect(throws: PartiallySignedTransactionError.invalidValue(.global(.version))) {
             try PartiallySignedTransaction(fiveBytes)
         }
         let unknown = try Self.psbt(global: Self.record(0xfb, value: [7, 0, 0, 0]))

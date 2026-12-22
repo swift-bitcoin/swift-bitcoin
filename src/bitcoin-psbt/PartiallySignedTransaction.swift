@@ -104,9 +104,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         init(parsing input: inout ParserSpan, spending txIn: Transaction.Input?) throws(PartiallySignedTransactionError)
         {
             let map: PSBTMap
-            do {
-                map = try .init(parsing: &input)
-            } catch PSBTMapError.duplicateKey {
+            do throws(PSBTMapError) {
+                map = try .init(parsing: &input, format: nil)
+            } catch .duplicateKey {
                 throw .duplicateKey
             } catch {
                 throw .missingInputMaps
@@ -152,168 +152,183 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
             for (k, v) in map.entries {
                 switch k.type {
-                case PSBTInputKeyType.nonWitnessUTXO.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.previousTransaction.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Non-witness UTXO")
+                        throw .invalidKey(.input(.previousTransaction))
                     }
                     guard let tx = PartiallySignedTransaction.decode(Transaction.self, v) else {
-                        throw .invalidInputPreviousTransaction
+                        throw .invalidValue(.input(.previousTransaction))
                     }
                     previousTransaction = tx
-                case PSBTInputKeyType.witnessUTXO.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.witnessPrevout.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Witness UTXO")
+                        throw .invalidKey(.input(.witnessPrevout))
                     }
                     guard let out = PartiallySignedTransaction.decode(TransactionOutput.self, v) else {
-                        throw .invalidInputPreviousOutput
+                        throw .invalidValue(.input(.witnessPrevout))
                     }
                     witnessPrevout = out
-                case PSBTInputKeyType.partialSig.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.partialSignature.rawValue:
                     guard let pubkey = PublicKey(k.data) else {
-                        throw .invalidPublicKey
+                        throw .invalidKey(.input(.partialSignature))
                     }
                     guard let sig = ECDSASignature.Extended(v) else {
-                        throw .invalidSignature
+                        throw .invalidValue(.input(.partialSignature))
                     }
                     partialSignatures[pubkey] = sig
-                case PSBTInputKeyType.sighashType.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.sighashType.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Sighash type")
+                        throw .invalidKey(.input(.sighashType))
                     }
                     // Any 32-bit value: whether a signer can use it is the signer's to decide.
-                    guard v.count == 4 else { throw .invalidInputSighashType }
+                    guard v.count == 4 else { throw .invalidValue(.input(.sighashType)) }
                     // On 32-bit platforms, values past `Int.max` don't fit.
                     guard let value = Int(exactly: v.reversed().reduce(0) { $0 << 8 | UInt32($1) }) else {
-                        throw .invalidInputSighashType
+                        throw .invalidValue(.input(.sighashType))
                     }
                     sighashType = value
-                case PSBTInputKeyType.redeemScript.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.redeemScript.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Redeem script")
+                        throw .invalidKey(.input(.redeemScript))
                     }
                     guard let script = try? Script(v) else {
-                        throw .invalidInputRedeemScript
+                        throw .invalidValue(.input(.redeemScript))
                     }
                     redeemScript = script
-                case PSBTInputKeyType.witnessScript.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.witnessScript.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Witness script")
+                        throw .invalidKey(.input(.witnessScript))
                     }
                     guard let script = try? Script(v) else {
-                        throw .invalidInputWitnessScript
+                        throw .invalidValue(.input(.witnessScript))
                     }
                     witnessScript = script
-                case PSBTInputKeyType.derivationPath.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.derivationPath.rawValue:
                     guard let pubkey = PublicKey(k.data) else {
-                        throw .invalidPublicKey
+                        throw .invalidKey(.input(.derivationPath))
                     }
                     guard let path = try? DerivationPath(v) else {
-                        throw .invalidPublicKeyDerivation
+                        throw .invalidValue(.input(.derivationPath))
                     }
                     derivationPaths[pubkey] = path
-                case PSBTInputKeyType.finalScriptSig.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.finalScriptSig.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Final scriptSig")
+                        throw .invalidKey(.input(.finalScriptSig))
                     }
                     guard let script = try? Script(v) else {
-                        throw .invalidInputFinalScriptSig
+                        throw .invalidValue(.input(.finalScriptSig))
                     }
                     finalScriptSig = script
-                case PSBTInputKeyType.finalScriptWitness.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.finalScriptWitness.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyInputKeyData("Final script witness")
+                        throw .invalidKey(.input(.finalScriptWitness))
                     }
                     guard let script = PartiallySignedTransaction.decode(Transaction.Witness.self, v) else {
-                        throw .invalidInputFinalScriptWitness
+                        throw .invalidValue(.input(.finalScriptWitness))
                     }
                     finalScriptWitness = script
-                case PSBTInputKeyType.ripemd160Preimage.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.ripemd160Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
                     guard RIPEMD160.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     ripemd160Preimages.insert(preimage)
-                case PSBTInputKeyType.sha256Preimage.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.sha256Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
                     guard SHA256.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     sha256Preimages.insert(preimage)
-                case PSBTInputKeyType.hash160Preimage.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.hash160Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
                     guard Hash160.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     hash160Preimages.insert(preimage)
-                case PSBTInputKeyType.hash256Preimage.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.hash256Preimage.rawValue:
                     let hash = k.data
                     let preimage = v
                     guard SHA256d.hash(data: preimage).elementsEqual(hash) else {
                         throw .hashPreimageMismatch
                     }
                     hash256Preimages.insert(preimage)
-                case PSBTInputKeyType.tapKeySignature.rawValue:
-                    guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot key signature") }
-                    guard PartiallySignedTransaction.isTaprootSignature(v) else { throw .invalidSignature }
+                case PartiallySignedTransaction.Input.KeyType.tapKeySignature.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.tapKeySignature)) }
+                    guard PartiallySignedTransaction.isTaprootSignature(v) else {
+                        throw .invalidValue(.input(.tapKeySignature))
+                    }
                     tapKeySignature = v
-                case PSBTInputKeyType.tapScriptSignature.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.tapScriptSignature.rawValue:
                     guard k.data.count == 64, let key = PartiallySignedTransaction.xOnlyKey(Array(k.data.prefix(32)))
                     else {
-                        throw .invalidPublicKey
+                        throw .invalidKey(.input(.tapScriptSignature))
                     }
-                    guard PartiallySignedTransaction.isTaprootSignature(v) else { throw .invalidSignature }
+                    guard PartiallySignedTransaction.isTaprootSignature(v) else {
+                        throw .invalidValue(.input(.tapScriptSignature))
+                    }
                     tapScriptSignatures[.init(key: key, leafHash: Array(k.data.suffix(32)))] = v
-                case PSBTInputKeyType.tapLeafScript.rawValue:
+                case PartiallySignedTransaction.Input.KeyType.tapLeafScript.rawValue:
                     // A control block: the leaf version and internal key, and up to 128 hashes.
-                    guard k.data.count >= 33, k.data.count <= 33 + 32 * 128, (k.data.count - 33).isMultiple(of: 32),
-                        let version = v.last,
-                        version == k.data[0] & 0xfe, let script = try? Script(Array(v.dropLast()))
-                    else { throw .invalidTapLeafScript }
+                    guard k.data.count >= 33, k.data.count <= 33 + 32 * 128, (k.data.count - 33).isMultiple(of: 32)
+                    else { throw .invalidKey(.input(.tapLeafScript)) }
+                    // The script, then the leaf version, which the control block's first byte also has.
+                    guard let version = v.last, version == k.data[0] & 0xfe,
+                        let script = try? Script(Array(v.dropLast()))
+                    else { throw .invalidValue(.input(.tapLeafScript)) }
                     tapLeafScripts[k.data] = .init(script: script, leafVersion: version)
-                case PSBTInputKeyType.tapDerivationPath.rawValue:
-                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else { throw .invalidPublicKey }
+                case PartiallySignedTransaction.Input.KeyType.tapDerivationPath.rawValue:
+                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else {
+                        throw .invalidKey(.input(.tapDerivationPath))
+                    }
                     guard let source = PartiallySignedTransaction.decodeTapKeySource(v) else {
-                        throw .invalidPublicKeyDerivation
+                        throw .invalidValue(.input(.tapDerivationPath))
                     }
                     tapDerivationPaths[key] = source
-                case PSBTInputKeyType.tapInternalKey.rawValue:
-                    guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot internal key") }
-                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else { throw .invalidPublicKey }
+                case PartiallySignedTransaction.Input.KeyType.tapInternalKey.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.tapInternalKey)) }
+                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else {
+                        throw .invalidValue(.input(.tapInternalKey))
+                    }
                     tapInternalKey = key
-                case PSBTInputKeyType.tapMerkleRoot.rawValue:
-                    guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot merkle root") }
-                    guard v.count == 32 else { throw .invalidTapMerkleRoot }
+                case PartiallySignedTransaction.Input.KeyType.tapMerkleRoot.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.tapMerkleRoot)) }
+                    guard v.count == 32 else { throw .invalidValue(.input(.tapMerkleRoot)) }
                     tapMerkleRoot = v
-                case PSBTInputKeyType.previousTxID.rawValue:
-                    guard k.data.isEmpty, v.count == 32 else { throw .invalidInputField("Previous TXID") }
+                case PartiallySignedTransaction.Input.KeyType.previousTransactionID.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.previousTransactionID)) }
+                    guard v.count == 32 else { throw .invalidValue(.input(.previousTransactionID)) }
                     previousTxID = v
-                case PSBTInputKeyType.outputIndex.rawValue:
-                    guard k.data.isEmpty, v.count == 4 else { throw .invalidInputField("Output index") }
+                case PartiallySignedTransaction.Input.KeyType.outputIndex.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.outputIndex)) }
+                    guard v.count == 4 else { throw .invalidValue(.input(.outputIndex)) }
                     outputIndex = v
-                case PSBTInputKeyType.sequence.rawValue:
-                    guard k.data.isEmpty,
-                        let value = PartiallySignedTransaction.decode(Transaction.Input.Sequence.self, v)
-                    else { throw .invalidInputField("Sequence") }
+                case PartiallySignedTransaction.Input.KeyType.sequence.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.sequence)) }
+                    guard let value = PartiallySignedTransaction.decode(Transaction.Input.Sequence.self, v) else {
+                        throw .invalidValue(.input(.sequence))
+                    }
                     sequence = value
-                case PSBTInputKeyType.requiredTimeLocktime.rawValue:
-                    guard k.data.isEmpty, let value = PartiallySignedTransaction.decode(Transaction.Locktime.self, v)
+                case PartiallySignedTransaction.Input.KeyType.requiredTimeLocktime.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.requiredTimeLocktime)) }
+                    guard let value = PartiallySignedTransaction.decode(Transaction.Locktime.self, v)
                     else {
-                        throw .invalidInputField("Required time-based lock time")
+                        throw .invalidValue(.input(.requiredTimeLocktime))
                     }
                     guard Self.isTimeLocktime(value) else { throw .invalidRequiredLocktime }
                     requiredTimeLocktime = value
-                case PSBTInputKeyType.requiredHeightLocktime.rawValue:
-                    guard k.data.isEmpty, let value = PartiallySignedTransaction.decode(Transaction.Locktime.self, v)
+                case PartiallySignedTransaction.Input.KeyType.requiredHeightLocktime.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.input(.requiredHeightLocktime)) }
+                    guard let value = PartiallySignedTransaction.decode(Transaction.Locktime.self, v)
                     else {
-                        throw .invalidInputField("Required height-based lock time")
+                        throw .invalidValue(.input(.requiredHeightLocktime))
                     }
                     guard Self.isHeightLocktime(value) else { throw .invalidRequiredLocktime }
                     requiredHeightLocktime = value
-                case PSBTInputKeyType.proprietary.rawValue:
-                    guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
+                case PartiallySignedTransaction.Input.KeyType.proprietary.rawValue:
+                    guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidKey(.input(.proprietary)) }
                     if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
                     proprietaryInfo[key.id]![.init(key.subkey)] = v
                 default:
@@ -334,7 +349,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 guard let outputIndex else { throw .missingOutputIndex }
                 // The outpoint's serialization is the txid followed by the output index.
                 guard let outpoint = PartiallySignedTransaction.decode(Outpoint.self, previousTxID + outputIndex) else {
-                    throw .invalidInputField("Output index")
+                    throw .invalidValue(.input(.outputIndex))
                 }
                 self.outpoint = outpoint
                 self.sequence = sequence
@@ -483,83 +498,102 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var entries: KeyedValues = [:]
             if version == .v2 {
                 let outpoint = outpoint.data // The txid followed by the output index.
-                entries[.init(PSBTInputKeyType.previousTxID)] = Array(outpoint.prefix(32))
-                entries[.init(PSBTInputKeyType.outputIndex)] = Array(outpoint.suffix(4))
-                if let sequence { entries[.init(PSBTInputKeyType.sequence)] = sequence.data }
+                entries[.init(PartiallySignedTransaction.Input.KeyType.previousTransactionID)] = Array(
+                    outpoint.prefix(32))
+                entries[.init(PartiallySignedTransaction.Input.KeyType.outputIndex)] = Array(outpoint.suffix(4))
+                if let sequence { entries[.init(PartiallySignedTransaction.Input.KeyType.sequence)] = sequence.data }
                 if let requiredTimeLocktime {
-                    entries[.init(PSBTInputKeyType.requiredTimeLocktime)] = requiredTimeLocktime.data
+                    entries[.init(PartiallySignedTransaction.Input.KeyType.requiredTimeLocktime)] =
+                        requiredTimeLocktime.data
                 }
                 if let requiredHeightLocktime {
-                    entries[.init(PSBTInputKeyType.requiredHeightLocktime)] = requiredHeightLocktime.data
+                    entries[.init(PartiallySignedTransaction.Input.KeyType.requiredHeightLocktime)] =
+                        requiredHeightLocktime.data
                 }
             }
             if let previousTransaction {
-                entries[.init(PSBTInputKeyType.nonWitnessUTXO)] = previousTransaction.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.previousTransaction)] = previousTransaction.data
             }
             if let witnessPrevout {
-                entries[.init(PSBTInputKeyType.witnessUTXO)] = witnessPrevout.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.witnessPrevout)] = witnessPrevout.data
             }
             for (k, s) in partialSignatures {
-                entries[.init(PSBTInputKeyType.partialSig, data: k.data)] = s.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.partialSignature, data: k.data)] = s.data
             }
             if let sighashType {
-                entries[.init(PSBTInputKeyType.sighashType)] = (0..<4).map {
+                entries[.init(PartiallySignedTransaction.Input.KeyType.sighashType)] = (0..<4).map {
                     UInt8(truncatingIfNeeded: sighashType >> (8 * $0))
                 }
             }
             if let redeemScript {
-                entries[.init(PSBTInputKeyType.redeemScript)] = redeemScript.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.redeemScript)] = redeemScript.data
             }
             if let witnessScript {
-                entries[.init(PSBTInputKeyType.witnessScript)] = witnessScript.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.witnessScript)] = witnessScript.data
             }
             for (k, p) in derivationPaths {
-                entries[.init(PSBTInputKeyType.derivationPath, data: k.data)] = p.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.derivationPath, data: k.data)] = p.data
             }
             if let finalScriptSig {
-                entries[.init(PSBTInputKeyType.finalScriptSig)] = finalScriptSig.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.finalScriptSig)] = finalScriptSig.data
             }
             if let finalScriptWitness {
-                entries[.init(PSBTInputKeyType.finalScriptWitness)] = finalScriptWitness.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.finalScriptWitness)] = finalScriptWitness.data
             }
             for preimage in ripemd160Preimages {
-                entries[.init(PSBTInputKeyType.ripemd160Preimage, data: [UInt8](RIPEMD160.hash(data: preimage)))] =
+                entries[
+                    .init(
+                        PartiallySignedTransaction.Input.KeyType.ripemd160Preimage,
+                        data: [UInt8](RIPEMD160.hash(data: preimage)))] =
                     preimage
             }
             for preimage in sha256Preimages {
-                entries[.init(PSBTInputKeyType.sha256Preimage, data: [UInt8](SHA256.hash(data: preimage)))] = preimage
+                entries[
+                    .init(
+                        PartiallySignedTransaction.Input.KeyType.sha256Preimage,
+                        data: [UInt8](SHA256.hash(data: preimage)))] = preimage
             }
             for preimage in hash160Preimages {
-                entries[.init(PSBTInputKeyType.hash160Preimage, data: [UInt8](Hash160.hash(data: preimage)))] = preimage
+                entries[
+                    .init(
+                        PartiallySignedTransaction.Input.KeyType.hash160Preimage,
+                        data: [UInt8](Hash160.hash(data: preimage)))] = preimage
             }
             for preimage in hash256Preimages {
-                entries[.init(PSBTInputKeyType.hash256Preimage, data: [UInt8](SHA256d.hash(data: preimage)))] = preimage
+                entries[
+                    .init(
+                        PartiallySignedTransaction.Input.KeyType.hash256Preimage,
+                        data: [UInt8](SHA256d.hash(data: preimage)))] = preimage
             }
             if let tapKeySignature {
-                entries[.init(PSBTInputKeyType.tapKeySignature)] = tapKeySignature
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapKeySignature)] = tapKeySignature
             }
             for (k, sig) in tapScriptSignatures {
-                entries[.init(PSBTInputKeyType.tapScriptSignature, data: [UInt8](k.key.xOnlyData) + k.leafHash)] = sig
+                entries[
+                    .init(
+                        PartiallySignedTransaction.Input.KeyType.tapScriptSignature,
+                        data: [UInt8](k.key.xOnlyData) + k.leafHash)] = sig
             }
             for (controlBlock, leaf) in tapLeafScripts {
-                entries[.init(PSBTInputKeyType.tapLeafScript, data: controlBlock)] =
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapLeafScript, data: controlBlock)] =
                     leaf.script.data + [leaf.leafVersion]
             }
             for (k, source) in tapDerivationPaths {
-                entries[.init(PSBTInputKeyType.tapDerivationPath, data: [UInt8](k.xOnlyData))] =
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapDerivationPath, data: [UInt8](k.xOnlyData))] =
                     PartiallySignedTransaction.encode(source)
             }
             if let tapInternalKey {
-                entries[.init(PSBTInputKeyType.tapInternalKey)] = [UInt8](tapInternalKey.xOnlyData)
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapInternalKey)] = [UInt8](
+                    tapInternalKey.xOnlyData)
             }
             if let tapMerkleRoot {
-                entries[.init(PSBTInputKeyType.tapMerkleRoot)] = tapMerkleRoot
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapMerkleRoot)] = tapMerkleRoot
             }
             var proprietaryTypes: KeyedValues = [:]
             for (id, subkey) in proprietaryInfo {
                 for (k, v) in subkey {
                     let keyData = ProprietarySuperKey(id: id, subkey: .init(type: k.type, data: k.data)).data
-                    proprietaryTypes[.init(PSBTInputKeyType.proprietary, data: keyData)] = v
+                    proprietaryTypes[.init(PartiallySignedTransaction.Input.KeyType.proprietary, data: keyData)] = v
                 }
             }
             entries.merge(proprietaryTypes) { lhs, _ in lhs }
@@ -597,9 +631,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             throws(PartiallySignedTransactionError)
         {
             let map: PSBTMap
-            do {
-                map = try .init(parsing: &input)
-            } catch PSBTMapError.duplicateKey {
+            do throws(PSBTMapError) {
+                map = try .init(parsing: &input, format: nil)
+            } catch .duplicateKey {
                 throw .duplicateKey
             } catch {
                 throw .missingOutputMaps
@@ -622,52 +656,60 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             var additionalTypes: KeyedValues = [:]
             for (k, v) in map.entries {
                 switch k.type {
-                case PSBTOutputKeyType.redeemScript.rawValue:
+                case PartiallySignedTransaction.Output.KeyType.redeemScript.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyOutputKeyData("Redeem script")
+                        throw .invalidKey(.output(.redeemScript))
                     }
                     guard let script = try? Script(v) else {
-                        throw .invalidOutputRedeemScript
+                        throw .invalidValue(.output(.redeemScript))
                     }
                     redeemScript = script
-                case PSBTOutputKeyType.witnessScript.rawValue:
+                case PartiallySignedTransaction.Output.KeyType.witnessScript.rawValue:
                     guard k.data.isEmpty else {
-                        throw .nonEmptyOutputKeyData("Witness script")
+                        throw .invalidKey(.output(.witnessScript))
                     }
                     guard let script = try? Script(v) else {
-                        throw .invalidOutputWitnessScript
+                        throw .invalidValue(.output(.witnessScript))
                     }
                     witnessScript = script
-                case PSBTOutputKeyType.derivationPath.rawValue:
+                case PartiallySignedTransaction.Output.KeyType.derivationPath.rawValue:
                     guard let pubkey = PublicKey(k.data) else {
-                        throw .invalidPublicKey
+                        throw .invalidKey(.output(.derivationPath))
                     }
                     guard let path = try? DerivationPath(v) else {
-                        throw .invalidPublicKeyDerivation
+                        throw .invalidValue(.output(.derivationPath))
                     }
                     derivationPaths[pubkey] = path
-                case PSBTOutputKeyType.tapInternalKey.rawValue:
-                    guard k.data.isEmpty else { throw .nonEmptyOutputKeyData("Taproot internal key") }
-                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else { throw .invalidPublicKey }
+                case PartiallySignedTransaction.Output.KeyType.tapInternalKey.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.output(.tapInternalKey)) }
+                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else {
+                        throw .invalidValue(.output(.tapInternalKey))
+                    }
                     tapInternalKey = key
-                case PSBTOutputKeyType.tapTree.rawValue:
-                    guard k.data.isEmpty else { throw .nonEmptyOutputKeyData("Taproot tree") }
-                    guard let tree = PartiallySignedTransaction.decodeTapTree(v) else { throw .invalidTapTree }
+                case PartiallySignedTransaction.Output.KeyType.tapTree.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.output(.tapTree)) }
+                    guard let tree = PartiallySignedTransaction.decodeTapTree(v) else {
+                        throw .invalidValue(.output(.tapTree))
+                    }
                     tapTree = tree
-                case PSBTOutputKeyType.tapDerivationPath.rawValue:
-                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else { throw .invalidPublicKey }
+                case PartiallySignedTransaction.Output.KeyType.tapDerivationPath.rawValue:
+                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else {
+                        throw .invalidKey(.output(.tapDerivationPath))
+                    }
                     guard let source = PartiallySignedTransaction.decodeTapKeySource(v) else {
-                        throw .invalidPublicKeyDerivation
+                        throw .invalidValue(.output(.tapDerivationPath))
                     }
                     tapDerivationPaths[key] = source
-                case PSBTOutputKeyType.amount.rawValue:
-                    guard k.data.isEmpty, v.count == 8 else { throw .invalidOutputField("Amount") }
+                case PartiallySignedTransaction.Output.KeyType.amount.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.output(.amount)) }
+                    guard v.count == 8 else { throw .invalidValue(.output(.amount)) }
                     value = Amount(Int64(bitPattern: v.reversed().reduce(0) { $0 << 8 | UInt64($1) }))
-                case PSBTOutputKeyType.script.rawValue:
-                    guard k.data.isEmpty, let outputScript = try? Script(v) else { throw .invalidOutputField("Script") }
+                case PartiallySignedTransaction.Output.KeyType.script.rawValue:
+                    guard k.data.isEmpty else { throw .invalidKey(.output(.script)) }
+                    guard let outputScript = try? Script(v) else { throw .invalidValue(.output(.script)) }
                     script = outputScript
-                case PSBTOutputKeyType.proprietary.rawValue:
-                    guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
+                case PartiallySignedTransaction.Output.KeyType.proprietary.rawValue:
+                    guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidKey(.output(.proprietary)) }
                     if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
                     proprietaryInfo[key.id]![.init(key.subkey)] = v
                 default:
@@ -715,35 +757,38 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         func map(_ version: Version) -> PSBTMap {
             var entries: KeyedValues = [:]
             if version == .v2 {
-                entries[.init(PSBTOutputKeyType.amount)] = (0..<8).map {
+                entries[.init(PartiallySignedTransaction.Output.KeyType.amount)] = (0..<8).map {
                     UInt8(truncatingIfNeeded: Int64(value) >> (8 * $0))
                 }
-                entries[.init(PSBTOutputKeyType.script)] = script.data
+                entries[.init(PartiallySignedTransaction.Output.KeyType.script)] = script.data
             }
             if let redeemScript {
-                entries[.init(PSBTOutputKeyType.redeemScript)] = redeemScript.data
+                entries[.init(PartiallySignedTransaction.Output.KeyType.redeemScript)] = redeemScript.data
             }
             if let witnessScript {
-                entries[.init(PSBTOutputKeyType.witnessScript)] = witnessScript.data
+                entries[.init(PartiallySignedTransaction.Output.KeyType.witnessScript)] = witnessScript.data
             }
             for (k, p) in derivationPaths {
-                entries[.init(PSBTOutputKeyType.derivationPath, data: k.data)] = p.data
+                entries[.init(PartiallySignedTransaction.Output.KeyType.derivationPath, data: k.data)] = p.data
             }
             if let tapInternalKey {
-                entries[.init(PSBTOutputKeyType.tapInternalKey)] = [UInt8](tapInternalKey.xOnlyData)
+                entries[.init(PartiallySignedTransaction.Output.KeyType.tapInternalKey)] = [UInt8](
+                    tapInternalKey.xOnlyData)
             }
             if let tapTree {
-                entries[.init(PSBTOutputKeyType.tapTree)] = PartiallySignedTransaction.encode(tapTree)
+                entries[.init(PartiallySignedTransaction.Output.KeyType.tapTree)] = PartiallySignedTransaction.encode(
+                    tapTree)
             }
             for (k, source) in tapDerivationPaths {
-                entries[.init(PSBTOutputKeyType.tapDerivationPath, data: [UInt8](k.xOnlyData))] =
+                entries[
+                    .init(PartiallySignedTransaction.Output.KeyType.tapDerivationPath, data: [UInt8](k.xOnlyData))] =
                     PartiallySignedTransaction.encode(source)
             }
             var proprietaryTypes = KeyedValues()
             for (id, subkey) in proprietaryInfo {
                 for (k, v) in subkey {
                     let keyData = ProprietarySuperKey(id: id, subkey: .init(type: k.type, data: k.data)).data
-                    proprietaryTypes[.init(PSBTOutputKeyType.proprietary, data: keyData)] = v
+                    proprietaryTypes[.init(PartiallySignedTransaction.Output.KeyType.proprietary, data: keyData)] = v
                 }
             }
             entries.merge(proprietaryTypes) { lhs, _ in lhs }
@@ -839,9 +884,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
         // Global types
         let globalMap: PSBTMap
-        do {
-            globalMap = try .init(parsing: &input)
-        } catch PSBTMapError.duplicateKey {
+        do throws(PSBTMapError) {
+            globalMap = try .init(parsing: &input, format: nil)
+        } catch .duplicateKey {
             throw .duplicateKey
         } catch {
             throw .invalidOrMissingGlobalMap
@@ -859,51 +904,56 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         var additionalTypes: KeyedValues = [:]
         for (k, v) in globalMap.entries {
             switch k.type {
-            case PSBTGlobalKeyType.unsignedTransaction.rawValue:
+            case PartiallySignedTransaction.KeyType.unsignedTransaction.rawValue:
                 guard k.data.isEmpty else {
-                    throw .invalidUnsignedTransactionKey
+                    throw .invalidKey(.global(.unsignedTransaction))
                 }
                 guard let unsignedTransaction = Self.decode(Transaction.self, v, format: .noWitness) else {
-                    throw .invalidUnsignedTransaction
+                    throw .invalidValue(.global(.unsignedTransaction))
                 }
                 tx = unsignedTransaction
-            case PSBTGlobalKeyType.xpub.rawValue:
+            case PartiallySignedTransaction.KeyType.extendedPublicKey.rawValue:
                 guard let xpub = Self.decode(ExtendedKey.self, k.data), !xpub.hasSecretKey else {
-                    throw .invalidExtendedPublicKey
+                    throw .invalidKey(.global(.extendedPublicKey))
                 }
                 guard v.count == (xpub.depth + 1) * MemoryLayout<UInt32>.size, let path = try? DerivationPath(v) else {
-                    throw .invalidPublicKeyDerivation
+                    throw .invalidValue(.global(.extendedPublicKey))
                 }
                 xpubDerivations[xpub] = path
-            case PSBTGlobalKeyType.transactionVersion.rawValue:
-                guard k.data.isEmpty, let value = Self.decode(Transaction.Version.self, v) else {
-                    throw .invalidGlobalField("Transaction version")
+            case PartiallySignedTransaction.KeyType.transactionVersion.rawValue:
+                guard k.data.isEmpty else { throw .invalidKey(.global(.transactionVersion)) }
+                guard let value = Self.decode(Transaction.Version.self, v) else {
+                    throw .invalidValue(.global(.transactionVersion))
                 }
                 transactionVersion = value
-            case PSBTGlobalKeyType.fallbackLocktime.rawValue:
-                guard k.data.isEmpty, let value = Self.decode(Transaction.Locktime.self, v) else {
-                    throw .invalidGlobalField("Fallback lock time")
+            case PartiallySignedTransaction.KeyType.fallbackLocktime.rawValue:
+                guard k.data.isEmpty else { throw .invalidKey(.global(.fallbackLocktime)) }
+                guard let value = Self.decode(Transaction.Locktime.self, v) else {
+                    throw .invalidValue(.global(.fallbackLocktime))
                 }
                 fallbackLocktime = value
-            case PSBTGlobalKeyType.inputCount.rawValue:
-                guard k.data.isEmpty, let count = Self.count(v) else { throw .invalidGlobalField("Input count") }
+            case PartiallySignedTransaction.KeyType.inputCount.rawValue:
+                guard k.data.isEmpty else { throw .invalidKey(.global(.inputCount)) }
+                guard let count = Self.count(v) else { throw .invalidValue(.global(.inputCount)) }
                 inputCount = count
-            case PSBTGlobalKeyType.outputCount.rawValue:
-                guard k.data.isEmpty, let count = Self.count(v) else { throw .invalidGlobalField("Output count") }
+            case PartiallySignedTransaction.KeyType.outputCount.rawValue:
+                guard k.data.isEmpty else { throw .invalidKey(.global(.outputCount)) }
+                guard let count = Self.count(v) else { throw .invalidValue(.global(.outputCount)) }
                 outputCount = count
-            case PSBTGlobalKeyType.txModifiable.rawValue:
-                guard k.data.isEmpty, v.count == 1 else { throw .invalidGlobalField("Transaction modifiable flags") }
+            case PartiallySignedTransaction.KeyType.modifiable.rawValue:
+                guard k.data.isEmpty else { throw .invalidKey(.global(.modifiable)) }
+                guard v.count == 1 else { throw .invalidValue(.global(.modifiable)) }
                 modifiable = Modifiable(rawValue: v[0])
-            case PSBTGlobalKeyType.version.rawValue:
+            case PartiallySignedTransaction.KeyType.version.rawValue:
                 guard k.data.isEmpty else {
-                    throw .invalidUnsignedVersionKey
+                    throw .invalidKey(.global(.version))
                 }
-                guard v.count == 4 else { throw .invalidVersionEncoding }
+                guard v.count == 4 else { throw .invalidValue(.global(.version)) }
                 // Four bytes that aren't a version this implementation knows.
                 guard let knownVersion = try? Version(v) else { throw .unsupportedVersion }
                 version = knownVersion
-            case PSBTGlobalKeyType.proprietary.rawValue:
-                guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
+            case PartiallySignedTransaction.KeyType.proprietary.rawValue:
+                guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidKey(.global(.proprietary)) }
                 if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
                 proprietaryInfo[key.id]![.init(key.subkey)] = v
             default:
@@ -1067,7 +1117,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         let outpoint = psbtIn.outpoint
         if let previousTransaction = psbtIn.previousTransaction {
             guard previousTransaction.id == outpoint.txID else { throw .transactionIDMismatch }
-            guard outpoint.out < previousTransaction.outs.count else { throw .invalidInputPreviousTransaction }
+            guard outpoint.out < previousTransaction.outs.count else { throw .previousTransactionMissingOutput }
         }
         if let witnessPrevout = psbtIn.witnessPrevout {
             let isPayToWitnessScriptHash: Bool
@@ -1111,7 +1161,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             if let previousTransaction = psbtIn.previousTransaction {
                 let prevout = previousTransaction.outs[outpoint.out]
                 guard prevout == witnessPrevout else {
-                    throw .invalidInputPreviousOutput
+                    throw .witnessPrevoutMismatch
                 }
             }
         } else {
@@ -1246,24 +1296,26 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         switch version {
         case .v0:
             // v0 inputs don't require lock times: the lock time is the transaction's.
-            entries[.init(PSBTGlobalKeyType.unsignedTransaction)] =
+            entries[.init(PartiallySignedTransaction.KeyType.unsignedTransaction)] =
                 transaction(locktime: fallbackLocktime ?? .disabled).data
         case .v2:
-            entries[.init(PSBTGlobalKeyType.transactionVersion)] = transactionVersion.data
-            if let fallbackLocktime { entries[.init(PSBTGlobalKeyType.fallbackLocktime)] = fallbackLocktime.data }
-            entries[.init(PSBTGlobalKeyType.inputCount)] = VarInt(ins.count).data
-            entries[.init(PSBTGlobalKeyType.outputCount)] = VarInt(outs.count).data
-            if let modifiable { entries[.init(PSBTGlobalKeyType.txModifiable)] = [modifiable.rawValue] }
-            entries[.init(PSBTGlobalKeyType.version)] = version.data
+            entries[.init(PartiallySignedTransaction.KeyType.transactionVersion)] = transactionVersion.data
+            if let fallbackLocktime {
+                entries[.init(PartiallySignedTransaction.KeyType.fallbackLocktime)] = fallbackLocktime.data
+            }
+            entries[.init(PartiallySignedTransaction.KeyType.inputCount)] = VarInt(ins.count).data
+            entries[.init(PartiallySignedTransaction.KeyType.outputCount)] = VarInt(outs.count).data
+            if let modifiable { entries[.init(PartiallySignedTransaction.KeyType.modifiable)] = [modifiable.rawValue] }
+            entries[.init(PartiallySignedTransaction.KeyType.version)] = version.data
         }
         for (xpub, path) in xpubDerivations {
-            entries[.init(PSBTGlobalKeyType.xpub, data: xpub.data)] = path.data
+            entries[.init(PartiallySignedTransaction.KeyType.extendedPublicKey, data: xpub.data)] = path.data
         }
         var proprietaryTypes = KeyedValues()
         for (id, subkey) in proprietaryInfo {
             for (k, v) in subkey {
                 let keyData = ProprietarySuperKey(id: id, subkey: .init(type: k.type, data: k.data)).data
-                proprietaryTypes[.init(PSBTGlobalKeyType.proprietary, data: keyData)] = v
+                proprietaryTypes[.init(PartiallySignedTransaction.KeyType.proprietary, data: keyData)] = v
             }
         }
         entries.merge(proprietaryTypes) { lhs, _ in lhs }

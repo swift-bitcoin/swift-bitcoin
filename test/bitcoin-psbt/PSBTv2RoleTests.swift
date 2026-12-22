@@ -46,7 +46,7 @@ struct PSBTv2RoleTests {
         #expect(psbt.finalize().isEmpty)
         #expect(v0.finalize().isEmpty)
         let tx = try PartiallySignedTransaction(psbt.data).extractTransaction()
-        #expect(try tx.verifyScripts(prevouts: prevouts))
+        #expect(tx.verifyScripts(prevouts: prevouts))
         // Deterministic signatures of the same transaction.
         #expect(try v0.extractTransaction() == tx)
     }
@@ -73,7 +73,7 @@ struct PSBTv2RoleTests {
         #expect(psbt.finalize().isEmpty)
         let tx = try psbt.extractTransaction()
         #expect(tx.locktime == .init(100))
-        #expect(try tx.verifyScripts(prevouts: [prevout]))
+        #expect(tx.verifyScripts(prevouts: [prevout]))
     }
 
     // MARK: Creator
@@ -332,7 +332,7 @@ struct PSBTv2RoleTests {
         #expect(reparsed.ins[0].sequence == .secondFinal)
         let tx = try reparsed.extractTransaction()
         #expect(tx.id == unsignedTransaction.id)
-        #expect(try tx.verifyScripts(prevouts: prevouts))
+        #expect(tx.verifyScripts(prevouts: prevouts))
     }
 
     // MARK: Combiner

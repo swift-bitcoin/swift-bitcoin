@@ -1,10 +1,18 @@
 public enum PartiallySignedTransactionError: Error, Equatable {
     /// External errors / referenced in test vectors
     case invalidPrefix, invalidOrMissingGlobalMap, missingInputMaps, missingOutputMaps,
-        unlockScriptNonEmpty, witnessNonEmpty, duplicateKey, invalidInputKeyData
-    case nonEmptyInputKeyData(String)
-    case nonEmptyOutputKeyData(String)
+        unlockScriptNonEmpty, witnessNonEmpty, duplicateKey
+    /// A field whose key data isn't what its type allows: data where there must be none, or a malformed public key,
+    /// extended key or proprietary key.
+    case invalidKey(PartiallySignedTransaction.Field)
+    /// A field whose value isn't in its type's format.
+    case invalidValue(PartiallySignedTransaction.Field)
+    /// A previous transaction whose ID isn't the one the input spends.
     case transactionIDMismatch
+    /// A previous transaction without the output the input spends.
+    case previousTransactionMissingOutput
+    /// A witness previous output that isn't the previous transaction's output the input spends.
+    case witnessPrevoutMismatch
     /// Combiner: the PSBTs are for different transactions, or of different versions.
     case combiningDifferentTransactions
     /// Signer: the input's `PSBT_IN_SIGHASH_TYPE` is one the signer can't sign with, as `0` (`SIGHASH_DEFAULT`) for
@@ -22,10 +30,6 @@ public enum PartiallySignedTransactionError: Error, Equatable {
     /// A v2 PSBT without one of its required fields.
     case missingTransactionVersion, missingInputCount, missingOutputCount, missingPreviousTxID, missingOutputIndex,
         missingOutputAmount, missingOutputScript
-    /// A v2 field whose key data isn't empty, or whose value isn't in the field's format.
-    case invalidGlobalField(String)
-    case invalidInputField(String)
-    case invalidOutputField(String)
     /// A required time-based lock time under 500000000, or a required height-based one of 0 or 500000000 or more.
     case invalidRequiredLocktime
     /// The inputs require lock times of different kinds, so the transaction's lock time can't be determined.
@@ -44,20 +48,12 @@ public enum PartiallySignedTransactionError: Error, Equatable {
     case transactionVersionTooLow
     /// Conversion to v0 of a v2 PSBT whose inputs require lock times.
     case requiredLocktimesInV0
-    case unsupportedVersion, invalidVersionEncoding, invalidUnsignedVersionKey,
-        missingUnsignedTransaction, invalidUnsignedTransaction, invalidUnsignedTransactionKey, invalidProprietaryKey,
-        invalidInputPreviousTransaction, invalidInputPreviousOutput, invalidInputSighashType, invalidInputRedeemScript,
-        invalidInputWitnessScript, missingPreviousOutput, missingWitnessPreviousOutput, missingInputRedeemScript,
-        invalidInputFinalScriptSig, invalidInputFinalScriptWitness, nonSegwitPreviousOutput, invalidOutputRedeemScript,
-        invalidOutputWitnessScript, invalidExtendedPublicKey, invalidPublicKeyDerivation, invalidPublicKey,
-        invalidSignature, hashPreimageMismatch
-
-    /// BIP371: a leaf script whose control block or leaf version isn't valid (`PSBT_IN_TAP_LEAF_SCRIPT`).
-    case invalidTapLeafScript
-    /// BIP371: a merkle root that isn't 32 bytes (`PSBT_IN_TAP_MERKLE_ROOT`).
-    case invalidTapMerkleRoot
-    /// BIP371: leaves that don't make a whole script tree, or aren't encoded as BIP371 says (`PSBT_OUT_TAP_TREE`).
-    case invalidTapTree
+    /// A `PSBT_GLOBAL_VERSION` this implementation doesn't know.
+    case unsupportedVersion
+    case missingUnsignedTransaction, missingPreviousOutput, missingWitnessPreviousOutput, missingInputRedeemScript,
+        nonSegwitPreviousOutput
+    /// A hash preimage that doesn't hash to its key's hash.
+    case hashPreimageMismatch
 
     /// Signer checks
     case wrongRedeemScript, wrongWitnessScript, missingWitnessRedeemScript
@@ -66,4 +62,13 @@ public enum PartiallySignedTransactionError: Error, Equatable {
     case descriptorNotDefinite
     /// Updater: a descriptor for another output script.
     case descriptorMismatch
+}
+
+extension PartiallySignedTransaction {
+    /// The type of a field of a PSBT, and the map it's in.
+    public enum Field: Hashable, Sendable {
+        case global(KeyType)
+        case input(Input.KeyType)
+        case output(Output.KeyType)
+    }
 }

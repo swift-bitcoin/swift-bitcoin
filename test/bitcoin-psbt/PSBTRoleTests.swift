@@ -144,13 +144,13 @@ struct PSBTRoleTests {
             outs: [.init(value: 900, script: .payToPubkeyHash(secretKey.pubkey))])
         var psbt = try PartiallySignedTransaction(tx)
         psbt[input: 0].previousTransaction = funding
-        #expect(throws: PartiallySignedTransactionError.invalidInputPreviousTransaction) {
+        #expect(throws: PartiallySignedTransactionError.previousTransactionMissingOutput) {
             try psbt.sign(input: 0, using: secretKey)
         }
         // With a witness previous output too.
         psbt[input: 0].witnessPrevout = TransactionOutput(
             value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey))
-        #expect(throws: PartiallySignedTransactionError.invalidInputPreviousTransaction) {
+        #expect(throws: PartiallySignedTransactionError.previousTransactionMissingOutput) {
             try psbt.sign(input: 0, using: secretKey)
         }
     }

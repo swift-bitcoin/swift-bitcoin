@@ -25,13 +25,7 @@ extension PSBTMap {
         }
 
         init(parsing input: inout ParserSpan, format: Never?) throws(PSBTMapError) {
-            do {
-                key = try Key(parsing: &input)
-            } catch let error as PSBTMapError {
-                throw error
-            } catch {
-                throw .invalidKeyEncoding
-            }
+            key = try Key(parsing: &input, format: nil)
             let length = try PSBTMap.length(parsing: &input, else: .invalidValueEncoding)
             do {
                 value = try [UInt8](parsing: &input, byteCount: length)

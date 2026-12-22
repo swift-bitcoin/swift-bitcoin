@@ -3,7 +3,7 @@ import BitcoinCrypto
 import Foundation
 
 enum PSBTMapError: Error {
-    case /*invalidKeyType, invalidKeyData,*/ invalidKeyEncoding, invalidValueEncoding, invalidKeyPairEncoding,
+    case invalidKeyEncoding, invalidValueEncoding,
         duplicateKey, missingDelimiter
 }
 
@@ -26,14 +26,7 @@ struct PSBTMap: BinaryCodable {
         var entries = [Key: [UInt8]]()
         var foundDelimiter = maybeDelimiter == Self.delimiter
         while !foundDelimiter {
-            let keypair: Keypair
-            do {
-                keypair = try Keypair(parsing: &input)
-            } catch let error as PSBTMapError {
-                throw error
-            } catch {
-                throw .invalidKeyPairEncoding
-            }
+            let keypair = try Keypair(parsing: &input, format: nil)
             guard entries[keypair.key] == nil else {
                 throw .duplicateKey
             }

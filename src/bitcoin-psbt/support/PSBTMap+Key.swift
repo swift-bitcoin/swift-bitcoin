@@ -4,7 +4,7 @@ import Foundation
 
 extension PSBTMap {
     struct Key: Equatable, Hashable, BinaryCodable {
-        init<K: KeyType>(_ type: K, data: [UInt8] = []) where K.RawValue == Int {
+        init<K: PSBTKeyType>(_ type: K, data: [UInt8] = []) where K.RawValue == Int {
             self.type = type.rawValue
             self.data = data
         }

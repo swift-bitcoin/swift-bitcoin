@@ -85,7 +85,7 @@ extension PartiallySignedTransaction {
         if let witnessPrevout = ins[i].witnessPrevout { return witnessPrevout }
         if let previousTransaction = ins[i].previousTransaction {
             let out = ins[i].outpoint.out
-            guard out < previousTransaction.outs.count else { throw .invalidInputPreviousTransaction }
+            guard out < previousTransaction.outs.count else { throw .previousTransactionMissingOutput }
             return previousTransaction.outs[out]
         }
         throw .missingPreviousOutput

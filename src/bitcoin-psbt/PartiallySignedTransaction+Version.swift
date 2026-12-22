@@ -9,7 +9,7 @@ extension PartiallySignedTransaction {
             do {
                 value = try .init(parsingLittleEndian: &input)
             } catch {
-                throw .invalidVersionEncoding
+                throw .invalidValue(.global(.version))
             }
             guard let version = Self(rawValue: Int(value)) else {
                 throw .unsupportedVersion

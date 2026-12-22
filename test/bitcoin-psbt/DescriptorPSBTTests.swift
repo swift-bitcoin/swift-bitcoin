@@ -169,20 +169,20 @@ struct DescriptorPSBTTests {
         let hash = [UInt8](repeating: 2, count: 32)
         let derivation = [0] + [UInt8](repeating: 0, count: 4)
         for (data, error) in [
-            (input(entry(0x17, [], compressed)), PartiallySignedTransactionError.invalidPublicKey),
-            (input(entry(0x13, [], Array(signature.dropLast()))), .invalidSignature),
-            (input(entry(0x13, [], signature + [1, 1])), .invalidSignature),
-            (input(entry(0x16, compressed, derivation)), .invalidPublicKey),
-            (output(entry(0x05, [], compressed)), .invalidPublicKey),
-            (output(entry(0x07, compressed, derivation)), .invalidPublicKey),
-            (input(entry(0x14, compressed + hash, signature)), .invalidPublicKey),
-            (input(entry(0x14, key + hash, signature + [1, 1])), .invalidSignature),
-            (input(entry(0x14, key + hash, Array(signature.dropLast()))), .invalidSignature),
+            (input(entry(0x17, [], compressed)), PartiallySignedTransactionError.invalidValue(.input(.tapInternalKey))),
+            (input(entry(0x13, [], Array(signature.dropLast()))), .invalidValue(.input(.tapKeySignature))),
+            (input(entry(0x13, [], signature + [1, 1])), .invalidValue(.input(.tapKeySignature))),
+            (input(entry(0x16, compressed, derivation)), .invalidKey(.input(.tapDerivationPath))),
+            (output(entry(0x05, [], compressed)), .invalidValue(.output(.tapInternalKey))),
+            (output(entry(0x07, compressed, derivation)), .invalidKey(.output(.tapDerivationPath))),
+            (input(entry(0x14, compressed + hash, signature)), .invalidKey(.input(.tapScriptSignature))),
+            (input(entry(0x14, key + hash, signature + [1, 1])), .invalidValue(.input(.tapScriptSignature))),
+            (input(entry(0x14, key + hash, Array(signature.dropLast()))), .invalidValue(.input(.tapScriptSignature))),
             (
                 input(entry(0x15, [0xc0] + key + [UInt8](repeating: 0, count: 32 * 129), [0x51, 0xc0])),
-                .invalidTapLeafScript
+                .invalidKey(.input(.tapLeafScript))
             ),
-            (input(entry(0x15, [0xc0] + key.dropLast(), [0x51, 0xc0])), .invalidTapLeafScript),
+            (input(entry(0x15, [0xc0] + key.dropLast(), [0x51, 0xc0])), .invalidKey(.input(.tapLeafScript))),
         ] {
             #expect(throws: error) { try PartiallySignedTransaction(data) }
         }
