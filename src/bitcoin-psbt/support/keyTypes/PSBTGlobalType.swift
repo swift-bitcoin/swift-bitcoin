@@ -6,7 +6,7 @@ enum PSBTGlobalKeyType: Int, KeyType {
     /// The transaction in network serialization. The scriptSigs and witnesses for each input must be empty. The transaction must be in the old serialization format (without witnesses).
     ///
     /// Required for v0. Required exclusion on v2.
-    case unsignedTx = 0x00
+    case unsignedTransaction = 0x00
 
     /// Extended Public Key. `PSBT_GLOBAL_XPUB` in BIP174.
     ///
@@ -20,7 +20,7 @@ enum PSBTGlobalKeyType: Int, KeyType {
     /// Transaction version. `PSBT_GLOBAL_TX_VERSION` in BIP370: the 32-bit little endian version of the transaction.
     ///
     /// Required for v2. Required exclusion on v0.
-    case txVersion = 0x02
+    case transactionVersion = 0x02
 
     /// Fallback lock time. `PSBT_GLOBAL_FALLBACK_LOCKTIME` in BIP370: the 32-bit little endian lock time to use if
     /// no input requires one.

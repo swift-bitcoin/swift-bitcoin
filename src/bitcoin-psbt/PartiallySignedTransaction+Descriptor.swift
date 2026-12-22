@@ -6,13 +6,13 @@ public import BitcoinWallet
 
 // MARK: Updater
 
-extension PartiallySignedTx {
+extension PartiallySignedTransaction {
     /// Adds what signers and the finalizer need to spend input `i`, an output of `descriptor`: the witness script of
     /// a `wsh()`, the BIP32 origins of its keys, and for a `tr()` its internal key, merkle root and leaf scripts.
     ///
     /// - Throws: `descriptorNotDefinite` while some key of the descriptor doesn't stand for a single public key
     ///   (derive a ranged descriptor first); `descriptorMismatch` when the input spends a different output script.
-    public mutating func update(input i: Int, with descriptor: Descriptor) throws(PartiallySignedTxError) {
+    public mutating func update(input i: Int, with descriptor: Descriptor) throws(PartiallySignedTransactionError) {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         if let prevout = try? prevout(i), prevout.script != script { throw .descriptorMismatch }
         if case .wsh(let miniscript) = descriptor, let miniscript = miniscript.miniscript {
@@ -35,7 +35,7 @@ extension PartiallySignedTx {
     ///
     /// - Throws: `descriptorNotDefinite` while some key of the descriptor doesn't stand for a single public key;
     ///   `descriptorMismatch` when the output has a different script.
-    public mutating func update(output i: Int, with descriptor: Descriptor) throws(PartiallySignedTxError) {
+    public mutating func update(output i: Int, with descriptor: Descriptor) throws(PartiallySignedTransactionError) {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         guard outs[i].script == script else { throw .descriptorMismatch }
         if case .wsh(let miniscript) = descriptor, let miniscript = miniscript.miniscript {
@@ -81,12 +81,12 @@ extension PartiallySignedTx {
     }
 
     /// The output input `i` spends.
-    func prevout(_ i: Int) throws(PartiallySignedTxError) -> TransactionOutput {
+    func prevout(_ i: Int) throws(PartiallySignedTransactionError) -> TransactionOutput {
         if let witnessPrevout = ins[i].witnessPrevout { return witnessPrevout }
-        if let prevoutTx = ins[i].prevoutTx {
+        if let previousTransaction = ins[i].previousTransaction {
             let out = ins[i].outpoint.out
-            guard out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
-            return prevoutTx.outs[out]
+            guard out < previousTransaction.outs.count else { throw .invalidInputPreviousTransaction }
+            return previousTransaction.outs[out]
         }
         throw .missingPreviousOutput
     }
@@ -94,7 +94,7 @@ extension PartiallySignedTx {
 
 // MARK: Finalizer
 
-extension PartiallySignedTx {
+extension PartiallySignedTransaction {
     /// Why an input couldn't be finalized.
     public enum FinalizationError: Error, Equatable, Sendable {
         /// Neither the previous output nor its transaction is known.
@@ -143,12 +143,12 @@ extension PartiallySignedTx {
         guard let prevout = try? prevout(i) else { throw .missingPreviousOutput }
         guard signaturesMatchSighashType(input: i) else { throw .sighashTypeMismatch }
         // Without a lock time, no timelock can be satisfied.
-        let tx = try? unsignedTx
+        let tx = try? unsignedTransaction
         let (scriptSig, witness) = try finalScripts(i, prevout.script, tx, allowMalleable)
         // BIP370's fields stay: the extractor constructs the transaction from them.
         ins[i].finalScriptSig = scriptSig
         ins[i].finalScriptWitness = witness
-        ins[i].partialSigs = [:]
+        ins[i].partialSignatures = [:]
         ins[i].sighashType = nil
         ins[i].redeemScript = nil
         ins[i].witnessScript = nil
@@ -170,7 +170,7 @@ extension PartiallySignedTx {
         guard let sighashType = ins[i].sighashType else { return true }
         let input = ins[i]
         // An ECDSA signature ends in its sighash type; a 64-byte Schnorr signature is SIGHASH_DEFAULT's.
-        let ecdsa = input.partialSigs.values.map { UInt32($0.data.last ?? 0) }
+        let ecdsa = input.partialSignatures.values.map { UInt32($0.data.last ?? 0) }
         let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).map {
             $0.count == 65 ? UInt32($0[64]) : 0
         }
@@ -203,9 +203,9 @@ extension PartiallySignedTx {
         case (0, 32):
             guard let witnessScript = input.witnessScript else { throw .missingScript }
             guard Script.payToWitnessScriptHash(witnessScript) == program else { throw .wrongScript }
-            let keys = Array(input.partialSigs.keys) + Array(input.derivationPaths.keys)
+            let keys = Array(input.partialSignatures.keys) + Array(input.derivationPaths.keys)
             let miniscript = try Self.miniscript(witnessScript, .p2wsh, keys)
-            let satisfier = satisfier(i, tx, signatures: input.partialSigs.mapValues(\.data))
+            let satisfier = satisfier(i, tx, signatures: input.partialSignatures.mapValues(\.data))
             let satisfaction = try Self.satisfy(miniscript, satisfier, allowMalleable)
             return (scriptSig, .init(satisfaction.witness + [witnessScript.data]))
         case (1, 32) where scriptSig == nil:
@@ -283,14 +283,14 @@ extension PartiallySignedTx {
 
     /// The signature of the key with HASH160 `hash`.
     private func signature(_ i: Int, keyHash hash: [UInt8]) -> (PublicKey, [UInt8])? {
-        ins[i].partialSigs.first { [UInt8](Hash160.hash(data: $0.key.data)) == hash }.map { ($0.key, $0.value.data) }
+        ins[i].partialSignatures.first { [UInt8](Hash160.hash(data: $0.key.data)) == hash }.map { ($0.key, $0.value.data) }
     }
 
     /// The script signature operations of a legacy pay-to-pubkey, pay-to-pubkey-hash or multisig script.
     private func legacySatisfaction(_ i: Int, _ script: Script) throws(FinalizationError) -> [Script.Operation] {
         let ops = script.ops
         if ops.count == 2, case .pushBytes(let data) = ops[0], ops[1] == .checkSig, let key = PublicKey(data) {
-            guard let signature = ins[i].partialSigs[key] else { throw .satisfaction(.unavailable) }
+            guard let signature = ins[i].partialSignatures[key] else { throw .satisfaction(.unavailable) }
             return [.pushBytes(signature.data)]
         }
         if script.isPayToPubkeyHash, case .pushBytes(let hash) = ops[2] {
@@ -301,7 +301,7 @@ extension PartiallySignedTx {
             // Signatures in the order of their keys.
             let signatures = ops.dropFirst().dropLast(2).compactMap { op -> [UInt8]? in
                 guard case .pushBytes(let data) = op, let key = PublicKey(data) else { return nil }
-                return ins[i].partialSigs[key]?.data
+                return ins[i].partialSignatures[key]?.data
             }
             guard signatures.count >= k else { throw .satisfaction(.unavailable) }
             return [.zero] + signatures.prefix(Int(k)).map { .pushBytes($0) }
@@ -312,12 +312,12 @@ extension PartiallySignedTx {
 
 // MARK: Signer
 
-extension PartiallySignedTx {
+extension PartiallySignedTransaction {
     /// Signs a legacy or segwit v0 input whose script has the key or its hash, as BIP174's simple signer does;
     /// adds nothing when the key isn't in the script, or the script is of a kind it doesn't sign.
     ///
     /// Call after ``checkForSigning()``, which checks the redeem and witness scripts against the previous output.
-    mutating func signECDSA(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTxError) {
+    mutating func signECDSA(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTransactionError) {
         let prevout = try prevout(i)
         let key = secretKey.pubkey
         let keyHash = [UInt8](Hash160.hash(data: key.data))
@@ -325,7 +325,7 @@ extension PartiallySignedTx {
             script.ops.contains(.pushBytes(key.data)) || script.ops.contains(.pushBytes(keyHash))
         }
         let sighashType = try ecdsaSighashType(input: i)
-        let unsignedTx = try unsignedTx
+        let unsignedTransaction = try unsignedTransaction
         // The redeem script stands for a pay-to-script-hash output.
         let script = prevout.script.isPayToScriptHash ? ins[i].redeemScript ?? prevout.script : prevout.script
         let sighash: [UInt8]
@@ -342,26 +342,26 @@ extension PartiallySignedTx {
             }
             sighash =
                 SignatureHash.Segwit(
-                    tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPrevout
+                    tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPrevout
                 ).data
         } else {
             guard hasKey(script) else { return }
-            sighash = SignatureHash(tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: script.data).data
+            sighash = SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data).data
         }
-        ins[i].partialSigs[key] = ECDSASignature.Extended(secretKey.sign(hash: sighash), sighashType: sighashType)
+        ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.sign(hash: sighash), sighashType: sighashType)
     }
 
     /// Signs a taproot input by its key path and every leaf with the key (BIP371).
-    mutating func signTaproot(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTxError) {
+    mutating func signTaproot(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTransactionError) {
         // BIP341 signatures commit to every input's previous output.
         var prevouts = [TransactionOutput]()
         for j in ins.indices { prevouts.append(try prevout(j)) }
         let sighashType = try taprootSighashType(input: i)
-        let unsignedTx = try unsignedTx
+        let unsignedTransaction = try unsignedTransaction
         let key = secretKey.taprootInternalKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
             let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot ?? []))
-            let sighash = SignatureHash.Taproot(tx: unsignedTx, input: i, sighashType: sighashType, prevouts: prevouts)
+            let sighash = SignatureHash.Taproot(tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
             ins[i].tapKeySignature = SchnorrSignature.Extended(
                 SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType).data
         }
@@ -369,7 +369,7 @@ extension PartiallySignedTx {
         for leaf in ins[i].tapLeafScripts.values where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
             let leafHash = tapLeafHash(version: leaf.leafVersion, script: leaf.script.data.span)
             let sighash = SignatureHash.Taproot(
-                tx: unsignedTx, input: i, sighashType: sighashType, prevouts: prevouts,
+                tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
                 tapscriptExtension: .init(tapLeafHash: leafHash))
             ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
                 SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType).data
@@ -379,11 +379,11 @@ extension PartiallySignedTx {
 
 // MARK: Sighash types
 
-extension PartiallySignedTx {
+extension PartiallySignedTransaction {
     /// The sighash type of input `i`'s ECDSA signatures: its `PSBT_IN_SIGHASH_TYPE`, or `SIGHASH_ALL`.
     ///
     /// - Throws: `unsupportedSighashType` when the field isn't a sighash type of ECDSA signatures.
-    func ecdsaSighashType(input i: Int) throws(PartiallySignedTxError) -> SighashType {
+    func ecdsaSighashType(input i: Int) throws(PartiallySignedTransactionError) -> SighashType {
         guard let value = ins[i].sighashType else { return .all }
         guard let byte = UInt8(exactly: value), let sighashType = SighashType(byte) else {
             throw .unsupportedSighashType
@@ -395,7 +395,7 @@ extension PartiallySignedTx {
     /// one) is `SIGHASH_DEFAULT`.
     ///
     /// - Throws: `unsupportedSighashType` when the field isn't a sighash type of BIP341 signatures.
-    func taprootSighashType(input i: Int) throws(PartiallySignedTxError) -> SighashType? {
+    func taprootSighashType(input i: Int) throws(PartiallySignedTransactionError) -> SighashType? {
         guard let value = ins[i].sighashType, value != 0 else { return nil }
         guard let byte = UInt8(exactly: value), let sighashType = SighashType(byte) else {
             throw .unsupportedSighashType

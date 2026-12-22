@@ -1,4 +1,4 @@
-public enum PartiallySignedTxError: Error, Equatable {
+public enum PartiallySignedTransactionError: Error, Equatable {
     /// External errors / referenced in test vectors
     case invalidPrefix, invalidOrMissingGlobalMap, missingInputMaps, invalidInputMap, missingOutputMaps,
         unlockScriptNonEmpty, witnessNonEmpty, duplicateKey, invalidInputKeyData

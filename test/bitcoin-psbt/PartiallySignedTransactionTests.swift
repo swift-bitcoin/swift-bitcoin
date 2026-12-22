@@ -4,7 +4,7 @@ import BitcoinPSBT
 import Foundation
 import Testing
 
-struct PartiallySignedTxTests {
+struct PartiallySignedTransactionTests {
     @Test func basicRoundtrip() throws {
         let fund0 = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 3)])
         let fund1 = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 2), .init(value: 5)])
@@ -18,17 +18,17 @@ struct PartiallySignedTxTests {
                 .init(value: 2),
                 .init(value: 4),
             ])
-        let psbt = try PartiallySignedTx(
+        let psbt = try PartiallySignedTransaction(
             tx,
             ins: [
-                .init(outpoint: fund0.outpoint(0), prevoutTx: fund0),
-                .init(outpoint: fund1.outpoint(1), prevoutTx: fund1),
+                .init(outpoint: fund0.outpoint(0), previousTransaction: fund0),
+                .init(outpoint: fund1.outpoint(1), previousTransaction: fund1),
             ],
             outs: [
                 .init(value: 1, script: .empty), .init(value: 2, script: .empty), .init(value: 4, script: .empty),
             ])
         let psbtData = psbt.data
-        let psbt2 = try PartiallySignedTx(psbtData)
+        let psbt2 = try PartiallySignedTransaction(psbtData)
         #expect(psbt == psbt2)
     }
 
@@ -55,11 +55,11 @@ struct PartiallySignedTxTests {
                 .init(value: 2),
                 .init(value: 4),
             ])
-        let psbt = try PartiallySignedTx(
+        let psbt = try PartiallySignedTransaction(
             tx, proprietaryInfo: proprietaryInfo,
             ins: [
-                .init(outpoint: fund0.outpoint(0), prevoutTx: fund0, proprietaryInfo: proprietaryInfo),
-                .init(outpoint: fund1.outpoint(1), prevoutTx: fund1, proprietaryInfo: proprietaryInfo),
+                .init(outpoint: fund0.outpoint(0), previousTransaction: fund0, proprietaryInfo: proprietaryInfo),
+                .init(outpoint: fund1.outpoint(1), previousTransaction: fund1, proprietaryInfo: proprietaryInfo),
             ],
             outs: [
                 .init(value: 1, script: .empty, proprietaryInfo: proprietaryInfo),
@@ -67,7 +67,7 @@ struct PartiallySignedTxTests {
                 .init(value: 4, script: .empty, proprietaryInfo: proprietaryInfo),
             ])
         let psbtData = psbt.data
-        let psbt2 = try PartiallySignedTx(psbtData)
+        let psbt2 = try PartiallySignedTransaction(psbtData)
         #expect(psbt == psbt2)
     }
 }

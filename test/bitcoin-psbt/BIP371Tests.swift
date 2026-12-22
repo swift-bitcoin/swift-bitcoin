@@ -20,7 +20,7 @@ struct BIP371Tests {
     ])
     func invalid(_ description: String, _ base64: String) throws {
         let data = try #require(Data(base64Encoded: base64))
-        #expect(throws: PartiallySignedTxError.self, "\(description)") { try PartiallySignedTx([UInt8](data)) }
+        #expect(throws: PartiallySignedTransactionError.self, "\(description)") { try PartiallySignedTransaction([UInt8](data)) }
     }
 
     @Test(arguments: [
@@ -33,9 +33,9 @@ struct BIP371Tests {
     ])
     func valid(_ description: String, _ base64: String) throws {
         let data = [UInt8](try #require(Data(base64Encoded: base64)))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         // Records serialize back in order: by key type, then key data.
         #expect(psbt.data == data, "\(description)")
-        #expect(try PartiallySignedTx(psbt.data) == psbt)
+        #expect(try PartiallySignedTransaction(psbt.data) == psbt)
     }
 }

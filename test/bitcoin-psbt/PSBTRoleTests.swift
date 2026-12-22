@@ -23,14 +23,14 @@ struct PSBTRoleTests {
     }
 
     /// A PSBT spending `count` outputs of `kind` for `key`, updated with what signers need.
-    static func psbt(_ kind: Kind, _ key: PublicKey, count: Int = 1) throws -> (PartiallySignedTx, [TransactionOutput])
+    static func psbt(_ kind: Kind, _ key: PublicKey, count: Int = 1) throws -> (PartiallySignedTransaction, [TransactionOutput])
     {
         let (prevout, redeemScript) = Self.prevout(kind, key)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: Array(repeating: prevout, count: count))
         let tx = Transaction(
             version: .v2, ins: (0..<count).map { .init(outpoint: funding.outpoint($0)) },
             outs: [.init(value: 90_000, script: .payToWitnessPubkeyHash(key))])
-        var psbt = try PartiallySignedTx(tx)
+        var psbt = try PartiallySignedTransaction(tx)
         for i in 0..<count {
             if kind == .p2pkh { psbt.update(input: i, funding) } else { psbt.update(input: i, prevout) }
             if let redeemScript { psbt.update(input: i, redeemScript: redeemScript) }
@@ -45,16 +45,16 @@ struct PSBTRoleTests {
         let secretKey = SecretKey()
         var (psbt, prevouts) = try Self.psbt(kind, secretKey.pubkey, count: 3)
         for i in psbt.ins.indices { try psbt.sign(input: i, using: secretKey) }
-        #expect(psbt.ins.allSatisfy { $0.partialSigs.count == 1 })
+        #expect(psbt.ins.allSatisfy { $0.partialSignatures.count == 1 })
         #expect(psbt.finalize().isEmpty)
-        #expect(try psbt.extractTx().verifyScripts(prevouts: prevouts))
+        #expect(try psbt.extractTransaction().verifyScripts(prevouts: prevouts))
     }
 
     @Test("A key that isn't the input's adds no signature (BIP174)", arguments: Kind.allCases)
     func foreignKey(_ kind: Kind) throws {
         var (psbt, _) = try Self.psbt(kind, SecretKey().pubkey)
         try psbt.sign(input: 0, using: SecretKey())
-        #expect(psbt.ins[0].partialSigs.isEmpty)
+        #expect(psbt.ins[0].partialSignatures.isEmpty)
     }
 
     @Test("A key that isn't in the multisig adds no signature (BIP174)") func foreignMultisigKey() throws {
@@ -64,11 +64,11 @@ struct PSBTRoleTests {
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: funding.outpoint(0))],
             outs: [.init(value: 90_000, script: redeemScript)])
-        var psbt = try PartiallySignedTx(tx)
+        var psbt = try PartiallySignedTransaction(tx)
         psbt.update(input: 0, funding)
         psbt.update(input: 0, redeemScript: redeemScript)
         try psbt.sign(input: 0, using: SecretKey())
-        #expect(psbt.ins[0].partialSigs.isEmpty)
+        #expect(psbt.ins[0].partialSignatures.isEmpty)
     }
 
     @Test("Other inputs needn't be ready for an input to be signed (BIP174)", arguments: Kind.allCases)
@@ -77,10 +77,10 @@ struct PSBTRoleTests {
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey, count: 2)
         // Input 1 is someone else's, with no previous output yet: as in a coinjoin.
         let ready = psbt.ins[0]
-        psbt = try PartiallySignedTx(psbt.unsignedTx, ins: [ready, .init(outpoint: psbt.ins[1].outpoint)])
+        psbt = try PartiallySignedTransaction(psbt.unsignedTransaction, ins: [ready, .init(outpoint: psbt.ins[1].outpoint)])
         try psbt.sign(input: 0, using: secretKey)
-        #expect(psbt.ins[0].partialSigs.count == 1)
-        #expect(throws: PartiallySignedTxError.missingPreviousOutput) { try psbt.checkForSigning() }
+        #expect(psbt.ins[0].partialSignatures.count == 1)
+        #expect(throws: PartiallySignedTransactionError.missingPreviousOutput) { try psbt.checkForSigning() }
     }
 
     @Test("A previous transaction that isn't the one the input spends (BIP174)", arguments: Kind.allCases)
@@ -92,8 +92,8 @@ struct PSBTRoleTests {
             version: .v2, ins: [.init(outpoint: other.ins[0].outpoint)],
             outs: [Self.prevout(kind, secretKey.pubkey).0])
         psbt.update(input: 0, otherFunding)
-        #expect(throws: PartiallySignedTxError.transactionIDMismatch) { try psbt.sign(input: 0, using: secretKey) }
-        #expect(psbt.ins[0].partialSigs.isEmpty)
+        #expect(throws: PartiallySignedTransactionError.transactionIDMismatch) { try psbt.sign(input: 0, using: secretKey) }
+        #expect(psbt.ins[0].partialSignatures.isEmpty)
     }
 
     @Test(
@@ -103,15 +103,15 @@ struct PSBTRoleTests {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
         for sighashType: UInt32 in [0, 4, 0x101] {
-            psbt = try PartiallySignedTx(
-                psbt.unsignedTx,
+            psbt = try PartiallySignedTransaction(
+                psbt.unsignedTransaction,
                 ins: [
                     .init(
-                        outpoint: psbt.ins[0].outpoint, prevoutTx: psbt.ins[0].prevoutTx,
+                        outpoint: psbt.ins[0].outpoint, previousTransaction: psbt.ins[0].previousTransaction,
                         witnessPrevout: psbt.ins[0].witnessPrevout, sighashType: sighashType, redeemScript: psbt.ins[0].redeemScript)
                 ])
-            #expect(throws: PartiallySignedTxError.unsupportedSighashType) { try psbt.sign(input: 0, using: secretKey) }
-            #expect(psbt.ins[0].partialSigs.isEmpty)
+            #expect(throws: PartiallySignedTransactionError.unsupportedSighashType) { try psbt.sign(input: 0, using: secretKey) }
+            #expect(psbt.ins[0].partialSignatures.isEmpty)
         }
     }
 
@@ -138,14 +138,14 @@ struct PSBTRoleTests {
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: .init(tx: funding.id, out: 5))],
             outs: [.init(value: 900, script: .payToPubkeyHash(secretKey.pubkey))])
-        var psbt = try PartiallySignedTx(tx)
+        var psbt = try PartiallySignedTransaction(tx)
         psbt.update(input: 0, funding)
-        #expect(throws: PartiallySignedTxError.invalidInputPreviousTransaction) {
+        #expect(throws: PartiallySignedTransactionError.invalidInputPreviousTransaction) {
             try psbt.sign(input: 0, using: secretKey)
         }
         // With a witness previous output too.
         psbt.update(input: 0, TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey)))
-        #expect(throws: PartiallySignedTxError.invalidInputPreviousTransaction) {
+        #expect(throws: PartiallySignedTransactionError.invalidInputPreviousTransaction) {
             try psbt.sign(input: 0, using: secretKey)
         }
     }
@@ -153,8 +153,8 @@ struct PSBTRoleTests {
     @Test("An input without its previous output") func missingPreviousOutput() throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
-        psbt = try PartiallySignedTx(psbt.unsignedTx)
-        #expect(throws: PartiallySignedTxError.missingPreviousOutput) { try psbt.sign(input: 0, using: secretKey) }
+        psbt = try PartiallySignedTransaction(psbt.unsignedTransaction)
+        #expect(throws: PartiallySignedTransactionError.missingPreviousOutput) { try psbt.sign(input: 0, using: secretKey) }
     }
 
     // MARK: Finalizer
@@ -169,9 +169,9 @@ struct PSBTRoleTests {
         mismatched.update(input: 0, SighashType.none)
         #expect(mismatched.finalize() == [0: .sighashTypeMismatch])
         #expect(mismatched.ins[0].finalScriptSig == nil && mismatched.ins[0].finalScriptWitness == nil)
-        #expect(mismatched.ins[0].partialSigs.count == 1)
+        #expect(mismatched.ins[0].partialSignatures.count == 1)
         #expect(psbt.finalize().isEmpty)
-        #expect(try psbt.extractTx().verifyScripts(prevouts: prevouts))
+        #expect(try psbt.extractTransaction().verifyScripts(prevouts: prevouts))
     }
 
     @Test("Taproot signatures of another sighash type than the input's aren't finalized (BIP174)")
@@ -193,21 +193,21 @@ struct PSBTRoleTests {
         // An unknown input type, 0x30, before the input map's end (the output map is empty).
         let data =
             Array(
-                try PartiallySignedTx(
-                    updated.unsignedTx,
+                try PartiallySignedTransaction(
+                    updated.unsignedTransaction,
                     ins: [
                         .init(
                             outpoint: updated.ins[0].outpoint, witnessPrevout: updated.ins[0].witnessPrevout,
                             proprietaryInfo: proprietary)
                     ]
                 ).data.dropLast(2)) + [0x02, 0x30, 0x01, 0x01, 0x42, 0x00, 0x00]
-        var psbt = try PartiallySignedTx(data)
+        var psbt = try PartiallySignedTransaction(data)
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize().isEmpty)
         #expect(psbt.ins[0].witnessPrevout == updated.ins[0].witnessPrevout)
         #expect(psbt.ins[0].proprietaryInfo == proprietary)
         #expect(psbt.data.firstRange(of: [0x02, 0x30, 0x01, 0x01, 0x42]) != nil)
-        let reparsed = try PartiallySignedTx(psbt.data)
+        let reparsed = try PartiallySignedTransaction(psbt.data)
         #expect(reparsed == psbt)
     }
 
@@ -216,10 +216,10 @@ struct PSBTRoleTests {
     @Test("No transaction while an input isn't finalized (BIP174)") func extractUnfinalized() throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
-        #expect(throws: PartiallySignedTxError.unfinalizedInput(0)) { try psbt.extractTx() }
+        #expect(throws: PartiallySignedTransactionError.unfinalizedInput(0)) { try psbt.extractTransaction() }
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize() == [1: .satisfaction(.unavailable)])
-        #expect(throws: PartiallySignedTxError.unfinalizedInput(1)) { try psbt.extractTx() }
+        #expect(throws: PartiallySignedTransactionError.unfinalizedInput(1)) { try psbt.extractTransaction() }
     }
 
     // MARK: Creator
@@ -229,19 +229,19 @@ struct PSBTRoleTests {
             version: .v2, ins: [.init(outpoint: .coinbase)],
             outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
         tx.ins[0].script = [.constant(1)]
-        #expect(throws: PartiallySignedTxError.unlockScriptNonEmpty) { try PartiallySignedTx(tx) }
+        #expect(throws: PartiallySignedTransactionError.unlockScriptNonEmpty) { try PartiallySignedTransaction(tx) }
         tx.ins[0].script = .empty
         tx.ins[0].witness = .init([[0x01]])
-        #expect(throws: PartiallySignedTxError.witnessNonEmpty) { try PartiallySignedTx(tx) }
+        #expect(throws: PartiallySignedTransactionError.witnessNonEmpty) { try PartiallySignedTransaction(tx) }
     }
 
     @Test("Maps that aren't one for each input and output") func mapCounts() throws {
         let (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
-        #expect(throws: PartiallySignedTxError.inputMapCountMismatch) {
-            try PartiallySignedTx(psbt.unsignedTx, ins: [psbt.ins[0], psbt.ins[0]])
+        #expect(throws: PartiallySignedTransactionError.inputMapCountMismatch) {
+            try PartiallySignedTransaction(psbt.unsignedTransaction, ins: [psbt.ins[0], psbt.ins[0]])
         }
-        #expect(throws: PartiallySignedTxError.outputMapCountMismatch) {
-            try PartiallySignedTx(psbt.unsignedTx, outs: [])
+        #expect(throws: PartiallySignedTransactionError.outputMapCountMismatch) {
+            try PartiallySignedTransaction(psbt.unsignedTransaction, outs: [])
         }
     }
 
@@ -251,7 +251,7 @@ struct PSBTRoleTests {
     func combineKeepsEveryField(_ kind: Kind) throws {
         let secretKey = SecretKey()
         let (updated, _) = try Self.psbt(kind, secretKey.pubkey)
-        let created = try PartiallySignedTx(updated.unsignedTx)
+        let created = try PartiallySignedTransaction(updated.unsignedTransaction)
         var signed = updated
         try signed.sign(input: 0, using: secretKey)
         for (first, second) in [(created, signed), (signed, created)] {
@@ -264,6 +264,6 @@ struct PSBTRoleTests {
     @Test("PSBTs of different transactions") func combineDifferentTransactions() throws {
         var (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
         let (other, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
-        #expect(throws: PartiallySignedTxError.combiningDifferentTransactions) { try psbt.combine(with: other) }
+        #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) { try psbt.combine(with: other) }
     }
 }

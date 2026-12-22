@@ -18,7 +18,7 @@ import BitcoinPSBT
 
 // Creator
 // `tx` is a multisig transaction with with P2SH and P2SH-P2WSH inputs and 2 outputs.
-let psbt = try PartiallySignedTx(tx)
+let psbt = try PartiallySignedTransaction(tx)
 
 // Updater 1
 // …
@@ -61,16 +61,16 @@ psbt.finalize()
 
 // Extractor
 // …
-let tx = try psbt.extractTx()
+let tx = try psbt.extractTransaction()
 ```
 
 ### Version 2
 
-A v2 PSBT ([BIP370][bip370]) has no unsigned transaction: each input and output map has its own outpoint, sequence, amount and script, and constructors can add inputs and outputs after the creator. ``PartiallySignedTx/unsignedTx`` is the transaction those fields make, with the lock time BIP370 determines from the inputs' required lock times, and ``PartiallySignedTx/uniqueID`` identifies the PSBT as its sequences change. Signers update ``PartiallySignedTx/modifiable`` with what their signatures still let constructors change.
+A v2 PSBT ([BIP370][bip370]) has no unsigned transaction: each input and output map has its own outpoint, sequence, amount and script, and constructors can add inputs and outputs after the creator. ``PartiallySignedTransaction/unsignedTransaction`` is the transaction those fields make, with the lock time BIP370 determines from the inputs' required lock times, and ``PartiallySignedTransaction/uniqueID`` identifies the PSBT as its sequences change. Signers update ``PartiallySignedTransaction/modifiable`` with what their signatures still let constructors change.
 
 ```swift
 // Creator
-var psbt = try PartiallySignedTx(fallbackLocktime: .disabled, modifiable: [.inputs, .outputs])
+var psbt = try PartiallySignedTransaction(fallbackLocktime: .disabled, modifiable: [.inputs, .outputs])
 
 // Constructors
 try psbt.append(input: .init(outpoint: funding.outpoint(0), witnessPrevout: funding.outs[0]))
@@ -81,20 +81,20 @@ try psbt.sign(input: 0, using: secretKey)
 
 // Finalizer and extractor
 psbt.finalize()
-let tx = try psbt.extractTx()
+let tx = try psbt.extractTransaction()
 ```
 
-``PartiallySignedTx/convert(to:)`` converts between v0 and v2 PSBTs of the same transaction.
+``PartiallySignedTransaction/convert(to:)`` converts between v0 and v2 PSBTs of the same transaction.
 
 ### With descriptors and Miniscript
 
-An updater can fill an input in from the `Descriptor` of the output it spends: ``PartiallySignedTx/update(input:with:)`` adds the witness script of a `wsh()` and the BIP32 origins of its keys, or for a `tr()` the internal key, merkle root, leaf scripts and key origins of [BIP371][bip371]. ``PartiallySignedTx/update(output:with:)`` does the same for an output, such as change.
+An updater can fill an input in from the `Descriptor` of the output it spends: ``PartiallySignedTransaction/update(input:with:)`` adds the witness script of a `wsh()` and the BIP32 origins of its keys, or for a `tr()` the internal key, merkle root, leaf scripts and key origins of [BIP371][bip371]. ``PartiallySignedTransaction/update(output:with:)`` does the same for an output, such as change.
 
-The signer signs any witness script that has its key, and taproot inputs by their key path and in every leaf with their key. The finalizer satisfies witness scripts and taproot leaves as Miniscript, as rust-miniscript's does: it decodes the script and builds its smallest non-malleable witness from the input's signatures and preimages and the transaction's timelocks, and for taproot uses the key path when it can, otherwise the cheapest leaf. ``PartiallySignedTx/finalize(allowMalleable:)`` returns the inputs it couldn't finalize, with why.
+The signer signs any witness script that has its key, and taproot inputs by their key path and in every leaf with their key. The finalizer satisfies witness scripts and taproot leaves as Miniscript, as rust-miniscript's does: it decodes the script and builds its smallest non-malleable witness from the input's signatures and preimages and the transaction's timelocks, and for taproot uses the key path when it can, otherwise the cheapest leaf. ``PartiallySignedTransaction/finalize(allowMalleable:)`` returns the inputs it couldn't finalize, with why.
 
 ```swift
 let descriptor = try Descriptor(parsing: "wsh(and_v(v:pk(\(xprv1)/0/*),or_d(pk(\(xpub2)/0/*),older(144))))").derived(at: 4)
-var psbt = try PartiallySignedTx(tx)
+var psbt = try PartiallySignedTransaction(tx)
 psbt.update(input: 0, prevout)
 try psbt.update(input: 0, with: descriptor)
 try psbt.sign(input: 0, using: descriptor.keys[0].secretKey!)

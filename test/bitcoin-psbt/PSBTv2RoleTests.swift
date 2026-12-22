@@ -12,20 +12,20 @@ struct PSBTv2RoleTests {
 
     /// A v2 PSBT that `count` constructors' inputs of `kind` for `key` went into, updated with what signers need.
     static func psbt(
-        _ kind: Kind, _ key: PublicKey, count: Int = 1, modifiable: PartiallySignedTx.Modifiable? = [.inputs, .outputs]
-    ) throws -> (PartiallySignedTx, [TransactionOutput]) {
+        _ kind: Kind, _ key: PublicKey, count: Int = 1, modifiable: PartiallySignedTransaction.Modifiable? = [.inputs, .outputs]
+    ) throws -> (PartiallySignedTransaction, [TransactionOutput]) {
         let (prevout, redeemScript) = PSBTRoleTests.prevout(kind, key)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: Array(repeating: prevout, count: count))
-        var psbt = try PartiallySignedTx(modifiable: [.inputs, .outputs])
+        var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
         for i in 0..<count {
             try psbt.append(
                 input: .init(
-                    outpoint: funding.outpoint(i), prevoutTx: kind == .p2pkh ? funding : nil,
+                    outpoint: funding.outpoint(i), previousTransaction: kind == .p2pkh ? funding : nil,
                     witnessPrevout: kind == .p2pkh ? nil : prevout, redeemScript: redeemScript))
         }
         try psbt.append(output: .init(value: 90_000, script: .payToWitnessPubkeyHash(key)))
         // What constructors may change from here on.
-        psbt = try PartiallySignedTx(modifiable: modifiable, ins: psbt.ins, outs: psbt.outs)
+        psbt = try PartiallySignedTransaction(modifiable: modifiable, ins: psbt.ins, outs: psbt.outs)
         return (psbt, Array(repeating: prevout, count: count))
     }
 
@@ -41,13 +41,13 @@ struct PSBTv2RoleTests {
             try psbt.sign(input: i, using: secretKey)
             try v0.sign(input: i, using: secretKey)
         }
-        psbt = try PartiallySignedTx(psbt.data)
+        psbt = try PartiallySignedTransaction(psbt.data)
         #expect(psbt.finalize().isEmpty)
         #expect(v0.finalize().isEmpty)
-        let tx = try PartiallySignedTx(psbt.data).extractTx()
+        let tx = try PartiallySignedTransaction(psbt.data).extractTransaction()
         #expect(try tx.verifyScripts(prevouts: prevouts))
         // Deterministic signatures of the same transaction.
-        #expect(try v0.extractTx() == tx)
+        #expect(try v0.extractTransaction() == tx)
     }
 
     @Test("A required lock time is the transaction's, for a timelock to be satisfied (BIP370)")
@@ -58,7 +58,7 @@ struct PSBTv2RoleTests {
         let secretKey = try #require(descriptor.keys.first?.secretKey)
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
-        var psbt = try PartiallySignedTx(
+        var psbt = try PartiallySignedTransaction(
             fallbackLocktime: .init(50),
             ins: [
                 .init(
@@ -70,7 +70,7 @@ struct PSBTv2RoleTests {
         #expect(try psbt.locktime == .init(100))
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize().isEmpty)
-        let tx = try psbt.extractTx()
+        let tx = try psbt.extractTransaction()
         #expect(tx.locktime == .init(100))
         #expect(try tx.verifyScripts(prevouts: [prevout]))
     }
@@ -79,53 +79,53 @@ struct PSBTv2RoleTests {
 
     @Test("Inputs or outputs that may be added need a transaction of version 2 or more (BIP370)")
     func creatorTransactionVersion() throws {
-        #expect(throws: PartiallySignedTxError.transactionVersionTooLow) {
-            try PartiallySignedTx(txVersion: .v1, modifiable: [.inputs])
+        #expect(throws: PartiallySignedTransactionError.transactionVersionTooLow) {
+            try PartiallySignedTransaction(transactionVersion: .v1, modifiable: [.inputs])
         }
-        #expect(throws: PartiallySignedTxError.transactionVersionTooLow) {
-            try PartiallySignedTx(txVersion: .v1, modifiable: [.outputs])
+        #expect(throws: PartiallySignedTransactionError.transactionVersionTooLow) {
+            try PartiallySignedTransaction(transactionVersion: .v1, modifiable: [.outputs])
         }
-        _ = try PartiallySignedTx(txVersion: .v1)
-        _ = try PartiallySignedTx(txVersion: .v1, modifiable: [.hasSighashSingle])
-        let created = try PartiallySignedTx()
+        _ = try PartiallySignedTransaction(transactionVersion: .v1)
+        _ = try PartiallySignedTransaction(transactionVersion: .v1, modifiable: [.hasSighashSingle])
+        let created = try PartiallySignedTransaction()
         #expect(created.version == .v2)
         #expect(created.ins.isEmpty && created.outs.isEmpty)
-        #expect(try PartiallySignedTx(created.data) == created)
+        #expect(try PartiallySignedTransaction(created.data) == created)
     }
 
     @Test("Inputs whose required lock times no lock time satisfies, or are out of range (BIP370)")
     func creatorRequiredLocktimes() throws {
-        #expect(throws: PartiallySignedTxError.indeterminateLocktime) {
-            try PartiallySignedTx(ins: [
+        #expect(throws: PartiallySignedTransactionError.indeterminateLocktime) {
+            try PartiallySignedTransaction(ins: [
                 .init(outpoint: .coinbase, requiredTimeLocktime: .init(500_000_000)),
                 .init(outpoint: .coinbase, requiredHeightLocktime: .init(1)),
             ])
         }
-        for input: PartiallySignedTx.In in [
+        for input: PartiallySignedTransaction.Input in [
             .init(outpoint: .coinbase, requiredTimeLocktime: .init(499_999_999)),
             .init(outpoint: .coinbase, requiredHeightLocktime: .init(0)),
             .init(outpoint: .coinbase, requiredHeightLocktime: .init(500_000_000)),
         ] {
-            #expect(throws: PartiallySignedTxError.invalidRequiredLocktime) { try PartiallySignedTx(ins: [input]) }
+            #expect(throws: PartiallySignedTransactionError.invalidRequiredLocktime) { try PartiallySignedTransaction(ins: [input]) }
         }
     }
 
     @Test("A v0 PSBT's maps are for the transaction's inputs and outputs (BIP174)")
     func v0CreatorMapMismatch() throws {
         let (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
-        let tx = try psbt.unsignedTx
-        #expect(throws: PartiallySignedTxError.inputMapMismatch) {
-            try PartiallySignedTx(tx, ins: [.init(outpoint: .coinbase)])
+        let tx = try psbt.unsignedTransaction
+        #expect(throws: PartiallySignedTransactionError.inputMapMismatch) {
+            try PartiallySignedTransaction(tx, ins: [.init(outpoint: .coinbase)])
         }
-        #expect(throws: PartiallySignedTxError.inputMapMismatch) {
-            try PartiallySignedTx(tx, ins: [.init(outpoint: tx.ins[0].outpoint, sequence: .initial)])
+        #expect(throws: PartiallySignedTransactionError.inputMapMismatch) {
+            try PartiallySignedTransaction(tx, ins: [.init(outpoint: tx.ins[0].outpoint, sequence: .initial)])
         }
-        #expect(throws: PartiallySignedTxError.inputMapMismatch) {
-            try PartiallySignedTx(
+        #expect(throws: PartiallySignedTransactionError.inputMapMismatch) {
+            try PartiallySignedTransaction(
                 tx, ins: [.init(outpoint: tx.ins[0].outpoint, requiredHeightLocktime: .init(1))])
         }
-        #expect(throws: PartiallySignedTxError.outputMapMismatch) {
-            try PartiallySignedTx(tx, outs: [.init(value: 1, script: tx.outs[0].script)])
+        #expect(throws: PartiallySignedTransactionError.outputMapMismatch) {
+            try PartiallySignedTransaction(tx, outs: [.init(value: 1, script: tx.outs[0].script)])
         }
     }
 
@@ -134,23 +134,23 @@ struct PSBTv2RoleTests {
     @Test("Inputs and outputs are added and removed as the flags allow (BIP370)")
     func constructorFlags() throws {
         let key = SecretKey().pubkey
-        let input = PartiallySignedTx.In(outpoint: .coinbase)
-        let output = PartiallySignedTx.Out(value: 1000, script: .payToWitnessPubkeyHash(key))
-        var psbt = try PartiallySignedTx(modifiable: [.inputs, .outputs])
+        let input = PartiallySignedTransaction.Input(outpoint: .coinbase)
+        let output = PartiallySignedTransaction.Output(value: 1000, script: .payToWitnessPubkeyHash(key))
+        var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
         try psbt.append(input: input)
         try psbt.append(output: output)
         #expect(psbt.ins == [input] && psbt.outs == [output])
         #expect(try psbt.remove(input: 0) == input)
         #expect(try psbt.remove(output: 0) == output)
 
-        let cases: [(PartiallySignedTx.Modifiable?, PartiallySignedTxError?, PartiallySignedTxError?)] = [
+        let cases: [(PartiallySignedTransaction.Modifiable?, PartiallySignedTransactionError?, PartiallySignedTransactionError?)] = [
             (nil, .inputsNotModifiable, .outputsNotModifiable),
             ([], .inputsNotModifiable, .outputsNotModifiable),
             ([.inputs], nil, .outputsNotModifiable),
             ([.outputs], .inputsNotModifiable, nil),
         ]
         for (flags, inputError, outputError) in cases {
-            var psbt = try PartiallySignedTx(modifiable: flags)
+            var psbt = try PartiallySignedTransaction(modifiable: flags)
             if let inputError {
                 #expect(throws: inputError) { try psbt.append(input: input) }
             } else {
@@ -164,20 +164,20 @@ struct PSBTv2RoleTests {
         }
 
         var (v0, _) = try PSBTRoleTests.psbt(.p2wpkh, key)
-        #expect(throws: PartiallySignedTxError.requiresVersion2) { try v0.append(input: input) }
-        #expect(throws: PartiallySignedTxError.requiresVersion2) { try v0.append(output: output) }
-        #expect(throws: PartiallySignedTxError.requiresVersion2) { try v0.remove(input: 0) }
-        #expect(throws: PartiallySignedTxError.requiresVersion2) { try v0.remove(output: 0) }
+        #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.append(input: input) }
+        #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.append(output: output) }
+        #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.remove(input: 0) }
+        #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.remove(output: 0) }
     }
 
     @Test("An input whose required lock time isn't compatible isn't added (BIP370)")
     func constructorIncompatibleLocktime() throws {
-        var psbt = try PartiallySignedTx(
+        var psbt = try PartiallySignedTransaction(
             modifiable: [.inputs], ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(100))])
-        #expect(throws: PartiallySignedTxError.indeterminateLocktime) {
+        #expect(throws: PartiallySignedTransactionError.indeterminateLocktime) {
             try psbt.append(input: .init(outpoint: .coinbase, requiredTimeLocktime: .init(600_000_000)))
         }
-        #expect(throws: PartiallySignedTxError.invalidRequiredLocktime) {
+        #expect(throws: PartiallySignedTransactionError.invalidRequiredLocktime) {
             try psbt.append(input: .init(outpoint: .coinbase, requiredHeightLocktime: .init(0)))
         }
         try psbt.append(
@@ -195,7 +195,7 @@ struct PSBTv2RoleTests {
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.modifiable == [.inputs])
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1)])
-        #expect(throws: PartiallySignedTxError.locktimeChangesSignedInputs) {
+        #expect(throws: PartiallySignedTransactionError.locktimeChangesSignedInputs) {
             try psbt.append(input: .init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(100)))
         }
         try psbt.append(input: .init(outpoint: funding.outpoint(0)))
@@ -203,10 +203,10 @@ struct PSBTv2RoleTests {
         try psbt.remove(input: 1)
 
         // The lock time is the first input's: removing it would make it the fallback.
-        var locked = try PartiallySignedTx(
+        var locked = try PartiallySignedTransaction(
             modifiable: [.inputs, .outputs],
             ins: [.init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(100))] + psbt.ins, outs: psbt.outs)
-        #expect(throws: PartiallySignedTxError.locktimeChangesSignedInputs) { try locked.remove(input: 0) }
+        #expect(throws: PartiallySignedTransactionError.locktimeChangesSignedInputs) { try locked.remove(input: 0) }
     }
 
     @Test("SIGHASH_SINGLE signatures keep their input and output (BIP370)")
@@ -223,16 +223,16 @@ struct PSBTv2RoleTests {
         try psbt.append(input: psbt.ins[0])
 
         // With the second input's SIGHASH_SINGLE signature, as if outputs had stayed modifiable.
-        let output = PartiallySignedTx.Out(value: 1, script: .empty)
+        let output = PartiallySignedTransaction.Output(value: 1, script: .empty)
         var (pair, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
         try pair.append(output: output)
         pair.update(input: 1, .singleAnyCanPay)
         try pair.sign(input: 1, using: secretKey)
-        var constructed = try PartiallySignedTx(
+        var constructed = try PartiallySignedTransaction(
             modifiable: [.inputs, .outputs, .hasSighashSingle], ins: pair.ins, outs: pair.outs + [output])
-        #expect(throws: PartiallySignedTxError.sighashSinglePairChanged) { try constructed.remove(input: 0) }
-        #expect(throws: PartiallySignedTxError.sighashSinglePairChanged) { try constructed.remove(output: 0) }
-        #expect(throws: PartiallySignedTxError.sighashSinglePairChanged) { try constructed.remove(output: 1) }
+        #expect(throws: PartiallySignedTransactionError.sighashSinglePairChanged) { try constructed.remove(input: 0) }
+        #expect(throws: PartiallySignedTransactionError.sighashSinglePairChanged) { try constructed.remove(output: 0) }
+        #expect(throws: PartiallySignedTransactionError.sighashSinglePairChanged) { try constructed.remove(output: 1) }
         try constructed.remove(output: 2)
         try constructed.remove(input: 1)
         try constructed.remove(output: 0)
@@ -241,13 +241,13 @@ struct PSBTv2RoleTests {
     // MARK: Signer
 
     /// What constructors may still change after a signature of each sighash type.
-    static let signedModifiable: [(SighashType, PartiallySignedTx.Modifiable)] = [
+    static let signedModifiable: [(SighashType, PartiallySignedTransaction.Modifiable)] = [
         (.all, []), (.none, [.outputs]), (.single, [.hasSighashSingle]), (.allAnyCanPay, [.inputs]),
         (.noneAnyCanPay, [.inputs, .outputs]), (.singleAnyCanPay, [.inputs, .hasSighashSingle]),
     ]
 
     @Test("A signature updates what constructors may change (BIP370)", arguments: signedModifiable)
-    func signerUpdatesModifiable(_ sighashType: SighashType, _ modifiable: PartiallySignedTx.Modifiable) throws {
+    func signerUpdatesModifiable(_ sighashType: SighashType, _ modifiable: PartiallySignedTransaction.Modifiable) throws {
         let secretKey = SecretKey()
         var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
         psbt.update(input: 0, sighashType)
@@ -256,7 +256,7 @@ struct PSBTv2RoleTests {
         #expect(psbt.modifiable == [.inputs, .outputs])
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.modifiable == modifiable)
-        #expect(try PartiallySignedTx(psbt.data).modifiable == modifiable)
+        #expect(try PartiallySignedTransaction(psbt.data).modifiable == modifiable)
     }
 
     @Test("A Schnorr signature with SIGHASH_DEFAULT signs as SIGHASH_ALL does (BIP370)")
@@ -264,14 +264,14 @@ struct PSBTv2RoleTests {
         let descriptor = try Descriptor(parsing: "tr(\(DescriptorPSBTTests.xprv(1))/0/*)").derived(at: 0)
         let secretKey = try #require(descriptor.keys.first?.secretKey)
         let (v0, prevout) = try DescriptorPSBTTests.psbt(descriptor)
-        var psbt = try PartiallySignedTx(
-            txVersion: v0.txVersion, modifiable: [.inputs, .outputs, .init(rawValue: 0x80)], ins: v0.ins,
+        var psbt = try PartiallySignedTransaction(
+            transactionVersion: v0.transactionVersion, modifiable: [.inputs, .outputs, .init(rawValue: 0x80)], ins: v0.ins,
             outs: v0.outs)
         try psbt.sign(input: 0, using: secretKey)
         // Bits BIP370 doesn't define stay.
         #expect(psbt.modifiable == .init(rawValue: 0x80))
         #expect(psbt.finalize().isEmpty)
-        #expect(try psbt.extractTx().verifyScripts(prevouts: [prevout]))
+        #expect(try psbt.extractTransaction().verifyScripts(prevouts: [prevout]))
     }
 
     @Test("Signers don't add flags to a PSBT without them") func signerWithoutModifiable() throws {
@@ -287,16 +287,16 @@ struct PSBTv2RoleTests {
     @Test("Updaters set sequences of v2 PSBTs, which don't change their unique ID (BIP370)")
     func updaterSequence() throws {
         var (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
-        let (id, uniqueID) = (try psbt.unsignedTx.id, try psbt.uniqueID)
+        let (id, uniqueID) = (try psbt.unsignedTransaction.id, try psbt.uniqueID)
         try psbt.update(input: 0, sequence: .secondFinal)
         #expect(psbt.ins[0].sequence == .secondFinal)
-        #expect(try psbt.unsignedTx.ins[0].sequence == .secondFinal)
-        #expect(try psbt.unsignedTx.id != id)
+        #expect(try psbt.unsignedTransaction.ins[0].sequence == .secondFinal)
+        #expect(try psbt.unsignedTransaction.id != id)
         #expect(try psbt.uniqueID == uniqueID)
-        #expect(try PartiallySignedTx(psbt.data) == psbt)
+        #expect(try PartiallySignedTransaction(psbt.data) == psbt)
 
         var (v0, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
-        #expect(throws: PartiallySignedTxError.requiresVersion2) { try v0.update(input: 0, sequence: .secondFinal) }
+        #expect(throws: PartiallySignedTransactionError.requiresVersion2) { try v0.update(input: 0, sequence: .secondFinal) }
     }
 
     // MARK: Finalizer and extractor
@@ -306,15 +306,15 @@ struct PSBTv2RoleTests {
         let secretKey = SecretKey()
         var (psbt, prevouts) = try Self.psbt(.p2wpkh, secretKey.pubkey)
         try psbt.update(input: 0, sequence: .secondFinal)
-        let unsignedTx = try psbt.unsignedTx
+        let unsignedTransaction = try psbt.unsignedTransaction
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize().isEmpty)
-        let reparsed = try PartiallySignedTx(psbt.data)
+        let reparsed = try PartiallySignedTransaction(psbt.data)
         #expect(reparsed == psbt)
-        #expect(reparsed.ins[0].outpoint == unsignedTx.ins[0].outpoint)
+        #expect(reparsed.ins[0].outpoint == unsignedTransaction.ins[0].outpoint)
         #expect(reparsed.ins[0].sequence == .secondFinal)
-        let tx = try reparsed.extractTx()
-        #expect(tx.id == unsignedTx.id)
+        let tx = try reparsed.extractTransaction()
+        #expect(tx.id == unsignedTransaction.id)
         #expect(try tx.verifyScripts(prevouts: prevouts))
     }
 
@@ -333,7 +333,7 @@ struct PSBTv2RoleTests {
             var combined = first
             try combined.combine(with: second)
             #expect(combined.ins[0].sequence == .secondFinal)
-            #expect(combined.ins[0].partialSigs == signed.ins[0].partialSigs)
+            #expect(combined.ins[0].partialSignatures == signed.ins[0].partialSignatures)
             #expect(combined.modifiable == [.inputs, .hasSighashSingle])
         }
         // Without flags, nothing is modifiable.
@@ -349,20 +349,20 @@ struct PSBTv2RoleTests {
         var (psbt, _) = try Self.psbt(.p2wpkh, key)
         var other = psbt
         try other.append(output: .init(value: 1, script: .empty))
-        #expect(throws: PartiallySignedTxError.combiningDifferentTransactions) { try psbt.combine(with: other) }
+        #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) { try psbt.combine(with: other) }
         var v0 = psbt
         try v0.convert(to: .v0)
-        #expect(throws: PartiallySignedTxError.combiningDifferentTransactions) { try psbt.combine(with: v0) }
+        #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) { try psbt.combine(with: v0) }
         // Another required lock time: another transaction.
-        var locked = try PartiallySignedTx(
+        var locked = try PartiallySignedTransaction(
             modifiable: psbt.modifiable,
             ins: [
                 .init(
                     outpoint: psbt.ins[0].outpoint, requiredHeightLocktime: .init(100),
                     witnessPrevout: psbt.ins[0].witnessPrevout)
             ], outs: psbt.outs)
-        #expect(throws: PartiallySignedTxError.combiningDifferentTransactions) { try psbt.combine(with: locked) }
-        #expect(throws: PartiallySignedTxError.combiningDifferentTransactions) { try locked.combine(with: psbt) }
+        #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) { try psbt.combine(with: locked) }
+        #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) { try locked.combine(with: psbt) }
     }
 
     // MARK: Conversion
@@ -374,19 +374,19 @@ struct PSBTv2RoleTests {
         try v2.convert(to: .v2)
         #expect(v2.version == .v2)
         #expect(v2.modifiable == nil)
-        #expect(try v2.unsignedTx == v0.unsignedTx)
-        let reparsed = try PartiallySignedTx(v2.data)
+        #expect(try v2.unsignedTransaction == v0.unsignedTransaction)
+        let reparsed = try PartiallySignedTransaction(v2.data)
         #expect(reparsed == v2)
         var back = reparsed
         try back.convert(to: .v0)
         #expect(back.data == v0.data)
 
-        var locked = try PartiallySignedTx(ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(1))])
-        #expect(throws: PartiallySignedTxError.requiredLocktimesInV0) { try locked.convert(to: .v0) }
-        var unsequenced = try PartiallySignedTx(fallbackLocktime: .init(7), ins: [.init(outpoint: .coinbase)])
+        var locked = try PartiallySignedTransaction(ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(1))])
+        #expect(throws: PartiallySignedTransactionError.requiredLocktimesInV0) { try locked.convert(to: .v0) }
+        var unsequenced = try PartiallySignedTransaction(fallbackLocktime: .init(7), ins: [.init(outpoint: .coinbase)])
         try unsequenced.convert(to: .v0)
-        #expect(try unsequenced.unsignedTx.ins[0].sequence == .final)
-        #expect(try unsequenced.unsignedTx.locktime == .init(7))
-        #expect(try PartiallySignedTx(unsequenced.data) == unsequenced)
+        #expect(try unsequenced.unsignedTransaction.ins[0].sequence == .final)
+        #expect(try unsequenced.unsignedTransaction.locktime == .init(7))
+        #expect(try PartiallySignedTransaction(unsequenced.data) == unsequenced)
     }
 }

@@ -2,7 +2,7 @@ import BinaryParsing
 import BitcoinCrypto
 import Foundation
 
-public enum PSBTMapError: Error {
+enum PSBTMapError: Error {
     case /*invalidKeyType, invalidKeyData,*/ invalidKeyEncoding, invalidValueEncoding, invalidKeyPairEncoding,
         duplicateKey, missingDelimiter
 }

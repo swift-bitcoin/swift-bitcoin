@@ -13,21 +13,21 @@ struct DescriptorPSBTTests {
 
     /// A PSBT spending an output of `descriptor`, updated from it.
     static func psbt(_ descriptor: Descriptor, sequence: Int = 0xffff_fffe, legacy: Bool = false) throws -> (
-        PartiallySignedTx, TransactionOutput
+        PartiallySignedTransaction, TransactionOutput
     ) {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: .init(sequence))],
             outs: [.init(value: 90_000, script: prevout.script)])
-        var psbt = try PartiallySignedTx(tx)
+        var psbt = try PartiallySignedTransaction(tx)
         if legacy { psbt.update(input: 0, funding) } else { psbt.update(input: 0, prevout) }
         try psbt.update(input: 0, with: descriptor)
         return (psbt, prevout)
     }
 
-    static func verify(_ psbt: PartiallySignedTx, _ prevout: TransactionOutput) throws {
-        #expect(try psbt.extractTx().verifyScripts(prevouts: [prevout]))
+    static func verify(_ psbt: PartiallySignedTransaction, _ prevout: TransactionOutput) throws {
+        #expect(try psbt.extractTransaction().verifyScripts(prevouts: [prevout]))
     }
 
     @Test func wsh() throws {
@@ -44,10 +44,10 @@ struct DescriptorPSBTTests {
         try psbt.sign(input: 0, using: secrets[0])
         // Key 2 or 144 blocks are still missing.
         #expect(psbt.finalize() == [0: .satisfaction(.unavailable)])
-        #expect(try PartiallySignedTx(psbt.data) == psbt)
+        #expect(try PartiallySignedTransaction(psbt.data) == psbt)
         try psbt.sign(input: 0, using: secrets[1])
         #expect(psbt.finalize().isEmpty)
-        #expect(psbt.ins[0].partialSigs.isEmpty && psbt.ins[0].witnessScript == nil)
+        #expect(psbt.ins[0].partialSignatures.isEmpty && psbt.ins[0].witnessScript == nil)
         try Self.verify(psbt, prevout)
 
         // After 144 blocks, the first key is enough.
@@ -73,7 +73,7 @@ struct DescriptorPSBTTests {
         // The script path, with the first leaf's key.
         try psbt.sign(input: 0, using: secrets[1])
         #expect(psbt.ins[0].tapKeySignature == nil && psbt.ins[0].tapScriptSignatures.count == 1)
-        #expect(try PartiallySignedTx(psbt.data) == psbt)
+        #expect(try PartiallySignedTransaction(psbt.data) == psbt)
         #expect(psbt.finalize().isEmpty)
         #expect(psbt.ins[0].finalScriptWitness?.stack.count == 3)
         #expect(psbt.ins[0].tapLeafScripts.isEmpty)
@@ -115,32 +115,32 @@ struct DescriptorPSBTTests {
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: .coinbase)],
             outs: [.init(value: 1, script: try #require(change.outputScript)), .init(value: 1, script: try #require(wsh.outputScript))])
-        var psbt = try PartiallySignedTx(tx)
+        var psbt = try PartiallySignedTransaction(tx)
         try psbt.update(output: 0, with: change)
         try psbt.update(output: 1, with: wsh)
         #expect(psbt.outs[0].tapInternalKey == change.tapInternalKey)
         #expect(psbt.outs[0].tapTree?.map(\.depth) == [1, 2, 2])
         #expect(psbt.outs[0].tapDerivationPaths.count == 4)
         #expect(psbt.outs[1].witnessScript != nil && psbt.outs[1].derivationPaths.count == 1)
-        #expect(try PartiallySignedTx(psbt.data) == psbt)
+        #expect(try PartiallySignedTransaction(psbt.data) == psbt)
 
-        #expect(throws: PartiallySignedTxError.descriptorNotDefinite) { try psbt.update(output: 0, with: tr) }
-        #expect(throws: PartiallySignedTxError.descriptorMismatch) { try psbt.update(output: 0, with: wsh) }
+        #expect(throws: PartiallySignedTransactionError.descriptorNotDefinite) { try psbt.update(output: 0, with: tr) }
+        #expect(throws: PartiallySignedTransactionError.descriptorMismatch) { try psbt.update(output: 0, with: wsh) }
         psbt.update(input: 0, TransactionOutput(value: 1, script: try #require(change.outputScript)))
-        #expect(throws: PartiallySignedTxError.descriptorMismatch) { try psbt.update(input: 0, with: wsh) }
+        #expect(throws: PartiallySignedTransactionError.descriptorMismatch) { try psbt.update(input: 0, with: wsh) }
     }
 
     @Test func finalizationErrors() throws {
         let descriptor = try Descriptor(parsing: "wsh(pk(\(Self.xprv(1))/0/*))").derived(at: 0)
         let tx = Transaction(version: .v2, ins: [.init(outpoint: .coinbase)], outs: [])
-        var unknown = try PartiallySignedTx(tx)
+        var unknown = try PartiallySignedTransaction(tx)
         #expect(unknown.finalize() == [0: .missingPreviousOutput])
         unknown.update(input: 0, TransactionOutput(value: 1, script: try #require(descriptor.outputScript)))
         #expect(unknown.finalize() == [0: .missingScript])
         unknown.update(input: 0, witnessScript: [.constant(1)])
         #expect(unknown.finalize() == [0: .wrongScript])
         // Not a standard output script.
-        var other = try PartiallySignedTx(tx)
+        var other = try PartiallySignedTransaction(tx)
         other.update(input: 0, TransactionOutput(value: 1, script: [.constant(1)]))
         #expect(other.finalize() == [0: .unsupportedScript])
     }
@@ -148,7 +148,7 @@ struct DescriptorPSBTTests {
     /// Malformed BIP371 fields, as its invalid test vectors describe them.
     @Test func invalidTaprootFields() throws {
         let tx = Transaction(version: .v2, ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1, script: [])])
-        let empty = try PartiallySignedTx(tx).data
+        let empty = try PartiallySignedTransaction(tx).data
         func entry(_ type: UInt8, _ key: [UInt8], _ value: [UInt8]) -> [UInt8] {
             Self.compactSize(key.count + 1) + [type] + key + Self.compactSize(value.count) + value
         }
@@ -161,7 +161,7 @@ struct DescriptorPSBTTests {
         let hash = [UInt8](repeating: 2, count: 32)
         let derivation = [0] + [UInt8](repeating: 0, count: 4)
         for (data, error) in [
-            (input(entry(0x17, [], compressed)), PartiallySignedTxError.invalidPublicKey),
+            (input(entry(0x17, [], compressed)), PartiallySignedTransactionError.invalidPublicKey),
             (input(entry(0x13, [], Array(signature.dropLast()))), .invalidSignature),
             (input(entry(0x13, [], signature + [1, 1])), .invalidSignature),
             (input(entry(0x16, compressed, derivation)), .invalidPublicKey),
@@ -173,17 +173,17 @@ struct DescriptorPSBTTests {
             (input(entry(0x15, [0xc0] + key + [UInt8](repeating: 0, count: 32 * 129), [0x51, 0xc0])), .invalidInputWitnessScript),
             (input(entry(0x15, [0xc0] + key.dropLast(), [0x51, 0xc0])), .invalidInputWitnessScript),
         ] {
-            #expect(throws: error) { try PartiallySignedTx(data) }
+            #expect(throws: error) { try PartiallySignedTransaction(data) }
         }
         // The same fields, well formed.
         let valid = input(
             entry(0x17, [], key) + entry(0x13, [], signature) + entry(0x14, key + hash, signature + [0x81])
                 + entry(0x15, [0xc0] + key, [0x51, 0xc0]) + entry(0x16, key, [1] + hash + [0, 0, 0, 0, 1, 0, 0, 0])
                 + entry(0x18, [], hash))
-        let parsed = try PartiallySignedTx(valid)
+        let parsed = try PartiallySignedTransaction(valid)
         #expect(parsed.ins[0].tapLeafScripts.first?.value.script == [.constant(1)])
         #expect(parsed.ins[0].tapDerivationPaths.first?.value.leafHashes == [hash])
-        #expect(try PartiallySignedTx(parsed.data) == parsed)
+        #expect(try PartiallySignedTransaction(parsed.data) == parsed)
     }
 
     static func compactSize(_ n: Int) -> [UInt8] { n < 0xfd ? [UInt8(n)] : [0xfd, UInt8(n & 0xff), UInt8(n >> 8)] }

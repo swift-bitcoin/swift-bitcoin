@@ -3,7 +3,7 @@ public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinWallet.DerivationPath
 
 /// Taproot fields ([BIP371](https://github.com/bitcoin/bips/blob/master/bip-0371.mediawiki)).
-extension PartiallySignedTx {
+extension PartiallySignedTransaction {
     /// The key of a Tapscript signature: the x-only key and the leaf it signs for (`PSBT_IN_TAP_SCRIPT_SIG`).
     public struct TapScriptSignatureKey: Hashable, Sendable {
         public init(key: PublicKey, leafHash: [UInt8]) {
@@ -56,7 +56,7 @@ extension PartiallySignedTx {
 
 // MARK: Encoding
 
-extension PartiallySignedTx {
+extension PartiallySignedTransaction {
     static func compactSize(_ n: Int) -> [UInt8] {
         switch n {
         case ..<0xfd: [UInt8(n)]

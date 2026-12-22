@@ -14,7 +14,7 @@ struct MalformedPSBTTests {
 
     /// `tx`'s PSBT with `records` added to its global, input or output map.
     static func psbt(global: [UInt8] = [], input: [UInt8] = [], output: [UInt8] = []) throws -> [UInt8] {
-        let base = try PartiallySignedTx(tx).data
+        let base = try PartiallySignedTransaction(tx).data
         // <magic> <global map> 0x00 <input map> 0x00 <output map> 0x00
         return Array(base.dropLast(3)) + global + [0x00] + input + [0x00] + output + [0x00]
     }
@@ -28,45 +28,45 @@ struct MalformedPSBTTests {
 
     @Test("Key length larger than an Int") func hugeKeyLength() throws {
         let data = try Self.psbt(input: Self.maxCompactSize + [0x00])
-        #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
     @Test("Value length larger than an Int") func hugeValueLength() throws {
         let data = try Self.psbt(input: [0x01, 0x30] + Self.maxCompactSize)
-        #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
     @Test("Value length past the end of the data") func valueLengthPastEnd() throws {
         let data = try Self.psbt(input: [0x01, 0x30, 0xfd, 0xff, 0x00])
-        #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
     @Test("Key type larger than an Int") func hugeKeyType() throws {
         let data = try Self.psbt(input: [0x09] + Self.maxCompactSize + [0x00])
-        #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
     @Test("Key type that isn't minimally encoded (BIP174)") func nonMinimalKeyType() throws {
         // Type 0x30 as `fd 30 00`.
         let data = try Self.psbt(input: [0x03, 0xfd, 0x30, 0x00, 0x00])
-        #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
     @Test("Key type longer than the key") func keyTypePastKey() throws {
         let data = try Self.psbt(input: [0x01, 0xfd, 0x30, 0x01, 0x00])
-        #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
     @Test("Proprietary identifier length larger than an Int") func hugeProprietaryIdentifierLength() throws {
         let data = try Self.psbt(input: [0x0a, 0xfc] + Self.maxCompactSize + [0x00])
-        #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
     @Test("Proprietary keys are <identifier length> <identifier> <subtype> <key data> (BIP174)")
     func proprietaryKeyFormat() throws {
         // Identifier "ab", subtype 5, key data 0xcc.
         let data = try Self.psbt(input: Self.record(0xfc, [0x02, 0x61, 0x62, 0x05, 0xcc], value: [0x42]))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         #expect(psbt.ins[0].proprietaryInfo == [[0x61, 0x62]: [.init(type: 5, data: [0xcc]): [0x42]]])
         #expect(psbt.data == data)
     }
@@ -75,14 +75,14 @@ struct MalformedPSBTTests {
         let key = [UInt8](SecretKey().pubkey.xOnlyData)
         for count in [Self.maxCompactSize, [0xff, 0, 0, 0, 0, 0, 0, 0, 0x80], [0xff, 0, 0, 0, 0, 0, 0, 0, 0x40]] {
             let data = try Self.psbt(input: Self.record(0x16, key, value: count + [0, 0, 0, 0]))
-            #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+            #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
         }
     }
 
     @Test("Taproot tree leaf with a script length larger than an Int") func hugeTapTreeScriptLength() throws {
         for length in [Self.maxCompactSize, [0xff, 0, 0, 0, 0, 0, 0, 0, 0x80]] {
             let data = try Self.psbt(output: Self.record(0x06, value: [0x00, 0xc0] + length))
-            #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+            #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
         }
     }
 
@@ -93,7 +93,7 @@ struct MalformedPSBTTests {
         ] as [[UInt8]])
     func anySighashType(_ value: [UInt8]) throws {
         let data = try Self.psbt(input: Self.record(0x03, value: value))
-        let psbt = try PartiallySignedTx(data)
+        let psbt = try PartiallySignedTransaction(data)
         #expect(psbt.ins[0].sighashType == value.reversed().reduce(0) { $0 << 8 | UInt32($1) })
         #expect(psbt.data == data)
     }
@@ -109,9 +109,9 @@ struct MalformedPSBTTests {
         // Each leaf is OP_TRUE, with leaf version 0xc0.
         let data = try Self.psbt(output: Self.record(0x06, value: depths.flatMap { [$0, 0xc0, 0x01, 0x51] }))
         if isTree {
-            #expect(try PartiallySignedTx(data).outs[0].tapTree?.map(\.depth) == depths.map(Int.init))
+            #expect(try PartiallySignedTransaction(data).outs[0].tapTree?.map(\.depth) == depths.map(Int.init))
         } else {
-            #expect(throws: PartiallySignedTxError.self) { try PartiallySignedTx(data) }
+            #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
         }
     }
 
@@ -128,38 +128,38 @@ struct MalformedPSBTTests {
             ("PSBT_IN_FINAL_SCRIPTWITNESS", 0x08, Transaction.Witness([[0x01]]).data),
         ] as [(String, UInt8, [UInt8])])
     func inputValueWithExtraBytes(_ name: String, _ type: UInt8, _ value: [UInt8]) throws {
-        _ = try PartiallySignedTx(try Self.psbt(input: Self.record(type, value: value)))
+        _ = try PartiallySignedTransaction(try Self.psbt(input: Self.record(type, value: value)))
         let data = try Self.psbt(input: Self.record(type, value: value + [0x00]))
-        #expect(throws: PartiallySignedTxError.self, "\(name)") { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.self, "\(name)") { try PartiallySignedTransaction(data) }
     }
 
     @Test("An unsigned transaction with bytes left over") func unsignedTransactionWithExtraBytes() throws {
-        let valid = try PartiallySignedTx(Self.tx).data
+        let valid = try PartiallySignedTransaction(Self.tx).data
         // <magic> 01 00 <length> <transaction> ...
         let length = Int(valid[7])
         var data = Array(valid.prefix(7)) + [UInt8(length + 1)] + valid[8..<(8 + length)] + [0x00]
         data += valid[(8 + length)...]
-        #expect(throws: PartiallySignedTxError.invalidUnsignedTransaction) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.invalidUnsignedTransaction) { try PartiallySignedTransaction(data) }
     }
 
     @Test("An extended public key with bytes left over") func extendedKeyWithExtraBytes() throws {
         let xpub = DescriptorPSBTTests.master.neutered
         let path = [UInt8](repeating: 0, count: 4)
-        _ = try PartiallySignedTx(try Self.psbt(global: Self.record(0x01, xpub.data, value: path)))
+        _ = try PartiallySignedTransaction(try Self.psbt(global: Self.record(0x01, xpub.data, value: path)))
         let data = try Self.psbt(global: Self.record(0x01, xpub.data + [0x00], value: path))
-        #expect(throws: PartiallySignedTxError.invalidExtendedPublicKey) { try PartiallySignedTx(data) }
+        #expect(throws: PartiallySignedTransactionError.invalidExtendedPublicKey) { try PartiallySignedTransaction(data) }
     }
 
     @Test("A version that isn't 32 bits, or isn't known") func versionEncoding() throws {
         let fiveBytes = try Self.psbt(global: Self.record(0xfb, value: [0, 0, 0, 0, 0]))
-        #expect(throws: PartiallySignedTxError.invalidVersionEncoding) { try PartiallySignedTx(fiveBytes) }
+        #expect(throws: PartiallySignedTransactionError.invalidVersionEncoding) { try PartiallySignedTransaction(fiveBytes) }
         let unknown = try Self.psbt(global: Self.record(0xfb, value: [7, 0, 0, 0]))
-        #expect(throws: PartiallySignedTxError.unsupportedVersion) { try PartiallySignedTx(unknown) }
+        #expect(throws: PartiallySignedTransactionError.unsupportedVersion) { try PartiallySignedTransaction(unknown) }
     }
 
     @Test("Bytes after the last output map") func extraDataAfterOutputMaps() throws {
-        let data = try PartiallySignedTx(Self.tx).data + [0x00]
-        #expect(throws: PartiallySignedTxError.extraDataAfterOutputMaps) { try PartiallySignedTx(data) }
+        let data = try PartiallySignedTransaction(Self.tx).data + [0x00]
+        #expect(throws: PartiallySignedTransactionError.extraDataAfterOutputMaps) { try PartiallySignedTransaction(data) }
     }
 
     // MARK: Fuzzing
@@ -192,8 +192,8 @@ struct MalformedPSBTTests {
                 default: if data.count > 1 { data.remove(at: i) }
                 }
             }
-            guard var psbt = try? PartiallySignedTx(data) else { continue }
-            _ = try? PartiallySignedTx(psbt.data)
+            guard var psbt = try? PartiallySignedTransaction(data) else { continue }
+            _ = try? PartiallySignedTransaction(psbt.data)
             _ = try? psbt.checkForSigning()
             for i in psbt.ins.indices { _ = try? psbt.sign(input: i, using: SecretKey()) }
             var combined = psbt
@@ -206,9 +206,9 @@ struct MalformedPSBTTests {
             if !psbt.outs.isEmpty { _ = try? constructed.remove(output: 0) }
             var converted = psbt
             _ = try? converted.convert(to: psbt.version == .v0 ? .v2 : .v0)
-            _ = try? PartiallySignedTx(converted.data)
+            _ = try? PartiallySignedTransaction(converted.data)
             psbt.finalize()
-            _ = try? psbt.extractTx()
+            _ = try? psbt.extractTransaction()
         }
     }
 }
