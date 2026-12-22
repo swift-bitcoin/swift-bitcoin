@@ -45,3 +45,30 @@ import Testing
     let varInt4 = try VarInt(dataPlus)
     #expect(varInt == varInt4)
 }
+
+@Test(
+    "Compact sizes in more bytes than they need are rejected, as in Bitcoin Core",
+    arguments: [
+        [0xfd, 0x05, 0x00],  // 5
+        [0xfd, 0xfc, 0x00],  // 252, the largest 1-byte value
+        [0xfe, 0xff, 0xff, 0x00, 0x00],  // 65,535, the largest 3-byte value
+        [0xfe, 0x00, 0x00, 0x00, 0x00],
+        [0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00],  // UInt32.max, the largest 5-byte value
+        [0xff, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    ] as [[UInt8]])
+func nonCanonical(data: [UInt8]) {
+    #expect(throws: BinaryDecodingError.nonCanonicalCompactSize) { try VarInt(data) }
+}
+
+@Test(
+    "The smallest value of each width is accepted",
+    arguments: [
+        ([0xfd, 0xfd, 0x00], 0xfd),
+        ([0xfe, 0x00, 0x00, 0x01, 0x00], 0x1_0000),
+        ([0xff, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00], 0x1_0000_0000),
+    ] as [([UInt8], Int)])
+func canonicalBoundaries(data: [UInt8], value: Int) throws {
+    let varInt = try VarInt(data)
+    #expect(varInt.value == value)
+    #expect(varInt.data == data)
+}

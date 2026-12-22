@@ -52,6 +52,24 @@ struct MalformedPSBTTests {
         #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
     }
 
+    @Test("Value length that isn't minimally encoded") func nonMinimalValueLength() throws {
+        // An unknown input field, with its 1-byte value's length as `01` and as `fd 01 00`.
+        _ = try PartiallySignedTransaction(try Self.psbt(input: [0x01, 0x30, 0x01, 0x42]))
+        let data = try Self.psbt(input: [0x01, 0x30, 0xfd, 0x01, 0x00, 0x42])
+        #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
+    }
+
+    @Test("Taproot tree leaf with a script length that isn't minimally encoded") func nonMinimalTapTreeScriptLength()
+        throws
+    {
+        // One leaf at depth 0, OP_TRUE, with its script length as `01` and as `fd 01 00`.
+        _ = try PartiallySignedTransaction(try Self.psbt(output: Self.record(0x06, value: [0x00, 0xc0, 0x01, 0x51])))
+        for length in [[0xfd, 0x01, 0x00], [0xfe, 0x01, 0x00, 0x00, 0x00]] as [[UInt8]] {
+            let data = try Self.psbt(output: Self.record(0x06, value: [0x00, 0xc0] + length + [0x51]))
+            #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
+        }
+    }
+
     @Test("Key type longer than the key") func keyTypePastKey() throws {
         let data = try Self.psbt(input: [0x01, 0xfd, 0x30, 0x01, 0x00])
         #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }

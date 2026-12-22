@@ -1646,9 +1646,7 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
 
     /// The subtype and key data that follow the identifier: what's left of the key, not a length-prefixed key.
     private static func subkey(parsing input: inout ParserSpan) throws(PSBTMapError) -> PSBTMap.Key {
-        let countBeforeType = input.count
         guard let type = try? VarInt(parsing: &input), type.rawValue <= UInt64(Int.max),
-            countBeforeType - input.count == VarInt(type.value).binarySize,
             let data = try? [UInt8](parsing: &input, byteCount: input.count)
         else { throw .invalidKeyEncoding }
         return .init(type: type.value, data: data)

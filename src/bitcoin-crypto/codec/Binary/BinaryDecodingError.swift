@@ -1,5 +1,5 @@
 /// An error that occurs during the decoding of a binary value.
-public enum BinaryDecodingError: Error {
+public enum BinaryDecodingError: Error, Equatable {
     /// Attempt to consume more data than it is available.
     case outOfRange
 
@@ -15,4 +15,7 @@ public enum BinaryDecodingError: Error {
     case arrayElementError
 
     case invalidData(String)
+
+    /// A compact size written in more bytes than its value needs, which Bitcoin Core rejects.
+    case nonCanonicalCompactSize
 }
