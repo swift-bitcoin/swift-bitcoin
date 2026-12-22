@@ -18,7 +18,6 @@ public import struct BitcoinCrypto.SecretKey
 public import struct BitcoinCrypto.VarInt // Internal
 public import struct BitcoinWallet.DerivationPath
 public import struct BitcoinWallet.ExtendedKey
-public import struct BitcoinWallet.TransactionSigner // Internal
 
 public enum PartiallySignedTxState: Equatable, Sendable {
     case created, complete
@@ -641,11 +640,11 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
     ) throws(PartiallySignedTxError) {
         let ins = if let ins { ins } else { [In](repeating: In(), count: tx.ins.count) }
         let outs = if let outs { outs } else { [Out](repeating: Out(), count: tx.outs.count) }
-        // TODO-091: Extract signatures from signed PSBTs
-        precondition(tx.ins.allSatisfy { $0.witness.stack.isEmpty })
-        precondition(tx.ins.allSatisfy { $0.script == .empty })
-        precondition(ins.count == tx.ins.count)
-        precondition(outs.count == tx.outs.count)
+        // BIP174's creator: the transaction is unsigned, with an input and output map for each of its own.
+        guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unlockScriptNonEmpty }
+        guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .witnessNonEmpty }
+        guard ins.count == tx.ins.count else { throw .inputMapCountMismatch }
+        guard outs.count == tx.outs.count else { throw .outputMapCountMismatch }
         unsignedTx = tx
         self.xpubDerivations = xpubDerivations
         self.proprietaryInfo = proprietaryInfo
@@ -855,6 +854,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 }
                 // If there's a prevout transaction, the outpoint must match the witness previous output
                 if let prevoutTx = psbtIn.prevoutTx {
+                    guard input.outpoint.out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
                     let prevout = prevoutTx.outs[input.outpoint.out]
                     guard prevout == witnessPrevout else {
                         throw .invalidInputPreviousOutput
@@ -865,6 +865,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 guard let prevoutTx = psbtIn.prevoutTx else {
                     throw .missingPreviousOutput
                 }
+                guard input.outpoint.out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
                 let prevout = prevoutTx.outs[input.outpoint.out]
                 guard !prevout.script.isSegwit else {
                     throw .missingWitnessPreviousOutput
@@ -901,44 +902,18 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             try signTaproot(input: i, using: secretKey)
             return
         }
-        if let witnessScript = ins[i].witnessScript, let witnessPrevout = ins[i].witnessPrevout {
-            sign(input: i, witnessScript: witnessScript, prevout: witnessPrevout, using: secretKey)
-            return
-        }
-
-        let sighashType = ins[i].sighashType ?? .all
-        let prevout: TransactionOutput
-        if let witnessPrevout = ins[i].witnessPrevout {
-            prevout = witnessPrevout
-        } else if let prevoutTx = ins[i].prevoutTx {
-            let outpoint = unsignedTx.ins[i].outpoint
-            prevout = prevoutTx.outs[outpoint.out]
-        } else {
-            preconditionFailure() // TODO-092: Fail PSBT signer checks instead of preconditioning
-        }
-        var signer = TransactionSigner(tx: unsignedTx, prevouts: [prevout], sighashType: sighashType)
-        if let redeemScript = ins[i].redeemScript, let witnessScript = ins[i].witnessScript {
-            signer.sign(input: i, redeemScript: redeemScript, witnessScript: witnessScript, with: [secretKey])
-        } else if let redeemScript = ins[i].redeemScript {
-            signer.sign(input: i, redeemScript: redeemScript, with: [secretKey])
-        } else if let witnessScript = ins[i].witnessScript {
-            signer.sign(input: i, witnessScript: witnessScript, with: [secretKey])
-        } else {
-            signer.sign(input: i, with: secretKey)
-        }
-        guard let lastSig = signer.lastSig else {
-            return
-        }
-        ins[i].partialSigs[secretKey.pubkey] = lastSig
+        try signECDSA(input: i, using: secretKey)
     }
 
     public mutating func update(out i: Int, _ key: PublicKey, _ path: DerivationPath) {
         outs[i].derivationPaths[key] = path
     }
 
-    public mutating func combine(with other: PartiallySignedTx) {
-        precondition(unsignedTx == other.unsignedTx)
-        precondition(version == other.version)
+    /// Merges `other`'s fields into this PSBT (BIP174's combiner), keeping this PSBT's value of a field both have.
+    ///
+    /// - Throws: `combiningDifferentTransactions` when `other` is for another transaction or of another version.
+    public mutating func combine(with other: PartiallySignedTx) throws(PartiallySignedTxError) {
+        guard unsignedTx == other.unsignedTx, version == other.version else { throw .combiningDifferentTransactions }
         xpubDerivations.merge(other.xpubDerivations) { (current, _) in current }
         proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
         additionalTypes.merge(other.additionalTypes) { (current, _) in current }
@@ -995,13 +970,23 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
     }
 
     init(parsing input: inout ParserSpan, format: Never?) throws(PSBTMapError) {
+        let length = try PSBTMap.length(parsing: &input, else: .invalidValueEncoding)
         do {
-            let length = try VarInt(parsing: &input)
-            id = try [UInt8](parsing: &input, byteCount: length.value)
-            subkey = try .init(parsing: &input)
+            id = try [UInt8](parsing: &input, byteCount: length)
         } catch {
             throw .invalidValueEncoding
         }
+        subkey = try Self.subkey(parsing: &input)
+    }
+
+    /// The subtype and key data that follow the identifier: what's left of the key, not a length-prefixed key.
+    private static func subkey(parsing input: inout ParserSpan) throws(PSBTMapError) -> PSBTMap.Key {
+        let countBeforeType = input.count
+        guard let type = try? VarInt(parsing: &input), type.rawValue <= UInt64(Int.max),
+            countBeforeType - input.count == VarInt(type.value).binarySize,
+            let data = try? [UInt8](parsing: &input, byteCount: input.count)
+        else { throw .invalidKeyEncoding }
+        return .init(type: type.value, data: data)
     }
 
     let id: [UInt8]
@@ -1009,12 +994,14 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
 
     func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(id, variable: true)
-        counter.count(subkey)
+        counter.count(VarInt(subkey.type))
+        counter.count(subkey.data)
     }
 
     func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try VarInt(id.count).encode(into: &out)
         out.append(contentsOf: id)
-        try subkey.encode(into: &out)
+        try VarInt(subkey.type).encode(into: &out)
+        out.append(contentsOf: subkey.data)
     }
 }

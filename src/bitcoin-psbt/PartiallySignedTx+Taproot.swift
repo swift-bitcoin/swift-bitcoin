@@ -66,6 +66,9 @@ extension PartiallySignedTx {
     }
 
     /// Reads a compact size at the start of `bytes`, which it removes.
+    ///
+    /// Every compact size in these fields counts bytes, or items of at least a byte, that follow it: one that is
+    /// larger than what is left is invalid, and is never converted to an `Int` that could overflow.
     static func readCompactSize(_ bytes: inout ArraySlice<UInt8>) -> Int? {
         guard let first = bytes.popFirst() else { return nil }
         let width =
@@ -75,11 +78,12 @@ extension PartiallySignedTx {
             case 0xff: 8
             default: 0
             }
-        guard width > 0 else { return Int(first) }
+        guard width > 0 else { return first <= bytes.count ? Int(first) : nil }
         guard bytes.count >= width else { return nil }
-        let value = bytes.prefix(width).reversed().reduce(0) { $0 << 8 | Int($1) }
+        let value = bytes.prefix(width).reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
         bytes = bytes.dropFirst(width)
-        return value
+        guard value <= UInt64(bytes.count) else { return nil }
+        return Int(value)
     }
 
     /// A Schnorr signature with an optional sighash byte, which isn't `SIGHASH_DEFAULT` when present.

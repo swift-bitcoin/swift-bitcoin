@@ -288,17 +288,39 @@ extension PartiallySignedTx {
 // MARK: Signer
 
 extension PartiallySignedTx {
-    /// Signs a witness script that has the key, or its hash.
-    mutating func sign(input i: Int, witnessScript: Script, prevout: TransactionOutput, using secretKey: SecretKey) {
+    /// Signs a legacy or segwit v0 input whose script has the key or its hash, as BIP174's simple signer does;
+    /// adds nothing when the key isn't in the script, or the script is of a kind it doesn't sign.
+    ///
+    /// Call after ``checkForSigning()``, which checks the redeem and witness scripts against the previous output.
+    mutating func signECDSA(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTxError) {
+        let prevout = try prevout(i)
         let key = secretKey.pubkey
-        let hash = [UInt8](Hash160.hash(data: key.data))
-        guard witnessScript.ops.contains(.pushBytes(key.data)) || witnessScript.ops.contains(.pushBytes(hash)) else {
-            return
+        let keyHash = [UInt8](Hash160.hash(data: key.data))
+        func hasKey(_ script: Script) -> Bool {
+            script.ops.contains(.pushBytes(key.data)) || script.ops.contains(.pushBytes(keyHash))
         }
         let sighashType = ins[i].sighashType ?? .all
-        let sighash = SignatureHash.Segwit(
-            tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: witnessScript.data, prevout: prevout
-        ).data
+        // The redeem script stands for a pay-to-script-hash output.
+        let script = prevout.script.isPayToScriptHash ? ins[i].redeemScript ?? prevout.script : prevout.script
+        let sighash: [UInt8]
+        if let witnessPrevout = ins[i].witnessPrevout {
+            guard let (version, program) = script.witnessVersionProgram, version == 0 else { return }
+            let scriptCode: [UInt8]
+            if program.count == 20 {
+                guard program == keyHash else { return }
+                scriptCode = Script.segwitPKHScriptCode(keyHash).data
+            } else if program.count == 32, let witnessScript = ins[i].witnessScript, hasKey(witnessScript) {
+                scriptCode = witnessScript.data
+            } else {
+                return
+            }
+            sighash = SignatureHash.Segwit(
+                tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPrevout
+            ).data
+        } else {
+            guard hasKey(script) else { return }
+            sighash = SignatureHash(tx: unsignedTx, input: i, sighashType: sighashType, scriptCode: script.data).data
+        }
         ins[i].partialSigs[key] = ECDSASignature.Extended(secretKey.sign(hash: sighash), sighashType: sighashType)
     }
 

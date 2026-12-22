@@ -5,6 +5,12 @@ public enum PartiallySignedTxError: Error, Equatable {
     case nonEmptyInputKeyData(String)
     case nonEmptyOutputKeyData(String)
     case transactionIDMismatch
+    /// Creator: there isn't one input map for each input of the transaction.
+    case inputMapCountMismatch
+    /// Creator: there isn't one output map for each output of the transaction.
+    case outputMapCountMismatch
+    /// Combiner: the PSBTs are for different transactions, or of different versions.
+    case combiningDifferentTransactions
     case unsupportedVersion, missingVersion, invalidVersionEncoding, invalidVersion, invalidUnsignedVersionKey,
         missingUnsignedTransaction, invalidUnsignedTransaction, invalidUnsignedTransactionKey, invalidProprietaryKey,
         invalidInputPreviousTransaction, invalidInputPreviousOutput, invalidInputSighashType, invalidInputRedeemScript,

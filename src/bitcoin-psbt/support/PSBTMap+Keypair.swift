@@ -32,11 +32,9 @@ extension PSBTMap {
             } catch {
                 throw .invalidKeyEncoding
             }
+            let length = try PSBTMap.length(parsing: &input, else: .invalidValueEncoding)
             do {
-                let length = try VarInt(parsing: &input)
-                value = try [UInt8](parsing: &input, byteCount: length.value)
-            } catch let error as PSBTMapError {
-                throw error
+                value = try [UInt8](parsing: &input, byteCount: length)
             } catch {
                 throw .invalidValueEncoding
             }

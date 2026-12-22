@@ -1,0 +1,124 @@
+import BitcoinBase
+import BitcoinCrypto
+import BitcoinPSBT
+import Testing
+
+/// BIP174's roles with PSBTs they can't process: they throw, or (the signer) add nothing, and never trap.
+struct PSBTRoleTests {
+    enum Kind: CaseIterable { case p2pkh, p2wpkh, p2shP2wpkh }
+
+    /// The output `key` can spend, and the redeem script it needs.
+    static func prevout(_ kind: Kind, _ key: PublicKey) -> (TransactionOutput, Script?) {
+        switch kind {
+        case .p2pkh: (.init(value: 100_000, script: .payToPubkeyHash(key)), nil)
+        case .p2wpkh: (.init(value: 100_000, script: .payToWitnessPubkeyHash(key)), nil)
+        case .p2shP2wpkh:
+            (.init(value: 100_000, script: .payToScriptHash(.payToWitnessPubkeyHash(key))), .payToWitnessPubkeyHash(key))
+        }
+    }
+
+    /// A PSBT spending `count` outputs of `kind` for `key`, updated with what signers need.
+    static func psbt(_ kind: Kind, _ key: PublicKey, count: Int = 1) throws -> (PartiallySignedTx, [TransactionOutput]) {
+        let (prevout, redeemScript) = Self.prevout(kind, key)
+        let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: Array(repeating: prevout, count: count))
+        let tx = Transaction(
+            version: .v2, ins: (0..<count).map { .init(outpoint: funding.outpoint($0)) },
+            outs: [.init(value: 90_000, script: .payToWitnessPubkeyHash(key))])
+        var psbt = try PartiallySignedTx(tx)
+        for i in 0..<count {
+            if kind == .p2pkh { psbt.update(input: i, funding) } else { psbt.update(input: i, prevout) }
+            if let redeemScript { psbt.update(input: i, redeemScript: redeemScript) }
+        }
+        return (psbt, Array(repeating: prevout, count: count))
+    }
+
+    // MARK: Signer
+
+    @Test("Every input signs, not only the first", arguments: Kind.allCases)
+    func signEveryInput(_ kind: Kind) throws {
+        let secretKey = SecretKey()
+        var (psbt, prevouts) = try Self.psbt(kind, secretKey.pubkey, count: 3)
+        for i in psbt.ins.indices { try psbt.sign(input: i, using: secretKey) }
+        #expect(psbt.ins.allSatisfy { $0.partialSigs.count == 1 })
+        #expect(psbt.finalize().isEmpty)
+        #expect(psbt.extractTx().verifyScripts(prevouts: prevouts))
+    }
+
+    @Test("A key that isn't the input's adds no signature (BIP174)", arguments: Kind.allCases)
+    func foreignKey(_ kind: Kind) throws {
+        var (psbt, _) = try Self.psbt(kind, SecretKey().pubkey)
+        try psbt.sign(input: 0, using: SecretKey())
+        #expect(psbt.ins[0].partialSigs.isEmpty)
+    }
+
+    @Test("A key that isn't in the multisig adds no signature (BIP174)") func foreignMultisigKey() throws {
+        let redeemScript = Script.payToMultisig(2, of: SecretKey().pubkey, SecretKey().pubkey)
+        let funding = Transaction(
+            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 100_000, script: .payToScriptHash(redeemScript))])
+        let tx = Transaction(
+            version: .v2, ins: [.init(outpoint: funding.outpoint(0))],
+            outs: [.init(value: 90_000, script: redeemScript)])
+        var psbt = try PartiallySignedTx(tx)
+        psbt.update(input: 0, funding)
+        psbt.update(input: 0, redeemScript: redeemScript)
+        try psbt.sign(input: 0, using: SecretKey())
+        #expect(psbt.ins[0].partialSigs.isEmpty)
+    }
+
+    @Test("An outpoint past the previous transaction's outputs") func outpointPastOutputs() throws {
+        let secretKey = SecretKey()
+        let funding = Transaction(
+            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1000, script: .payToPubkeyHash(secretKey.pubkey))])
+        let tx = Transaction(
+            version: .v2, ins: [.init(outpoint: .init(tx: funding.id, out: 5))],
+            outs: [.init(value: 900, script: .payToPubkeyHash(secretKey.pubkey))])
+        var psbt = try PartiallySignedTx(tx)
+        psbt.update(input: 0, funding)
+        #expect(throws: PartiallySignedTxError.invalidInputPreviousTransaction) {
+            try psbt.sign(input: 0, using: secretKey)
+        }
+        // With a witness previous output too.
+        psbt.update(input: 0, TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(secretKey.pubkey)))
+        #expect(throws: PartiallySignedTxError.invalidInputPreviousTransaction) {
+            try psbt.sign(input: 0, using: secretKey)
+        }
+    }
+
+    @Test("An input without its previous output") func missingPreviousOutput() throws {
+        let secretKey = SecretKey()
+        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
+        psbt = try PartiallySignedTx(psbt.unsignedTx)
+        #expect(throws: PartiallySignedTxError.missingPreviousOutput) { try psbt.sign(input: 0, using: secretKey) }
+    }
+
+    // MARK: Creator
+
+    @Test("A signed transaction") func signedTransaction() throws {
+        var tx = Transaction(
+            version: .v2, ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
+        tx.ins[0].script = [.constant(1)]
+        #expect(throws: PartiallySignedTxError.unlockScriptNonEmpty) { try PartiallySignedTx(tx) }
+        tx.ins[0].script = .empty
+        tx.ins[0].witness = .init([[0x01]])
+        #expect(throws: PartiallySignedTxError.witnessNonEmpty) { try PartiallySignedTx(tx) }
+    }
+
+    @Test("Maps that aren't one for each input and output") func mapCounts() throws {
+        let (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
+        #expect(throws: PartiallySignedTxError.inputMapCountMismatch) {
+            try PartiallySignedTx(psbt.unsignedTx, ins: [.init(), .init()])
+        }
+        #expect(throws: PartiallySignedTxError.outputMapCountMismatch) {
+            try PartiallySignedTx(psbt.unsignedTx, outs: [])
+        }
+    }
+
+    // MARK: Combiner
+
+    @Test("PSBTs of different transactions") func combineDifferentTransactions() throws {
+        var (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
+        let (other, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
+        #expect(throws: PartiallySignedTxError.combiningDifferentTransactions) { try psbt.combine(with: other) }
+    }
+}

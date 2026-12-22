@@ -65,3 +65,16 @@ extension VarInt: BinaryCodable {
         }
     }
 }
+
+extension VarInt {
+    /// Reads a compact size that counts bytes, or elements of at least a byte, that follow it in `input`.
+    ///
+    /// The count comes from untrusted data, so it's checked before it is used: one larger than what is left of
+    /// `input` is malformed, and taken on trust it could overflow `Int` (and trap) or make room for elements that
+    /// aren't there.
+    package static func count(parsing input: inout ParserSpan) throws(BinaryDecodingError) -> Int {
+        guard let count = try? VarInt(parsing: &input) else { throw .outOfRange }
+        guard count.rawValue <= UInt64(input.count) else { throw .outOfRange }
+        return Int(count.rawValue)
+    }
+}

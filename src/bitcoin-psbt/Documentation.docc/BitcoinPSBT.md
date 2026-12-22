@@ -53,7 +53,7 @@ try psbt.sign(input: 1, using: secretKey1)
 
 // Combiner
 // …
-psbt.combine(with: psbt2)
+try psbt.combine(with: psbt2)
 
 // Finalizer
 // …

@@ -15,12 +15,16 @@ extension PSBTMap {
         }
 
         init(parsing input: inout ParserSpan, format: Never?) throws(PSBTMapError) {
+            let keySize = try PSBTMap.length(parsing: &input, else: .invalidKeyEncoding)
+            let countBeforeType = input.count
+            guard let type = try? VarInt(parsing: &input) else { throw .invalidKeyEncoding }
+            let typeSize = countBeforeType - input.count
+            // The key type must fit in the key, be minimally encoded (BIP174) and fit in an `Int`.
+            guard typeSize <= keySize, type.rawValue <= UInt64(Int.max), typeSize == VarInt(type.value).binarySize
+            else { throw .invalidKeyEncoding }
+            self.type = type.value
             do {
-                let keySize = try VarInt(parsing: &input)
-                let type = try VarInt(parsing: &input)
-                let dataSize = keySize.value - type.binarySize
-                self.type = type.value
-                data = try [UInt8](parsing: &input, byteCount: dataSize)
+                data = try [UInt8](parsing: &input, byteCount: keySize - typeSize)
             } catch {
                 throw .invalidKeyEncoding
             }

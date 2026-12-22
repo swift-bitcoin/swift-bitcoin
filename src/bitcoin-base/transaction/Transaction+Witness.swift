@@ -55,10 +55,10 @@ extension Transaction.Witness: ExpressibleByArrayLiteral {
 /// Binary data extensions.
 extension Transaction.Witness: BinaryCodable {
     public init(parsing input: inout ParserSpan, format: Never?) throws {
-        let count = (try VarInt(parsing: &input)).value
+        let count = try VarInt.count(parsing: &input)
         var stack = [[UInt8]]()
         for _ in 0..<count {
-            let elementLength = (try VarInt(parsing: &input)).value
+            let elementLength = try VarInt.count(parsing: &input)
             let element = try [UInt8](parsing: &input, byteCount: elementLength)
             stack.append(element)
         }
