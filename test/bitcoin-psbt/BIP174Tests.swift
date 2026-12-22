@@ -957,7 +957,7 @@ struct BIP174Tests {
         #expect(psbt.outs.count == 2)
         #expect(psbt.ins[0].finalScriptSig == nil)
         #expect(psbt.ins[0].sighashType != nil)
-        let out = psbt.unsignedTx.ins[0].outpoint.out
+        let out = psbt.ins[0].outpoint.out
         // TODO-009: Assert full P2PKH scripts in PSBT tests
         #expect(psbt.ins[0].prevoutTx?.outs[out].script.ops.count == 5)
         #expect(psbt.outs.allSatisfy { $0.isEmpty })
@@ -1011,7 +1011,7 @@ struct BIP174Tests {
         #expect(psbt.outs.count == 2)
         #expect(psbt.ins[0].finalScriptSig == nil)
         #expect(psbt.ins[0].sighashType == nil)
-        let out0 = psbt.unsignedTx.ins[0].outpoint.out
+        let out0 = psbt.ins[0].outpoint.out
         // TODO-009: Assert full P2PKH scripts in PSBT tests
         #expect(psbt.ins[0].prevoutTx?.outs[out0].script.ops.count == 5)
         #expect(psbt.ins[1].finalScriptSig == nil)

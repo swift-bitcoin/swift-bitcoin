@@ -37,7 +37,7 @@ extension PartiallySignedTx {
     ///   `descriptorMismatch` when the output has a different script.
     public mutating func update(output i: Int, with descriptor: Descriptor) throws(PartiallySignedTxError) {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
-        guard unsignedTx.outs[i].script == script else { throw .descriptorMismatch }
+        guard outs[i].script == script else { throw .descriptorMismatch }
         if case .wsh(let miniscript) = descriptor, let miniscript = miniscript.miniscript {
             outs[i].witnessScript = Script(miniscript.evaluated)
         }
@@ -84,7 +84,7 @@ extension PartiallySignedTx {
     func prevout(_ i: Int) throws(PartiallySignedTxError) -> TransactionOutput {
         if let witnessPrevout = ins[i].witnessPrevout { return witnessPrevout }
         if let prevoutTx = ins[i].prevoutTx {
-            let out = unsignedTx.ins[i].outpoint.out
+            let out = ins[i].outpoint.out
             guard out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
             return prevoutTx.outs[out]
         }
@@ -142,7 +142,10 @@ extension PartiallySignedTx {
     public mutating func finalize(input i: Int, allowMalleable: Bool = false) throws(FinalizationError) {
         guard let prevout = try? prevout(i) else { throw .missingPreviousOutput }
         guard signaturesMatchSighashType(input: i) else { throw .sighashTypeMismatch }
-        let (scriptSig, witness) = try finalScripts(i, prevout.script, allowMalleable)
+        // Without a lock time, no timelock can be satisfied.
+        let tx = try? unsignedTx
+        let (scriptSig, witness) = try finalScripts(i, prevout.script, tx, allowMalleable)
+        // BIP370's fields stay: the extractor constructs the transaction from them.
         ins[i].finalScriptSig = scriptSig
         ins[i].finalScriptWitness = witness
         ins[i].partialSigs = [:]
@@ -174,7 +177,8 @@ extension PartiallySignedTx {
         return (ecdsa + schnorr).allSatisfy { $0 == sighashType }
     }
 
-    private func finalScripts(_ i: Int, _ script: Script, _ allowMalleable: Bool) throws(FinalizationError)
+    private func finalScripts(_ i: Int, _ script: Script, _ tx: Transaction?, _ allowMalleable: Bool)
+        throws(FinalizationError)
         -> (Script?, Transaction.Witness?)
     {
         let input = ins[i]
@@ -201,18 +205,20 @@ extension PartiallySignedTx {
             guard Script.payToWitnessScriptHash(witnessScript) == program else { throw .wrongScript }
             let keys = Array(input.partialSigs.keys) + Array(input.derivationPaths.keys)
             let miniscript = try Self.miniscript(witnessScript, .p2wsh, keys)
-            let satisfier = satisfier(i, signatures: input.partialSigs.mapValues(\.data))
+            let satisfier = satisfier(i, tx, signatures: input.partialSigs.mapValues(\.data))
             let satisfaction = try Self.satisfy(miniscript, satisfier, allowMalleable)
             return (scriptSig, .init(satisfaction.witness + [witnessScript.data]))
         case (1, 32) where scriptSig == nil:
-            return (nil, .init(try taprootWitness(i, allowMalleable)))
+            return (nil, .init(try taprootWitness(i, tx, allowMalleable)))
         default:
             throw .unsupportedScript
         }
     }
 
     /// The smallest taproot witness: the key path with its signature, or the cheapest leaf.
-    private func taprootWitness(_ i: Int, _ allowMalleable: Bool) throws(FinalizationError) -> [[UInt8]] {
+    private func taprootWitness(_ i: Int, _ tx: Transaction?, _ allowMalleable: Bool) throws(FinalizationError)
+        -> [[UInt8]]
+    {
         let input = ins[i]
         if let signature = input.tapKeySignature { return [signature] }
         guard !input.tapLeafScripts.isEmpty else { throw .missingScript }
@@ -227,7 +233,8 @@ extension PartiallySignedTx {
             }
             do throws(FinalizationError) {
                 let miniscript = try Self.miniscript(leaf.script, .tapscript, keys)
-                let satisfaction = try Self.satisfy(miniscript, satisfier(i, signatures: signatures), allowMalleable)
+                let satisfier = satisfier(i, tx, signatures: signatures)
+                let satisfaction = try Self.satisfy(miniscript, satisfier, allowMalleable)
                 let witness = satisfaction.witness + [leaf.script.data, controlBlock]
                 if best.map({ Self.size($0) > Self.size(witness) }) ?? true { best = witness }
             } catch {
@@ -260,17 +267,18 @@ extension PartiallySignedTx {
         }
     }
 
-    /// A satisfier with the input's preimages and the transaction's timelocks, where they apply.
-    private func satisfier(_ i: Int, signatures: [PublicKey: [UInt8]]) -> Satisfier {
+    /// A satisfier with the input's preimages and the timelocks of the unsigned transaction `tx`, where they apply.
+    private func satisfier(_ i: Int, _ tx: Transaction?, signatures: [PublicKey: [UInt8]]) -> Satisfier {
         let input = ins[i]
         let preimages = input.sha256Preimages.union(input.hash256Preimages).union(input.ripemd160Preimages)
             .union(input.hash160Preimages)
-        let sequence = unsignedTx.ins[i].sequence.sequenceValue
+        guard let tx else { return Satisfier(signatures: signatures, preimages: Array(preimages)) }
+        let sequence = tx.ins[i].sequence.sequenceValue
         return Satisfier(
             signatures: signatures, preimages: Array(preimages),
             // Relative timelocks need version 2; absolute ones an input that isn't final.
-            sequence: unsignedTx.version >= .v2 ? sequence : nil,
-            lockTime: sequence != 0xffff_ffff ? unsignedTx.locktime.locktimeValue : nil)
+            sequence: tx.version >= .v2 ? sequence : nil,
+            lockTime: sequence != 0xffff_ffff ? tx.locktime.locktimeValue : nil)
     }
 
     /// The signature of the key with HASH160 `hash`.
@@ -317,6 +325,7 @@ extension PartiallySignedTx {
             script.ops.contains(.pushBytes(key.data)) || script.ops.contains(.pushBytes(keyHash))
         }
         let sighashType = try ecdsaSighashType(input: i)
+        let unsignedTx = try unsignedTx
         // The redeem script stands for a pay-to-script-hash output.
         let script = prevout.script.isPayToScriptHash ? ins[i].redeemScript ?? prevout.script : prevout.script
         let sighash: [UInt8]
@@ -348,6 +357,7 @@ extension PartiallySignedTx {
         var prevouts = [TransactionOutput]()
         for j in ins.indices { prevouts.append(try prevout(j)) }
         let sighashType = try taprootSighashType(input: i)
+        let unsignedTx = try unsignedTx
         let key = secretKey.taprootInternalKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
             let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot ?? []))

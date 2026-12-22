@@ -1,10 +1,13 @@
 import Crypto
 
 public import struct BinaryParsing.ParserSpan
+public import typealias BitcoinBase.Amount
+public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.ScriptBool // Internal
 public import struct BitcoinBase.SighashType
 public import struct BitcoinBase.Transaction
+public import struct BitcoinBase.TransactionIdentifier
 public import struct BitcoinBase.TransactionOutput
 public import typealias BitcoinCrypto.BinaryCodable
 import protocol BitcoinCrypto.BinaryDecodable
@@ -47,8 +50,12 @@ typealias KeyedValues = [PSBTMap.Key: [UInt8]]
 /// `<magic>` - Magic bytes which are ASCII for psbt [2] followed by a separator of `0xff`. This integer must be serialized in most significant byte order.
 ///
 public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
-    public struct In: Equatable, Sendable, BinaryCodable {
+    public struct In: Equatable, Sendable {
         public init(
+            outpoint: Outpoint,
+            sequence: Transaction.Input.Sequence? = nil,
+            requiredTimeLocktime: Transaction.Locktime? = nil,
+            requiredHeightLocktime: Transaction.Locktime? = nil,
             prevoutTx: Transaction? = nil,
             witnessPrevout: TransactionOutput? = nil,
             partialSigs: [PublicKey: ECDSASignature.Extended] = [:],
@@ -70,6 +77,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             tapMerkleRoot: [UInt8]? = nil,
             proprietaryInfo: ProprietaryInfo = [:]
         ) {
+            self.outpoint = outpoint
+            self.sequence = sequence
+            self.requiredTimeLocktime = requiredTimeLocktime
+            self.requiredHeightLocktime = requiredHeightLocktime
             self.tapKeySignature = tapKeySignature
             self.tapScriptSignatures = tapScriptSignatures
             self.tapLeafScripts = tapLeafScripts
@@ -93,7 +104,8 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             additionalTypes = [:]
         }
 
-        public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTxError) {
+        /// Parses the input map of `txIn` in a v0 PSBT, or of a v2 PSBT's input when `txIn` is `nil`.
+        init(parsing input: inout ParserSpan, spending txIn: Transaction.Input?) throws(PartiallySignedTxError) {
             let map: PSBTMap
             do {
                 map = try .init(parsing: &input)
@@ -102,10 +114,16 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             } catch {
                 throw .missingInputMaps
             }
-            try self.init(from: map)
+            try self.init(from: map, spending: txIn)
         }
 
-        init(from map: PSBTMap) throws(PartiallySignedTxError) {
+        init(from map: PSBTMap, spending txIn: Transaction.Input?) throws(PartiallySignedTxError) {
+            var previousTxID = [UInt8]?.none
+            var outputIndex = [UInt8]?.none
+            var sequence = Transaction.Input.Sequence?.none
+            var requiredTimeLocktime = Transaction.Locktime?.none
+            var requiredHeightLocktime = Transaction.Locktime?.none
+
             var prevoutTx = Transaction?.none
             var witnessPrevout = TransactionOutput?.none
 
@@ -265,6 +283,28 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard k.data.isEmpty else { throw .nonEmptyInputKeyData("Taproot merkle root") }
                     guard v.count == 32 else { throw .invalidInputKeyData }
                     tapMerkleRoot = v
+                case PSBTInputKeyType.previousTxID.rawValue:
+                    guard k.data.isEmpty, v.count == 32 else { throw .invalidInputField("Previous TXID") }
+                    previousTxID = v
+                case PSBTInputKeyType.outputIndex.rawValue:
+                    guard k.data.isEmpty, v.count == 4 else { throw .invalidInputField("Output index") }
+                    outputIndex = v
+                case PSBTInputKeyType.sequence.rawValue:
+                    guard k.data.isEmpty, let value = PartiallySignedTx.decode(Transaction.Input.Sequence.self, v)
+                    else { throw .invalidInputField("Sequence") }
+                    sequence = value
+                case PSBTInputKeyType.requiredTimeLocktime.rawValue:
+                    guard k.data.isEmpty, let value = PartiallySignedTx.decode(Transaction.Locktime.self, v) else {
+                        throw .invalidInputField("Required time-based lock time")
+                    }
+                    guard Self.isTimeLocktime(value) else { throw .invalidRequiredLocktime }
+                    requiredTimeLocktime = value
+                case PSBTInputKeyType.requiredHeightLocktime.rawValue:
+                    guard k.data.isEmpty, let value = PartiallySignedTx.decode(Transaction.Locktime.self, v) else {
+                        throw .invalidInputField("Required height-based lock time")
+                    }
+                    guard Self.isHeightLocktime(value) else { throw .invalidRequiredLocktime }
+                    requiredHeightLocktime = value
                 case PSBTInputKeyType.proprietary.rawValue:
                     guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
                     if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
@@ -274,6 +314,26 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 }
             }
 
+            if let txIn {
+                // v0: the unsigned transaction has the input, and the map can't have v2 fields.
+                guard
+                    previousTxID == nil, outputIndex == nil, sequence == nil, requiredTimeLocktime == nil,
+                    requiredHeightLocktime == nil
+                else { throw .excludedField }
+                outpoint = txIn.outpoint
+                self.sequence = txIn.sequence
+            } else {
+                guard let previousTxID else { throw .missingPreviousTxID }
+                guard let outputIndex else { throw .missingOutputIndex }
+                // The outpoint's serialization is the txid followed by the output index.
+                guard let outpoint = PartiallySignedTx.decode(Outpoint.self, previousTxID + outputIndex) else {
+                    throw .invalidInputField("Output index")
+                }
+                self.outpoint = outpoint
+                self.sequence = sequence
+            }
+            self.requiredTimeLocktime = requiredTimeLocktime
+            self.requiredHeightLocktime = requiredHeightLocktime
             self.prevoutTx = prevoutTx
             self.witnessPrevout = witnessPrevout
             self.partialSigs = partialSigs
@@ -297,6 +357,19 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             self.additionalTypes = additionalTypes
         }
 
+        /// The output the input spends: `PSBT_IN_PREVIOUS_TXID` and `PSBT_IN_OUTPUT_INDEX` (BIP370), or the
+        /// unsigned transaction's in a v0 PSBT.
+        public internal(set) var outpoint: Outpoint
+        /// The input's sequence number: `PSBT_IN_SEQUENCE` (BIP370), or the unsigned transaction's in a v0 PSBT.
+        ///
+        /// Without one, the input is final (`0xffffffff`).
+        public internal(set) var sequence: Transaction.Input.Sequence?
+        /// The earliest time the input may be spent at, as the transaction's lock time
+        /// (`PSBT_IN_REQUIRED_TIME_LOCKTIME`, BIP370): at least 500000000.
+        public internal(set) var requiredTimeLocktime: Transaction.Locktime?
+        /// The earliest block height the input may be spent at, as the transaction's lock time
+        /// (`PSBT_IN_REQUIRED_HEIGHT_LOCKTIME`, BIP370): more than 0 and less than 500000000.
+        public internal(set) var requiredHeightLocktime: Transaction.Locktime?
         public internal(set) var prevoutTx: Transaction?
         public internal(set) var witnessPrevout: TransactionOutput?
         public internal(set) var partialSigs: [PublicKey: ECDSASignature.Extended]
@@ -329,15 +402,24 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
 
         private var additionalTypes: KeyedValues
 
-        public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-            counter.count(map)
+        /// Whether the input has a signature, partial or in its final script signature or witness.
+        var isSigned: Bool {
+            !partialSigs.isEmpty || tapKeySignature != nil || !tapScriptSignatures.isEmpty || finalScriptSig != nil
+                || finalScriptWitness != nil
         }
 
-        public func encode(into out: inout OutputRawSpan, format: Never?) throws {
-            try map.encode(into: &out)
+        static func isTimeLocktime(_ locktime: Transaction.Locktime) -> Bool {
+            locktime.locktimeValue >= Transaction.Locktime.minClock.locktimeValue
+        }
+
+        static func isHeightLocktime(_ locktime: Transaction.Locktime) -> Bool {
+            locktime.locktimeValue > 0 && locktime.locktimeValue < Transaction.Locktime.minClock.locktimeValue
         }
 
         mutating func combine(with other: PartiallySignedTx.In) {
+            if sequence == nil { sequence = other.sequence }
+            if requiredTimeLocktime == nil { requiredTimeLocktime = other.requiredTimeLocktime }
+            if requiredHeightLocktime == nil { requiredHeightLocktime = other.requiredHeightLocktime }
             if prevoutTx == nil, let newValue = other.prevoutTx {
                 prevoutTx = newValue
             }
@@ -383,8 +465,20 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             additionalTypes.merge(other.additionalTypes) { (current, _) in current }
         }
 
-        var map: PSBTMap {
+        func map(_ version: Version) -> PSBTMap {
             var entries: KeyedValues = [:]
+            if version == .v2 {
+                let outpoint = outpoint.data // The txid followed by the output index.
+                entries[.init(PSBTInputKeyType.previousTxID)] = Array(outpoint.prefix(32))
+                entries[.init(PSBTInputKeyType.outputIndex)] = Array(outpoint.suffix(4))
+                if let sequence { entries[.init(PSBTInputKeyType.sequence)] = sequence.data }
+                if let requiredTimeLocktime {
+                    entries[.init(PSBTInputKeyType.requiredTimeLocktime)] = requiredTimeLocktime.data
+                }
+                if let requiredHeightLocktime {
+                    entries[.init(PSBTInputKeyType.requiredHeightLocktime)] = requiredHeightLocktime.data
+                }
+            }
             if let prevoutTx {
                 entries[.init(PSBTInputKeyType.nonWitnessUTXO)] = prevoutTx.data
             }
@@ -459,8 +553,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         }
     }
 
-    public struct Out: Equatable, Sendable, BinaryCodable {
+    public struct Out: Equatable, Sendable {
         public init(
+            value: Amount,
+            script: Script,
             redeemScript: Script? = nil,
             witnessScript: Script? = nil,
             derivationPaths: [PublicKey: DerivationPath] = [:],
@@ -469,6 +565,8 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             tapDerivationPaths: [PublicKey: TapKeySource] = [:],
             proprietaryInfo: ProprietaryInfo = [:]
         ) {
+            self.value = value
+            self.script = script
             self.tapInternalKey = tapInternalKey
             self.tapTree = tapTree
             self.tapDerivationPaths = tapDerivationPaths
@@ -479,7 +577,8 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             additionalTypes = [:]
         }
 
-        public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTxError) {
+        /// Parses the output map of `txOut` in a v0 PSBT, or of a v2 PSBT's output when `txOut` is `nil`.
+        init(parsing input: inout ParserSpan, creating txOut: TransactionOutput?) throws(PartiallySignedTxError) {
             let map: PSBTMap
             do {
                 map = try .init(parsing: &input)
@@ -488,10 +587,12 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             } catch {
                 throw .missingOutputMaps
             }
-            try self.init(from: map)
+            try self.init(from: map, creating: txOut)
         }
 
-        init(from map: PSBTMap) throws(PartiallySignedTxError) {
+        init(from map: PSBTMap, creating txOut: TransactionOutput?) throws(PartiallySignedTxError) {
+            var value = Amount?.none
+            var script = Script?.none
             var redeemScript = Script?.none
             var witnessScript = Script?.none
 
@@ -540,6 +641,12 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard let key = PartiallySignedTx.xOnlyKey(k.data) else { throw .invalidPublicKey }
                     guard let source = PartiallySignedTx.decodeTapKeySource(v) else { throw .invalidPublicKeyDerivation }
                     tapDerivationPaths[key] = source
+                case PSBTOutputKeyType.amount.rawValue:
+                    guard k.data.isEmpty, v.count == 8 else { throw .invalidOutputField("Amount") }
+                    value = Amount(Int64(bitPattern: v.reversed().reduce(0) { $0 << 8 | UInt64($1) }))
+                case PSBTOutputKeyType.script.rawValue:
+                    guard k.data.isEmpty, let outputScript = try? Script(v) else { throw .invalidOutputField("Script") }
+                    script = outputScript
                 case PSBTOutputKeyType.proprietary.rawValue:
                     guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
                     if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
@@ -547,6 +654,17 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 default:
                     additionalTypes[k] = v
                 }
+            }
+            if let txOut {
+                // v0: the unsigned transaction has the output, and the map can't have v2 fields.
+                guard value == nil, script == nil else { throw .excludedField }
+                self.value = txOut.value
+                self.script = txOut.script
+            } else {
+                guard let value else { throw .missingOutputAmount }
+                guard let script else { throw .missingOutputScript }
+                self.value = value
+                self.script = script
             }
             self.redeemScript = redeemScript
             self.witnessScript = witnessScript
@@ -558,6 +676,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             self.additionalTypes = additionalTypes
         }
 
+        /// The output's amount: `PSBT_OUT_AMOUNT` (BIP370), or the unsigned transaction's in a v0 PSBT.
+        public internal(set) var value: Amount
+        /// The output's script: `PSBT_OUT_SCRIPT` (BIP370), or the unsigned transaction's in a v0 PSBT.
+        public internal(set) var script: Script
         public internal(set) var redeemScript: Script?
         public internal(set) var witnessScript: Script?
         public internal(set) var derivationPaths: [PublicKey: DerivationPath]
@@ -571,13 +693,20 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
 
         private var additionalTypes: KeyedValues
 
+        /// Whether the output has none of the fields of signers and wallets, as its scripts and key origins.
         public var isEmpty: Bool {
             redeemScript == nil && witnessScript == nil && derivationPaths.isEmpty && tapInternalKey == nil
                 && tapTree == nil && tapDerivationPaths.isEmpty && proprietaryInfo.isEmpty && additionalTypes.isEmpty
         }
 
-        var map: PSBTMap {
+        func map(_ version: Version) -> PSBTMap {
             var entries: KeyedValues = [:]
+            if version == .v2 {
+                entries[.init(PSBTOutputKeyType.amount)] = (0..<8).map {
+                    UInt8(truncatingIfNeeded: Int64(value) >> (8 * $0))
+                }
+                entries[.init(PSBTOutputKeyType.script)] = script.data
+            }
             if let redeemScript {
                 entries[.init(PSBTOutputKeyType.redeemScript)] = redeemScript.data
             }
@@ -609,14 +738,6 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             return .init(entries: entries)
         }
 
-        public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-            counter.count(map)
-        }
-
-        public func encode(into out: inout OutputRawSpan, format: Never?) throws {
-            try map.encode(into: &out)
-        }
-
         mutating func combine(with other: PartiallySignedTx.Out) {
             if redeemScript == nil, let newValue = other.redeemScript {
                 redeemScript = newValue
@@ -633,40 +754,84 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         }
     }
 
+    /// Creates a v0 PSBT of an unsigned transaction (BIP174's creator), with an input and output map for each of its
+    /// inputs and outputs.
+    ///
+    /// - Parameters:
+    ///   - ins: The input maps, each for the transaction's input of the same index, with its outpoint and its
+    ///     sequence or none; empty maps when `nil`.
+    ///   - outs: The output maps, each with the amount and script of the transaction's output of the same index;
+    ///     empty maps when `nil`.
     public init(
         _ tx: Transaction, xpubDerivations: [ExtendedKey: DerivationPath] = [:], proprietaryInfo: ProprietaryInfo = [:],
         ins: [In]? = nil, outs: [Out]? = nil
     ) throws(PartiallySignedTxError) {
+        // The transaction is unsigned, with an input and output map for each of its own.
+        guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unlockScriptNonEmpty }
+        guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .witnessNonEmpty }
+        var ins = ins ?? tx.ins.map { In(outpoint: $0.outpoint) }
+        let outs = outs ?? tx.outs.map { Out(value: $0.value, script: $0.script) }
+        guard ins.count == tx.ins.count else { throw .inputMapCountMismatch }
+        guard outs.count == tx.outs.count else { throw .outputMapCountMismatch }
+        for (i, input) in tx.ins.enumerated() {
+            guard
+                ins[i].outpoint == input.outpoint, ins[i].sequence ?? input.sequence == input.sequence,
+                ins[i].requiredTimeLocktime == nil, ins[i].requiredHeightLocktime == nil
+            else { throw .inputMapMismatch }
+            ins[i].sequence = input.sequence
+        }
+        guard zip(tx.outs, outs).allSatisfy({ $0.value == $1.value && $0.script == $1.script }) else {
+            throw .outputMapMismatch
+        }
         try self.init(
-            tx, xpubDerivations: xpubDerivations, proprietaryInfo: proprietaryInfo, ins: ins, outs: outs,
+            version: .v0, txVersion: tx.version, fallbackLocktime: tx.locktime, modifiable: nil,
+            xpubDerivations: xpubDerivations, proprietaryInfo: proprietaryInfo, ins: ins, outs: outs,
+            additionalTypes: [:])
+    }
+
+    /// Creates a v2 PSBT (BIP370's creator), by default without inputs or outputs for constructors to add.
+    ///
+    /// - Parameters:
+    ///   - txVersion: The transaction's version, at least 2 when `modifiable` lets inputs or outputs be added.
+    ///   - fallbackLocktime: The transaction's lock time when no input requires one; `0` when `nil`.
+    ///   - modifiable: Whether constructors may add or remove inputs and outputs; neither when `nil`.
+    /// - Throws: `transactionVersionTooLow`; `invalidRequiredLocktime` or `indeterminateLocktime` when the inputs'
+    ///   required lock times are out of their ranges or of kinds no lock time satisfies.
+    public init(
+        txVersion: Transaction.Version = .v2, fallbackLocktime: Transaction.Locktime? = nil,
+        modifiable: Modifiable? = nil, xpubDerivations: [ExtendedKey: DerivationPath] = [:],
+        proprietaryInfo: ProprietaryInfo = [:], ins: [In] = [], outs: [Out] = []
+    ) throws(PartiallySignedTxError) {
+        if let modifiable, !modifiable.isDisjoint(with: [.inputs, .outputs]) {
+            guard txVersion >= .v2 else { throw .transactionVersionTooLow }
+        }
+        for input in ins { try Self.checkRequiredLocktimes(input) }
+        _ = try Self.locktime(ins, fallback: fallbackLocktime)
+        try self.init(
+            version: .v2, txVersion: txVersion, fallbackLocktime: fallbackLocktime, modifiable: modifiable,
+            xpubDerivations: xpubDerivations, proprietaryInfo: proprietaryInfo, ins: ins, outs: outs,
             additionalTypes: [:])
     }
 
     private init(
-        _ tx: Transaction, xpubDerivations: [ExtendedKey: DerivationPath], proprietaryInfo: ProprietaryInfo,
-        ins: [In]? = nil, outs: [Out]? = nil, additionalTypes: KeyedValues
+        version: Version, txVersion: Transaction.Version, fallbackLocktime: Transaction.Locktime?,
+        modifiable: Modifiable?, xpubDerivations: [ExtendedKey: DerivationPath], proprietaryInfo: ProprietaryInfo,
+        ins: [In], outs: [Out], additionalTypes: KeyedValues
     ) throws(PartiallySignedTxError) {
-        let ins = if let ins { ins } else { [In](repeating: In(), count: tx.ins.count) }
-        let outs = if let outs { outs } else { [Out](repeating: Out(), count: tx.outs.count) }
-        // BIP174's creator: the transaction is unsigned, with an input and output map for each of its own.
-        guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unlockScriptNonEmpty }
-        guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .witnessNonEmpty }
-        guard ins.count == tx.ins.count else { throw .inputMapCountMismatch }
-        guard outs.count == tx.outs.count else { throw .outputMapCountMismatch }
-        unsignedTx = tx
+        for input in ins {
+            if let prevoutTx = input.prevoutTx {
+                guard input.outpoint.txID == prevoutTx.id else { throw .transactionIDMismatch }
+            }
+        }
+        self.version = version
+        self.txVersion = txVersion
+        self.fallbackLocktime = fallbackLocktime
+        self.modifiable = modifiable
         self.xpubDerivations = xpubDerivations
         self.proprietaryInfo = proprietaryInfo
         self.ins = ins
         self.outs = outs
         self.additionalTypes = additionalTypes
-        for i in unsignedTx.ins.indices {
-            let input = unsignedTx.ins[i]
-            if let prevoutTx = ins[i].prevoutTx {
-                guard input.outpoint.txID == prevoutTx.id else {
-                    throw .transactionIDMismatch
-                }
-            }
-        }
     }
 
     public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTxError) {
@@ -692,6 +857,11 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
 
         var tx = Transaction?.none
         var version = Version?.none
+        var txVersion = Transaction.Version?.none
+        var fallbackLocktime = Transaction.Locktime?.none
+        var inputCount = Int?.none
+        var outputCount = Int?.none
+        var modifiable = Modifiable?.none
         var xpubDerivations = [ExtendedKey: DerivationPath]()
         var proprietaryInfo: ProprietaryInfo = [:]
         var additionalTypes: KeyedValues = [:]
@@ -713,6 +883,25 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     throw .invalidPublicKeyDerivation
                 }
                 xpubDerivations[xpub] = path
+            case PSBTGlobalKeyType.txVersion.rawValue:
+                guard k.data.isEmpty, let value = Self.decode(Transaction.Version.self, v) else {
+                    throw .invalidGlobalField("Transaction version")
+                }
+                txVersion = value
+            case PSBTGlobalKeyType.fallbackLocktime.rawValue:
+                guard k.data.isEmpty, let value = Self.decode(Transaction.Locktime.self, v) else {
+                    throw .invalidGlobalField("Fallback lock time")
+                }
+                fallbackLocktime = value
+            case PSBTGlobalKeyType.inputCount.rawValue:
+                guard k.data.isEmpty, let count = Self.count(v) else { throw .invalidGlobalField("Input count") }
+                inputCount = count
+            case PSBTGlobalKeyType.outputCount.rawValue:
+                guard k.data.isEmpty, let count = Self.count(v) else { throw .invalidGlobalField("Output count") }
+                outputCount = count
+            case PSBTGlobalKeyType.txModifiable.rawValue:
+                guard k.data.isEmpty, v.count == 1 else { throw .invalidGlobalField("Transaction modifiable flags") }
+                modifiable = Modifiable(rawValue: v[0])
             case PSBTGlobalKeyType.version.rawValue:
                 guard k.data.isEmpty else {
                     throw .invalidUnsignedVersionKey
@@ -730,43 +919,47 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             }
         }
 
-        /// Unsigned Transaction.
-        guard let tx else {
-            throw .missingUnsignedTransaction
-        }
-        guard tx.ins.allSatisfy({ $0.script == .empty }) else {
-            throw .unlockScriptNonEmpty
-        }
-        guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else {
-            throw .witnessNonEmpty
-        }
-
-        // PSBT Version Number
-        // Version will be required in V2: `guard let versionValue = globalMap.values[Version.key] else { throw .missingVersion }`
-        if let version {
-            guard version == .v0 else {
-                throw .invalidVersion // Only v0 supported for now
-            }
-        }
-
         var ins: [In] = []
-        for _ in tx.ins {
-            ins.append(try In(parsing: &input, format: nil))
-        }
-
         var outs: [Out] = []
-        for _ in tx.outs {
-            outs.append(try Out(parsing: &input, format: nil))
+        switch version ?? .v0 {
+        case .v0:
+            guard let tx else { throw .missingUnsignedTransaction }
+            guard
+                txVersion == nil, fallbackLocktime == nil, inputCount == nil, outputCount == nil, modifiable == nil
+            else { throw .excludedField }
+            guard tx.ins.allSatisfy({ $0.script == .empty }) else { throw .unlockScriptNonEmpty }
+            guard tx.ins.allSatisfy({ $0.witness.stack.isEmpty }) else { throw .witnessNonEmpty }
+            for txIn in tx.ins { ins.append(try In(parsing: &input, spending: txIn)) }
+            for txOut in tx.outs { outs.append(try Out(parsing: &input, creating: txOut)) }
+            txVersion = tx.version
+            fallbackLocktime = tx.locktime
+        case .v2:
+            guard tx == nil else { throw .excludedField }
+            guard txVersion != nil else { throw .missingTransactionVersion }
+            guard let inputCount else { throw .missingInputCount }
+            guard let outputCount else { throw .missingOutputCount }
+            // Each map takes at least a byte, so the counts can't be more than what's left.
+            for _ in 0..<inputCount { ins.append(try In(parsing: &input, spending: nil)) }
+            for _ in 0..<outputCount { outs.append(try Out(parsing: &input, creating: nil)) }
         }
         // A PSBT ends with its last output map.
         guard input.isEmpty else { throw .extraDataAfterOutputMaps }
+        guard let txVersion else { throw .missingTransactionVersion }
         try self.init(
-            tx, xpubDerivations: xpubDerivations, proprietaryInfo: proprietaryInfo, ins: ins, outs: outs,
+            version: version ?? .v0, txVersion: txVersion, fallbackLocktime: fallbackLocktime, modifiable: modifiable,
+            xpubDerivations: xpubDerivations, proprietaryInfo: proprietaryInfo, ins: ins, outs: outs,
             additionalTypes: additionalTypes)
     }
 
-    public let version = Version.v0
-    public let unsignedTx: Transaction
+    /// The PSBT's version (`PSBT_GLOBAL_VERSION`).
+    public internal(set) var version: Version
+    /// The transaction's version: `PSBT_GLOBAL_TX_VERSION` (BIP370), or the unsigned transaction's in a v0 PSBT.
+    public internal(set) var txVersion: Transaction.Version
+    /// The transaction's lock time when no input requires one: `PSBT_GLOBAL_FALLBACK_LOCKTIME` (BIP370), or the
+    /// unsigned transaction's lock time in a v0 PSBT. `0` when `nil`.
+    public internal(set) var fallbackLocktime: Transaction.Locktime?
+    /// What constructors may change (`PSBT_GLOBAL_TX_MODIFIABLE`, BIP370); nothing when `nil`.
+    public internal(set) var modifiable: Modifiable?
     public internal(set) var xpubDerivations: [ExtendedKey: DerivationPath]
     public internal(set) var proprietaryInfo: ProprietaryInfo
     public internal(set) var ins: [In]
@@ -778,22 +971,56 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         .created
     }
 
+    /// The unsigned transaction: the v0 PSBT's, or the one BIP370 constructs from a v2 PSBT's fields, with the lock
+    /// time of ``locktime``.
+    ///
+    /// - Throws: `indeterminateLocktime`, when the inputs require lock times of different kinds.
+    public var unsignedTx: Transaction {
+        get throws(PartiallySignedTxError) {
+            transaction(locktime: try locktime)
+        }
+    }
+
+    /// The txid of the unsigned transaction with every sequence number `0`, which identifies the PSBT even as
+    /// updaters and combiners change its sequences (BIP370).
+    ///
+    /// - Throws: `indeterminateLocktime`, when the inputs require lock times of different kinds.
+    public var uniqueID: TransactionIdentifier {
+        get throws(PartiallySignedTxError) {
+            var tx = try unsignedTx
+            for i in tx.ins.indices { tx.ins[i].sequence = .initial }
+            return tx.id
+        }
+    }
+
+    /// The transaction with the PSBT's inputs and outputs and lock time `locktime`.
+    private func transaction(locktime: Transaction.Locktime) -> Transaction {
+        Transaction(
+            version: txVersion, locktime: locktime,
+            ins: ins.map { .init(outpoint: $0.outpoint, sequence: $0.sequence ?? .final) },
+            outs: outs.map { .init(value: $0.value, script: $0.script) })
+    }
+
     public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(Self.magic)
         counter.count(globalMap)
         for input in ins {
-            counter.count(input)
+            counter.count(input.map(version))
         }
         for out in outs {
-            counter.count(out)
+            counter.count(out.map(version))
         }
     }
 
     public func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(contentsOf: Self.magic)
         try globalMap.encode(into: &out)
-        try ins.encode(into: &out, format: (.unprefixed, nil))
-        try outs.encode(into: &out, format: (.unprefixed, nil))
+        for input in ins {
+            try input.map(version).encode(into: &out)
+        }
+        for output in outs {
+            try output.map(version).encode(into: &out)
+        }
     }
 
     public mutating func update(input i: Int, _ tx: Transaction) {
@@ -821,6 +1048,14 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         ins[i].sighashType = UInt32(sighashType?.value ?? 0)
     }
 
+    /// Sets input `i`'s sequence number (`PSBT_IN_SEQUENCE`), as BIP370 lets updaters of v2 PSBTs do.
+    ///
+    /// - Throws: `requiresVersion2` for a v0 PSBT, whose sequences are its unsigned transaction's.
+    public mutating func update(input i: Int, sequence: Transaction.Input.Sequence) throws(PartiallySignedTxError) {
+        guard version == .v2 else { throw .requiresVersion2 }
+        ins[i].sequence = sequence
+    }
+
     /// Checks every input as ``checkForSigning(input:)`` does.
     public func checkForSigning() throws(PartiallySignedTxError) {
         for i in ins.indices { try checkForSigning(input: i) }
@@ -830,11 +1065,11 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
     /// input spends, that its scripts are those of the output it spends, and that a witness previous output is
     /// a segwit one.
     public func checkForSigning(input i: Int) throws(PartiallySignedTxError) {
-        let input = unsignedTx.ins[i]
         let psbtIn = ins[i]
+        let outpoint = psbtIn.outpoint
         if let prevoutTx = psbtIn.prevoutTx {
-            guard prevoutTx.id == input.outpoint.txID else { throw .transactionIDMismatch }
-            guard input.outpoint.out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
+            guard prevoutTx.id == outpoint.txID else { throw .transactionIDMismatch }
+            guard outpoint.out < prevoutTx.outs.count else { throw .invalidInputPreviousTransaction }
         }
         if let witnessPrevout = psbtIn.witnessPrevout {
             let isPayToWitnessScriptHash: Bool
@@ -876,7 +1111,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             }
             // If there's a prevout transaction, the outpoint must match the witness previous output
             if let prevoutTx = psbtIn.prevoutTx {
-                let prevout = prevoutTx.outs[input.outpoint.out]
+                let prevout = prevoutTx.outs[outpoint.out]
                 guard prevout == witnessPrevout else {
                     throw .invalidInputPreviousOutput
                 }
@@ -886,7 +1121,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
             guard let prevoutTx = psbtIn.prevoutTx else {
                 throw .missingPreviousOutput
             }
-            let prevout = prevoutTx.outs[input.outpoint.out]
+            let prevout = prevoutTx.outs[outpoint.out]
             guard !prevout.script.isSegwit else {
                 throw .missingWitnessPreviousOutput
             }
@@ -914,13 +1149,30 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
     /// leaf whose script has its x-only key. They need every input's previous output. Witness scripts of any kind
     /// are signed when they have the key or its hash. Without a sighash type, ECDSA signatures use `SIGHASH_ALL`
     /// and Schnorr signatures `SIGHASH_DEFAULT`.
+    ///
+    /// In a v2 PSBT, a new signature also updates ``modifiable`` as BIP370 says: inputs stop being modifiable
+    /// unless it's `SIGHASH_ANYONECANPAY`, outputs unless it's `SIGHASH_NONE`, and a `SIGHASH_SINGLE` one sets
+    /// ``Modifiable/hasSighashSingle``.
+    ///
+    /// - Throws: `indeterminateLocktime` when the inputs require lock times of different kinds.
     public mutating func sign(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTxError) {
         try checkForSigning(input: i)
+        let unsigned = ins[i]
+        let sighashType: SighashType?
         if let (version, _) = try prevout(i).script.witnessVersionProgram, version == 1 {
+            sighashType = try taprootSighashType(input: i)
             try signTaproot(input: i, using: secretKey)
-            return
+        } else {
+            sighashType = try ecdsaSighashType(input: i)
+            try signECDSA(input: i, using: secretKey)
         }
-        try signECDSA(input: i, using: secretKey)
+        if version == .v2, ins[i] != unsigned, var flags = modifiable {
+            // SIGHASH_DEFAULT (`nil`) signs as SIGHASH_ALL does.
+            if !(sighashType?.isAnyCanPay ?? false) { flags.remove(.inputs) }
+            if !(sighashType?.isNone ?? false) { flags.remove(.outputs) }
+            if sighashType?.isSingle ?? false { flags.insert(.hasSighashSingle) }
+            modifiable = flags
+        }
     }
 
     public mutating func update(out i: Int, _ key: PublicKey, _ path: DerivationPath) {
@@ -929,28 +1181,50 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
 
     /// Merges `other`'s fields into this PSBT (BIP174's combiner), keeping this PSBT's value of a field both have.
     ///
-    /// - Throws: `combiningDifferentTransactions` when `other` is for another transaction or of another version.
+    /// Two v0 PSBTs combine when they have the same unsigned transaction, and two v2 ones when they have the same
+    /// ``uniqueID``. What v2 constructors may change is what both let them: a signature in either clears the flags
+    /// it should (see ``sign(input:using:)``).
+    ///
+    /// - Throws: `combiningDifferentTransactions` when `other` is for another transaction or of another version;
+    ///   `indeterminateLocktime` when a v2 PSBT's lock time can't be determined.
     public mutating func combine(with other: PartiallySignedTx) throws(PartiallySignedTxError) {
-        guard unsignedTx == other.unsignedTx, version == other.version else { throw .combiningDifferentTransactions }
-        xpubDerivations.merge(other.xpubDerivations) { (current, _) in current }
-        proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
-        additionalTypes.merge(other.additionalTypes) { (current, _) in current }
+        guard version == other.version else { throw .combiningDifferentTransactions }
+        switch version {
+        case .v0: guard try unsignedTx == other.unsignedTx else { throw .combiningDifferentTransactions }
+        case .v2: guard try uniqueID == other.uniqueID else { throw .combiningDifferentTransactions }
+        }
+        var combined = self
+        if combined.fallbackLocktime == nil { combined.fallbackLocktime = other.fallbackLocktime }
+        if modifiable != nil || other.modifiable != nil {
+            let (flags, otherFlags) = (modifiable ?? [], other.modifiable ?? [])
+            // Inputs or outputs stay modifiable if both allow it, and any signature with SIGHASH_SINGLE counts.
+            let both = flags.intersection(otherFlags).intersection([.inputs, .outputs])
+            let sighashSingle = otherFlags.intersection(.hasSighashSingle)
+            combined.modifiable = flags.subtracting([.inputs, .outputs]).union(sighashSingle).union(both)
+        }
+        combined.xpubDerivations.merge(other.xpubDerivations) { (current, _) in current }
+        combined.proprietaryInfo.merge(other.proprietaryInfo) { (current, _) in current }
+        combined.additionalTypes.merge(other.additionalTypes) { (current, _) in current }
         for i in ins.indices {
-            ins[i].combine(with: other.ins[i])
+            combined.ins[i].combine(with: other.ins[i])
         }
         for i in outs.indices {
-            outs[i].combine(with: other.outs[i])
+            combined.outs[i].combine(with: other.outs[i])
         }
+        // Required lock times one of them lacks mustn't make the transaction another.
+        guard try combined.uniqueID == uniqueID else { throw .combiningDifferentTransactions }
+        self = combined
     }
 
     /// The network transaction, with every input's final script signature and witness (BIP174's extractor).
     ///
-    /// - Throws: `unfinalizedInput(i)` when input `i` has neither (see ``finalize(allowMalleable:)``).
+    /// - Throws: `unfinalizedInput(i)` when input `i` has neither (see ``finalize(allowMalleable:)``);
+    ///   `indeterminateLocktime` when a v2 PSBT's inputs require lock times of different kinds.
     public func extractTx() throws(PartiallySignedTxError) -> Transaction {
         if let i = ins.firstIndex(where: { $0.finalScriptSig == nil && $0.finalScriptWitness == nil }) {
             throw .unfinalizedInput(i)
         }
-        var tx = unsignedTx
+        var tx = try unsignedTx
         for i in ins.indices {
             let psbtIn = ins[i]
             if let scriptSig = psbtIn.finalScriptSig {
@@ -965,12 +1239,20 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
 
     private var globalMap: PSBTMap {
         var entries: KeyedValues = [:]
-        entries[.init(PSBTGlobalKeyType.unsignedTx)] = unsignedTx.data
+        switch version {
+        case .v0:
+            // v0 inputs don't require lock times: the lock time is the transaction's.
+            entries[.init(PSBTGlobalKeyType.unsignedTx)] = transaction(locktime: fallbackLocktime ?? .disabled).data
+        case .v2:
+            entries[.init(PSBTGlobalKeyType.txVersion)] = txVersion.data
+            if let fallbackLocktime { entries[.init(PSBTGlobalKeyType.fallbackLocktime)] = fallbackLocktime.data }
+            entries[.init(PSBTGlobalKeyType.inputCount)] = VarInt(ins.count).data
+            entries[.init(PSBTGlobalKeyType.outputCount)] = VarInt(outs.count).data
+            if let modifiable { entries[.init(PSBTGlobalKeyType.txModifiable)] = [modifiable.rawValue] }
+            entries[.init(PSBTGlobalKeyType.version)] = version.data
+        }
         for (xpub, path) in xpubDerivations {
             entries[.init(PSBTGlobalKeyType.xpub, data: xpub.data)] = path.data
-        }
-        if version != .v0 {
-            entries[.init(PSBTGlobalKeyType.version)] = version.data
         }
         var proprietaryTypes = KeyedValues()
         for (id, subkey) in proprietaryInfo {
@@ -993,6 +1275,14 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         var input = ParserSpan(bytes.span.bytes)
         guard let value = try? T(parsing: &input, format: format), input.isEmpty else { return nil }
         return value
+    }
+
+    /// The count that `bytes` are a minimally encoded compact size of, or `nil`.
+    private static func count(_ bytes: [UInt8]) -> Int? {
+        guard let count = decode(VarInt.self, bytes), count.rawValue <= UInt64(Int.max),
+            VarInt(Int(count.rawValue)).data == bytes
+        else { return nil }
+        return Int(count.rawValue)
     }
 }
 

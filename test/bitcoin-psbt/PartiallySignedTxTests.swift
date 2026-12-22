@@ -21,15 +21,11 @@ struct PartiallySignedTxTests {
         let psbt = try PartiallySignedTx(
             tx,
             ins: [
-                .init(
-                    prevoutTx: fund0
-                ),
-                .init(
-                    prevoutTx: fund1
-                ),
+                .init(outpoint: fund0.outpoint(0), prevoutTx: fund0),
+                .init(outpoint: fund1.outpoint(1), prevoutTx: fund1),
             ],
             outs: [
-                .init(), .init(), .init(),
+                .init(value: 1, script: .empty), .init(value: 2, script: .empty), .init(value: 4, script: .empty),
             ])
         let psbtData = psbt.data
         let psbt2 = try PartiallySignedTx(psbtData)
@@ -62,16 +58,13 @@ struct PartiallySignedTxTests {
         let psbt = try PartiallySignedTx(
             tx, proprietaryInfo: proprietaryInfo,
             ins: [
-                .init(
-                    prevoutTx: fund0, proprietaryInfo: proprietaryInfo
-                ),
-                .init(
-                    prevoutTx: fund1, proprietaryInfo: proprietaryInfo
-                ),
+                .init(outpoint: fund0.outpoint(0), prevoutTx: fund0, proprietaryInfo: proprietaryInfo),
+                .init(outpoint: fund1.outpoint(1), prevoutTx: fund1, proprietaryInfo: proprietaryInfo),
             ],
             outs: [
-                .init(proprietaryInfo: proprietaryInfo), .init(proprietaryInfo: proprietaryInfo),
-                .init(proprietaryInfo: proprietaryInfo),
+                .init(value: 1, script: .empty, proprietaryInfo: proprietaryInfo),
+                .init(value: 2, script: .empty, proprietaryInfo: proprietaryInfo),
+                .init(value: 4, script: .empty, proprietaryInfo: proprietaryInfo),
             ])
         let psbtData = psbt.data
         let psbt2 = try PartiallySignedTx(psbtData)

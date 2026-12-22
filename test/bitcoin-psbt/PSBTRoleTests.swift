@@ -77,7 +77,7 @@ struct PSBTRoleTests {
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey, count: 2)
         // Input 1 is someone else's, with no previous output yet: as in a coinjoin.
         let ready = psbt.ins[0]
-        psbt = try PartiallySignedTx(psbt.unsignedTx, ins: [ready, .init()])
+        psbt = try PartiallySignedTx(psbt.unsignedTx, ins: [ready, .init(outpoint: psbt.ins[1].outpoint)])
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.ins[0].partialSigs.count == 1)
         #expect(throws: PartiallySignedTxError.missingPreviousOutput) { try psbt.checkForSigning() }
@@ -89,7 +89,7 @@ struct PSBTRoleTests {
         var (psbt, _) = try Self.psbt(kind, secretKey.pubkey)
         let (other, _) = try Self.psbt(kind, secretKey.pubkey)
         let otherFunding = Transaction(
-            version: .v2, ins: [.init(outpoint: other.unsignedTx.ins[0].outpoint)],
+            version: .v2, ins: [.init(outpoint: other.ins[0].outpoint)],
             outs: [Self.prevout(kind, secretKey.pubkey).0])
         psbt.update(input: 0, otherFunding)
         #expect(throws: PartiallySignedTxError.transactionIDMismatch) { try psbt.sign(input: 0, using: secretKey) }
@@ -107,8 +107,8 @@ struct PSBTRoleTests {
                 psbt.unsignedTx,
                 ins: [
                     .init(
-                        prevoutTx: psbt.ins[0].prevoutTx, witnessPrevout: psbt.ins[0].witnessPrevout,
-                        sighashType: sighashType, redeemScript: psbt.ins[0].redeemScript)
+                        outpoint: psbt.ins[0].outpoint, prevoutTx: psbt.ins[0].prevoutTx,
+                        witnessPrevout: psbt.ins[0].witnessPrevout, sighashType: sighashType, redeemScript: psbt.ins[0].redeemScript)
                 ])
             #expect(throws: PartiallySignedTxError.unsupportedSighashType) { try psbt.sign(input: 0, using: secretKey) }
             #expect(psbt.ins[0].partialSigs.isEmpty)
@@ -195,7 +195,11 @@ struct PSBTRoleTests {
             Array(
                 try PartiallySignedTx(
                     updated.unsignedTx,
-                    ins: [.init(witnessPrevout: updated.ins[0].witnessPrevout, proprietaryInfo: proprietary)]
+                    ins: [
+                        .init(
+                            outpoint: updated.ins[0].outpoint, witnessPrevout: updated.ins[0].witnessPrevout,
+                            proprietaryInfo: proprietary)
+                    ]
                 ).data.dropLast(2)) + [0x02, 0x30, 0x01, 0x01, 0x42, 0x00, 0x00]
         var psbt = try PartiallySignedTx(data)
         try psbt.sign(input: 0, using: secretKey)
@@ -234,7 +238,7 @@ struct PSBTRoleTests {
     @Test("Maps that aren't one for each input and output") func mapCounts() throws {
         let (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
         #expect(throws: PartiallySignedTxError.inputMapCountMismatch) {
-            try PartiallySignedTx(psbt.unsignedTx, ins: [.init(), .init()])
+            try PartiallySignedTx(psbt.unsignedTx, ins: [psbt.ins[0], psbt.ins[0]])
         }
         #expect(throws: PartiallySignedTxError.outputMapCountMismatch) {
             try PartiallySignedTx(psbt.unsignedTx, outs: [])

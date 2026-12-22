@@ -64,6 +64,28 @@ psbt.finalize()
 let tx = try psbt.extractTx()
 ```
 
+### Version 2
+
+A v2 PSBT ([BIP370][bip370]) has no unsigned transaction: each input and output map has its own outpoint, sequence, amount and script, and constructors can add inputs and outputs after the creator. ``PartiallySignedTx/unsignedTx`` is the transaction those fields make, with the lock time BIP370 determines from the inputs' required lock times, and ``PartiallySignedTx/uniqueID`` identifies the PSBT as its sequences change. Signers update ``PartiallySignedTx/modifiable`` with what their signatures still let constructors change.
+
+```swift
+// Creator
+var psbt = try PartiallySignedTx(fallbackLocktime: .disabled, modifiable: [.inputs, .outputs])
+
+// Constructors
+try psbt.append(input: .init(outpoint: funding.outpoint(0), witnessPrevout: funding.outs[0]))
+try psbt.append(output: .init(value: 90_000, script: .payToWitnessPubkeyHash(pubkey)))
+
+// Signer: a SIGHASH_ALL signature stops inputs and outputs from being added or removed.
+try psbt.sign(input: 0, using: secretKey)
+
+// Finalizer and extractor
+psbt.finalize()
+let tx = try psbt.extractTx()
+```
+
+``PartiallySignedTx/convert(to:)`` converts between v0 and v2 PSBTs of the same transaction.
+
 ### With descriptors and Miniscript
 
 An updater can fill an input in from the `Descriptor` of the output it spends: ``PartiallySignedTx/update(input:with:)`` adds the witness script of a `wsh()` and the BIP32 origins of its keys, or for a `tr()` the internal key, merkle root, leaf scripts and key origins of [BIP371][bip371]. ``PartiallySignedTx/update(output:with:)`` does the same for an output, such as change.
@@ -81,6 +103,7 @@ let incomplete = psbt.finalize() // [0: .satisfaction(.unavailable)] before 144 
 
 <!-- links -->
 
+[bip370]: https://github.com/bitcoin/bips/blob/master/bip-0370.mediawiki
 [bip371]: https://github.com/bitcoin/bips/blob/master/bip-0371.mediawiki
 
 [bitcoin]: /documentation/bitcoin

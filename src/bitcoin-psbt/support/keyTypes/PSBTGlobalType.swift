@@ -17,6 +17,33 @@ enum PSBTGlobalKeyType: Int, KeyType {
     /// Optional for v0 and v2.
     case xpub = 0x01
 
+    /// Transaction version. `PSBT_GLOBAL_TX_VERSION` in BIP370: the 32-bit little endian version of the transaction.
+    ///
+    /// Required for v2. Required exclusion on v0.
+    case txVersion = 0x02
+
+    /// Fallback lock time. `PSBT_GLOBAL_FALLBACK_LOCKTIME` in BIP370: the 32-bit little endian lock time to use if
+    /// no input requires one.
+    ///
+    /// Optional for v2. Required exclusion on v0.
+    case fallbackLocktime = 0x03
+
+    /// Input count. `PSBT_GLOBAL_INPUT_COUNT` in BIP370: a compact size unsigned integer.
+    ///
+    /// Required for v2. Required exclusion on v0.
+    case inputCount = 0x04
+
+    /// Output count. `PSBT_GLOBAL_OUTPUT_COUNT` in BIP370: a compact size unsigned integer.
+    ///
+    /// Required for v2. Required exclusion on v0.
+    case outputCount = 0x05
+
+    /// Transaction modifiable flags. `PSBT_GLOBAL_TX_MODIFIABLE` in BIP370: an 8-bit bitfield; bit 0 for inputs
+    /// modifiable, bit 1 for outputs modifiable, bit 2 for has `SIGHASH_SINGLE`.
+    ///
+    /// Optional for v2. Required exclusion on v0.
+    case txModifiable = 0x06
+
     /// PSBT Version Number. `PSBT_GLOBAL_VERSION` in BIP174.
     ///
     /// The 32-bit little endian unsigned integer representing the version number of this PSBT. If omitted, the version number is 0.

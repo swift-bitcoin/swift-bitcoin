@@ -102,6 +102,34 @@ enum PSBTInputKeyType: Int, KeyType {
     /// Optional for v0 and v2.
     case hash256Preimage = 0x0d
 
+    /// Previous TXID. `PSBT_IN_PREVIOUS_TXID` in BIP370: the 32-byte txid, in standard byte order.
+    ///
+    /// Required for v2. Required exclusion on v0.
+    case previousTxID = 0x0e
+
+    /// Spent output index. `PSBT_IN_OUTPUT_INDEX` in BIP370: a 32-bit little endian integer.
+    ///
+    /// Required for v2. Required exclusion on v0.
+    case outputIndex = 0x0f
+
+    /// Sequence number. `PSBT_IN_SEQUENCE` in BIP370: a 32-bit little endian integer; final (`0xffffffff`) if
+    /// omitted.
+    ///
+    /// Optional for v2. Required exclusion on v0.
+    case sequence = 0x10
+
+    /// Required time-based lock time. `PSBT_IN_REQUIRED_TIME_LOCKTIME` in BIP370: a 32-bit little endian Unix
+    /// timestamp, at least 500000000.
+    ///
+    /// Optional for v2. Required exclusion on v0.
+    case requiredTimeLocktime = 0x11
+
+    /// Required height-based lock time. `PSBT_IN_REQUIRED_HEIGHT_LOCKTIME` in BIP370: a 32-bit little endian block
+    /// height, more than 0 and less than 500000000.
+    ///
+    /// Optional for v2. Required exclusion on v0.
+    case requiredHeightLocktime = 0x12
+
     /// Taproot key-path signature. `PSBT_IN_TAP_KEY_SIG` in BIP371.
     case tapKeySignature = 0x13
 

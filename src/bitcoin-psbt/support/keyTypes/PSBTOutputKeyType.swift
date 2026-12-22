@@ -22,6 +22,16 @@ enum PSBTOutputKeyType: Int, KeyType {
     /// Optional for v0 and v2.
     case derivationPath = 0x02
 
+    /// Output amount. `PSBT_OUT_AMOUNT` in BIP370: a 64-bit little endian signed number of satoshis.
+    ///
+    /// Required for v2. Required exclusion on v0.
+    case amount = 0x03
+
+    /// Output script. `PSBT_OUT_SCRIPT` in BIP370: the script public key.
+    ///
+    /// Required for v2. Required exclusion on v0.
+    case script = 0x04
+
     /// Taproot internal key. `PSBT_OUT_TAP_INTERNAL_KEY` in BIP371.
     case tapInternalKey = 0x05
 

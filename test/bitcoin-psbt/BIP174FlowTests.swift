@@ -311,7 +311,7 @@ struct BIP174FlowTests {
         let sighashValue1 = try #require(psbt.ins[1].sighashType)
         let sighashType1 = try #require(SighashType(UInt8(sighashValue1)))
         let sighash = SignatureHash(
-            tx: psbt.unsignedTx, input: 0, sighashType: sighashType0,
+            tx: try psbt.unsignedTx, input: 0, sighashType: sighashType0,
             scriptCode: psbt.ins[0].redeemScript!.data
         ).data
 
@@ -322,7 +322,7 @@ struct BIP174FlowTests {
         #expect(signatureA_.sig.verify(hash: sighash, pubkey: secretKey0.pubkey))
 
         let sighashB = SignatureHash.Segwit(
-            tx: psbt.unsignedTx, input: 1, sighashType: sighashType1,
+            tx: try psbt.unsignedTx, input: 1, sighashType: sighashType1,
             scriptCode: psbt.ins[1].witnessScript!.data, prevout: psbt.ins[1].witnessPrevout!
         ).data
 
