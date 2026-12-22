@@ -293,7 +293,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     }
                     tapKeySignature = signature
                 case PartiallySignedTransaction.Input.KeyType.tapScriptSignature.rawValue:
-                    guard k.data.count == 64, let key = PartiallySignedTransaction.xOnlyKey(Array(k.data.prefix(32))),
+                    guard k.data.count == 64, let key = PublicKey(xOnly: Array(k.data.prefix(32))),
                         let leafHash = TapLeafHash(Array(k.data.suffix(32)))
                     else {
                         throw .invalidKey(.input(.tapScriptSignature))
@@ -310,7 +310,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     else { throw .invalidValue(.input(.tapLeafScript)) }
                     tapLeafScripts[controlBlock] = .init(script: script, leafVersion: version)
                 case PartiallySignedTransaction.Input.KeyType.tapDerivationPath.rawValue:
-                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else {
+                    guard let key = PublicKey(xOnly: k.data) else {
                         throw .invalidKey(.input(.tapDerivationPath))
                     }
                     guard let source = PartiallySignedTransaction.decodeTapKeySource(v) else {
@@ -319,7 +319,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapDerivationPaths[key] = source
                 case PartiallySignedTransaction.Input.KeyType.tapInternalKey.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.input(.tapInternalKey)) }
-                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else {
+                    guard let key = PublicKey(xOnly: v) else {
                         throw .invalidValue(.input(.tapInternalKey))
                     }
                     tapInternalKey = key
@@ -771,7 +771,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     derivationPaths[pubkey] = path
                 case PartiallySignedTransaction.Output.KeyType.tapInternalKey.rawValue:
                     guard k.data.isEmpty else { throw .invalidKey(.output(.tapInternalKey)) }
-                    guard let key = PartiallySignedTransaction.xOnlyKey(v) else {
+                    guard let key = PublicKey(xOnly: v) else {
                         throw .invalidValue(.output(.tapInternalKey))
                     }
                     tapInternalKey = key
@@ -782,7 +782,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     }
                     tapTree = tree
                 case PartiallySignedTransaction.Output.KeyType.tapDerivationPath.rawValue:
-                    guard let key = PartiallySignedTransaction.xOnlyKey(k.data) else {
+                    guard let key = PublicKey(xOnly: k.data) else {
                         throw .invalidKey(.output(.tapDerivationPath))
                     }
                     guard let source = PartiallySignedTransaction.decodeTapKeySource(v) else {

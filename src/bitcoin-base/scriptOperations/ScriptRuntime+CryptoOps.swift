@@ -214,8 +214,10 @@ extension ScriptRuntime {
         // If the public key size is zero, the script MUST fail and terminate immediately.
         guard !pubkey.isEmpty else { throw ScriptError.emptyPublicKey }
 
-        // If the public key size is 32 bytes, it is considered to be a public key as described in BIP340:
-        if let pubkeyObj = PublicKey(xOnly: pubkey), !sig.isEmpty {
+        // If the public key size is 32 bytes, it is considered to be a public key as described in BIP340.
+        // Decide this by size alone: a 32-byte key that isn't on the curve is still this type, and fails verification
+        // below. Taken as an unknown type, its signature would be considered valid, unlike in Bitcoin Core.
+        if pubkey.count == PublicKey.xOnlyLength, !sig.isEmpty {
             let ext = TapscriptExtension(
                 tapLeafHash: tapLeafHash, keyVersion: keyVersion, codesepPos: codeSeparatorPosition)
             let extendedSig = try SchnorrSignature.Extended(sig)
@@ -229,7 +231,9 @@ extension ScriptRuntime {
             ).data
 
             // Validation failure in this case immediately terminates script execution with failure.
-            guard extendedSig.sig.verify(hash: sighash, pubkey: pubkeyObj) else {
+            // As in Bitcoin Core, a key that isn't on the curve is checked last, and fails like a bad signature.
+            guard let pubkeyObj = PublicKey(xOnly: pubkey), extendedSig.sig.verify(hash: sighash, pubkey: pubkeyObj)
+            else {
                 throw ScriptError.invalidSchnorrSignature
             }
         } else if !sig.isEmpty {

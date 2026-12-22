@@ -135,4 +135,31 @@ struct SchnorrSignatureExtendedTests {
         runtime = ScriptRuntime(.standard, tx: tx, input: 0, prevouts: [prevout])
         #expect(throws: ScriptError.invalidTaprootTweak) { try tx.verifyScript(&runtime) }
     }
+
+    @Test(
+        "Tapscript CHECKSIG against a 32-byte key that is not on the curve fails",
+        arguments: [[UInt8](repeating: 0, count: 31) + [5], [UInt8](repeating: 0xff, count: 32)],
+        [ScriptConfig.standard, .mandatory])
+    func offCurveTapscriptKey(_ key: [UInt8], config: ScriptConfig) throws {
+        // A 32-byte key is a BIP340 key whatever its value. Were it taken as an unknown key type once the
+        // initializer rejects it, its signature would be considered valid, which Bitcoin Core never does.
+        let internalKey = secretKey.taprootInternalKey
+        let script = Script([.pushBytes(key), .checkSig]).data
+        let tree = TapscriptTree([script], leafVersion: 0xc0)
+        let prevout = TransactionOutput(value: 100_000, script: .payToTaproot(internalKey: internalKey, script: tree))
+        let funding = Transaction(ins: [], outs: [prevout])
+        var tx = Transaction(ins: [.init(outpoint: .init(tx: funding.id, out: 0))], outs: [.init(value: 90_000)])
+        let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(tree)
+        let sighash = SignatureHash.Taproot(
+            tx: tx, input: 0, prevouts: [prevout], tapscriptExtension: .init(tapLeafHash: leafHashes[0]))
+        let sig = SchnorrSignature(hash: sighash.data, secretKey: secretKey).data
+        tx.ins[0].witness = .init([sig, script, controlBlocks[0]])
+        var runtime = ScriptRuntime(config, tx: tx, input: 0, prevouts: [prevout])
+        #expect(throws: ScriptError.invalidSchnorrSignature) { try tx.verifyScript(&runtime) }
+
+        // An empty signature isn't checked against the key: CHECKSIG pushes false and the script fails cleanly.
+        tx.ins[0].witness = .init([[], script, controlBlocks[0]])
+        runtime = ScriptRuntime(config, tx: tx, input: 0, prevouts: [prevout])
+        #expect(throws: (any Error).self) { try tx.verifyScript(&runtime) }
+    }
 }

@@ -78,7 +78,7 @@ extension PartiallySignedTransaction {
         public init?(_ data: [UInt8]) {
             guard data.count >= 33, (data.count - 33).isMultiple(of: 32),
                 (data.count - 33) / 32 <= Self.maxPathCount,
-                PartiallySignedTransaction.xOnlyKey(Array(data[1..<33])) != nil
+                PublicKey(xOnly: Array(data[1..<33])) != nil
             else { return nil }
             self.data = data
         }
@@ -227,12 +227,6 @@ extension PartiallySignedTransaction {
         bytes = bytes.dropFirst(width)
         guard value <= UInt64(bytes.count) else { return nil }
         return Int(value)
-    }
-
-    /// An x-only key, which has to be a point on the curve, as a public key with an even Y coordinate.
-    static func xOnlyKey(_ data: [UInt8]) -> PublicKey? {
-        // Unlike `PublicKey(xOnly:)`, the compressed key's initializer checks the point.
-        data.count == 32 ? PublicKey([0x02] + data) : nil
     }
 
     static func encode(_ source: TapKeySource) -> [UInt8] {

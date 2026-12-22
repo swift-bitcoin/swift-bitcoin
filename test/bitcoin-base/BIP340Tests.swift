@@ -388,7 +388,11 @@ struct BIP340Tests {
         let pubkeyData = pubkeyBytes
         let hash = hashBytes
         let sigData = sigBytes
-        let pubkey = try #require(PublicKey(xOnly: pubkeyData))
+        // Vectors 5 and 14 have keys that aren't on the curve, which the initializer rejects.
+        guard let pubkey = PublicKey(xOnly: pubkeyData) else {
+            #expect(!expectedResult)
+            return
+        }
         let sig = try #require(SchnorrSignature(sigData))
         #expect(sig.verify(hash: hash, pubkey: pubkey) == expectedResult)
     }
