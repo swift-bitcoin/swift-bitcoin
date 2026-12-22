@@ -59,6 +59,11 @@ let lastBlock = await blockchain.txs.last!
 - ``ConsensusParams``
 - <doc:Design>
 
+### Mempool
+
+- ``MempoolEntry``
+- ``TransactionValidationError``
+
 <!-- links -->
 
 [bitcoin]: /documentation/bitcoin

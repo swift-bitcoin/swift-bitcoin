@@ -79,7 +79,7 @@ struct BlockchainIntegrationTests {
         var tA1_b2 = Transaction(
             ins: [.init(outpoint: t_a3.outpoint(1))],
             outs: [
-                .init(value: 1000, script: .payToPubkeyHash(derekPK)),
+                .init(value: 900, script: .payToPubkeyHash(derekPK)),
                 .init(value: 500, script: .payToPubkeyHash(errolPK)),
             ])
         signer = TransactionSigner(tx: tA1_b2, prevouts: [t_a3.outs[1]])
@@ -93,7 +93,7 @@ struct BlockchainIntegrationTests {
             ],
             outs: [
                 .init(value: 1500, script: .payToPubkeyHash(fionaPK)),
-                .init(value: 1500, script: .payToPubkeyHash(gabrielPK)),
+                .init(value: 1400, script: .payToPubkeyHash(gabrielPK)),
             ])
         signer = TransactionSigner(tx: tA0_A2_c2, prevouts: [t_a3.outs[0], t_a3.outs[2]])
         signer.sign(input: 0, with: bobKey)
@@ -141,7 +141,7 @@ struct BlockchainIntegrationTests {
             .init(value: 300_000_000, script: .payToPubkeyHash(alicePK)),
             .init(value: 400_000_000, script: .payToPubkeyHash(alicePK)),
             .init(value: 500_000_000, script: .payToPubkeyHash(alicePK)),
-            .init(value: 3_499_999_999, script: .payToPubkeyHash(alicePK)),
+            .init(value: 3_499_999_900, script: .payToPubkeyHash(alicePK)),
         ]
         var tx1 = Transaction(
             ins: [.init(outpoint: coinbaseTx1.outpoint(0))],
@@ -161,7 +161,7 @@ struct BlockchainIntegrationTests {
                 .init(value: 700_000_000, script: .payToPubkeyHash(alicePK)),
                 .init(value: 800_000_000, script: .payToPubkeyHash(alicePK)),
                 .init(value: 900_000_000, script: .payToPubkeyHash(alicePK)),
-                .init(value: 499_999_999, script: .payToPubkeyHash(alicePK)),
+                .init(value: 499_999_800, script: .payToPubkeyHash(alicePK)),
             ])
 
         var signer2 = TransactionSigner(tx: tx2, prevouts: [tx1.outs[5]])
@@ -223,7 +223,7 @@ struct BlockchainIntegrationTests {
         var tx = Transaction(
             ins: [.init(outpoint: coinbaseTx.outpoint(0))],
             outs: [
-                .init(value: 4_999_999_999, script: .payToPubkeyHash(alicePK))
+                .init(value: 4_999_999_900, script: .payToPubkeyHash(alicePK))
             ])
 
         var signer = TransactionSigner(tx: tx, prevouts: [coinbaseTx.outs[0]])
@@ -373,7 +373,7 @@ struct BlockchainIntegrationTests {
             ins: [.init(outpoint: tx1.outpoint(0))],
             outs: [
                 .init(value: 6000, script: .payToPubkeyHash(aliceID)),
-                .init(value: 3000, script: .payToPubkeyHash(bobID)),
+                .init(value: 2900, script: .payToPubkeyHash(bobID)),
             ])
 
         var signer2 = TransactionSigner(tx: tx2, prevouts: [tx1.outs[0]])
@@ -390,7 +390,7 @@ struct BlockchainIntegrationTests {
             ins: [.init(outpoint: tx11.outpoint(1))],
             outs: [
                 .init(value: 5000, script: .payToPubkeyHash(bobID)),
-                .init(value: 3000, script: .payToPubkeyHash(aliceID)),
+                .init(value: 2900, script: .payToPubkeyHash(aliceID)),
             ])
 
         var signer22 = TransactionSigner(tx: tx22, prevouts: [tx11.outs[1]])

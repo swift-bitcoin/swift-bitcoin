@@ -761,7 +761,8 @@ public actor NodeService: Sendable {
         // TODO-002: Set fee filter to max money during IBD, reset afterward
         // Bitcoin Core advertises the higher of its mempool's minimum fee rate and its minimum relay fee rate. Our
         // mempool has no minimum of its own, so that's the minimum relay fee rate.
-        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: config.minRelayFeeRate).data, to: id)
+        let feeRate = await blockchain.config.minRelayFeeRate
+        enqueue(.feefilter, payload: FeeFilterMessage(feeRate: feeRate).data, to: id)
     }
 
     private func processPing(_ message: NetworkMessage, from id: PeerID) async throws {

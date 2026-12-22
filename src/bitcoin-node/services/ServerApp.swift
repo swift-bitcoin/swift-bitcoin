@@ -231,11 +231,12 @@ actor ServerApp {
         let dataLocation = BlockchainService.Config.DataLocation(config.dataLocation)
         let port = config.rpc.port // ?? network.defaultRPCPort
 
+        let minRelayFeeRate = FeeRate(satoshisPerKilovirtualByte: Amount(satoshis: config.minRelayFeeRate))
         let blockchain: BlockchainService
         do {
             blockchain = try await BlockchainService(
                 params: network.params,
-                config: .init(dataLocation: dataLocation),
+                config: .init(dataLocation: dataLocation, minRelayFeeRate: minRelayFeeRate),
                 logger: logger
             )
         } catch {
@@ -243,9 +244,7 @@ actor ServerApp {
             throw .blockchainInitError(error)
         }
 
-        let minRelayFeeRate = FeeRate(satoshisPerKilovirtualByte: Amount(satoshis: config.minRelayFeeRate))
-        let node = await NodeService(
-            blockchain: blockchain, config: .init(network: network, minRelayFeeRate: minRelayFeeRate), logger: logger)
+        let node = await NodeService(blockchain: blockchain, config: .init(network: network), logger: logger)
         self.node = node
 
         eventLoopGroup = MultiThreadedEventLoopGroup(numberOfThreads: System.coreCount)

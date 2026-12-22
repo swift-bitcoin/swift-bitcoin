@@ -31,9 +31,7 @@ struct BlockSyncTests {
         self.aliceChain = aliceChain
         let alice = await NodeService(
             blockchain: aliceChain,
-            config: .init(
-                network: .regtest, maxInTransitBlocks: 2, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3))
-        )
+            config: .init(network: .regtest, maxInTransitBlocks: 2))
         self.alice = alice
         let peerB = await alice.addPeer(incoming: false)
         self.peerB = peerB
@@ -52,9 +50,7 @@ struct BlockSyncTests {
         self.bobChain = bobChain
         let bob = await NodeService(
             blockchain: bobChain,
-            config: .init(
-                network: .regtest, maxInTransitBlocks: 2, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3))
-        )
+            config: .init(network: .regtest, maxInTransitBlocks: 2))
         self.bob = bob
         let peerA = await bob.addPeer()
         self.peerA = peerA

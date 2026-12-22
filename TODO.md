@@ -20,9 +20,9 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | ID | Task | Where |
 | --- | --- | --- |
 | TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:761 |
-| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:974 |
-| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:993 |
-| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1136, src/bitcoin-transport/NodeService.swift:1189 |
+| TODO-003 | Remove dead single-peer block download code | src/bitcoin-transport/NodeService.swift:975 |
+| TODO-004 | Limit block requests to peers with nothing in transit | src/bitcoin-transport/NodeService.swift:994 |
+| TODO-005 | Make handshake sends non-blocking | src/bitcoin-transport/NodeService.swift:1137, src/bitcoin-transport/NodeService.swift:1190 |
 | TODO-006 | Drop explicit nil format argument | test/bitcoin-crypto/VarInt.swift:41 |
 | TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:78 |
 | TODO-008 | Derive signet genesis block and message header | src/bitcoin-transport/NodeNetwork.swift:10 |
@@ -63,26 +63,24 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-049 | Centralize filesystem setup in service start | src/bitcoin-blockchain/BlockchainService.swift:57 |
 | TODO-050 | Migrate filesystem access to NIOFileSystem | src/bitcoin-blockchain/BlockchainService.swift:68 |
 | TODO-051 | Throw instead of preconditioning | src/bitcoin-blockchain/BlockchainService.swift:120 |
-| TODO-052 | Replace force casts with typed throws when available | src/bitcoin-blockchain/BlockchainService.swift:190, src/bitcoin-blockchain/BlockchainService.swift:1475, src/bitcoin-blockchain/BlockchainService.swift:1718 |
-| TODO-053 | Move teardown into async deinit | src/bitcoin-blockchain/BlockchainService.swift:309 |
-| TODO-054 | Fix validation with multiple connections | src/bitcoin-blockchain/BlockchainService.swift:345 |
-| TODO-055 | Choose best child by validation state and chainwork | src/bitcoin-blockchain/BlockchainService.swift:418 |
-| TODO-056 | Traverse via block.previous for reorg robustness | src/bitcoin-blockchain/BlockchainService.swift:469 |
-| TODO-057 | Let callers supply block and undo data | src/bitcoin-blockchain/BlockchainService.swift:527, src/bitcoin-blockchain/BlockchainService.swift:552 |
-| TODO-058 | Throw instead of silently returning | src/bitcoin-blockchain/BlockchainService.swift:631 |
-| TODO-059 | Decide whether to inspect confirmed transactions further | src/bitcoin-blockchain/BlockchainService.swift:722 |
-| TODO-060 | Verify block belongs to best header chain | src/bitcoin-blockchain/BlockchainService.swift:888 |
-| TODO-061 | Sync minimum fee rate with node state | src/bitcoin-blockchain/BlockchainService.swift:1010 |
-| TODO-062 | Pass validation cache into policy checks | src/bitcoin-blockchain/BlockchainService.swift:1048 |
-| TODO-063 | Batch coin index lookups | src/bitcoin-blockchain/BlockchainService.swift:1139, src/bitcoin-blockchain/BlockchainService.swift:1274 |
-| TODO-064 | Handle fees reported by input validation | src/bitcoin-blockchain/BlockchainService.swift:1169 |
-| TODO-065 | Avoid dummy tip lookups in sequence-lock calculation | src/bitcoin-blockchain/BlockchainService.swift:1230, src/bitcoin-blockchain/BlockchainService.swift:1369 |
-| TODO-066 | Preserve original isRequested flag on held blocks | src/bitcoin-blockchain/BlockchainService.swift:1505 |
-| TODO-067 | Use strict median-time-past comparison | src/bitcoin-blockchain/BlockchainService.swift:1520 |
-| TODO-068 | Traverse backwards from last header | src/bitcoin-blockchain/BlockchainService.swift:1589 |
-| TODO-069 | Use ancestor lookup instead of get(at:) | src/bitcoin-blockchain/BlockchainService.swift:1630 |
-| TODO-070 | Track transaction count for pruning | src/bitcoin-blockchain/BlockchainService.swift:1746 |
-| TODO-071 | Propagate block undo storage errors | src/bitcoin-blockchain/BlockchainService.swift:2331 |
+| TODO-052 | Replace force casts with typed throws when available | src/bitcoin-blockchain/BlockchainService.swift:193, src/bitcoin-blockchain/BlockchainService.swift:1493, src/bitcoin-blockchain/BlockchainService.swift:1736 |
+| TODO-053 | Move teardown into async deinit | src/bitcoin-blockchain/BlockchainService.swift:312 |
+| TODO-054 | Fix validation with multiple connections | src/bitcoin-blockchain/BlockchainService.swift:348 |
+| TODO-055 | Choose best child by validation state and chainwork | src/bitcoin-blockchain/BlockchainService.swift:421 |
+| TODO-056 | Traverse via block.previous for reorg robustness | src/bitcoin-blockchain/BlockchainService.swift:472 |
+| TODO-057 | Let callers supply block and undo data | src/bitcoin-blockchain/BlockchainService.swift:530, src/bitcoin-blockchain/BlockchainService.swift:555 |
+| TODO-058 | Throw instead of silently returning | src/bitcoin-blockchain/BlockchainService.swift:634 |
+| TODO-059 | Decide whether to inspect confirmed transactions further | src/bitcoin-blockchain/BlockchainService.swift:725 |
+| TODO-060 | Verify block belongs to best header chain | src/bitcoin-blockchain/BlockchainService.swift:891 |
+| TODO-062 | Pass validation cache into policy checks | src/bitcoin-blockchain/BlockchainService.swift:1059 |
+| TODO-063 | Batch coin index lookups | src/bitcoin-blockchain/BlockchainService.swift:1153, src/bitcoin-blockchain/BlockchainService.swift:1292 |
+| TODO-065 | Avoid dummy tip lookups in sequence-lock calculation | src/bitcoin-blockchain/BlockchainService.swift:1248, src/bitcoin-blockchain/BlockchainService.swift:1387 |
+| TODO-066 | Preserve original isRequested flag on held blocks | src/bitcoin-blockchain/BlockchainService.swift:1523 |
+| TODO-067 | Use strict median-time-past comparison | src/bitcoin-blockchain/BlockchainService.swift:1538 |
+| TODO-068 | Traverse backwards from last header | src/bitcoin-blockchain/BlockchainService.swift:1607 |
+| TODO-069 | Use ancestor lookup instead of get(at:) | src/bitcoin-blockchain/BlockchainService.swift:1648 |
+| TODO-070 | Track transaction count for pruning | src/bitcoin-blockchain/BlockchainService.swift:1764 |
+| TODO-071 | Propagate block undo storage errors | src/bitcoin-blockchain/BlockchainService.swift:2351 |
 | TODO-072 | Use UInt32.max as absent undo offset sentinel | src/bitcoin-blockchain/block/storage/BlockStorageLocator.swift:21 |
 | TODO-073 | Include network magic in block undo format | src/bitcoin-blockchain/block/BlockUndo.swift:12 |
 | TODO-074 | Let blockchain service choose default max file size | src/bitcoin-blockchain/block/storage/BlockStorageConfig.swift:4 |
@@ -112,7 +110,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-003 — Remove dead single-peer block download code
 
-**Where:** `src/bitcoin-transport/NodeService.swift:974`
+**Where:** `src/bitcoin-transport/NodeService.swift:975`
 
 **What:** `processBlock` contains a commented-out block that would request the next missing blocks from the same peer when that peer has no in-transit blocks. The active implementation instead selects among peers (preferring one with no in-transit blocks and sufficient chainwork) to request missing blocks. The TODO marks the commented-out single-peer path as dead code to remove.
 
@@ -123,7 +121,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-004 — Limit block requests to peers with nothing in transit
 
-**Where:** `src/bitcoin-transport/NodeService.swift:993`
+**Where:** `src/bitcoin-transport/NodeService.swift:994`
 
 **What:** When selecting a peer to request the next missing blocks, the code already filters to peers whose `bestKnownHeader` has more chainwork than the local chain and then picks a peer with `inTransitBlocks.count == 0` (while also tracking a `lowestInTransitBlocks` threshold). The TODO suggests tightening or clarifying this selection so requests are only made to peers that have nothing in transit. The exact intended change is not fully spelled out in code.
 
@@ -136,7 +134,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-005 — Make handshake sends non-blocking
 
-**Where:** `src/bitcoin-transport/NodeService.swift:1136`, `src/bitcoin-transport/NodeService.swift:1189`
+**Where:** `src/bitcoin-transport/NodeService.swift:1137`, `src/bitcoin-transport/NodeService.swift:1190`
 
 **What:** In both the compact-block processing path (`processCompactBlock`) and the block-transactions path (`processBlockTxs`), the code awaits `blockchain.processBlock(..., immediate: true)` before continuing. The TODO labels these awaits as handshake/block-response sends that should be non-blocking. The comment is vague about which send is problematic and what "non-blocking" means in this actor context.
 
@@ -607,7 +605,7 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 
 ### TODO-052 — Replace force casts with typed throws when available
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:190`, `src/bitcoin-blockchain/BlockchainService.swift:1475`, `src/bitcoin-blockchain/BlockchainService.swift:1718`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:193`, `src/bitcoin-blockchain/BlockchainService.swift:1493`, `src/bitcoin-blockchain/BlockchainService.swift:1736`
 
 **What:** `validationTask` is typed as `Task<(), any Swift.Error>?` and several sites rethrow caught errors with `throw error as! Error` (the module's `Error` type). The TODO notes this should be replaced with typed throws once Swift/task typing makes it possible to preserve the concrete error type.
 **Context:** The force cast assumes only `BlockchainService.Error` can escape those tasks/paths; if a different error ever appears, it will trap. This is a Swift typing limitation around untyped/erased task failure today, not a domain-rule decision.
@@ -626,7 +624,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-053 — Move teardown into async deinit
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:309`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:312`
 
 **What:** `shutdown()` currently performs async teardown (cancel/wait for reindex and validation tasks, flush block storage, finish/unsubscribe channels) because `deinit` is intentionally empty. The TODO defers this cleanup to `deinit async` once the language/runtime support is available and adopted.
 **Context:** `BlockchainService` is an actor owning background tasks and storage resources. Manual `shutdown()` is easy to forget; async deinitialization would make resource cleanup automatic while still allowing task cancellation and flushes to be awaited.
@@ -636,7 +634,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-054 — Fix validation with multiple connections
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:345`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:348`
 
 **What:** `nextBlockToValidate()` selects the next merkle-validated block to connect. When multiple candidate children exist at the next height, it currently picks the ancestor of `bestHeader` and preconditions it descends from `activeTip`. The TODO indicates this logic is not correct/complete when there are multiple connections (forks/peers supplying competing branches).
 **Context:** During header-first sync or reorgs, several blocks can share the same parent height. The validator must choose a block that actually extends the active tip and is on the path toward the best-work header; mishandling multiple candidates can stall validation or trap on the precondition.
@@ -646,7 +644,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-055 — Choose best child by validation state and chainwork
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:418`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:421`
 
 **What:** `blockInfo(for:)` computes the `next` block by taking `blockIndex.get(at: ref.height + 1)` (a single block at that height). The TODO notes it should instead choose the best child considering validation state and chainwork.
 **Context:** There can be multiple blocks at the same height on different forks. Returning an arbitrary height-indexed block can report the wrong `next` hash; the meaningful "next" is the child on the most-work/active (or best validated) branch, similar to how chain selection works.
@@ -656,7 +654,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-056 — Traverse via block.previous for reorg robustness
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:469`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:472`
 
 **What:** `headers(matching:)` finds the first locator hit by scanning heights and then returns headers by ascending height from `heightFrom` to `heightTo` using `blockIndex.get(at:)`. The TODO asks to traverse via `block.previous` links instead.
 **Context:** Height-based lookup assumes a single linear chain at each height, which is fragile across forks/reorgs. Walking the `previous` chain from a known header is robust to competing branches and matches how locator-based header sync is typically reasoned about (Bitcoin Core walks by ancestor links).
@@ -666,7 +664,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-057 — Let callers supply block and undo data
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:527`, `src/bitcoin-blockchain/BlockchainService.swift:552`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:530`, `src/bitcoin-blockchain/BlockchainService.swift:555`
 
 **What:** Both `undoCoins(_:)` and `redoCoins(_:)` load the block (and undo data, for undo) from `blockStorage` using the ref's locator. The TODO suggests allowing callers to pass the already-available block/undo data.
 **Context:** Callers performing reorgs or block connection may already have the block/undo in memory; re-reading from storage adds I/O and couples these helpers to storage availability. Supplying data also makes the operations easier to test and reuse.
@@ -676,7 +674,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-058 — Throw instead of silently returning
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:631`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:634`
 
 **What:** In `reindex(decodeOnly:headersOnly:)`, failure to remove the coin index directory is currently handled by a commented-out `return` and then a `fatalError`. The TODO (left on the commented `return`) indicates this path should throw a proper error instead of silently returning.
 **Context:** Reindexing is a user-triggered operation; filesystem issues (permissions, missing paths) should be reported to the caller. Silent return would leave reindex in an undefined partial state, while `fatalError` crashes the process.
@@ -686,7 +684,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-059 — Decide whether to inspect confirmed transactions further
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:722`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:725`
 
 **What:** `missingTransactions(matching:)` removes IDs found in the mempool and currently stops there; a commented block shows an earlier approach that also scanned stored blocks for confirmed transactions. The TODO asks for a decision on whether confirmed (on-chain) transactions should be inspected here.
 **Context:** This method is used to answer inventory/getdata-style queries for missing transactions. Scanning all stored blocks is expensive, but ignoring confirmed transactions may cause redundant requests or miss the intended semantics depending on caller expectations (mempool-only vs. any-known-tx).
@@ -696,7 +694,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-060 — Verify block belongs to best header chain
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:888`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:891`
 
 **What:** In `nextMissingBlocks(upTo:activeChainTip:lastCommonBlock:exclude:)`, blocks with status `.merkle` or `.active` are treated as already available and advance `lastCommonBlock` without confirming they lie on the best header chain. The TODO flags that this membership should be verified.
 **Context:** This function builds a download list toward `bestHeader`. In the presence of forks, an active/merkle block may exist but not be an ancestor on the selected best-header path; incorrectly advancing `lastCommonBlock` can skew the download window or skip needed blocks.
@@ -704,19 +702,9 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 - The code verifies candidate blocks are on the intended best-header/active ancestry before treating them as common.
 - Download selection behaves correctly when known blocks exist on stale forks.
 
-### TODO-061 — Sync minimum fee rate with node state
-
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1010`
-
-**What:** `checkFeeRate()` is a stub that always returns `true`. The TODO indicates it should be synchronized with node/state-configured minimum fee rate settings rather than unconditionally accepting.
-**Context:** Bitcoin Core enforces dynamic and configured minimum relay/fee-rate policies; without syncing to node state, mempool acceptance cannot honor operator-configured fee filtering. The current stub makes fee-rate policy ineffective.
-**Done when:**
-- `checkFeeRate()` consults the relevant node/mempool fee-rate configuration or state.
-- Transactions below the configured minimum fee rate are rejected according to policy.
-
 ### TODO-062 — Pass validation cache into policy checks
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1048`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1059`
 
 **What:** During `addTransaction(_:)`, script verification is performed with `.standard` and then `.mandatory` configs, but there is no validation cache passed/shared. The TODO notes the policy checks should receive a validation cache.
 **Context:** Script verification is expensive. Bitcoin Core uses validation caches to avoid re-verifying scripts already known valid; policy vs consensus checks can share results safely when keyed appropriately. Without a cache, mempool admission does redundant work.
@@ -726,7 +714,7 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 
 ### TODO-063 — Batch coin index lookups
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1139`, `src/bitcoin-blockchain/BlockchainService.swift:1274`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1153`, `src/bitcoin-blockchain/BlockchainService.swift:1292`
 
 **What:** Both mempool prechecks and `calculatePrevHeights(_:)` fetch each input coin with individual `coinIndex.get(...)` calls inside loops. The TODO asks to batch these lookups.
 **Context:** Coin/index backends (especially persistent ones) can benefit from batched reads, reducing per-item overhead and actor hop/IO costs for transactions with many inputs. The two sites perform the same kind of per-input coin resolution.
@@ -734,19 +722,9 @@ private var validationTask: Task<(), Error>? = nil // desired, once typed throws
 - Input coin retrieval supports a batched/indexed lookup path used by mempool checks and prev-height calculation.
 - Behavior for missing/spent/mempool-excluded coins remains unchanged.
 
-### TODO-064 — Handle fees reported by input validation
-
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1169`
-
-**What:** Mempool prechecks call `tx.checkInputs(...)` and discard its result (`_ = try await ...`). The TODO indicates the fee value reported by input validation should be handled.
-**Context:** `checkInputs` (like Bitcoin Core's `CheckTxInputs`) computes/validates fee-related information. The fee is needed for mempool policy decisions such as fee rate, minimum relay fee, and later prioritization/eviction; ignoring it loses that signal.
-**Done when:**
-- The fee (or fee-related result) from `checkInputs` is captured and used by mempool acceptance/policy logic.
-- Fee-dependent policy checks no longer rely on placeholders.
-
 ### TODO-065 — Avoid dummy tip lookups in sequence-lock calculation
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1230`, `src/bitcoin-blockchain/BlockchainService.swift:1369`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1248`, `src/bitcoin-blockchain/BlockchainService.swift:1387`
 
 **What:** Sequence-lock evaluation for mempool acceptance builds a dummy "next tip" `BlockRef` (with a synthetic header/time/chainwork) to represent the block being evaluated, then passes it into `calculateSequenceLocks` / `evaluateSequenceLocks`. The TODO asks to avoid these dummy tip lookups/placeholders.
 **Context:** The real need is the next block height and the current tip's median-time-past context; constructing fake `BlockRef` values is brittle and requires preconditions to tolerate invalid refs. A clearer API would accept explicit height/time/ancestor context.
@@ -764,7 +742,7 @@ let nextTip = BlockRef(
 
 ### TODO-066 — Preserve original isRequested flag on held blocks
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1505`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1523`
 
 **What:** When processing a newly connected header, `processHeader` drains held blocks that descend from it and calls `acceptBlock` with `isRequested: false`. The TODO notes the original `isRequested` flag (stored when the block was first held) should be preserved.
 **Context:** `acceptBlock` uses `isRequested` as an anti-DoS gate for unrequested blocks (skipping some cases unless they have sufficient work/are near tip). Held blocks may have originally been requested; dropping that fact can cause legitimate blocks to be skipped or handled under stricter unrequested rules.
@@ -774,7 +752,7 @@ let nextTip = BlockRef(
 
 ### TODO-067 — Use strict median-time-past comparison
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1520`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1538`
 
 **What:** Header timestamp validation currently accepts a header when `header.time >= medianTimePast(for: previousHeader)`. The TODO asks to use a strict median-time-past comparison.
 **Context:** Bitcoin's MTP rule requires a block's timestamp to be strictly greater than the median time of the previous 11 blocks (BIP113 context). Using `>=` would accept a header equal to MTP, which is looser than consensus expects.
@@ -791,7 +769,7 @@ guard await header.time > medianTimePast(for: previousHeader) else {
 
 ### TODO-068 — Traverse backwards from last header
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1589`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1607`
 
 **What:** In `getNextWorkRequired`, the testnet/non-retargeting branch walks backwards by loading `blockIndex.get(at: height)` while searching for the last non-special-min-difficulty block. The TODO (and nearby comment showing Bitcoin Core's `pindex->pprev` loop) asks to traverse backward via header/parent links instead of height lookup.
 **Context:** Height-based access is less robust on forked chains than following `previous`/ancestor links from the supplied `lastHeader`. The function already receives `lastHeader`, so walking its ancestry avoids accidental dependence on a canonical height index.
@@ -801,7 +779,7 @@ guard await header.time > medianTimePast(for: previousHeader) else {
 
 ### TODO-069 — Use ancestor lookup instead of get(at:)
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1630`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1648`
 
 **What:** In `calculateNextWorkRequired`, the `preventBlockStorms` branch selects the base block with `blockIndex.get(at: heightFirst)`. The TODO asks to use an ancestor lookup from `lastHeader` instead (as in Bitcoin Core's `GetAncestor`).
 **Context:** As with other height lookups, `get(at:)` is ambiguous when multiple forks exist at a height. Ancestor lookup from `lastHeader` guarantees the base is on the same chain as the header being evaluated.
@@ -811,7 +789,7 @@ guard await header.time > medianTimePast(for: previousHeader) else {
 
 ### TODO-070 — Track transaction count for pruning
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1746`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1764`
 
 **What:** When `acceptBlock` skips an unrequested pruned block, it detects pruning by `block.txs.count != 0` but has a TODO to track transaction count for pruning. The current heuristic is noted as a previously-processed/pruned block case.
 **Context:** Pruning decisions need reliable metadata about whether block data/transactions are present. Counting transactions ad hoc or inferring from an empty `txs` array can be ambiguous; explicit transaction-count tracking (as Bitcoin Core does with chain tx counts/block data status) would make prune/skip logic clearer.
@@ -821,7 +799,7 @@ guard await header.time > medianTimePast(for: previousHeader) else {
 
 ### TODO-071 — Propagate block undo storage errors
 
-**Where:** `src/bitcoin-blockchain/BlockchainService.swift:2331`
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:2351`
 
 **What:** After connecting a block, the undo data is stored with `try! await blockStorage.store(blockUndo, forBlockAt: blockOnlyLocator)`. The TODO asks to propagate storage errors instead of crashing.
 **Context:** Undo data is required to disconnect blocks during reorgs. A disk/write failure here is an operational error; trapping with `try!` can crash the node after the block was otherwise processed. Propagating the error allows the caller/validation path to handle persistence failure safely.
@@ -997,6 +975,8 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-046 | Resolve conflicting miniscript protocol conformances | src/bitcoin-miniscript/dsl/Fragment.swift:221, src/bitcoin-miniscript/dsl/Fragment.swift:249, src/bitcoin-miniscript/dsl/Fragment.swift:252, src/bitcoin-miniscript/dsl/Fragment.swift:275, src/bitcoin-miniscript/dsl/Fragment.swift:278, src/bitcoin-miniscript/dsl/Fragment.swift:345, src/bitcoin-miniscript/dsl/Fragment.swift:423 |
 | TODO-047 | Replace variadic overloads with parameter packs | src/bitcoin-miniscript/dsl/Fragment.swift:428 |
 | TODO-048 | Add ModO conformance for tapscript fragments | src/bitcoin-miniscript/dsl/Fragment.swift:456 |
+| TODO-061 | Sync minimum fee rate with node state | src/bitcoin-blockchain/BlockchainService.swift:1010 |
+| TODO-064 | Handle fees reported by input validation | src/bitcoin-blockchain/BlockchainService.swift:1169 |
 | TODO-076 | Reject empty miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:43, src/bitcoin-miniscript/parsing/ASTNode.swift:46 |
 | TODO-077 | Reject undersized miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:49 |
 | TODO-078 | Parameterize tapscript mode in the AST | src/bitcoin-miniscript/parsing/ASTNode.swift:158 |
@@ -1104,6 +1084,30 @@ public struct Thresh<each X: ExpB /* + W constraints as needed */>: ExpB {
 // Sketch (actual constraints depend on miniscript rules):
 extension Thresh: ModO /* where appropriate child modifiers hold */ {}
 ```
+
+#### TODO-061 — Sync minimum fee rate with node state
+
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1010`
+
+**What:** `checkFeeRate()` is a stub that always returns `true`. The TODO indicates it should be synchronized with node/state-configured minimum fee rate settings rather than unconditionally accepting.
+**Context:** Bitcoin Core enforces dynamic and configured minimum relay/fee-rate policies; without syncing to node state, mempool acceptance cannot honor operator-configured fee filtering. The current stub makes fee-rate policy ineffective.
+**Done when:**
+- `checkFeeRate()` consults the relevant node/mempool fee-rate configuration or state.
+- Transactions below the configured minimum fee rate are rejected according to policy.
+
+**Resolution:** `BlockchainService.Config.minRelayFeeRate` (Bitcoin Core's `-minrelaytxfee`, default 100 sat/kvB) replaces the stub: mempool prechecks reject a transaction with `TransactionValidationError.feeTooLow` when its fee is below that rate for its policy virtual size, which counts each sigop as 20 vB as Core's `GetVirtualTransactionSize` does. The rate moved from `NodeParams` to the blockchain's configuration, as Core keeps it in its mempool options, and `NodeService` advertises it in `feefilter`. The mempool has no dynamic minimum of its own yet, since it isn't size-limited.
+
+#### TODO-064 — Handle fees reported by input validation
+
+**Where:** `src/bitcoin-blockchain/BlockchainService.swift:1169`
+
+**What:** Mempool prechecks call `tx.checkInputs(...)` and discard its result (`_ = try await ...`). The TODO indicates the fee value reported by input validation should be handled.
+**Context:** `checkInputs` (like Bitcoin Core's `CheckTxInputs`) computes/validates fee-related information. The fee is needed for mempool policy decisions such as fee rate, minimum relay fee, and later prioritization/eviction; ignoring it loses that signal.
+**Done when:**
+- The fee (or fee-related result) from `checkInputs` is captured and used by mempool acceptance/policy logic.
+- Fee-dependent policy checks no longer rely on placeholders.
+
+**Resolution:** Mempool prechecks keep the fee `checkInputs` returns and use it for the minimum relay fee check (TODO-061). The fee and policy virtual size of each mempool transaction are kept as a `MempoolEntry`, read with `BlockchainService.mempoolEntry(for:)`, for fee-dependent relay.
 
 #### TODO-076 — Reject empty miniscript argument lists
 

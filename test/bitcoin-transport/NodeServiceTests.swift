@@ -19,7 +19,8 @@ struct NodeServiceTests: ~Copyable {
     var halOut = AsyncChannel<NetworkMessage>.Iterator?.none
 
     init() async throws {
-        let satoshiChain = try await BlockchainService()
+        let satoshiChain = try await BlockchainService(
+            config: .init(minRelayFeeRate: .init(satoshisPerKilovirtualByte: 2)))
         let pubkey = try #require(
             PublicKey(compressed: [
                 0x03, 0x5a, 0xc9, 0xd1, 0x48, 0x78, 0x68, 0xec, 0xa6, 0x4e, 0x93, 0x2a, 0x06, 0xee, 0x8d, 0x6d, 0x2e,
@@ -30,17 +31,18 @@ struct NodeServiceTests: ~Copyable {
         self.satoshiChain = satoshiChain
         let satoshi = await NodeService(
             blockchain: satoshiChain,
-            config: .init(network: .regtest, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 2)))
+            config: .init(network: .regtest))
         self.satoshi = satoshi
         let halPeer = await satoshi.addPeer()
         self.halPeer = halPeer
         satoshiOut = await satoshi.channel(for: halPeer).makeAsyncIterator()
 
-        let halChain = try await BlockchainService()
+        let halChain = try await BlockchainService(
+            config: .init(minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3)))
         self.halChain = halChain
         let hal = await NodeService(
             blockchain: halChain,
-            config: .init(network: .regtest, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3)))
+            config: .init(network: .regtest))
         self.hal = hal
         let satoshiPeer = await hal.addPeer(incoming: false)
         self.satoshiPeer = satoshiPeer

@@ -26,6 +26,11 @@ public enum TransactionValidationError: Error {
     case scriptError
 
     case tooManySigops
+
+    /// The fee is below the minimum relay fee rate for the transaction's virtual size, sigops counted (Bitcoin Core's
+    /// "min relay fee not met").
+    ///
+    /// See ``BlockchainService/Config/minRelayFeeRate``.
     case feeTooLow
 
     // Contextual Block Check

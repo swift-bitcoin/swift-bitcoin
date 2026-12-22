@@ -16,17 +16,19 @@ _BitcoinTransport_ handshake example:
 ```swift
 import BitcoinTransport
 
-let satoshiChain = try await BlockchainService()
+let satoshiChain = try await BlockchainService(
+    config: .init(minRelayFeeRate: .init(satoshisPerKilovirtualByte: 2)))
 let satoshi = await NodeService(
     blockchain: satoshiChain,
-    config: .init(network: .regtest, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 2)))
+    config: .init(network: .regtest))
 let halPeer = await satoshi.addPeer()
 var satoshiOut = await satoshi.channel(for: halPeer).makeAsyncIterator()
 
-let halChain = try await BlockchainService()
+let halChain = try await BlockchainService(
+    config: .init(minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3)))
 let hal = await NodeService(
     blockchain: halChain,
-    config: .init(network: .regtest, minRelayFeeRate: .init(satoshisPerKilovirtualByte: 3)))
+    config: .init(network: .regtest))
 let satoshiPeer = await hal.addPeer(incoming: false)
 var halOut = await hal.channel(for: satoshiPeer).makeAsyncIterator()
 

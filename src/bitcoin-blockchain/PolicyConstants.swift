@@ -33,6 +33,11 @@ enum PolicyConstants {
     /// `DEFAULT_MIN_RELAY_TX_FEE`
     static let defaultMinRelayFee = FeeRate(satoshisPerKilovirtualByte: 100)
 
+    /// The virtual bytes each sigop counts as when computing a transaction's policy virtual size.
+    ///
+    /// `DEFAULT_BYTES_PER_SIGOP`
+    static let bytesPerSigop = 20
+
     /// See ``BitcoinBase/Transaction/minStandardNonWitnessSize``.
     ///
     /// `MIN_STANDARD_TX_NONWITNESS_SIZE`
@@ -118,6 +123,22 @@ extension Transaction {
 
     /// The maximum number of potentially executed legacy signature operations in a single standard tx.
     public static let maxLegacySigops = PolicyConstants.maxTransactionLegacySigops
+
+    /// The virtual bytes each sigop counts as when computing a transaction's virtual size for policy.
+    ///
+    /// Bitcoin Core's `DEFAULT_BYTES_PER_SIGOP`, the default of its `-bytespersigop` option.
+    public static let bytesPerSigop = PolicyConstants.bytesPerSigop
+
+    /// The virtual size used by fee policy: the BIP141 virtual size, or the sigop cost times
+    /// ``bytesPerSigop`` over four, rounded up, whichever is larger.
+    ///
+    /// Analog to Bitcoin Core's `GetVirtualTransactionSize(weight, sigop_cost, bytes_per_sigop)`.
+    ///
+    /// - Parameter sigopCost: The transaction's sigop cost, as counted for block limits.
+    /// - Returns: The policy virtual size in virtual bytes.
+    public func virtualSize(sigopCost: Int) -> Int {
+        (max(weight, sigopCost * Self.bytesPerSigop) + Self.witnessScaleFactor - 1) / Self.witnessScaleFactor
+    }
 }
 
 /// Consensus.
