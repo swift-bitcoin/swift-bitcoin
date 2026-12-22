@@ -7,6 +7,7 @@ public import struct BitcoinBase.SighashType
 public import struct BitcoinBase.Transaction
 public import struct BitcoinBase.TransactionOutput
 public import typealias BitcoinCrypto.BinaryCodable
+import protocol BitcoinCrypto.BinaryDecodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.ECDSASignature
 public import typealias BitcoinCrypto.Hash160 // Internal
@@ -140,7 +141,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard k.data.isEmpty else {
                         throw .nonEmptyInputKeyData("Non-witness UTXO")
                     }
-                    guard let tx = try? Transaction(v) else {
+                    guard let tx = PartiallySignedTx.decode(Transaction.self, v) else {
                         throw .invalidInputPreviousTransaction
                     }
                     prevoutTx = tx
@@ -148,7 +149,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard k.data.isEmpty else {
                         throw .nonEmptyInputKeyData("Witness UTXO")
                     }
-                    guard let out = try? TransactionOutput(v) else {
+                    guard let out = PartiallySignedTx.decode(TransactionOutput.self, v) else {
                         throw .invalidInputPreviousOutput
                     }
                     witnessPrevout = out
@@ -203,7 +204,7 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                     guard k.data.isEmpty else {
                         throw .nonEmptyInputKeyData("Final script witness")
                     }
-                    guard let script = try? Transaction.Witness(v) else {
+                    guard let script = PartiallySignedTx.decode(Transaction.Witness.self, v) else {
                         throw .invalidInputFinalScriptWitness
                     }
                     finalScriptWitness = script
@@ -698,13 +699,12 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 guard k.data.isEmpty else {
                     throw .invalidUnsignedTransactionKey
                 }
-                do {
-                    tx = try Transaction(v, binaryFormat: .noWitness)
-                } catch {
+                guard let unsignedTx = Self.decode(Transaction.self, v, format: .noWitness) else {
                     throw .invalidUnsignedTransaction
                 }
+                tx = unsignedTx
             case PSBTGlobalKeyType.xpub.rawValue:
-                guard let xpub = try? ExtendedKey(k.data), !xpub.hasSecretKey else {
+                guard let xpub = Self.decode(ExtendedKey.self, k.data), !xpub.hasSecretKey else {
                     throw .invalidExtendedPublicKey
                 }
                 guard v.count == (xpub.depth + 1) * MemoryLayout<UInt32>.size, let path = try? DerivationPath(v) else {
@@ -715,11 +715,10 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
                 guard k.data.isEmpty else {
                     throw .invalidUnsignedVersionKey
                 }
-                do {
-                    version = try Version(v)
-                } catch {
-                    throw .invalidVersionEncoding
-                }
+                guard v.count == 4 else { throw .invalidVersionEncoding }
+                // Four bytes that aren't a version this implementation knows.
+                guard let knownVersion = try? Version(v) else { throw .unsupportedVersion }
+                version = knownVersion
             case PSBTGlobalKeyType.proprietary.rawValue:
                 guard let key = try? ProprietarySuperKey(k.data) else { throw .invalidProprietaryKey }
                 if proprietaryInfo[key.id] == nil { proprietaryInfo[key.id] = [:] }
@@ -757,6 +756,8 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
         for _ in tx.outs {
             outs.append(try Out(parsing: &input, format: nil))
         }
+        // A PSBT ends with its last output map.
+        guard input.isEmpty else { throw .extraDataAfterOutputMaps }
         try self.init(
             tx, xpubDerivations: xpubDerivations, proprietaryInfo: proprietaryInfo, ins: ins, outs: outs,
             additionalTypes: additionalTypes)
@@ -982,6 +983,15 @@ public struct PartiallySignedTx: Equatable, Sendable, BinaryCodable {
     }
 
     private static let magic: [UInt8] = [0x70, 0x73, 0x62, 0x74, 0xff]
+
+    /// The value of type `T` that `bytes` are, all of them, or `nil`.
+    ///
+    /// BIP174 makes a PSBT invalid when a value doesn't match the format of its type, as when bytes are left over.
+    static func decode<T: BinaryDecodable>(_: T.Type, _ bytes: [UInt8], format: T.BinaryFormat? = nil) -> T? {
+        var input = ParserSpan(bytes.span.bytes)
+        guard let value = try? T(parsing: &input, format: format), input.isEmpty else { return nil }
+        return value
+    }
 }
 
 private struct ProprietarySuperKey: Hashable, BinaryCodable {

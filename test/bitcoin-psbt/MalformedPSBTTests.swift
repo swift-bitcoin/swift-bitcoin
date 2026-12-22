@@ -1,6 +1,7 @@
 import BitcoinBase
 import BitcoinCrypto
 import BitcoinPSBT
+import BitcoinWallet
 import Foundation
 import Testing
 
@@ -8,7 +9,7 @@ import Testing
 struct MalformedPSBTTests {
     /// A PSBT with one input and one output.
     static let tx = Transaction(
-        version: .v2, ins: [.init(outpoint: .coinbase)],
+        version: .v2, ins: [.init(outpoint: funding.outpoint(0))],
         outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
 
     /// `tx`'s PSBT with `records` added to its global, input or output map.
@@ -95,6 +96,53 @@ struct MalformedPSBTTests {
         let psbt = try PartiallySignedTx(data)
         #expect(psbt.ins[0].sighashType == value.reversed().reduce(0) { $0 << 8 | UInt32($1) })
         #expect(psbt.data == data)
+    }
+
+    // MARK: Values in their format (BIP174)
+
+    static let prevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))
+    static let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
+
+    @Test(
+        "A value with bytes left over",
+        arguments: [
+            ("PSBT_IN_NON_WITNESS_UTXO", 0x00, funding.data),
+            ("PSBT_IN_WITNESS_UTXO", 0x01, prevout.data),
+            ("PSBT_IN_FINAL_SCRIPTWITNESS", 0x08, Transaction.Witness([[0x01]]).data),
+        ] as [(String, UInt8, [UInt8])])
+    func inputValueWithExtraBytes(_ name: String, _ type: UInt8, _ value: [UInt8]) throws {
+        _ = try PartiallySignedTx(try Self.psbt(input: Self.record(type, value: value)))
+        let data = try Self.psbt(input: Self.record(type, value: value + [0x00]))
+        #expect(throws: PartiallySignedTxError.self, "\(name)") { try PartiallySignedTx(data) }
+    }
+
+    @Test("An unsigned transaction with bytes left over") func unsignedTransactionWithExtraBytes() throws {
+        let valid = try PartiallySignedTx(Self.tx).data
+        // <magic> 01 00 <length> <transaction> ...
+        let length = Int(valid[7])
+        var data = Array(valid.prefix(7)) + [UInt8(length + 1)] + valid[8..<(8 + length)] + [0x00]
+        data += valid[(8 + length)...]
+        #expect(throws: PartiallySignedTxError.invalidUnsignedTransaction) { try PartiallySignedTx(data) }
+    }
+
+    @Test("An extended public key with bytes left over") func extendedKeyWithExtraBytes() throws {
+        let xpub = DescriptorPSBTTests.master.neutered
+        let path = [UInt8](repeating: 0, count: 4)
+        _ = try PartiallySignedTx(try Self.psbt(global: Self.record(0x01, xpub.data, value: path)))
+        let data = try Self.psbt(global: Self.record(0x01, xpub.data + [0x00], value: path))
+        #expect(throws: PartiallySignedTxError.invalidExtendedPublicKey) { try PartiallySignedTx(data) }
+    }
+
+    @Test("A version that isn't 32 bits, or isn't known") func versionEncoding() throws {
+        let fiveBytes = try Self.psbt(global: Self.record(0xfb, value: [0, 0, 0, 0, 0]))
+        #expect(throws: PartiallySignedTxError.invalidVersionEncoding) { try PartiallySignedTx(fiveBytes) }
+        let unknown = try Self.psbt(global: Self.record(0xfb, value: [7, 0, 0, 0]))
+        #expect(throws: PartiallySignedTxError.unsupportedVersion) { try PartiallySignedTx(unknown) }
+    }
+
+    @Test("Bytes after the last output map") func extraDataAfterOutputMaps() throws {
+        let data = try PartiallySignedTx(Self.tx).data + [0x00]
+        #expect(throws: PartiallySignedTxError.extraDataAfterOutputMaps) { try PartiallySignedTx(data) }
     }
 
     // MARK: Fuzzing
