@@ -1,9 +1,6 @@
 import BitcoinCrypto
 import Crypto
 
-/// The public keys or hashes in an output script (scriptPubkey) to match by the input script (scriptSig).
-public typealias OutputScriptSolutions = [[UInt8]]
-
 extension Script {
     /// Match pay-to-pubkey: [PUSHDATA(pubkey) OP_CHECKSIG]
     func matchPayToPubkey() -> [UInt8]? {
@@ -106,78 +103,43 @@ extension Script {
         return (threshold, keys)
     }
 
-    /// Parse an output script (scriptPubKey) and identify script type for standard scripts.
-    ///
-    /// If successful, returns script type and parsed pubkeys or hashes, depending on the type.
-    /// For example, for a P2SH script, the second element in the returned tuple will contain the script hash, for P2PKH it will contain the key hash, etc.
-    public func solveOutputType() -> (OutputType, OutputScriptSolutions) {
-        let scriptPubKey = self
+    /// The script's standard form as an output script, with the keys, hashes or witness program it holds, as
+    /// Bitcoin Core's `Solver` recognizes it.
+    public var outputTemplate: OutputTemplate {
+        // P2SH: OP_HASH160 <20-byte hash> OP_EQUAL, more constrained than the other forms.
+        if isPayToScriptHash, case .pushBytes(let hash) = ops[1] {
+            return .payToScriptHash(hash)
+        }
 
-        // P2SH: Shortcut for pay-to-script-hash, which are more constrained than the other types:
-        // it is always OP_HASH160 20 [20 byte hash] OP_EQUAL
-        if scriptPubKey.isPayToScriptHash {
-            // Extract the 20-byte hash from OP_HASH160 <20> OP_EQUAL
-            if case .pushBytes(let hash) = scriptPubKey.ops[1] {
-                return (.scriptHash, [hash])
+        if isSegwit {
+            let version = witnessVersion
+            let program = witnessProgram
+            switch (version, program.count) {
+            case (0, Hash160.Digest.byteCount): return .payToWitnessPubkeyHash(program)
+            case (0, SHA256.Digest.byteCount): return .payToWitnessScriptHash(program)
+            // Core's solver only knows these two lengths of version 0 program.
+            case (0, _): return .nonStandard
+            case (1, PublicKey.xOnlyLength): return .payToTaproot(outputKey: program)
+            default:
+                if isPayToAnchor { return .payToAnchor }
+                return .witnessUnknown(version: version, program: program)
             }
-            return (.nonStandard, [])
         }
 
-        // Segwit programs
-        if scriptPubKey.isSegwit {
-            let version = scriptPubKey.witnessVersion
-            let program = scriptPubKey.witnessProgram
-
-            if version == 0 {
-                if program.count == Hash160.Digest.byteCount { // 20 bytes
-                    return (.witnessV0KeyHash, [program])
-                }
-                if program.count == SHA256.Digest.byteCount { // 32 bytes
-                    return (.witnessV0ScriptHash, [program])
-                }
-                // v0 must be 20 or 32 in Core's solver
-                return (.nonStandard, [])
-            }
-
-            if version == 1 && program.count == PublicKey.xOnlyLength { // 32-byte x-only
-                return (.witnessV1Taproot, [program])
-            }
-
-            if scriptPubKey.isPayToAnchor {
-                return (.anchor, [])
-            }
-
-            // Unknown witness version (Core returns WITNESS_UNKNOWN with [version, program])
-            return (.witnessUnknown, [[UInt8(truncatingIfNeeded: version)], program])
+        // So long as the script is unspendable and every operation after OP_RETURN is a push, what's in it doesn't
+        // matter.
+        if ops.first == .return, ops.dropFirst().allSatisfy(\.isPush) {
+            return .nullData
         }
-
-        // Null data (OP_RETURN ...) and push-only after the first byte
-        if !scriptPubKey.ops.isEmpty, scriptPubKey.ops[0] == .return,
-            scriptPubKey.ops.dropFirst().allSatisfy({ $0.isPush })
-        {
-            // Provably prunable, data-carrying output
-            // So long as script passes the IsUnspendable() test and all but the first byte passes the IsPushOnly() test we don't care what exactly is in the script.
-            return (.nullData, [])
+        if let key = matchPayToPubkey() {
+            return .payToPubkey(key)
         }
-
-        // Pay-to-pubkey
-        if let pk = scriptPubKey.matchPayToPubkey() {
-            return (.pubkey, [pk])
+        if let hash = matchPayToPubkeyHash() {
+            return .payToPubkeyHash(hash)
         }
-
-        // Pay-to-pubkey-hash
-        if let hash = scriptPubKey.matchPayToPubkeyHash() {
-            return (.pubkeyHash, [hash])
+        if let (threshold, keys) = matchMultisig() {
+            return .payToMultisig(threshold: threshold, keys: keys)
         }
-
-        // Multisig
-        if let (required, keys) = scriptPubKey.matchMultisig() {
-            // Encode like Core: required (1 byte), keys..., key count (1 byte)
-            var solutions: [[UInt8]] = [[UInt8(required)]]
-            solutions.append(contentsOf: keys)
-            solutions.append([UInt8(keys.count)])
-            return (.multisig, solutions)
-        }
-        return (.nonStandard, [])
+        return .nonStandard
     }
 }

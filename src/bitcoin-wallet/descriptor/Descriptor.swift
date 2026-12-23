@@ -1,4 +1,3 @@
-public import enum BitcoinBase.OutputType
 public import struct BitcoinBase.Script
 import BitcoinCrypto
 
@@ -43,23 +42,20 @@ public enum Descriptor: Equatable, Sendable {
     ///
     /// Output types which cannot be described without additional information — the public key behind a pay-to-pubkey-hash output, the redeem script behind a script hash — fall back to ``addr(_:)`` with the output's address, as Bitcoin Core does. Scripts with no inferable form fall back to ``raw(_:)``.
     public init(_ script: Script, network: WalletNetwork = .mainnet) {
-        let (type, solutions) = script.solveOutputType()
         func key(_ data: [UInt8]) -> DescriptorKey { DescriptorKey(origin: nil, key: .publicKey(data)) }
-        switch type {
-        case .pubkey:
-            self = .pk(key(solutions[0]))
-        case .pubkeyHash:
-            self = .addr(LegacyAddress(hash: solutions[0], isScript: false, mainnet: network == .mainnet).description)
-        case .scriptHash:
-            self = .addr(LegacyAddress(hash: solutions[0], isScript: true, mainnet: network == .mainnet).description)
-        case .witnessV0KeyHash:
-            self = .addr(try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 0).encode(solutions[0]))
-        case .witnessV1Taproot:
-            self = .rawtr(key(solutions[0]))
-        case .multisig:
-            let required = Int(solutions[0][0])
-            let keys = solutions[1..<(solutions.count - 1)]
-            self = .multisig(required: required, keys: keys.map(key))
+        switch script.outputTemplate {
+        case .payToPubkey(let publicKey):
+            self = .pk(key(publicKey))
+        case .payToPubkeyHash(let hash):
+            self = .addr(LegacyAddress(hash: hash, isScript: false, mainnet: network == .mainnet).description)
+        case .payToScriptHash(let hash):
+            self = .addr(LegacyAddress(hash: hash, isScript: true, mainnet: network == .mainnet).description)
+        case .payToWitnessPubkeyHash(let hash):
+            self = .addr(try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 0).encode(hash))
+        case .payToTaproot(let outputKey):
+            self = .rawtr(key(outputKey))
+        case .payToMultisig(let threshold, let keys):
+            self = .multisig(required: threshold, keys: keys.map(key))
         default:
             self = .raw([UInt8](script.data))
         }

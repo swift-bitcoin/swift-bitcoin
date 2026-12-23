@@ -4,22 +4,18 @@ import Foundation
 /// Script standardness.
 extension Script {
     // bool IsStandard(const CScript& scriptPubKey, TxoutType& whichType)
-    func isStandard() -> OutputType? {
-        let (whichType, solutions) = solveOutputType()
-
-        if whichType == .nonStandard {
+    func isStandard() -> OutputTemplate? {
+        let template = outputTemplate
+        switch template {
+        case .nonStandard:
             return nil
-        } else if whichType == .multisig {
-            let m = solutions.first![0]
-            let n = solutions.last![0]
+        case .payToMultisig(let m, let keys):
             // Support up to x-of-3 multisig txns as standard
-            if n < 1 || n > 3 {
-                return nil
-            }
-            if m < 1 || m > n {
-                return nil
-            }
+            let n = keys.count
+            guard n >= 1, n <= 3, m >= 1, m <= n else { return nil }
+            return template
+        default:
+            return template
         }
-        return whichType
     }
 }

@@ -150,17 +150,17 @@ extension Transaction {
         var datacarrierBytesLeft = maxDatacarrierBytes
 
         for out in outs {
-            guard let whichType = out.script.isStandard() else {
+            guard let template = out.script.isStandard() else {
                 throw .outputScriptNotStandard
             }
 
-            if whichType == .nullData {
+            if template == .nullData {
                 let size = out.script.binarySize
                 guard size <= datacarrierBytesLeft else {
                     throw .dataCarrierSize
                 }
                 datacarrierBytesLeft -= size
-            } else if whichType == .multisig && !permitBareMultisig {
+            } else if case .payToMultisig = template, !permitBareMultisig {
                 // reason = "bare-multisig"
                 throw .bareMultisig
             }
@@ -316,9 +316,7 @@ extension Transaction {
 
         for (i, txIn) in ins.enumerated() {
             let prev = prevouts[i]
-            let (whichType, _) = prev.script.solveOutputType()
-
-            switch whichType {
+            switch prev.script.outputTemplate {
             case .nonStandard:
                 // "bad-txns-nonstandard-inputs", strprintf("input %u script unknown", i)
                 throw .prevoutNonStandardOutputScript
@@ -326,7 +324,7 @@ extension Transaction {
                 // WITNESS_UNKNOWN failures are typically also caught with a policy flag in the script interpreter, but it can be helpful to catch this type of NONSTANDARD transaction earlier in transaction validation.
                 // "bad-txns-nonstandard-inputs", strprintf("input %u witness program is undefined", i)
                 throw .prevoutWitnessProgramUndefined
-            case .scriptHash:
+            case .payToScriptHash:
                 var runtime = ScriptRuntime([], tx: self, input: i, prevouts: prevouts)
                 do {
                     try runtime.run(txIn.script, stack: [], sigVersion: .base)
