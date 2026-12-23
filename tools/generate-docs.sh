@@ -16,6 +16,7 @@ MODULE_DIRS=(
     bitcoin-crypto
     bitcoin-base
     bitcoin-miniscript
+    bitcoin-miniscript-builder
     bitcoin-wallet
     bitcoin-psbt
     bitcoin-blockchain
@@ -47,6 +48,7 @@ TARGETS=(
     BitcoinBase
     BitcoinBlockchain
     BitcoinMiniscript
+    BitcoinMiniscriptBuilder
     BitcoinWallet
     BitcoinPSBT
     BitcoinTransport

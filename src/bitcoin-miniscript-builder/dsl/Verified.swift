@@ -1,3 +1,4 @@
+public import BitcoinMiniscript
 public import struct BitcoinBase.Script
 
 // Swift allows a single conditional conformance per protocol, so where a Miniscript rule says a property holds under
@@ -14,7 +15,7 @@ public import struct BitcoinBase.Script
 public struct VerifiedO<X: MiniscriptExp>: MiniscriptExp, ModO {
     public typealias Context = X.Context
 
-    /// - Throws: ``ParseError/missingProperty(_:)`` if `x` is not `o`.
+    /// - Throws: `ParseError.missingProperty(_:)` if `x` is not `o`.
     public init(_ x: X) throws(ParseError) {
         guard x.properties.mods.contains(.o) else { throw .missingProperty(.o) }
         self.x = x
@@ -42,7 +43,7 @@ extension VerifiedO: ModU where X: ModU {}
 public struct VerifiedN<X: MiniscriptExp>: MiniscriptExp, ModN {
     public typealias Context = X.Context
 
-    /// - Throws: ``ParseError/missingProperty(_:)`` if `x` is not `n`.
+    /// - Throws: `ParseError.missingProperty(_:)` if `x` is not `n`.
     public init(_ x: X) throws(ParseError) {
         guard x.properties.mods.contains(.n) else { throw .missingProperty(.n) }
         self.x = x
@@ -70,7 +71,7 @@ extension VerifiedN: ModU where X: ModU {}
 public struct VerifiedD<X: MiniscriptExp>: MiniscriptExp, ModD {
     public typealias Context = X.Context
 
-    /// - Throws: ``ParseError/missingProperty(_:)`` if `x` is not `d`.
+    /// - Throws: `ParseError.missingProperty(_:)` if `x` is not `d`.
     public init(_ x: X) throws(ParseError) {
         guard x.properties.mods.contains(.d) else { throw .missingProperty(.d) }
         self.x = x

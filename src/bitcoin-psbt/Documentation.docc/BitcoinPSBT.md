@@ -9,7 +9,7 @@ Create, update, sign, combine and finalize partially signed Bitcoin transactions
 
 ## Overview
 
-> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | PSBT | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Miniscript Builder][miniscriptbuilder] | [Wallet][wallet] | PSBT | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 A partially signed Bitcoin transaction is a transaction together with everything its signers need to sign it: the outputs it spends, their scripts, and the keys that can sign them. Wallets pass PSBTs to one another, and to hardware signers, so that each adds what it knows until the transaction is complete. That makes PSBTs the common format for watch-only wallets, multisig wallets and transactions that several parties fund together.
 
@@ -70,6 +70,7 @@ Start with <doc:GettingStarted>.
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript
+[miniscriptbuilder]: /documentation/bitcoinminiscriptbuilder
 [wallet]: /documentation/bitcoinwallet
 [psbt]: /documentation/bitcoinpsbt
 [blockchain]: /documentation/bitcoinblockchain

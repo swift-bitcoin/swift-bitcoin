@@ -9,7 +9,7 @@ Bitcoin RPC (Remote Procedure Call) contains the basic JSON-RPC types along with
 
 ## Overview
 
-> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | RPC | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Miniscript Builder][miniscriptbuilder] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | RPC | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 _BitcoinRPC_ example:
 
@@ -31,6 +31,7 @@ print(blockchainInfo)
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript
+[miniscriptbuilder]: /documentation/bitcoinminiscriptbuilder
 [wallet]: /documentation/bitcoinwallet
 [psbt]: /documentation/bitcoinpsbt
 [blockchain]: /documentation/bitcoinblockchain

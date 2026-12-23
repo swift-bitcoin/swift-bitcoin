@@ -11,7 +11,7 @@ struct BitcoinMiniscriptMacrosPlugin: CompilerPlugin {
 }
 
 /// `#miniscript("and_v(v:pk(\(key)),older(144))")`: type-checks a Miniscript string at compile time and expands to the
-/// equivalent `BitcoinMiniscript` DSL expression.
+/// equivalent `BitcoinMiniscriptBuilder` DSL expression.
 ///
 /// Keys, hashes and numbers can be interpolated (`\(key)`, `\(hash)`, `\(n)`) or written as literals (hex keys and
 /// hashes, decimal numbers). `k` in `thresh`, `multi` and `multi_a` must be a literal, as it decides validity.
@@ -74,7 +74,7 @@ public struct MiniscriptMacro: ExpressionMacro {
             }
         }
         let contextType = scriptContext == .p2wsh ? "P2WSH" : "Tapscript"
-        return "BitcoinMiniscript.\(raw: contextType).miniscript(\(raw: code))"
+        return "BitcoinMiniscriptBuilder.\(raw: contextType).miniscript(\(raw: code))"
     }
 
     static let tooDeep = MacroExpansionErrorMessage(
@@ -122,7 +122,7 @@ struct Generator {
 
     static func placeholder(_ index: Int) -> String { "$\(index)" }
 
-    var contextType: String { "BitcoinMiniscript.\(context == .p2wsh ? "P2WSH" : "Tapscript")" }
+    var contextType: String { "BitcoinMiniscriptBuilder.\(context == .p2wsh ? "P2WSH" : "Tapscript")" }
 
     /// The generated code, the properties the generated DSL type declares through marker conformances, and the
     /// properties the Miniscript rules give the expression.
@@ -189,8 +189,8 @@ struct Generator {
 
     private func generateCode(_ node: ASTNode) throws -> (String, Set<TypeModifier>) {
         switch node {
-        case .arg("0"): return ("BitcoinMiniscript.Zero<\(contextType)>()", [.z, .u, .d])
-        case .arg("1"): return ("BitcoinMiniscript.One<\(contextType)>()", [.z, .u])
+        case .arg("0"): return ("BitcoinMiniscriptBuilder.Zero<\(contextType)>()", [.z, .u, .d])
+        case .arg("1"): return ("BitcoinMiniscriptBuilder.One<\(contextType)>()", [.z, .u])
         case .arg(let value): throw MacroExpansionErrorMessage("Expected an expression, found '\(value)'")
         case .wrapper(let name, let x): return try wrapper(name, x)
         case .fragment(let name, let args): return try fragment(name, args)
@@ -220,27 +220,27 @@ struct Generator {
             markers = o.union(keep(.u)).union([.d])
         default: throw MacroExpansionErrorMessage("Unknown wrapper '\(name):'")
         }
-        return ("BitcoinMiniscript.\(name.uppercased())_(\(x.code))", markers)
+        return ("BitcoinMiniscriptBuilder.\(name.uppercased())_(\(x.code))", markers)
     }
 
     private func fragment(_ name: String, _ args: [ASTNode]) throws -> (String, Set<TypeModifier>) {
         let type = "<\(contextType)>"
         switch name {
-        case "pk_k": return ("BitcoinMiniscript.PK_K\(type)(\(try key(args[0])))", [.o, .n, .d, .u])
-        case "pk_h": return ("BitcoinMiniscript.PK_H\(type)(\(try key(args[0])))", [.n, .d, .u])
-        case "pk": return ("BitcoinMiniscript.PK\(type)(\(try key(args[0])))", [.o, .n, .d, .u])
-        case "pkh": return ("BitcoinMiniscript.PKH\(type)(\(try key(args[0])))", [.n, .d, .u])
-        case "older": return ("BitcoinMiniscript.Older\(type)(\(try number(args[0])))", [.z])
-        case "after": return ("BitcoinMiniscript.After\(type)(\(try number(args[0])))", [.z])
-        case "sha256": return ("BitcoinMiniscript.SHA256\(type)(\(try hash(args[0], 32)))", [.o, .n, .d, .u])
-        case "hash256": return ("BitcoinMiniscript.Hash256\(type)(\(try hash(args[0], 32)))", [.o, .n, .d, .u])
-        case "ripemd160": return ("BitcoinMiniscript.RIPEMD160\(type)(\(try hash(args[0], 20)))", [.o, .n, .d, .u])
-        case "hash160": return ("BitcoinMiniscript.Hash160\(type)(\(try hash(args[0], 20)))", [.o, .n, .d, .u])
+        case "pk_k": return ("BitcoinMiniscriptBuilder.PK_K\(type)(\(try key(args[0])))", [.o, .n, .d, .u])
+        case "pk_h": return ("BitcoinMiniscriptBuilder.PK_H\(type)(\(try key(args[0])))", [.n, .d, .u])
+        case "pk": return ("BitcoinMiniscriptBuilder.PK\(type)(\(try key(args[0])))", [.o, .n, .d, .u])
+        case "pkh": return ("BitcoinMiniscriptBuilder.PKH\(type)(\(try key(args[0])))", [.n, .d, .u])
+        case "older": return ("BitcoinMiniscriptBuilder.Older\(type)(\(try number(args[0])))", [.z])
+        case "after": return ("BitcoinMiniscriptBuilder.After\(type)(\(try number(args[0])))", [.z])
+        case "sha256": return ("BitcoinMiniscriptBuilder.SHA256\(type)(\(try hash(args[0], 32)))", [.o, .n, .d, .u])
+        case "hash256": return ("BitcoinMiniscriptBuilder.Hash256\(type)(\(try hash(args[0], 32)))", [.o, .n, .d, .u])
+        case "ripemd160": return ("BitcoinMiniscriptBuilder.RIPEMD160\(type)(\(try hash(args[0], 20)))", [.o, .n, .d, .u])
+        case "hash160": return ("BitcoinMiniscriptBuilder.Hash160\(type)(\(try hash(args[0], 20)))", [.o, .n, .d, .u])
         case "multi", "multi_a":
             let keys = try args.dropFirst().map { arg in try key(arg) }
             let type = name == "multi" ? "Multi" : "MultiA"
             let markers: Set<TypeModifier> = name == "multi" ? [.n, .d, .u] : [.d, .u]
-            return ("BitcoinMiniscript.\(type)(\(([try number(args[0])] + keys).joined(separator: ", ")))", markers)
+            return ("BitcoinMiniscriptBuilder.\(type)(\(([try number(args[0])] + keys).joined(separator: ", ")))", markers)
         case "andor":
             let x = try require(try generate(args[0]), [.d, .u])
             let (y, z) = (try generate(args[1]), try generate(args[2]))
@@ -298,18 +298,18 @@ struct Generator {
             // The generated `Thresh(k, …)` functions take up to 20 subexpressions; beyond that, build the same
             // `Thresh_` list type a `ThreshBuilder` block produces.
             if subs.count <= 20 {
-                return ("BitcoinMiniscript.Thresh(\(([k] + subs.map(\.code)).joined(separator: ", ")))", markers)
+                return ("BitcoinMiniscriptBuilder.Thresh(\(([k] + subs.map(\.code)).joined(separator: ", ")))", markers)
             }
-            var list = "BitcoinMiniscript.ThreshFirst(\(subs[0].code))"
-            for sub in subs.dropFirst() { list = "BitcoinMiniscript.ThreshNext(\(list), \(sub.code))" }
-            return ("BitcoinMiniscript.Thresh_(\(k), \(list))", markers)
+            var list = "BitcoinMiniscriptBuilder.ThreshFirst(\(subs[0].code))"
+            for sub in subs.dropFirst() { list = "BitcoinMiniscriptBuilder.ThreshNext(\(list), \(sub.code))" }
+            return ("BitcoinMiniscriptBuilder.Thresh_(\(k), \(list))", markers)
         default:
             throw MacroExpansionErrorMessage("Unknown fragment '\(name)'")
         }
     }
 
     private func call(_ type: String, _ args: Generated...) -> String {
-        "BitcoinMiniscript.\(type)(\(args.map(\.code).joined(separator: ", ")))"
+        "BitcoinMiniscriptBuilder.\(type)(\(args.map(\.code).joined(separator: ", ")))"
     }
 
     /// Makes sure the generated DSL type declares `mods`, which the Miniscript rules already guarantee, by wrapping it
@@ -321,7 +321,7 @@ struct Generator {
                 throw MacroExpansionErrorMessage("Internal error: \(x.code) lacks a required property")
             }
             let wrapper = mod == .o ? "VerifiedO" : mod == .n ? "VerifiedN" : "VerifiedD"
-            x.code = "(try! BitcoinMiniscript.\(wrapper)(\(x.code)))"
+            x.code = "(try! BitcoinMiniscriptBuilder.\(wrapper)(\(x.code)))"
             x.markers.insert(mod)
         }
         guard mods.isSubset(of: x.markers) else {
@@ -347,7 +347,7 @@ struct Generator {
             let kind = context == .p2wsh ? "33-byte compressed" : "32-byte x-only"
             throw MacroExpansionErrorMessage("Expected a \(kind) public key in hex, or an interpolated PublicKey")
         }
-        return "BitcoinMiniscript.MiniscriptMacroSupport.key(\(Self.literal(bytes)), .\(context))"
+        return "BitcoinMiniscriptBuilder.MiniscriptMacroSupport.key(\(Self.literal(bytes)), .\(context))"
     }
 
     private func hash(_ node: ASTNode, _ length: Int) throws -> String {

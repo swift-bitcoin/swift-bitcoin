@@ -61,12 +61,6 @@ struct AnalysisTests {
         #expect(checked >= 40)
     }
 
-    @Test func dslAndParserAgree() throws {
-        let exp = P2WSH.miniscript(OrD(PK(SanityTests.keys[1]), AndV(V∶PKH(SanityTests.keys[2]), Older(144))))
-        #expect(exp.resources == (try Miniscript(exp.description)).resources)
-        #expect(exp.resources.satisfaction?.size == 1 + 73 + 34)
-    }
-
     @Test func impossibleDissatisfaction() throws {
         let analysis = try Self.miniscript("and_v(v:pk(K1),pk(K2))").analysis
         #expect(analysis.resources.dissatisfaction == nil)

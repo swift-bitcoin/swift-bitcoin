@@ -10,11 +10,11 @@ Pure-Swift Bitcoin client implementation with full node capabilities.
 
 ## Overview
 
-> Modules: Swift Bitcoin | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: Swift Bitcoin | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Miniscript Builder][miniscriptbuilder] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 The Swift Bitcoin package contains:
 - The _Bitcoin_ Swift umbrella library.
-- The _Crypto_, _Base_, _Miniscript_, _Wallet_, _PSBT_, _Blockchain_, _Transport_ and _RPC_ area-specific libraries.
+- The _Crypto_, _Base_, _Miniscript_, _Miniscript Builder_, _Wallet_, _PSBT_, _Blockchain_, _Transport_ and _RPC_ area-specific libraries.
 - The Bitcoin Utility (`bcutil`) command line tool.
 - The Bitcoin Node (`bcnode`) full node service.
 
@@ -34,6 +34,7 @@ The Swift Bitcoin package contains:
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript
+[miniscriptbuilder]: /documentation/bitcoinminiscriptbuilder
 [wallet]: /documentation/bitcoinwallet
 [psbt]: /documentation/bitcoinpsbt
 [blockchain]: /documentation/bitcoinblockchain

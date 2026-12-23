@@ -323,18 +323,4 @@ struct SanityTests {
         #expect(MiniscriptProperties.maxTapscriptSize == 327_860)
     }
 
-    @Test func dslAndParserAgree() throws {
-        let key1 = Self.keys[1], key2 = Self.keys[2]
-        let sane = P2WSH.miniscript(OrD(PK(key1), AndV(V∶PK(key2), Older(144))))
-        #expect(sane.isSane)
-        #expect(try Miniscript(sane.description).isSane)
-
-        let duplicate = P2WSH.miniscript(AndV(V∶PK(key1), PK(key1)))
-        #expect(duplicate.sanityIssues == [.duplicateKey])
-
-        let malleable = P2WSH.miniscript(OrI(PK(key1), Older(144)))
-        // Non-malleable: the timelock branch can't be stripped of anything, but it needs no signature.
-        #expect(malleable.sanityIssues == [.noSignatureRequired])
-        #expect(try Miniscript(malleable.description).sanityIssues == malleable.sanityIssues)
-    }
 }

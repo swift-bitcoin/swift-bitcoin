@@ -6,7 +6,7 @@ import Testing
 @testable import BitcoinMiniscript
 
 struct DecodingTests {
-    static let keys = SanityTests.keys + [DSLTests.key]
+    static let keys = SanityTests.keys + [SecretKey().publicKey]
 
     /// Decodes the script of `miniscript` and checks it is the same script.
     @discardableResult
@@ -30,13 +30,6 @@ struct DecodingTests {
         }
         // Most vectors are valid in both contexts (59 in P2WSH).
         #expect(count >= 45)
-    }
-
-    @Test func dslCorpusRoundTrips() throws {
-        for exp in DSLTests.corpus {
-            guard let exp = exp as? any ExpB else { continue }
-            try Self.roundTrip(try Miniscript(exp.description, context: exp.context))
-        }
     }
 
     @Test func decodesToTheCanonicalText() throws {

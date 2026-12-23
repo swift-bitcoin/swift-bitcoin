@@ -4,7 +4,7 @@ import PackagePlugin
 @main
 struct GenerateMiniscriptWrapperMashups: CommandPlugin {
     func performCommand(context: PluginContext, arguments: [String]) throws {
-        let target = context.package.targets.first(where: { $0.name == "BitcoinMiniscript" })!
+        let target = context.package.targets.first(where: { $0.name == "BitcoinMiniscriptBuilder" })!
         let fileURL = target.directoryURL.appending(path: "dsl/WrapperCombinations.swift")
 
         // `FileHandle(forWritingTo:)` refuses to create new files.

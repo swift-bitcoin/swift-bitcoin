@@ -4,6 +4,7 @@ import Crypto
 import Testing
 
 @testable import BitcoinMiniscript
+@testable import BitcoinMiniscriptBuilder
 
 /// P2WSH and Tapscript differences in the Miniscript specification.
 struct ContextTests {

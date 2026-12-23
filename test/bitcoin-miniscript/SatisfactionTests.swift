@@ -163,12 +163,6 @@ struct SatisfactionTests {
         #expect(estimate.size == 2 * 73)
     }
 
-    @Test func dslExpressions() throws {
-        let exp = P2WSH.miniscript(OrD(PK(a.publicKey), AndV(V∶PK(b.publicKey), Older(144))))
-        let satisfier = Satisfier(signatures: [b.publicKey: [1, 2, 3]], sequence: 144)
-        #expect(try exp.satisfaction(using: satisfier) == Miniscript(exp.description).satisfaction(using: satisfier))
-    }
-
     /// Bitcoin Core's vectors, with every key and preimage available and height-based timelocks satisfied: whenever a
     /// satisfaction is found, it must spend.
     @Test func vectorsSpend() throws {

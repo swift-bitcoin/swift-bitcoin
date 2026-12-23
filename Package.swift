@@ -29,6 +29,7 @@ let package = Package(
         .library(name: "BitcoinBlockchain", targets: ["BitcoinBlockchain"]),
         .library(name: "BitcoinPSBT", targets: ["BitcoinPSBT"]),
         .library(name: "BitcoinWallet", targets: ["BitcoinWallet"]),
+        .library(name: "BitcoinMiniscriptBuilder", targets: ["BitcoinMiniscriptBuilder"]),
         .library(name: "BitcoinMiniscript", targets: ["BitcoinMiniscript"]),
         .library(name: "BitcoinBase", targets: ["BitcoinBase"]),
         .library(name: "BitcoinCrypto", targets: ["BitcoinCrypto"]),
@@ -165,12 +166,25 @@ let package = Package(
             name: "BitcoinMiniscript",
             dependencies: [
                 "BitcoinMiniscriptCore",
-                "BitcoinMiniscriptMacros",
                 "BitcoinBase",
                 "BitcoinCrypto",
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "src/bitcoin-miniscript",
+            swiftSettings: swiftSettings
+        ),
+        // The Miniscript DSL and the `#miniscript` macro. Not part of the `Bitcoin` umbrella: its fragment types, such as
+        // `SHA256` and `Hash160`, share names with BitcoinCrypto's and BitcoinBase's types.
+        .target(
+            name: "BitcoinMiniscriptBuilder",
+            dependencies: [
+                "BitcoinMiniscript",
+                "BitcoinMiniscriptCore",
+                "BitcoinMiniscriptMacros",
+                "BitcoinBase",
+                "BitcoinCrypto",
+            ],
+            path: "src/bitcoin-miniscript-builder",
             swiftSettings: swiftSettings
         ),
         // Miniscript parsing and type rules without Bitcoin dependencies, shared with the `#miniscript` macro.
@@ -339,6 +353,18 @@ let package = Package(
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "test/bitcoin-miniscript",
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "BitcoinMiniscriptBuilderTests",
+            dependencies: [
+                "BitcoinMiniscriptBuilder",
+                "BitcoinMiniscript",
+                "BitcoinMiniscriptCore",
+                "BitcoinBase",
+                "BitcoinCrypto",
+            ],
+            path: "test/bitcoin-miniscript-builder",
             swiftSettings: swiftSettings
         ),
         .testTarget(

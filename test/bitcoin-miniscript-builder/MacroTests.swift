@@ -1,6 +1,7 @@
 import BitcoinBase
 import BitcoinCrypto
 import BitcoinMiniscript
+import BitcoinMiniscriptBuilder
 import Testing
 
 struct MacroTests {

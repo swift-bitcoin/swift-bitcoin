@@ -13,18 +13,12 @@ struct Parser {
 
     @Test func mixedTimeHeightInOrIsAllowed() throws {
         // Different `or` branches may use different timelock kinds.
-        let exp = P2WSH.miniscript(OrI(Older(1), Older(0x0040_ffff)))
-        let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
-        #expect(miniscript.properties.k)
+        #expect(try Miniscript("or_i(older(1),older(4259839))").properties.k)
+        #expect(try Miniscript("or_i(after(1),older(4259839))").properties.k)
     }
 
     @Test func mixedTimeHeightInAnd() throws {
-        let exp = P2WSH.miniscript(AndV(V∶Older(1), Older(0x0040_ffff)))
-        let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
-        #expect(!miniscript.properties.k)
-
+        #expect(try !Miniscript("and_v(v:older(1),older(4259839))").properties.k)
         // Absolute locks mixed in `and_b`, nested under an `or`.
         #expect(try !Miniscript("or_i(0,and_b(after(1),a:after(500000000)))").properties.k)
         // `andor(X,Y,Z)`: X and Y are combined, Z is the alternative.
@@ -52,29 +46,21 @@ struct Parser {
     }
 
     @Test func multiA() throws {
-        let keys = (0..<3).map { _ in SecretKey().publicKey }
-        let hex = keys.map(\.xOnlyData.hex)
-        let exp = MultiA(2, keys[0], keys[1], keys[2])
+        let hex = (0..<3).map { _ in SecretKey().publicKey.xOnlyData.hex }
+        let miniscript = try Miniscript("multi_a(2,\(hex.joined(separator: ",")))", context: .tapscript)
         let expected = "\(hex[0]) OP_CHECKSIG \(hex[1]) OP_CHECKSIGADD \(hex[2]) OP_CHECKSIGADD 2 OP_NUMEQUAL"
-        #expect(Script(exp.compiled).asm() == expected)
-        let miniscript = try Miniscript(exp.description, context: .tapscript)
-        #expect(miniscript.evaluated == exp.compiled)
         #expect(Script(miniscript.evaluated).asm() == expected)
     }
 
     @Test func multiAboveSixteen() throws {
-        let k = (0..<20).map { _ in SecretKey().publicKey }
-        let exp = Multi(
-            17, k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9], k[10], k[11], k[12], k[13], k[14], k[15],
-            k[16], k[17], k[18], k[19])
-        #expect(exp.compiled.first == .encodeMinimally(17))
-        #expect(exp.compiled.first != .constant(17))
-        #expect(exp.compiled[exp.compiled.count - 2] == .encodeMinimally(20))
-        let asm = Script(exp.compiled).asm()
+        let hex = (0..<20).map { _ in SecretKey().publicKey.compressedData!.hex }
+        let ops = try Miniscript("multi(17,\(hex.joined(separator: ",")))").evaluated
+        #expect(ops.first == .encodeMinimally(17))
+        #expect(ops.first != .constant(17))
+        #expect(ops[ops.count - 2] == .encodeMinimally(20))
+        let asm = Script(ops).asm()
         #expect(asm.hasPrefix("17 "))
         #expect(asm.hasSuffix(" 20 OP_CHECKMULTISIG"))
-        let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
     }
 
     @Test func multiArgumentRanges() throws {
@@ -88,13 +74,6 @@ struct Parser {
         #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("thresh(0,pk(\(hex[0])))") }
     }
 
-    @Test func mixedTimeHeightValid() throws {
-        let exp = P2WSH.miniscript(OrI(After(1), Older(0x0040_ffff)))
-        let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
-        #expect(miniscript.properties.k)
-    }
-
     let keyHex = SecretKey().publicKey.compressedData!.hex
 
     func mods(_ source: String) throws -> Set<TypeModifier> {
@@ -105,19 +84,11 @@ struct Parser {
         // t:X = and_v(X,1) and and_v never has `d`.
         #expect(try mods("t:v:pk(\(keyHex))") == [.o, .n, .u, .s, .f])
         #expect(try mods("and_v(v:pk(\(keyHex)),1)") == [.o, .n, .u, .s, .f])
-
-        // The DSL agrees.
-        let t: Any = P2WSH.miniscript(T∶V∶PK(SecretKey().publicKey))
-        #expect(!(t is any ModD))
-        #expect(t is any ModO & ModN & ModU)
     }
 
     @Test func dWrapperIsNotUnitInP2WSH() throws {
         // d:X has `u` only in Tapscript.
         #expect(try mods("dv:older(1)") == [.o, .n, .d, .e])
-        let d: Any = P2WSH.miniscript(D∶V∶Older(1))
-        #expect(!(d is any ModU))
-        #expect(d is any ModO & ModN & ModD)
         // So it cannot be the `X` of `andor`, which requires `Bdu`.
         #expect(throws: ParseError.invalidFragmentArgumentType) {
             try Miniscript("andor(dv:older(1),pk(\(keyHex)),pk(\(keyHex)))")
@@ -188,7 +159,5 @@ struct Parser {
         #expect(try miniscript.satisfaction(using: OnlySignatures(key: keys[1])).witness == [[1]])
         #expect(throws: SatisfactionError.unavailable) { try miniscript.satisfaction(using: OnlySignatures(key: keys[2])) }
         #expect(Script(miniscript) == Script(miniscript.evaluated))
-        let exp = P2WSH.miniscript(PK(keys[1]))
-        #expect(Script(exp) == Script(exp.compiled))
     }
 }

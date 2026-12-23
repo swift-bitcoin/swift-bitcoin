@@ -1,3 +1,4 @@
+public import BitcoinMiniscript
 import Crypto
 
 public import struct BitcoinBase.Script

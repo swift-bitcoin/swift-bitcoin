@@ -1,3 +1,4 @@
+public import BitcoinMiniscript
 public import struct BitcoinBase.Script
 
 infix operator ∶ : AssignmentPrecedence

@@ -3,6 +3,7 @@ import BitcoinCrypto
 import Testing
 
 @testable import BitcoinMiniscript
+@testable import BitcoinMiniscriptBuilder
 
 struct DSLTests {
     static let key = SecretKey().publicKey
@@ -71,6 +72,11 @@ struct DSLTests {
     @Test(arguments: corpus.indices) func markersAreSound(_ i: Int) {
         let exp = Self.corpus[i]
         #expect(Self.markers(exp).isSubset(of: exp.properties.mods), "\(exp)")
+    }
+
+    @Test func scriptFromExpression() {
+        let exp = P2WSH.miniscript(PK(Self.key))
+        #expect(Script(exp) == Script(exp.compiled))
     }
 
     @Test func verifiedUnlocksDisjunctiveProperties() throws {
