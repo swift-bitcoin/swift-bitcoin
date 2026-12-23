@@ -93,7 +93,7 @@ struct DescriptorTests {
             outs: [.init(value: 90_000, script: prevout.script)])
         let witness: [[UInt8]]
         if case .wsh(let miniscript) = descriptor {
-            let script = Script(try #require(miniscript.miniscript).evaluated)
+            let script = Script(try #require(miniscript.miniscript).compiled)
             let sighash = try tx.segwitSignatureHash(
                 input: 0, sighashType: .all, scriptCode: script, prevout: prevout
             )
@@ -102,7 +102,7 @@ struct DescriptorTests {
                 signatures[secret.publicKey] =
                     ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).serialized
             }
-            witness = try descriptor.witness(using: Satisfier(signatures: signatures, sequence: sequence))
+            witness = try descriptor.witness(using: Satisfier(signatures: signatures, sequence: tx.ins[0].sequence))
         } else {
             // Tapscript signatures commit to the leaf.
             let unsigned = tx
@@ -117,7 +117,7 @@ struct DescriptorTests {
                             secret.schnorrSignature(forHash: sighash)
                         ).serialized
                 }
-                return Satisfier(signatures: signatures, sequence: sequence)
+                return Satisfier(signatures: signatures, sequence: tx.ins[0].sequence)
             }
         }
         tx.ins[0].witness = .init(witness)

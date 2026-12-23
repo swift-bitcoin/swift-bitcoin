@@ -1,4 +1,5 @@
 public import BitcoinCrypto
+public import struct BitcoinBase.Transaction
 import Crypto
 
 /// Whether a satisfier can provide a value: a signature or a preimage.
@@ -58,23 +59,28 @@ public struct Satisfier: MiniscriptSatisfier, Sendable {
     /// - Parameters:
     ///   - signatures: Signatures by key, serialized as they go in the witness.
     ///   - preimages: Known 32-byte preimages; each one answers every hash function it matches.
-    ///   - sequence: The spending input's sequence number (`nSequence`), for `older`. `older` also needs a
-    ///     transaction of version 2 or higher.
-    ///   - lockTime: The spending transaction's lock time (`nLockTime`), for `after`. `after` also needs an input
-    ///     sequence that isn't final (`0xffffffff`).
+    ///   - sequence: The spending input's sequence, for `older`, or `nil` if relative lock times don't apply: they
+    ///     need a transaction of version 2 or higher.
+    ///   - locktime: The spending transaction's lock time, for `after`, or `nil` if it doesn't apply: it needs an
+    ///     input sequence that isn't final.
     public init(
-        signatures: [PublicKey: [UInt8]] = [:], preimages: [[UInt8]] = [], sequence: Int? = nil, lockTime: Int? = nil
+        signatures: [PublicKey: [UInt8]] = [:], preimages: [[UInt8]] = [], sequence: Transaction.Input.Sequence? = nil,
+        locktime: Transaction.Locktime? = nil
     ) {
         self.signatures = signatures
         self.preimages = preimages
         self.sequence = sequence
-        self.lockTime = lockTime
+        self.locktime = locktime
     }
 
+    /// Signatures by key, serialized as they go in the witness.
     public var signatures: [PublicKey: [UInt8]]
+    /// Known 32-byte preimages; each one answers every hash function it matches.
     public var preimages: [[UInt8]]
-    public var sequence: Int?
-    public var lockTime: Int?
+    /// The spending input's sequence, for `older`, or `nil` if relative lock times don't apply.
+    public var sequence: Transaction.Input.Sequence?
+    /// The spending transaction's lock time, for `after`, or `nil` if it doesn't apply.
+    public var locktime: Transaction.Locktime?
 
     /// The signature for `key`, which in Tapscript matches any key with the same x coordinate.
     public func signature(for key: PublicKey, in context: Miniscript.Context) -> Availability<[UInt8]> {
@@ -97,15 +103,17 @@ public struct Satisfier: MiniscriptSatisfier, Sendable {
 
     /// BIP 68 and BIP 112: the lock is enabled, of the same kind (blocks or time), and at least `n`.
     public func checkOlder(_ n: Int) -> Bool {
-        guard let sequence else { return false }
-        let disableFlag = 1 << 31, typeFlag = MiniscriptProperties.sequenceLocktimeTypeFlag, mask = 0xffff
-        return sequence & disableFlag == 0 && sequence & typeFlag == n & typeFlag && n & mask <= sequence & mask
+        guard let sequence, let required = Transaction.Input.Sequence(rawValue: n) else { return false }
+        if let blocks = required.locktimeBlocks { return sequence.locktimeBlocks.map { blocks <= $0 } ?? false }
+        if let seconds = required.locktimeSeconds { return sequence.locktimeSeconds.map { seconds <= $0 } ?? false }
+        return false
     }
 
     /// BIP 65: the lock time is of the same kind (height or time) and at least `n`.
     public func checkAfter(_ n: Int) -> Bool {
-        guard let lockTime else { return false }
-        let threshold = MiniscriptProperties.locktimeThreshold
-        return (lockTime < threshold) == (n < threshold) && n <= lockTime
+        guard let locktime, let required = Transaction.Locktime(rawValue: n) else { return false }
+        if let height = required.blockHeight { return locktime.blockHeight.map { height <= $0 } ?? false }
+        if let time = required.secondsSince1970 { return locktime.secondsSince1970.map { time <= $0 } ?? false }
+        return false
     }
 }

@@ -49,12 +49,12 @@ struct Parser {
         let hex = (0..<3).map { _ in SecretKey().publicKey.xOnlyData.hex }
         let miniscript = try Miniscript("multi_a(2,\(hex.joined(separator: ",")))", context: .tapscript)
         let expected = "\(hex[0]) OP_CHECKSIG \(hex[1]) OP_CHECKSIGADD \(hex[2]) OP_CHECKSIGADD 2 OP_NUMEQUAL"
-        #expect(Script(miniscript.evaluated).asm() == expected)
+        #expect(Script(miniscript.compiled).asm() == expected)
     }
 
     @Test func multiAboveSixteen() throws {
         let hex = (0..<20).map { _ in SecretKey().publicKey.compressedData!.hex }
-        let ops = try Miniscript("multi(17,\(hex.joined(separator: ",")))").evaluated
+        let ops = try Miniscript("multi(17,\(hex.joined(separator: ",")))").compiled
         #expect(ops.first == .encodeMinimally(17))
         #expect(ops.first != .constant(17))
         #expect(ops[ops.count - 2] == .encodeMinimally(20))
@@ -158,6 +158,6 @@ struct Parser {
         let miniscript = try Miniscript(source)
         #expect(try miniscript.satisfaction(using: OnlySignatures(key: keys[1])).witness == [[1]])
         #expect(throws: SatisfactionError.unavailable) { try miniscript.satisfaction(using: OnlySignatures(key: keys[2])) }
-        #expect(Script(miniscript) == Script(miniscript.evaluated))
+        #expect(Script(miniscript) == Script(miniscript.compiled))
     }
 }

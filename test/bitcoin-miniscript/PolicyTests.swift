@@ -178,9 +178,9 @@ struct PolicyTests {
         #expect(policy.relativeTimelocks == [144])
         #expect(policy.absoluteTimelocks.isEmpty)
         // Before 144 blocks, only the multisig is left.
-        #expect(policy.at(sequence: 143) == (try Policy(Self.source("thresh(2,pk(K0),pk(K1),pk(K2))")).lifted))
-        #expect(policy.at(sequence: 144) == policy)
-        #expect(SemanticPolicy.after(100).at(lockTime: 99) == .unsatisfiable)
+        #expect(policy.at(sequence: .init(locktimeBlocks: 143)!) == (try Policy(Self.source("thresh(2,pk(K0),pk(K1),pk(K2))")).lifted))
+        #expect(policy.at(sequence: .init(locktimeBlocks: 144)!) == policy)
+        #expect(SemanticPolicy.after(100).at(locktime: .init(rawValue: 99)!) == .unsatisfiable)
         #expect(SemanticPolicy.unsatisfiable.minimumKeys == nil)
     }
 
@@ -197,7 +197,7 @@ struct PolicyTests {
     @Test func rawKeyHashes() throws {
         let secret = SatisfactionTests.secrets[1]
         let key = secret.publicKey.compressedData!
-        let script = Script(try Miniscript("pkh(\(key.hex))").evaluated)
+        let script = Script(try Miniscript("pkh(\(key.hex))").compiled)
         let hash = [UInt8](Hash160.hash(data: key))
         #expect(throws: ParseError.unknownKeyHash(hash)) { try Miniscript(decoding: script) }
         let raw = try Miniscript(decoding: script, allowRawKeyHashes: true)

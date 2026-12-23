@@ -25,7 +25,7 @@ let exp = P2WSH.miniscript(AndOr(PK(key1), OrI(AndV(V∶PKH(key2), Hash160(payme
 #expect(exp.properties.type == .B)
 
 let miniscript = try Miniscript(exp.description)
-#expect(miniscript.evaluated == exp.compiled)
+#expect(miniscript.compiled == exp.compiled)
 #expect(miniscript.properties == exp.properties)
 ```
 

@@ -44,7 +44,7 @@ struct DescriptorPSBTTests {
             Issue.record()
             return
         }
-        #expect(psbt.ins[0].witnessScript == Script(try #require(template.miniscript).evaluated))
+        #expect(psbt.ins[0].witnessScript == Script(try #require(template.miniscript).compiled))
         // Without an origin, the derivation starts at the extended key: `/0/4`.
         #expect(psbt.ins[0].derivationPaths.values.map(\.indices) == [[0, 4], [0, 4]])
 

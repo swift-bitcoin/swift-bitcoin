@@ -65,7 +65,7 @@ struct DSLTests {
         let exp = Self.corpus[i]
         let ast = try #require(try ASTNode(exp.description)).desugared
         #expect(try ast.properties(in: exp.context) == exp.properties, "\(exp)")
-        #expect(try ast.evaluated(in: exp.context) == exp.compiled, "\(exp)")
+        #expect(try ast.compiled(in: exp.context) == exp.compiled, "\(exp)")
         #expect(Self.basicType(exp) == exp.properties.type, "\(exp)")
     }
 
@@ -120,7 +120,7 @@ struct DSLTests {
         #expect(exp.description == "thresh(4,pk(\(hex)),s:pk(\(hex)),s:pk(\(hex)),s:pk(\(hex)),s:pk(\(hex)),sln:older(1))")
         #expect(exp.compiled.suffix(3) == [.add, .constant(4), .equal])
         #expect(exp.compiled.count { $0 == .add } == 5)
-        #expect(try Miniscript(exp.description).evaluated == exp.compiled)
+        #expect(try Miniscript(exp.description).compiled == exp.compiled)
     }
 
     @Test func threshBuilderMatchesTheCommaForm() throws {
@@ -147,7 +147,7 @@ struct DSLTests {
             })
         #expect(exp.subexpressions.count == 26)
         #expect(exp.compiled.count { $0 == .add } == 25)
-        #expect(try Miniscript(exp.description, context: .tapscript).evaluated == exp.compiled)
+        #expect(try Miniscript(exp.description, context: .tapscript).compiled == exp.compiled)
         #expect(exp.properties == (try Miniscript(exp.description, context: .tapscript)).properties)
     }
 

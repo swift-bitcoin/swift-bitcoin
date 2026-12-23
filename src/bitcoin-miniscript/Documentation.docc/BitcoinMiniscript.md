@@ -20,7 +20,7 @@ import BitcoinMiniscript
 // Remote key: key1; Local key: key2; Revocation: key3
 let miniscript = try Miniscript("andor(pk(\(key1Hex)),or_i(and_v(v:pkh(\(key2Hex)),hash160(\(paymentHashHex))),older(1008)),pk(\(key3Hex)))")
 
-let asm = Script(miniscript.evaluated).asm()
+let asm = Script(miniscript.compiled).asm()
 #expect(asm == "\(key1Hex) OP_CHECKSIG OP_NOTIF \(key3Hex) OP_CHECKSIG OP_ELSE OP_IF OP_DUP OP_HASH160 \(key2Hash) OP_EQUALVERIFY OP_CHECKSIGVERIFY OP_SIZE 32 OP_EQUALVERIFY OP_HASH160 \(paymentHashHex) OP_EQUAL OP_ELSE 1008 OP_CHECKSEQUENCEVERIFY OP_ENDIF OP_ENDIF")
 
 #expect(miniscript.properties.type == .B)
@@ -103,7 +103,7 @@ The result is a ``Satisfaction``; the call throws ``SatisfactionError/malleable`
 ``Miniscript/init(decoding:context:keys:allowRawKeyHashes:)`` recovers the expression from a script, for example a witness script found in a transaction. Only the canonical encoding of an expression decodes. A `pkh` script contains only the hash of its key, so pass the keys that might appear in `keys`:
 
 ```swift
-let decoded = try Miniscript(decoding: Script(miniscript.evaluated), keys: [key1, key2])
+let decoded = try Miniscript(decoding: Script(miniscript.compiled), keys: [key1, key2])
 #expect(decoded.description == miniscript.description)
 ```
 
@@ -130,7 +130,7 @@ let lifted = try Miniscript("andor(pk(\(key1Hex)),older(144),pk(\(key2Hex)))").l
 #expect(lifted.description == "or(and(pk(\(key1Hex)),older(144)),pk(\(key2Hex)))")
 #expect(lifted.minimumKeys == 1)
 #expect(lifted.relativeTimelocks == [144])
-#expect(lifted.at(sequence: 10).description == "pk(\(key2Hex))") // before 144 blocks, only key2
+#expect(lifted.at(sequence: .init(locktimeBlocks: 10)!).description == "pk(\(key2Hex))") // before 144 blocks, only key2
 ```
 
 Lifting fails for expressions that mix timelocks or exceed the resource limits, whose conditions their scripts don't enforce.

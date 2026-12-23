@@ -35,10 +35,10 @@ struct MiniscriptTests {
         #expect(asm == "\(key1Hex) OP_CHECKSIG")
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bondemusk; script len: 35; max ops: 1; max stack size: 2
-        #expect(miniscript.evaluated.data.count == 36)
+        #expect(miniscript.compiled.data.count == 36)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.o))
         #expect(miniscript.properties.mods.contains(.n))
@@ -56,10 +56,10 @@ struct MiniscriptTests {
         #expect(asm == "\(key1Hex) OP_CHECKSIG OP_SWAP \(key2Hex) OP_CHECKSIG OP_BOOLOR")
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bdemusk; script len: 72; max ops: 4; max stack size: 3
-        #expect(miniscript.evaluated.data.count == 73)
+        #expect(miniscript.compiled.data.count == 73)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.mods.contains(.u))
@@ -78,10 +78,10 @@ struct MiniscriptTests {
         )
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bdemusk; script len: 63; max ops: 8; max stack size: 4
-        #expect(miniscript.evaluated.data.count == 64)
+        #expect(miniscript.compiled.data.count == 64)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.mods.contains(.u))
@@ -102,10 +102,10 @@ struct MiniscriptTests {
         )
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bnfmsk; script len: 77; max ops: 6; max stack size: 3
-        #expect(miniscript.evaluated.data.count == 78)
+        #expect(miniscript.compiled.data.count == 78)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.n))
         #expect(miniscript.properties.k)
@@ -123,10 +123,10 @@ struct MiniscriptTests {
         )
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bdmusk; script len: 122; max ops: 15; max stack size: 5
-        #expect(miniscript.evaluated.data.count == 123)
+        #expect(miniscript.compiled.data.count == 123)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.mods.contains(.u))
@@ -145,10 +145,10 @@ struct MiniscriptTests {
         )
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bdemsk; script len: 77; max ops: 6; max stack size: 3
-        #expect(miniscript.evaluated.data.count == 78)
+        #expect(miniscript.compiled.data.count == 78)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.k)
@@ -178,10 +178,10 @@ struct MiniscriptTests {
         )
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bfmusk; script len: 137; max ops: 11; max stack size: 5
-        #expect(miniscript.evaluated.data.count == 138)
+        #expect(miniscript.compiled.data.count == 138)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.u))
         #expect(miniscript.properties.k)
@@ -208,10 +208,10 @@ struct MiniscriptTests {
         )
 
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
         // Bdmsk; script len: 132; max ops: 17; max stack size: 6
-        #expect(miniscript.evaluated.data.count == 133)
+        #expect(miniscript.compiled.data.count == 133)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.k)
@@ -237,9 +237,9 @@ struct MiniscriptTests {
         let asm = Script(exp.compiled).asm()
         #expect(asm == "\(key2Hex) OP_CHECKSIG OP_SWAP \(key1Hex) OP_CHECKSIG OP_BOOLOR")
         let miniscript = try Miniscript(exp.description)
-        #expect(miniscript.evaluated == exp.compiled)
+        #expect(miniscript.compiled == exp.compiled)
 
-        #expect(miniscript.evaluated.data.count == 73)
+        #expect(miniscript.compiled.data.count == 73)
         #expect(miniscript.properties.type == .B)
         #expect(miniscript.properties.mods.contains(.d))
         #expect(miniscript.properties.mods.contains(.u))

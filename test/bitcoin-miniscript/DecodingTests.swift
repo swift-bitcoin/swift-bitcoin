@@ -11,11 +11,11 @@ struct DecodingTests {
     /// Decodes the script of `miniscript` and checks it is the same script.
     @discardableResult
     static func roundTrip(_ miniscript: Miniscript) throws -> Miniscript {
-        let decoded = try Miniscript(decoding: Script(miniscript.evaluated), context: miniscript.context, keys: keys)
-        #expect(decoded.evaluated == miniscript.evaluated, "\(miniscript)")
+        let decoded = try Miniscript(decoding: Script(miniscript.compiled), context: miniscript.context, keys: keys)
+        #expect(decoded.compiled == miniscript.compiled, "\(miniscript)")
         #expect(decoded.properties.type == .B)
         // The decoded expression, written out, parses again to the same script.
-        #expect(try Miniscript(decoded.description, context: decoded.context).evaluated == miniscript.evaluated)
+        #expect(try Miniscript(decoded.description, context: decoded.context).compiled == miniscript.compiled)
         return decoded
     }
 
@@ -53,13 +53,13 @@ struct DecodingTests {
         let source = "and_v(v:multi_a(2,\(keys.joined(separator: ","))),pk(\(keys[0])))"
         #expect(try Self.roundTrip(Miniscript(source, context: .tapscript)).description == source)
         // The same script is not P2WSH Miniscript: its keys are x-only.
-        let script = Script(try Miniscript(source, context: .tapscript).evaluated)
+        let script = Script(try Miniscript(source, context: .tapscript).compiled)
         #expect(throws: ParseError.invalidScript) { try Miniscript(decoding: script) }
     }
 
     @Test func pkhNeedsItsKey() throws {
         let key = Self.keys[1]
-        let script = Script(try Miniscript("pkh(\(key.compressedData!.hex))").evaluated)
+        let script = Script(try Miniscript("pkh(\(key.compressedData!.hex))").compiled)
         #expect(try Miniscript(decoding: script, keys: [Self.keys[2], key]).description == "pkh(\(key.compressedData!.hex))")
         let hash = [UInt8](Hash160.hash(data: key.compressedData!))
         #expect(throws: ParseError.unknownKeyHash(hash)) { try Miniscript(decoding: script) }
@@ -97,7 +97,7 @@ struct DecodingTests {
         let key = Self.keys[1].xOnlyData
         let ops: [Script.Operation] = [.pushBytes(Array(key)), .checkSig] + Array(repeating: .zeroNotEqual, count: depth)
         let decoded = try Miniscript(decoding: Script(ops), context: .tapscript)
-        #expect(decoded.evaluated == ops)
+        #expect(decoded.compiled == ops)
         // An invalid script deep inside.
         #expect(throws: ParseError.self) { try Miniscript(decoding: Script([.swap] + ops)) }
     }

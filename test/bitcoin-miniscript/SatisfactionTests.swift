@@ -36,7 +36,7 @@ struct SatisfactionTests {
     /// Satisfies `miniscript` for a transaction spending it and checks that the transaction verifies.
     @discardableResult
     static func spend(_ miniscript: Miniscript, _ spend: Spend) throws(SatisfactionError) -> Satisfaction {
-        let witnessScript = Script(miniscript.evaluated)
+        let witnessScript = Script(miniscript.compiled)
         let prevout = TransactionOutput(value: 100_000, script: .payToWitnessScriptHash(witnessScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
@@ -52,7 +52,7 @@ struct SatisfactionTests {
                 ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).serialized
         }
         let satisfier = Satisfier(
-            signatures: signatures, preimages: spend.preimages, sequence: spend.sequence, lockTime: spend.lockTime)
+            signatures: signatures, preimages: spend.preimages, sequence: tx.ins[0].sequence, locktime: tx.locktime)
         let satisfaction = try miniscript.satisfaction(using: satisfier, allowMalleable: spend.allowMalleable)
         tx.ins[0].witness = .init(satisfaction.witness + [witnessScript.data])
         #expect(throws: Never.self, "\(miniscript)") { try tx.verifyScripts(prevouts: [prevout]) }

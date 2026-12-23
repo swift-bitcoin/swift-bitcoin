@@ -1,3 +1,4 @@
+public import struct BitcoinBase.Transaction
 import BitcoinCrypto
 import BitcoinMiniscriptCore
 
@@ -114,15 +115,15 @@ public indirect enum SemanticPolicy: Hashable, Sendable, CustomStringConvertible
 
     /// What is left of the policy for an input with sequence `sequence`: `older` constraints it doesn't satisfy
     /// become `UNSATISFIABLE`, normalized.
-    public func at(sequence: Int) -> Self {
+    public func at(sequence: Transaction.Input.Sequence) -> Self {
         let satisfier = Satisfier(sequence: sequence)
         return replacing { if case .older(let n) = $0, !satisfier.checkOlder(n) { .unsatisfiable } else { nil } }
     }
 
-    /// What is left of the policy for a transaction with lock time `lockTime`: `after` constraints it doesn't
+    /// What is left of the policy for a transaction with lock time `locktime`: `after` constraints it doesn't
     /// satisfy become `UNSATISFIABLE`, normalized.
-    public func at(lockTime: Int) -> Self {
-        let satisfier = Satisfier(lockTime: lockTime)
+    public func at(locktime: Transaction.Locktime) -> Self {
+        let satisfier = Satisfier(locktime: locktime)
         return replacing { if case .after(let n) = $0, !satisfier.checkAfter(n) { .unsatisfiable } else { nil } }
     }
 

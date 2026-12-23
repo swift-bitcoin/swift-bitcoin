@@ -16,7 +16,7 @@ struct MacroTests {
         #expect(exp.description == dsl.description)
         #expect(exp.compiled == dsl.compiled)
         #expect(exp.properties == dsl.properties)
-        #expect(try Miniscript(exp.description).evaluated == exp.compiled)
+        #expect(try Miniscript(exp.description).compiled == exp.compiled)
         // A sane expression expands without warnings.
         #expect(#miniscript("and_v(v:pk(\(key1)),or_d(pk(\(key2)),older(12960)))", checkSanity: true).isSane)
     }
@@ -24,7 +24,7 @@ struct MacroTests {
     /// The macro's value must agree with the parser on the same source.
     func agreesWithParser(_ exp: any ExpB, context: Miniscript.Context = .p2wsh) throws {
         let parsed = try Miniscript(exp.description, context: context)
-        #expect(parsed.evaluated == exp.compiled)
+        #expect(parsed.compiled == exp.compiled)
         #expect(parsed.properties == exp.properties)
         #expect(exp.context == context)
     }

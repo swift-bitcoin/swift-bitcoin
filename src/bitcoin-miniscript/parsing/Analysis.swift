@@ -3,7 +3,7 @@ public import BitcoinMiniscriptCore
 
 extension Miniscript {
     /// Worst-case resources spending the expression uses.
-    public var resources: ResourceUsage { .init(properties, evaluated) }
+    public var resources: ResourceUsage { .init(properties, compiled) }
 
     /// The type, properties and costs of the expression and of each of its subexpressions, like the analysis on the
     /// [Miniscript reference page](https://bitcoin.sipa.be/miniscript/). Print it for a readable report.
@@ -11,7 +11,7 @@ extension Miniscript {
         // The tree type-checked when the expression was created.
         let nodes = (try? tree.root.analyzed(in: context)) ?? []
         return Analysis(
-            context: context, script: evaluated, resources: resources, sanityIssues: sanityIssues,
+            context: context, script: compiled, resources: resources, sanityIssues: sanityIssues,
             subexpressions: nodes.map { .init(depth: $0.depth, expression: $0.label, properties: $0.properties) })
     }
 

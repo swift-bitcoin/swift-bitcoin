@@ -27,7 +27,7 @@ extension PartiallySignedTransaction {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         if let prevout = try? prevout(i), prevout.script != script { throw .descriptorMismatch }
         if case .wsh(let miniscript) = descriptor, let miniscript = miniscript.miniscript {
-            ins[i].witnessScript = Script(miniscript.evaluated)
+            ins[i].witnessScript = Script(miniscript.compiled)
         }
         if descriptor.tapInternalKey != nil {
             ins[i].tapInternalKey = descriptor.tapInternalKey
@@ -56,7 +56,7 @@ extension PartiallySignedTransaction {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         guard outs[i].script == script else { throw .descriptorMismatch }
         if case .wsh(let miniscript) = descriptor, let miniscript = miniscript.miniscript {
-            outs[i].witnessScript = Script(miniscript.evaluated)
+            outs[i].witnessScript = Script(miniscript.compiled)
         }
         if descriptor.tapInternalKey != nil {
             outs[i].tapInternalKey = descriptor.tapInternalKey
@@ -330,12 +330,12 @@ extension PartiallySignedTransaction {
         let preimages = input.sha256Preimages.union(input.hash256Preimages).union(input.ripemd160Preimages)
             .union(input.hash160Preimages)
         guard let tx else { return Satisfier(signatures: signatures, preimages: Array(preimages)) }
-        let sequence = tx.ins[i].sequence.rawValue
+        let sequence = tx.ins[i].sequence
         return Satisfier(
             signatures: signatures, preimages: Array(preimages),
             // Relative timelocks need version 2; absolute ones an input that isn't final.
             sequence: tx.version >= .v2 ? sequence : nil,
-            lockTime: sequence != 0xffff_ffff ? tx.locktime.rawValue : nil)
+            locktime: sequence != .final ? tx.locktime : nil)
     }
 
     /// The signature of the key with HASH160 `hash`.

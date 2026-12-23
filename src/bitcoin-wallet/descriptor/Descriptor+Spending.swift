@@ -34,7 +34,7 @@ extension Descriptor {
         }
         return leaves.enumerated().map { i, miniscript in
             TapLeaf(
-                miniscript: miniscript, script: Script(miniscript.evaluated), leafHash: leafHashes[i],
+                miniscript: miniscript, script: Script(miniscript.compiled), leafHash: leafHashes[i],
                 controlBlock: controlBlocks[i], depth: depths[i])
         }
     }
@@ -55,7 +55,7 @@ extension Descriptor {
     private static func scriptTree(_ tree: TapTree) -> TapscriptTree? {
         switch tree {
         case .leaf(let leaf):
-            leaf.miniscript.map { .leaf(.init(Script($0.evaluated))) }
+            leaf.miniscript.map { .leaf(.init(Script($0.compiled))) }
         case .branch(let left, let right):
             scriptTree(left).flatMap { left in scriptTree(right).map { .branch(left, $0) } }
         }
@@ -91,7 +91,7 @@ extension Descriptor {
         case .raw(let script):
             return try? Script(script)
         case .wsh(let miniscript):
-            return miniscript.miniscript.map { .payToWitnessScriptHash(Script($0.evaluated)) }
+            return miniscript.miniscript.map { .payToWitnessScriptHash(Script($0.compiled)) }
         case .tr(let internalKey, let tree):
             guard let internalKey = Self.xOnly(internalKey) else { return nil }
             guard let tree else { return .payToTaproot(internalKey: internalKey) }
@@ -106,7 +106,7 @@ extension Descriptor {
         case .pkh(let key): return Self.resolved(key).map { LegacyAddress($0, mainnet: network == .mainnet).description }
         case .wpkh(let key): return Self.resolved(key).map { SegwitAddress($0, network: network).description }
         case .wsh(let miniscript):
-            return miniscript.miniscript.map { SegwitAddress(Script($0.evaluated), network: network).description }
+            return miniscript.miniscript.map { SegwitAddress(Script($0.compiled), network: network).description }
         case .rawtr, .tr:
             guard let script = outputScript, case .pushBytes(let program) = script.ops.last else { return nil }
             return try? SegwitAddressEncoder(hrp: network.bech32HRP, version: 1).encode(program)
@@ -172,7 +172,7 @@ extension Descriptor {
         if case .wsh(let descriptorMiniscript) = self {
             guard let miniscript = descriptorMiniscript.miniscript else { throw .unavailable }
             let satisfaction = try miniscript.satisfaction(using: satisfier, allowMalleable: allowMalleable)
-            return satisfaction.witness + [Script(miniscript.evaluated).data]
+            return satisfaction.witness + [Script(miniscript.compiled).data]
         }
         return try witness(allowMalleable: allowMalleable) { _ in satisfier }
     }

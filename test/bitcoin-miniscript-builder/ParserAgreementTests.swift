@@ -13,10 +13,10 @@ struct ParserAgreementTests {
         for exp in DSLTests.corpus {
             guard let exp = exp as? any ExpB else { continue }
             let miniscript = try Miniscript(exp.description, context: exp.context)
-            #expect(miniscript.evaluated == exp.compiled, "\(exp)")
+            #expect(miniscript.compiled == exp.compiled, "\(exp)")
             let decoded = try Miniscript(
-                decoding: Script(miniscript.evaluated), context: miniscript.context, keys: [DSLTests.key])
-            #expect(decoded.evaluated == miniscript.evaluated, "\(exp)")
+                decoding: Script(miniscript.compiled), context: miniscript.context, keys: [DSLTests.key])
+            #expect(decoded.compiled == miniscript.compiled, "\(exp)")
         }
     }
 
@@ -28,7 +28,7 @@ struct ParserAgreementTests {
             (P2WSH.miniscript(OrI(After(1), Older(0x0040_ffff))), true),
         ] {
             let miniscript = try Miniscript(exp.description)
-            #expect(miniscript.evaluated == exp.compiled)
+            #expect(miniscript.compiled == exp.compiled)
             #expect(miniscript.properties.k == k)
             #expect(exp.properties.k == k)
         }
@@ -70,17 +70,17 @@ struct ParserAgreementTests {
     @Test func satisfaction() throws {
         let a = Self.keys[1], b = Self.keys[2]
         let exp = P2WSH.miniscript(OrD(PK(a), AndV(V∶PK(b), Older(144))))
-        let satisfier = Satisfier(signatures: [b: [1, 2, 3]], sequence: 144)
+        let satisfier = Satisfier(signatures: [b: [1, 2, 3]], sequence: .init(locktimeBlocks: 144))
         #expect(try exp.satisfaction(using: satisfier) == Miniscript(exp.description).satisfaction(using: satisfier))
     }
 
     @Test func multi() throws {
         let k = (0..<20).map { _ in SecretKey().publicKey }
         let multiA = MultiA(2, k[0], k[1], k[2])
-        #expect(try Miniscript(multiA.description, context: .tapscript).evaluated == multiA.compiled)
+        #expect(try Miniscript(multiA.description, context: .tapscript).compiled == multiA.compiled)
         let multi = Multi(
             17, k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9], k[10], k[11], k[12], k[13], k[14], k[15],
             k[16], k[17], k[18], k[19])
-        #expect(try Miniscript(multi.description).evaluated == multi.compiled)
+        #expect(try Miniscript(multi.description).compiled == multi.compiled)
     }
 }

@@ -16,19 +16,19 @@ struct ContextTests {
         let tap = Tapscript.PK(key)
         #expect(tap.description == "pk(\(xOnlyHex))")
         #expect(tap.compiled == [.pushBytes(Array(key.xOnlyData)), .checkSig])
-        #expect(try Miniscript(tap.description, context: .tapscript).evaluated == tap.compiled)
+        #expect(try Miniscript(tap.description, context: .tapscript).compiled == tap.compiled)
 
         let wsh = P2WSH.PK(key)
         #expect(wsh.description == "pk(\(compressedHex))")
         #expect(wsh.compiled == [.pushBytes(key.compressedData!), .checkSig])
-        #expect(try Miniscript(wsh.description).evaluated == wsh.compiled)
+        #expect(try Miniscript(wsh.description).compiled == wsh.compiled)
     }
 
     @Test func pkhHashesTheContextKey() throws {
         let hash = [UInt8](Hash160.hash(data: Array(key.xOnlyData)))
         let tap = Tapscript.PKH(key)
         #expect(tap.compiled == [.dup, .hash160, .pushBytes(hash), .equalVerify, .checkSig])
-        #expect(try Miniscript(tap.description, context: .tapscript).evaluated == tap.compiled)
+        #expect(try Miniscript(tap.description, context: .tapscript).compiled == tap.compiled)
     }
 
     @Test func keyEncodingMustMatchContext() {

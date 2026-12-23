@@ -190,7 +190,7 @@ struct SanityTests {
     ]
 
     static func operations(_ miniscript: Miniscript) -> Int {
-        miniscript.evaluated.count { !$0.isPush } + miniscript.properties.satisfaction!.multisigKeys
+        miniscript.compiled.count { !$0.isPush } + miniscript.properties.satisfaction!.multisigKeys
     }
 
     @Test(arguments: validity + generated, [Miniscript.Context.p2wsh, .tapscript])
@@ -266,7 +266,7 @@ struct SanityTests {
         #expect(witness.sanityIssues.contains(.tooManyWitnessElements(count: 110, limit: 100)))
 
         let size = try Self.chainOfKeys(200, .p2wsh)
-        let scriptSize = Script(size.evaluated).binarySize
+        let scriptSize = Script(size.compiled).binarySize
         #expect(scriptSize > 3600)
         #expect(size.sanityIssues.contains(.scriptTooLarge(size: scriptSize, limit: 3600)))
 
@@ -296,7 +296,7 @@ struct SanityTests {
         let depth = 20_000
         let key = Self.source("K1", .tapscript)
         let deep = try Miniscript(String(repeating: "n:", count: depth) + "pk(\(key))", context: .tapscript)
-        #expect(deep.evaluated.count == depth + 2)
+        #expect(deep.compiled.count == depth + 2)
         #expect(deep.isSane)
         #expect(deep.description == String(repeating: "n", count: depth) + ":pk(\(key))")
         // An error deep inside releases the partly parsed expression too.
@@ -314,8 +314,8 @@ struct SanityTests {
         #expect(deep.isSane)
         let satisfaction = try deep.satisfaction(using: Satisfier(signatures: [key: [1]]))
         #expect(satisfaction.witness == [[1]])
-        let decoded = try Miniscript(decoding: Script(deep.evaluated), context: .tapscript)
-        #expect(decoded.evaluated == deep.evaluated)
+        let decoded = try Miniscript(decoding: Script(deep.compiled), context: .tapscript)
+        #expect(decoded.compiled == deep.compiled)
         #expect(decoded.description == deep.description)
     }
 

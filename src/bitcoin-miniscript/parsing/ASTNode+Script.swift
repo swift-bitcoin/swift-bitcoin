@@ -20,7 +20,7 @@ extension ASTNode {
 
     /// Compiles a desugared, type-checked expression. Iterative, so any depth compiles in constant stack space and in
     /// time linear in the size of the script.
-    func evaluated(in context: Miniscript.Context) throws(ParseError) -> [Script.Operation] {
+    func compiled(in context: Miniscript.Context) throws(ParseError) -> [Script.Operation] {
         var ops = [Script.Operation]()
         var steps = [Step.compile(self)]
         while let step = steps.popLast() {
