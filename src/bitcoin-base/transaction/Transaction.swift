@@ -54,8 +54,6 @@ public struct Transaction: Equatable, Sendable {
         TransactionIdentifier(Hash256(SHA256d.hash(data: data(binaryFormat: .noWitness))))
     }
 
-    package var idHex: String { id.displayHex }
-
     /// BIP141
     /// The transaction's witness identifier as defined in BIP141. More [here](https://river.com/learn/terms/w/wtxid/). Serialized as big-endian.
     public var witnessID: WitnessTransactionIdentifier {
@@ -67,8 +65,6 @@ public struct Transaction: Equatable, Sendable {
         }
         return WitnessTransactionIdentifier(Hash256(SHA256d.hash(data: data)))
     }
-
-    package var witnessIDHex: String { witnessID.displayHex }
 
     /// BIP141: Transaction weight is defined as Base transaction size * 3 + Total transaction size (ie. the same method as calculating Block weight from Base size and Total size).
     public var weight: Int { binarySize(format: .noWitness) * 3 + binarySize }

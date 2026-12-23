@@ -22,7 +22,7 @@ extension GetHeaderRPC {
         let blockTargetData = withUnsafeBytes(of: UInt32(block.compactTarget).bigEndian) { unsafe Array($0) }
 
         return .init(
-            id: block.idHex,
+            id: block.id.displayHex,
             confirmations: info.confirmations,
             status: info.status.description,
             height: info.height,

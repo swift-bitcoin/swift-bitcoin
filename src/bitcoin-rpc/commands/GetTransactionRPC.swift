@@ -30,7 +30,7 @@ extension GetTransactionRPC {
         }
 
         return .init(
-            id: tx.idHex,
+            id: tx.id.displayHex,
             witnessID: tx.witnessID.displayHex,
             inputs: ins,
             outputs: outs

@@ -99,7 +99,9 @@ public actor BlockchainService: Sendable {
 
         do {
             blockIndex =
-                if let dataDir { try PersistentBlockIndex(path: dataDir, logger: logger) } else { TransientBlockIndex() }
+                if let dataDir { try PersistentBlockIndex(path: dataDir, logger: logger) } else {
+                    TransientBlockIndex()
+                }
             coinIndex =
                 if let dataDir { try PersistentCoinIndex(path: dataDir, logger: logger) } else { TransientCoinIndex() }
         } catch {
@@ -129,7 +131,7 @@ public actor BlockchainService: Sendable {
             } else {
                 logger.debug("Found best header, now searching for best block…")
                 activeTip = await blockIndex.bestBlock
-                logger.debug("Highest active block: \(activeTip.header.idHex)")
+                logger.debug("Highest active block: \(activeTip.header.id.displayHex)")
                 // The current best block is just the highest active block which may not actually be an ancestor of the best header, so we might need to check for reorgs.
                 // Headers fork, could imply a block reorg
                 /*
@@ -155,8 +157,8 @@ public actor BlockchainService: Sendable {
             }
             bestHeader = activeTip
         }
-        logger.debug("Best block (tip): \(activeTip.header.idHex)")
-        logger.debug("Best header: \(bestHeader.header.idHex)")
+        logger.debug("Best block (tip): \(activeTip.header.id.displayHex)")
+        logger.debug("Best header: \(bestHeader.header.id.displayHex)")
     }
 
     /// Blockchain consensus parameters.
@@ -1088,7 +1090,8 @@ public actor BlockchainService: Sendable {
 
         if block.chainTxCount == 0 {
             logger.debug(
-                "Block \(block.header.idHex) has unset m_chain_tx_count. Unable to estimate verification progress.")
+                "Block \(block.header.id.displayHex) has unset m_chain_tx_count. Unable to estimate verification progress."
+            )
             return 0
         }
 
@@ -1173,7 +1176,7 @@ extension BlockchainService {
         do {
             (prevouts, entry) = try await mempoolAcceptPreChecks(tx, requireStandard: requireStandard)
         } catch {
-            logger.warning("Mempool precheck failed for tx \(tx.idHex)\n\(error)")
+            logger.warning("Mempool precheck failed for tx \(tx.id.displayHex)\n\(error)")
             throw error
         }
 
@@ -1272,7 +1275,7 @@ extension BlockchainService {
         // block; we don't want our mempool filled up with transactions that can't
         // be mined yet.
         guard await checkFinalTxAtTip(tx, activeChainTip: activeTip) else {
-            logger.error("Invalid transaction \(tx.idHex): Premature spend, non-final")
+            logger.error("Invalid transaction \(tx.id.displayHex): Premature spend, non-final")
             throw .nonFinalTransaction
         }
 
@@ -1316,7 +1319,7 @@ extension BlockchainService {
         do {
             try await checkSequenceLocksAtTip(activeTip, lockPoints: lockPoints)
         } catch {
-            logger.error("Invalid transaction \(tx.idHex): Premature spend, BIP68 non-final")
+            logger.error("Invalid transaction \(tx.id.displayHex): Premature spend, BIP68 non-final")
             throw .nonFinalTransaction
         }
 
@@ -1361,7 +1364,7 @@ extension BlockchainService {
         // transactions in a package (`CheckFeeRate`). Without size limiting, the mempool's dynamic minimum fee rate
         // is never above it.
         guard fee >= config.minRelayFeeRate.fee(forVirtualSize: virtualSize) else {
-            logger.warning("Fee too low for tx \(tx.idHex): \(fee) for \(virtualSize) vB")
+            logger.warning("Fee too low for tx \(tx.id.displayHex): \(fee) for \(virtualSize) vB")
             throw .feeTooLow
         }
 
@@ -1387,7 +1390,8 @@ extension BlockchainService {
     private func calculateLockPointsAtTip(_ tx: Transaction, tip: BlockRef) async throws(BlockchainError)
         -> LockPoints
     {
-        var prevHeights = try await calculatePrevHeights(tx, tip: tip, excludeCoins: mempoolExclude, auxCoins: mempoolCoins)
+        var prevHeights = try await calculatePrevHeights(
+            tx, tip: tip, excludeCoins: mempoolExclude, auxCoins: mempoolCoins)
 
         /// TODO-065: Avoid dummy tip lookups in sequence-lock calculation
         let nextTip = BlockRef(
@@ -1510,7 +1514,9 @@ extension BlockchainService {
     /// BIP68
     ///
     /// Called by  `checkSequenceLocksAtTip()` and `sequenceLocks()`.
-    private func evaluateSequenceLocks(_ block: BlockRef, previous: BlockRef, lockPair: LockPair) async throws(BlockchainError) {
+    private func evaluateSequenceLocks(_ block: BlockRef, previous: BlockRef, lockPair: LockPair)
+        async throws(BlockchainError)
+    {
         let blockTimeDate = await medianTimePast(for: previous)
         let blockTime = Int(blockTimeDate.timeIntervalSince1970)
         if lockPair.height >= block.height || lockPair.time >= blockTime {
@@ -1600,7 +1606,7 @@ extension BlockchainService {
         guard let previousHeader = await blockIndex.get(block.previous) else {
             heldBlocks[block.id] = (block, locator) // Save header/block for later
             logger.debug(
-                "Header \(block.idHex); Previous header not found (holding) \(block.previous.displayHex); Held blocks: \(heldBlocks.count)"
+                "Header \(block.id.displayHex); Previous header not found (holding) \(block.previous.displayHex); Held blocks: \(heldBlocks.count)"
             )
             return nil
         }
@@ -1680,26 +1686,26 @@ extension BlockchainService {
 
     private func checkHeader(_ header: Block, previousHeader: BlockRef) async throws(BlockchainError) {
         guard previousHeader.status != .invalid else {
-            logger.error("Header \(header.idHex) - part of invalid chain")
+            logger.error("Header \(header.id.displayHex) - part of invalid chain")
             throw .headerPartOfInvalidChain
         }
 
         // TODO-067: Use strict median-time-past comparison
         guard await header.time >= medianTimePast(for: previousHeader) else {
-            logger.error("Header \(header.idHex) - timestamp too old \(header.time)")
+            logger.error("Header \(header.id.displayHex) - timestamp too old \(header.time)")
             throw .headerTooOld
         }
 
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = .gmt
         guard header.time <= calendar.date(byAdding: .hour, value: 2, to: .now)! else {
-            logger.error("Header \(header.idHex) - timestamp too new \(header.time)")
+            logger.error("Header \(header.id.displayHex) - timestamp too new \(header.time)")
             throw .headerTooNew
         }
 
         let target = await getNextWorkRequired(lastHeader: previousHeader, newBlockTime: header.time, params: params)
         guard header.compactTarget == target else {
-            logger.error("Header \(header.idHex) - invalid difficulty target \(header.compactTarget)")
+            logger.error("Header \(header.id.displayHex) - invalid difficulty target \(header.compactTarget)")
             throw .invalidDifficultyTarget
         }
 
@@ -1708,7 +1714,7 @@ extension BlockchainService {
                 .satisfiesProofOfWork(compact: header.compactTarget, powLimit: params.powLimit)
         else {
             //guard try! DifficultyTarget(header.id) <= Difficultyheader.target else {
-            logger.error("Header \(header.idHex) - insufficient proof of work \(header.compactTarget)")
+            logger.error("Header \(header.id.displayHex) - insufficient proof of work \(header.compactTarget)")
             throw .insufficientProofOfWork
         }
 
@@ -1720,7 +1726,7 @@ extension BlockchainService {
                     header.time.timeIntervalSince1970 >= bestHeader.header.time.timeIntervalSince1970
                         - Block.maxTimewarp
                 else {
-                    logger.error("Header \(header.idHex) - potential timewarp attack")
+                    logger.error("Header \(header.id.displayHex) - potential timewarp attack")
                     throw .timewarpAttack
                 }
             }
@@ -1732,7 +1738,7 @@ extension BlockchainService {
             || (header.version < 3 && height >= params.strictDERSignatureHeight)
             || (header.version < 4 && height >= params.cltvHeight)
         {
-            logger.error("Header \(header.idHex) - unsupported block version \(header.version)")
+            logger.error("Header \(header.id.displayHex) - unsupported block version \(header.version)")
             throw .unsupportedBlockVersion
         }
     }
@@ -1905,11 +1911,11 @@ extension BlockchainService {
         _ block: Block, ref blockRef: BlockRef, previous: BlockRef, isRequested: Bool,
         locator: BlockStorageLocator? = nil
     ) async throws(BlockchainError) {
-        logger.debug("Processing block \(block.idHex)")
+        logger.debug("Processing block \(block.id.displayHex)")
 
         // Check all requested blocks that we do not already have for validity and save them to disk. Skip processing of unrequested blocks as an anti-DoS measure, unless the blocks have more work than the active chain tip, and aren't too far ahead of it, so are likely to be attached soon.
         guard blockRef.status == .header else {
-            logger.warning("Block \(block.idHex) already exists with status \(blockRef.status)")
+            logger.warning("Block \(block.id.displayHex) already exists with status \(blockRef.status)")
             // throw .blockAlreadyExists
             return
         }
@@ -1917,7 +1923,7 @@ extension BlockchainService {
         if !isRequested { // If we didn't ask for it:
             if block.txs.count != 0 {
                 // This is a previously-processed block that was pruned
-                logger.warning("Skipping block \(block.idHex): previously-processed block that was pruned")
+                logger.warning("Skipping block \(block.id.displayHex): previously-processed block that was pruned")
                 // TODO-070: Track transaction count for pruning
                 return
             }
@@ -1927,12 +1933,12 @@ extension BlockchainService {
             let isTooFarAhead = blockRef.height > activeTip.height + minBlocksToKeep
             if !hasMoreOrSameWork {
                 // Don't process less-work chains
-                logger.warning("Skipping block \(block.idHex): don't process less-work chains")
+                logger.warning("Skipping block \(block.id.displayHex): don't process less-work chains")
                 return
             }
             if isTooFarAhead {
                 // Block height is too high
-                logger.warning("Skipping block \(block.idHex): Block height is too high")
+                logger.warning("Skipping block \(block.id.displayHex): Block height is too high")
                 return
             }
 
@@ -1943,7 +1949,7 @@ extension BlockchainService {
             }
         }
 
-        logger.debug("Processing block txs \(block.idHex)")
+        logger.debug("Processing block txs \(block.id.displayHex)")
 
         let prev = await blockIndex.get(blockRef.header.previous)!
         try await checkBlock(block, previousRef: prev)
@@ -1955,7 +1961,7 @@ extension BlockchainService {
             throw .invalidTransactionInBlock(error)
         }
 
-        logger.debug("Block \(block.idHex) merkle status validated")
+        logger.debug("Block \(block.id.displayHex) merkle status validated")
 
         // Store block
 
@@ -1975,14 +1981,15 @@ extension BlockchainService {
             logger.error("Could not save block to disk")
             throw .blockFileIssue
         }
-        logger.debug("Block \(block.idHex) saved to disk without undo data")
+        logger.debug("Block \(block.id.displayHex) saved to disk without undo data")
 
         // Notify other nodes of new validation status
         Task {
             await withDiscardingTaskGroup {
                 for channel in blockChannels {
                     $0.addTask {
-                        await channel.send(BlockUpdate(block: block, status: updatedRef.status, height: updatedRef.height))
+                        await channel.send(
+                            BlockUpdate(block: block, status: updatedRef.status, height: updatedRef.height))
                     }
                 }
             }
@@ -2043,7 +2050,7 @@ extension BlockchainService {
                 try tx.check()
             } catch {
                 // CheckBlock() does context-free validation checks. The only possible failures are consensus failures.
-                logger.error("Transaction check failed (tx ID:\(tx.idHex)):\n\(error)")
+                logger.error("Transaction check failed (tx ID:\(tx.id.displayHex)):\n\(error)")
                 throw .failedTransactionCheck(error)
             }
         }
@@ -2190,7 +2197,7 @@ extension BlockchainService {
         for tx in block.txs {
             // Check that all transactions are finalized
             guard tx.isFinal(blockHeight: ref.height, blockTime: lockTimeCutoff) else {
-                logger.error("Tx not final: \(tx.idHex)")
+                logger.error("Tx not final: \(tx.id.displayHex)")
                 throw .nonFinalTransaction
             }
         }
@@ -2325,7 +2332,7 @@ extension BlockchainService {
             throw .blockFileIssue
         }
 
-        logger.debug("Connecting block \(block.idHex)")
+        logger.debug("Connecting block \(block.id.displayHex)")
 
         let startTime = ContinuousClock.Instant.now
 
@@ -2388,7 +2395,7 @@ extension BlockchainService {
                 guard let coin = try await coin(txIn.outpoint) ?? tmpCoins[txIn.outpoint],
                     !tmpExclude.contains(txIn.outpoint)
                 else {
-                    logger.warning("Missing UTXO in tx \(tx.idHex)")
+                    logger.warning("Missing UTXO in tx \(tx.id.displayHex)")
                     throw .missingInput
                 }
                 coins.append(coin)
@@ -2422,7 +2429,8 @@ extension BlockchainService {
             // * witness (when witness enabled in flags and excludes coinbase)
             sigopsCost += tx.sigopCost(prevouts: prevouts, options: scriptConfig)
             guard sigopsCost <= Block.maxSigopsCost else {
-                logger.error("Block \(block.idHex) exceeds maximum sigops \(sigopsCost) > \(Block.maxSigopsCost)")
+                logger.error(
+                    "Block \(block.id.displayHex) exceeds maximum sigops \(sigopsCost) > \(Block.maxSigopsCost)")
                 throw .badBlockSigops
             }
 
@@ -2430,7 +2438,7 @@ extension BlockchainService {
                 do {
                     try tx.verifyScripts(prevouts: prevouts, config: scriptConfig)
                 } catch {
-                    logger.error("Invalid script in transaction #\(txIndex), block \(block.idHex): \(error)")
+                    logger.error("Invalid script in transaction #\(txIndex), block \(block.id.displayHex): \(error)")
                     throw .invalidTransactionInBlock(.scriptError)
                 }
             }
@@ -2449,7 +2457,7 @@ extension BlockchainService {
         let blockReward = getBlockSubsidy(blockRef.height) + fees
         // We allow for a portion of the block reward to be left unclaimed.
         guard blockReward >= coinbaseTx.valueOut else {
-            logger.error("Coinbase transaction overspends for block \(block.idHex)")
+            logger.error("Coinbase transaction overspends for block \(block.id.displayHex)")
             throw .coinbaseTransactionOverspends
         }
 
@@ -2492,7 +2500,7 @@ extension BlockchainService {
             if try await inputsAvailable(tx, exclude: mpExclude, auxCoins: mpCoins) {
                 newMempool.append(tx)
             } else {
-                logger.debug("Removing tx from mempool: \(tx.idHex)")
+                logger.debug("Removing tx from mempool: \(tx.id.displayHex)")
                 continue
             }
             // Remove coins
@@ -2521,7 +2529,7 @@ extension BlockchainService {
             blockRef, locator: newLocator, status: .active, chainTxCount: activeTip.chainTxCount + block.txs.count)
 
         if !reindexing {
-            logger.info("New tip: \(block.idHex)")
+            logger.info("New tip: \(block.id.displayHex)")
         }
 
         // Notify other nodes of new tip
@@ -2575,7 +2583,8 @@ extension BlockchainService {
     }
 
     /// Checks if a mempool transaction still has all it's inputs available.
-    private func inputsAvailable(_ tx: Transaction, exclude: [Outpoint], auxCoins: [Outpoint: UnspentOutput]) async
+    private func inputsAvailable(_ tx: Transaction, exclude: [Outpoint], auxCoins: [Outpoint: UnspentOutput])
+        async
         throws(BlockchainError) -> Bool
     {
         precondition(!tx.isCoinbase)
@@ -2698,9 +2707,11 @@ extension BlockchainService {
         repeat {
             guard
                 let candidate = Block(
-                    previous: previousBlockHash, merkleRoot: merkleRoot, time: blockTime, compactTarget: target, nonce: nonce)
+                    previous: previousBlockHash, merkleRoot: merkleRoot, time: blockTime, compactTarget: target,
+                    nonce: nonce)
             else {
-                logger.error("Block header out of range: the nonce space is exhausted, or the time or target is invalid")
+                logger.error(
+                    "Block header out of range: the nonce space is exhausted, or the time or target is invalid")
                 throw .proofOfWorkNotFound
             }
             block = candidate
@@ -2744,7 +2755,8 @@ extension BlockchainService {
         // The block time comes from a header this service built, so it fits the header's field.
         let modifiedBlock = Block(
             unchecked: Block.versionBitsTopBits, previous: previousBlockHash,
-            merkleRoot: calculateMerkleRoot([coinbaseWithSignetHeader] + txs), time: blockTime, compactTarget: 0, nonce: 0,
+            merkleRoot: calculateMerkleRoot([coinbaseWithSignetHeader] + txs), time: blockTime, compactTarget: 0,
+            nonce: 0,
             txs: [])
         let blockData = modifiedBlock.data(binaryFormat: .signet)
 

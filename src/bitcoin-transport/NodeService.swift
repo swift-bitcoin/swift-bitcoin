@@ -1031,7 +1031,7 @@ public actor NodeService {
             throw NodeError.invalidPayload
         }
 
-        logger.debug("Received block \(block.idHex)")
+        logger.debug("Received block \(block.id.displayHex)")
 
         state.peers[id]!.registerKnownBlocks([block.id])
         let removed = state.peers[id]?.inTransitBlocks.remove(block.id)
@@ -1108,7 +1108,9 @@ public actor NodeService {
             }
         }
 
-        let txHashes = getDataMessage.items.filter { $0.type == .witnessTransaction }.map { TransactionIdentifier($0.hash) }
+        let txHashes = getDataMessage.items.filter { $0.type == .witnessTransaction }.map {
+            TransactionIdentifier($0.hash)
+        }
         if !txHashes.isEmpty {
             let txs = await blockchain.transactions(matching: txHashes)
             for tx in txs {
@@ -1166,7 +1168,7 @@ public actor NodeService {
         do {
             try await blockchain.addTransaction(tx)
         } catch {
-            logger.warning("tx rejected by mempool: \(tx.idHex)")
+            logger.warning("tx rejected by mempool: \(tx.id.displayHex)")
         }
     }
 
@@ -1192,7 +1194,8 @@ public actor NodeService {
         }
 
         let mempoolTxs = await blockchain.mempoolTransactions(
-            shortIDs: compactBlockMessage.shortIDs, header: compactBlockMessage.header, nonce: compactBlockMessage.nonce)
+            shortIDs: compactBlockMessage.shortIDs, header: compactBlockMessage.header, nonce: compactBlockMessage.nonce
+        )
 
         var j = 0
         for i in txs.indices {
@@ -1289,5 +1292,4 @@ public actor NodeService {
 
     static let minCompactBlocksVersion = 2
     static let maxCompactBlocksVersion = 2
-
 }

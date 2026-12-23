@@ -21,9 +21,9 @@ extension GetBlockRPC {
         let blockVersionData = withUnsafeBytes(of: Int32(block.version).bigEndian) { unsafe Array($0) }
         let blockTargetData = withUnsafeBytes(of: UInt32(block.compactTarget).bigEndian) { unsafe Array($0) }
 
-        let txs = block.txs.map { $0.idHex }
+        let txs = block.txs.map { $0.id.displayHex }
         return .init(
-            id: block.idHex,
+            id: block.id.displayHex,
             confirmations: info.confirmations,
             height: info.height,
             version: block.version,

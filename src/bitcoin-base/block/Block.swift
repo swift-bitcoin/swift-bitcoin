@@ -76,8 +76,6 @@ public struct Block: Equatable, Sendable {
         BlockHash(Hash256(SHA256d.hash(data: data(binaryFormat: .headerOnly))))
     }
 
-    package var idHex: String { id.displayHex }
-
     /// The proof-of-work target that ``compactTarget`` encodes, or `nil` if it doesn't encode a valid one: negative,
     /// zero or over 256 bits.
     public var target: Target? { Target(compact: compactTarget) }
@@ -167,7 +165,8 @@ extension Block: BinaryCodable {
                     try [Transaction](parsing: &input, format: format == .noWitness ? (nil, .noWitness) : nil)
                 }
             self.init(
-                unchecked: version, previous: previous, merkleRoot: merkleRoot, time: time, compactTarget: compactTarget,
+                unchecked: version, previous: previous, merkleRoot: merkleRoot, time: time,
+                compactTarget: compactTarget,
                 nonce: nonce, txs: txs)
         case .signet: throw BinaryDecodingError.invalidData("The signet format is for encoding only")
         case .file(let magicBytes):
