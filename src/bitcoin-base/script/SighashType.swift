@@ -70,7 +70,7 @@ extension SighashType: BinaryCodable {
         case fullLength
     }
 
-    public enum DecodingError: Error {
+    package enum DecodingError: Error {
         case invalidData, undefinedSighashType
     }
 

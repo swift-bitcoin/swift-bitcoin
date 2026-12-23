@@ -162,6 +162,29 @@ extension Transaction {
     // No type methods yet.
 }
 
+extension Transaction {
+    /// Creates a transaction from its serialization, with or without witness data (BIP144).
+    ///
+    /// - Parameter bytes: The serialized transaction, such as the raw transaction a node relays or a block contains.
+    /// - Throws: ``DeserializationError`` unless `bytes` hold one transaction and nothing more.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The transaction's serialization, with its witness data if it has any (BIP144).
+    ///
+    /// This is the form a node relays and a block contains, and the one ``witnessID`` hashes.
+    public var serialized: [UInt8] { data }
+
+    /// The transaction's serialization, with or without its witness data.
+    ///
+    /// - Parameter includingWitness: Whether to include witness data, if the transaction has any. Without it, the
+    ///   serialization is the legacy form that ``id`` hashes.
+    public func serialized(includingWitness: Bool) -> [UInt8] {
+        includingWitness ? data : data(binaryFormat: .noWitness)
+    }
+}
+
 extension Transaction: BinaryCodable {
     package enum BinaryFormat: Equatable, Sendable {
         case noWitness

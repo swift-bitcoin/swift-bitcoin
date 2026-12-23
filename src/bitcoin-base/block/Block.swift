@@ -99,6 +99,27 @@ extension Block {
     package static let headerSize = 80
 }
 
+extension Block {
+    /// Creates a block from its serialization: the header followed by the transactions, with or without their
+    /// witness data.
+    ///
+    /// - Throws: ``DeserializationError`` unless `bytes` hold one block and nothing more.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The block's serialization: its header followed by its transactions, with their witness data.
+    public var serialized: [UInt8] { data }
+
+    /// The block's serialization, with or without its transactions' witness data.
+    ///
+    /// - Parameter includingWitness: Whether to include the transactions' witness data. Without it, the
+    ///   serialization is the one BIP141 counts as the block's base size.
+    public func serialized(includingWitness: Bool) -> [UInt8] {
+        includingWitness ? data : data(binaryFormat: .noWitness)
+    }
+}
+
 extension Block: BinaryCodable {
     package enum BinaryFormat: Equatable, Sendable {
         case headerOnly

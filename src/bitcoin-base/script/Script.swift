@@ -340,6 +340,30 @@ extension Script: ExpressibleByArrayLiteral {
     }
 }
 
+extension Script {
+    /// Creates a script from its serialization.
+    ///
+    /// Any script decodes: bytes that don't parse as operations, such as a push with less data than it announces,
+    /// are kept in ``unparsable``, as Bitcoin Core keeps them, so ``serialized`` returns the same bytes.
+    public init(_ bytes: some Collection<UInt8>) {
+        do {
+            try self.init(deserializing: bytes)
+        } catch {
+            // Parsing reads every byte, so it doesn't fail; were it to, keep the bytes as unparsable.
+            self.init([])
+            unparsable = Array(bytes)
+        }
+    }
+
+    /// The script's serialization: its operations' bytes followed by its unparsable bytes.
+    ///
+    /// An operation with no encoding of its own is written as close to it as possible: a push with too much data
+    /// for its opcode uses the smallest push opcode its data fits, as Bitcoin Core does, so it decodes as a
+    /// different case. Any other such operation, like `.constant(17)`, is written as `OP_INVALIDOPCODE`, which
+    /// fails the script as running the operation does.
+    public var serialized: [UInt8] { data }
+}
+
 /// Binary codable extensions.
 extension Script: BinaryCodable {
     package enum BinaryFormat {

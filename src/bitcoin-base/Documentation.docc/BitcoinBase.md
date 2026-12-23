@@ -37,7 +37,7 @@ let unsignedTx = Transaction(
     ])
 
 // Sign the transaction by first calculating the signature hash.
-let sighash = SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptCode: prevout.script.data)
+let sighash = try SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptCode: prevout.script.serialized)
 …
 ```
 
@@ -53,6 +53,10 @@ let sighash = SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptC
 - ``FeeRate``
 - ``SigVersion``
 - ``SighashType``
+
+### Serialization
+
+- ``DeserializationError``
 
 <!-- links -->
 

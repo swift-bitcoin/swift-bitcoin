@@ -19,7 +19,7 @@ extension Transaction {
             feeOutOfRange
     }
 
-    public enum DecodingError: Error {
+    package enum DecodingError: Error {
         case witnessEncoded
     }
 }

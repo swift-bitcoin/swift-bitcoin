@@ -2,7 +2,6 @@ package import struct BinaryParsing.ParserSpan
 package import typealias BitcoinCrypto.BinaryCodable
 package import struct BitcoinCrypto.BinarySizeCounter
 package import struct BitcoinCrypto.ECDSASignature
-package import enum BitcoinCrypto.BinaryDecodingError
 
 extension Script {
     /// A script operation.
@@ -397,7 +396,7 @@ extension Script.Operation {
         case 76...Int(UInt8.max): .pushData1(data)
         case (Int(UInt8.max) + 1)...Int(UInt16.max): .pushData2(data)
         case (Int(UInt16.max) + 1)...Int(UInt32.max): .pushData4(data)
-        default: preconditionFailure()
+        default: .invalidOpCode  // More data than any push can carry.
         }
     }
 }
@@ -568,6 +567,10 @@ extension Script.Operation: BinaryCodable {
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+        guard isEncodable else {
+            encodedForm.countBytes(into: &counter, format: format)
+            return
+        }
         counter.count(UInt8.self) // opCode
         switch self {
         case .pushData1(_):
@@ -586,7 +589,10 @@ extension Script.Operation: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        guard isEncodable else { throw BinaryDecodingError.outOfRange }
+        guard isEncodable else {
+            try encodedForm.encode(into: &out, format: format)
+            return
+        }
         out.append(opCode)
         switch self {
         case .pushData1(let d):
@@ -601,6 +607,26 @@ extension Script.Operation: BinaryCodable {
         case .pushBytes(let d), .pushData1(let d), .pushData2(let d), .pushData4(let d):
             out.append(contentsOf: d)
         default: break
+        }
+    }
+
+    /// The operation written in place of one that has no encoding of its own (see ``isEncodable``).
+    ///
+    /// A push is written with the smallest opcode its data fits, as Bitcoin Core's `CScript` does, so it decodes as
+    /// a different case. Any other operation is written as `OP_INVALIDOPCODE`, which fails the script when it runs,
+    /// as the operation itself would.
+    private var encodedForm: Script.Operation {
+        switch self {
+        case .pushBytes(let d), .pushData1(let d), .pushData2(let d), .pushData4(let d):
+            switch d.count {
+            case 0: .zero
+            case 1...75: .pushBytes(d)
+            case 76...Int(UInt8.max): .pushData1(d)
+            case (Int(UInt8.max) + 1)...Int(UInt16.max): .pushData2(d)
+            case (Int(UInt16.max) + 1)...Int(UInt32.max): .pushData4(d)
+            default: .invalidOpCode
+            }
+        default: .invalidOpCode
         }
     }
 }
