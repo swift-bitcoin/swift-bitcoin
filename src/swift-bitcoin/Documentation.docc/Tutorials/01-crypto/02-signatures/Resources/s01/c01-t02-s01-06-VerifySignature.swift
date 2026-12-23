@@ -7,10 +7,14 @@ struct VerifySignature: ParsableCommand {
     @Argument var message: String
 
     func run() throws(ValidationError) {
-        guard let pubkey = PublicKey(hex: publicKey) else {
+        guard let publicKeyBytes = try? Base16.decode(publicKey),
+            let pubkey = PublicKey(compressedRepresentation: publicKeyBytes)
+        else {
             throw ValidationError("Invalid public key")
         }
-        guard let signature = ECDSASignature(hex: signature) else {
+        guard let signatureBytes = try? Base16.decode(signature),
+            let signature = ECDSASignature(derRepresentation: signatureBytes)
+        else {
             throw ValidationError("Invalid ECDSA signature")
         }
         let result = pubkey.isValidSignature(signature, for: message.utf8)

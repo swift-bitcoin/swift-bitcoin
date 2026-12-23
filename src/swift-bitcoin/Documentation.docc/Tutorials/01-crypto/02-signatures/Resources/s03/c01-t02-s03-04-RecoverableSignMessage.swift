@@ -1,13 +1,14 @@
 import ArgumentParser
 import Bitcoin
-import Foundation
 
 struct RecoverableSignMessage: ParsableCommand {
     @Option var secretKey: String
     @Argument var message: String
 
     func run() throws(ValidationError) {
-        guard let key = SecretKey(hex: secretKey) else {
+        guard let secretKeyBytes = try? Base16.decode(secretKey),
+            let key = SecretKey(rawRepresentation: secretKeyBytes)
+        else {
             throw ValidationError("Invalid secret key")
         }
         let messageData = Array(message.utf8)

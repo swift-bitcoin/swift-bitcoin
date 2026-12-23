@@ -1,5 +1,5 @@
 @Tutorial(time: 35, projectFiles: "bitcoin-key-tool.zip") {
-    @XcodeRequirement(title: "Xcode 26", destination: "https://developer.apple.com/download/")
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
 
     @Intro(title: "Producing and verifying signatures") {
         This tutorial builds on <doc:generating-secret-and-public-keys> and adds new commands to sign messages and verify different types of signatures.
@@ -27,7 +27,7 @@
                 @Code(name: "SignMessage.swift", file: c01-t02-s01-01-SignMessage)
             }
             @Step {
-                Sign the message by calling `sign(message)` on the secret key. Output the serialized signature using string interpolation.
+                Sign the message's UTF-8 bytes by calling `ecdsaSignature(for:)` on the secret key. Output the serialized signature using string interpolation.
                 
                 The resulting signature is of type `ECDSASignature`.
 
@@ -46,7 +46,7 @@
             @Step {
                 Create a new command for verifying signatures. Include a named `publicKey` option and two unnamed parameters for the signature and the message.
                 
-                To parse the public key call the optional initializer with the hex string as a parameter.
+                To parse the public key, decode the hex string with `Base16.decode(_:)` and pass the bytes to `PublicKey(compressedRepresentation:)`.
                 
                 @Code(name: "VerifySignature.swift", file: c01-t02-s01-04-VerifySignature)
             }
@@ -54,14 +54,14 @@
             > Make sure to add the new subcommands to the `Keytool` command configuration.
 
             @Step {
-                Parse the ECDSA signature by calling the correct type's initializer.
+                Parse the ECDSA signature the same way: decode the hex string, then call `ECDSASignature(derRepresentation:)`.
                 
-                Swift Bitcoin offers different types for different kinds of signatures: ECDSA, compact, recoverable, Schnorr.
+                Swift Bitcoin offers different types for different kinds of signatures: ECDSA, recoverable and Schnorr.
                 
                 @Code(name: "VerifySignature.swift", file: c01-t02-s01-05-VerifySignature)
             }
             @Step {
-                Call `verify()` on the signature passing the message and public key as parameters. The function returns `true` if the signature is valid. Print a message with the result.
+                Call `isValidSignature(_:for:)` on the public key, passing the signature and the message. The function returns `true` if the signature is valid. Print a message with the result.
                 
                 @Code(name: "VerifySignature.swift", file: c01-t02-s01-06-VerifySignature)
             }
@@ -84,7 +84,7 @@
 
     @Section(title: "Hashing messages") {
         @ContentAndMedia {
-            Produce a digest by applying the Hash-256 hashing function to a text message. Sign the message hash using a secret key and validate the signature with the corresponding public key.
+            Produce a digest by applying the Hash-256 (double SHA-256) hash function to a text message. Sign the message hash using a secret key and validate the signature with the corresponding public key.
         }
         @Steps {            
             @Step {
@@ -96,14 +96,14 @@
                 @Code(name: "HashMessage.swift", file: c01-t02-s02-02-HashMessage)
             }
             @Step {
-                Use the `Hash256` hash function to generate a digest from the message data. Output the digest using string interpolation.
+                Use `SHA256d.hash(data:)` to generate a Hash-256 digest from the message data. Output the digest as a hex string with `Base16.encode(_:)`.
                 
                 > The Hash-256 algorithm consists of applying the SHA256 hashing function twice. 
                 @Code(name: "HashMessage.swift", file: c01-t02-s02-03-HashMessage)
             }
             @Step {
                 Test the new `hash-message` command on a Terminal using _Hello, Swift Bitcoin._ as message.
-                > The output reflects how the Hash-256 is actually a SHA256 digest.
+                > `SHA256d` produces a regular `SHA256.Digest`, so you can use it anywhere a SHA-256 digest is expected.
                 @Image(source: c01-t02-s02-04, alt: "")
             }
             @Step {
@@ -111,7 +111,7 @@
                 @Code(name: "SignMessageHash.swift", file: c01-t02-s02-05-SignMessageHash)
             }
             @Step {
-                Rename the message argument _hash_ and parse it with a `Base16Decoder`. Comment out the final lines generating and printing the signature.
+                Rename the message argument _hash_ and decode it with `Base16.decode(_:)`. Comment out the final lines generating and printing the signature.
                 @Code(name: "SignMessageHash.swift", file: c01-t02-s02-06-SignMessageHash)
             }
             @Step {
@@ -119,7 +119,7 @@
                 @Code(name: "SignMessageHash.swift", file: c01-t02-s02-07-SignMessageHash)
             }
             @Step {
-                Call `SecretKey.sign(hash:)` with the hash data to produce an ECDSA signature and print it.
+                Call `ecdsaSignature(forHash:)` on the secret key with the hash data to produce an ECDSA signature and print it.
                 @Code(name: "SignMessageHash.swift", file: c01-t02-s02-08-SignMessageHash)
             }
             @Step {
@@ -139,13 +139,13 @@
         }
         @Steps {            
             @Step {
-                Create a new command named `HashPublicKey` with a `publicKey` argument. Parse the public key by passing it to the `PublicKey()` initializer.
+                Create a new command named `HashPublicKey` with a `publicKey` argument. Parse the public key the same way as in `VerifySignature`.
                 
                 The command will apply the Hash-160 function to the public key.
                 @Code(name: "HashPublicKey.swift", file: c01-t02-s03-01-HashPublicKey)
             }
             @Step {
-                Pass the public key data to `Hash160.hash(data:)` and print out the resulting digest.
+                Pass the public key's `compressedRepresentation` to `Hash160.hash(data:)` and print the digest as a hex string with `Base16.encode(_:)`.
                 
                 The Hash-160 algorithm is the composition of SHA256 with RIPEMD160
                 @Code(name: "HashPublicKey.swift", file: c01-t02-s03-02-HashPublicKey)
@@ -161,7 +161,7 @@
                 @Code(name: "RecoverableSignMessage.swift", file: c01-t02-s03-04-RecoverableSignMessage)
             }
             @Step {
-                Initialize a `RecoverableSignature` from the message data using the provided secret key. Output the serialized signature using string interpolation.
+                Sign the message data by calling `recoverableSignature(for:)` on the secret key. Output the signature with `base64EncodedString()`, the format used for signed messages.
                 @Code(name: "RecoverableSignMessage.swift", file: c01-t02-s03-05-RecoverableSignMessage)
             }
             @Step {
@@ -181,11 +181,11 @@
                 @Code(name: "VerifyRecoverableSignature.swift", file: c01-t02-s03-08-VerifyRecoverableSignature)
             }
             @Step {
-                Parse the signature initializing a `RecoverableSignature`. Get the UTF-8 data for the message.
+                Parse the signature with `RecoverableSignature(base64Encoded:)`. Get the UTF-8 data for the message.
                 @Code(name: "VerifyRecoverableSignature.swift", file: c01-t02-s03-09-VerifyRecoverableSignature)
             }
             @Step {
-                Attempt to recover the public key from the signature. If we get a public key check that its hash matches the command's hash argument. Print the result.
+                Attempt to recover the public key from the signature with `recoverPublicKey(for:)`. If we get a public key check that its hash matches the command's hash argument. Print the result.
                 @Code(name: "VerifyRecoverableSignature.swift", file: c01-t02-s03-10-VerifyRecoverableSignature)
             }
             @Step {
@@ -205,9 +205,9 @@
                 @Code(name: "SchnorrSignMessage.swift", file: c01-t02-s04-01-SchnorrSignMessage)
             }
             @Step {
-                Produce a Schnorr signature by calling `signSchnorr()` on the secret key. Print out the signature using string interpolation.
+                Produce a Schnorr signature by calling `schnorrSignature(for:)` on the secret key. Print out the signature using string interpolation.
                 
-                The code throws a validation error if there are errors signing the message (e.g. the message is not UTF-8 compatible).
+                Signing can't fail: any message's UTF-8 bytes can be signed.
                 @Code(name: "SchnorrSignMessage.swift", file: c01-t02-s04-02-SchnorrSignMessage)
             }
             @Step {
@@ -215,7 +215,7 @@
                 @Image(source: c01-t02-s04-03, alt: "")
             }
             @Step {
-                Go back to the `SchnorrSignMessage` command and add an optional tweak parameter. Hash the tweak data and pass the hash to `tweakXOnly()`. Use the tweaked key instead of the original key to generate the signature.
+                Go back to the `SchnorrSignMessage` command and add an optional tweak parameter. Hash the tweak data and pass the hash to `xOnlyTweaked(by:)`. Use the tweaked key instead of the original key to generate the signature.
                 
                 > Tip: Tweaked secret keys produce signatures that can be verified with tweaked public keys when using the same tweak data.
                 @Code(name: "SchnorrSignMessage.swift", file: c01-t02-s04-04-SchnorrSignMessage)
@@ -233,11 +233,11 @@
                 @Code(name: "VerifySchnorrSignature.swift", file: c01-t02-s04-06-VerifySchnorrSignature)
             }
             @Step {
-                Parse the signature with `SchnorrSignature()` and throw a validation error if the initializer returns `nil`.
+                Decode the hex string, parse the signature with `SchnorrSignature(rawRepresentation:)` and throw a validation error if the initializer returns `nil`.
                 @Code(name: "VerifySchnorrSignature.swift", file: c01-t02-s04-07-VerifySchnorrSignature)
             }
             @Step {
-                Verify the signature with `verify()` and print out the result.
+                Verify the signature with the public key's `isValidSignature(_:for:)` and print out the result.
                 @Code(name: "VerifySchnorrSignature.swift", file: c01-t02-s04-08-VerifySchnorrSignature)
             }
             @Step {
@@ -253,11 +253,11 @@
                 @Code(name: "TweakPublicKey.swift", file: c01-t02-s04-11-TweakPublicKey)
             }
             @Step {
-                Hash the tweak data with Hash-256.
+                Hash the tweak data with `SHA256d`.
                 @Code(name: "TweakPublicKey.swift", file: c01-t02-s04-12-TweakPublicKey)
             }
             @Step {
-                Call `tweakXOnly()` on the public key with the tweak hash. Output the result as hex.
+                Call `xOnlyTweaked(by:)` on the public key with the tweak hash. Output the result as hex.
                 @Code(name: "TweakPublicKey.swift", file: c01-t02-s04-13-TweakPublicKey)
             }
             @Step {

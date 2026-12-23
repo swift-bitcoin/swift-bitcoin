@@ -6,7 +6,7 @@ struct HashMessage: ParsableCommand {
 
     func run() throws(ValidationError) {
         let messageData = Array(message.utf8)
-        let hash = Hash256.hash(data: messageData)
-        print("Hash-256 Digest: \(hash)")
+        let hash = SHA256d.hash(data: messageData)
+        print("SHA256d digest: \(Base16.encode(hash))")
     }
 }

@@ -1,6 +1,5 @@
 import ArgumentParser
 import Bitcoin
-import Foundation
 
 struct VerifyRecoverableSignature: ParsableCommand {
     @Option var publicKeyHash: String

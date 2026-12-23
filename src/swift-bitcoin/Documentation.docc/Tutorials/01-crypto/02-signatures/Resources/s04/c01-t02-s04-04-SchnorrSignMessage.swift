@@ -1,6 +1,5 @@
 import ArgumentParser
 import Bitcoin
-import Foundation
 
 struct SchnorrSignMessage: ParsableCommand {
     @Option var secretKey: String
@@ -8,13 +7,15 @@ struct SchnorrSignMessage: ParsableCommand {
     @Argument var message: String
 
     func run() throws(ValidationError) {
-        guard let key = SecretKey(hex: secretKey) else {
+        guard let secretKeyBytes = try? Base16.decode(secretKey),
+            let key = SecretKey(rawRepresentation: secretKeyBytes)
+        else {
             throw ValidationError("Invalid secret key")
         }
         let tweakedKey: SecretKey
         if let tweak {
             let tweakData = Array(tweak.utf8)
-            let tweakHash = [UInt8](Hash256.hash(data: tweakData))
+            let tweakHash = Array(SHA256d.hash(data: tweakData))
             guard let tweaked = key.xOnlyTweaked(by: tweakHash) else {
                 throw ValidationError("Invalid tweak")
             }

@@ -1,9 +1,9 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4.2
 import PackageDescription
 
 let package = Package(
     name: "BitcoinKeyTool",
-    platforms: [.macOS(.v26)], // Add this if you're building for the Mac
+    platforms: [.macOS(.v27)], // Add this if you're building for the Mac
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.2.0"),
         .package(url: "https://github.com/swift-bitcoin/swift-bitcoin", from: "0.1.0"),

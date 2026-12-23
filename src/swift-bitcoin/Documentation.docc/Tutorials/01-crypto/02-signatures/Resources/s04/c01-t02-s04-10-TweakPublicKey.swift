@@ -6,7 +6,9 @@ struct TweakPublicKey: ParsableCommand {
     @Argument var publicKey: String
 
     func run() throws(ValidationError) {
-        guard let pubkey = PublicKey(hex: publicKey) else {
+        guard let publicKeyBytes = try? Base16.decode(publicKey),
+            let pubkey = PublicKey(compressedRepresentation: publicKeyBytes)
+        else {
             throw ValidationError("Invalid public key")
         }
         // TODO: Get tweak as UTF8 data

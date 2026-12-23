@@ -1,6 +1,5 @@
 import ArgumentParser
 import Bitcoin
-import Foundation
 
 struct VerifyRecoverableSignature: ParsableCommand {
     @Option var publicKeyHash: String
@@ -8,7 +7,7 @@ struct VerifyRecoverableSignature: ParsableCommand {
     @Argument var message: String
 
     func run() throws(ValidationError) {
-        guard let hash = try? Base16Decoder().decode(publicKeyHash) else {
+        guard let hash = try? Base16.decode(publicKeyHash) else {
             throw ValidationError("Invalid hexadecimal string")
         }
         guard hash.count == Hash160.Digest.byteCount else {
