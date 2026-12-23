@@ -43,7 +43,7 @@ struct SerializationTests {
 
     @Test("A block round-trips with and without witness data")
     func blockRoundTrip() throws {
-        let block = try #require(Block(previous: .zero, merkleRoot: .zero, target: 0x207f_ffff, txs: [Self.tx]))
+        let block = try #require(Block(previous: .zero, merkleRoot: .zero, compactTarget: 0x207f_ffff, txs: [Self.tx]))
         #expect(try Block(block.serialized[...]) == block)
         let stripped = try Block(block.serialized(includingWitness: false)[...])
         #expect(stripped.txs.map(\.id) == block.txs.map(\.id))

@@ -194,7 +194,7 @@ actor PersistentBlockIndex: BlockIndex {
 
         let height = if let previous { previous.height + 1 } else { 0 }
 
-        let target = Target(compact: block.target)!
+        let target = block.target!
         let chainwork = if let previous { previous.chainwork + target.work } else { target.work }
         // let chainwork = if let previous { previous.chainwork + block.work } else { block.work }
 

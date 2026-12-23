@@ -213,7 +213,7 @@ struct BlockTests {
         let emptyBlock = Block(
             previous: .zero,
             merkleRoot: .zero,
-            target: 0x207f_ffff,
+            compactTarget: 0x207f_ffff,
             nonce: 2,
             txs: []
         )!

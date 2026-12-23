@@ -204,7 +204,7 @@ struct BlockchainServiceTests {
         #expect(consensusParams.powLimit.compact == 0x207f_ffff)
         #expect(consensusParams.powLimit == Target(hex: "7f" + String(repeating: "ff", count: 31)))
 
-        #expect(genesisBlock.target == 0x207f_ffff)
+        #expect(genesisBlock.compactTarget == 0x207f_ffff)
         let genesisDate = genesisBlock.time
         var date = genesisDate
         var calendar = Calendar(identifier: .iso8601)
@@ -229,7 +229,7 @@ struct BlockchainServiceTests {
                 } else {
                     0x1f1e_9351 // 0x001e935100000000000000000000000000000000000000000000000000000000
                 }
-            #expect(header.target == expectedTarget)
+            #expect(header.compactTarget == expectedTarget)
         }
     }
 }

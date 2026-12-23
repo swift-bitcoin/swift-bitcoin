@@ -13,7 +13,7 @@ struct CompactSizeLimitTests {
     /// A compact size of `Int.max`, which converts to `Int` but counts far more elements than any message has.
     static let intMaxCompactSize = [0xff] + [UInt8](repeating: 0xff, count: 7) + [0x7f]
     static let hash = [UInt8](repeating: 0, count: 32)
-    static let header = Block(previous: .zero, merkleRoot: .zero, time: .now, target: 0)!.data.prefix(80)
+    static let header = Block(previous: .zero, merkleRoot: .zero, time: .now, compactTarget: 0)!.data.prefix(80)
 
     static func parses(_ type: (some BinaryDecodable).Type, _ payload: [UInt8]) -> Bool {
         (try? type.init(payload)) != nil
@@ -68,7 +68,7 @@ struct CompactSizeLimitTests {
     @Test("A compact block's prefilled transactions keep their indexes")
     func prefilledTransactions() throws {
         let tx = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1)])
-        let header = Block(previous: .zero, merkleRoot: .zero, time: .now, target: 0)!
+        let header = Block(previous: .zero, merkleRoot: .zero, time: .now, compactTarget: 0)!
         let block = CompactBlockMessage(
             header: header, nonce: 7, txIDs: [1, 2],
             txs: [.init(index: 0, tx: tx), .init(index: 3, tx: tx), .init(index: 65_535, tx: tx)])

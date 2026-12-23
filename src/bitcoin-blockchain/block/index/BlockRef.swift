@@ -39,7 +39,7 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 
     /// Calculate the difficulty for a given block index.
     var difficulty: Double {
-        Target(compact: header.target)?.difficulty ?? 0 // DifficultyTarget.getDifficulty(header.target)
+        header.target?.difficulty ?? 0 // DifficultyTarget.getDifficulty(header.compactTarget)
     }
 
     // MARK: - Instance Methods

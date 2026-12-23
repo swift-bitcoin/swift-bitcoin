@@ -48,24 +48,24 @@ struct MalformedInputTests {
 
     @Test("A block header field that doesn't fit its encoding is rejected")
     func blockFields() {
-        #expect(Block(version: Int(Int32.max) + 1, previous: .zero, merkleRoot: .zero, target: 0) == nil)
-        #expect(Block(version: Int(Int32.min) - 1, previous: .zero, merkleRoot: .zero, target: 0) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, target: -1) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, target: Int(UInt32.max) + 1) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, target: 0, nonce: -1) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, target: 0, nonce: Int(UInt32.max) + 1) == nil)
+        #expect(Block(version: Int(Int32.max) + 1, previous: .zero, merkleRoot: .zero, compactTarget: 0) == nil)
+        #expect(Block(version: Int(Int32.min) - 1, previous: .zero, merkleRoot: .zero, compactTarget: 0) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: -1) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: Int(UInt32.max) + 1) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: 0, nonce: -1) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: 0, nonce: Int(UInt32.max) + 1) == nil)
         #expect(
-            Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: -1), target: 0) == nil)
+            Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: -1), compactTarget: 0) == nil)
         #expect(
             Block(
                 previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: Double(UInt32.max) + 1),
-                target: 0) == nil)
+                compactTarget: 0) == nil)
     }
 
     @Test("A block's time is rounded down to the second")
     func blockTime() throws {
         let block = try #require(
-            Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: 1.75), target: 0))
+            Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: 1.75), compactTarget: 0))
         #expect(block.time == Date(timeIntervalSince1970: 1))
         #expect(try Block(block.data) == block)
     }

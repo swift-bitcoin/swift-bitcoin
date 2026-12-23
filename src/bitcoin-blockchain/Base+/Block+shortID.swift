@@ -20,7 +20,7 @@ extension Block {
                 previous: BlockHash.zero,
                 merkleRoot: calculateMerkleRoot([genesisTx]),
                 time: Date(timeIntervalSince1970: TimeInterval(params.genesisBlockTime)),
-                target: target,
+                compactTarget: target,
                 nonce: params.genesisBlockNonce,
                 txs: [genesisTx])
         else { preconditionFailure("The consensus parameters' genesis header fields are out of range") }

@@ -16,30 +16,30 @@ public struct Block: Equatable, Sendable {
     /// The header's time has a precision of one second, so `time` is rounded down to the second.
     ///
     /// - Returns: `nil` unless each header field fits its encoding: `version` in `Int32`'s range, `time` from 1970
-    ///   to `UInt32.max` seconds later, and `target` and `nonce` in `0...UInt32.max`.
+    ///   to `UInt32.max` seconds later, and `compactTarget` and `nonce` in `0...UInt32.max`.
     public init?(
         version: Int = Self.versionBitsTopBits, previous: BlockHash, merkleRoot: MerkleRoot, time: Date = .now,
-        target: Int, nonce: Int = 0, txs: [Transaction] = []
+        compactTarget: Int, nonce: Int = 0, txs: [Transaction] = []
     ) {
         let seconds = time.timeIntervalSince1970.rounded(.down)
         let uint32Range = 0...Int(UInt32.max)
         guard (Int(Int32.min)...Int(Int32.max)).contains(version), seconds >= 0, seconds <= Double(UInt32.max),
-            uint32Range.contains(target), uint32Range.contains(nonce)
+            uint32Range.contains(compactTarget), uint32Range.contains(nonce)
         else { return nil }
         self.init(
             unchecked: version, previous: previous, merkleRoot: merkleRoot, time: Date(timeIntervalSince1970: seconds),
-            target: target, nonce: nonce, txs: txs)
+            compactTarget: compactTarget, nonce: nonce, txs: txs)
     }
 
     package init(
-        unchecked version: Int, previous: BlockHash, merkleRoot: MerkleRoot, time: Date, target: Int, nonce: Int,
+        unchecked version: Int, previous: BlockHash, merkleRoot: MerkleRoot, time: Date, compactTarget: Int, nonce: Int,
         txs: [Transaction]
     ) {
         self.version = version
         self.previous = previous
         self.merkleRoot = merkleRoot
         self.time = time
-        self.target = target
+        self.compactTarget = compactTarget
         self.nonce = nonce
         self.txs = txs
     }
@@ -57,8 +57,11 @@ public struct Block: Equatable, Sendable {
     /// The time the miner put in the header, to the second.
     public private(set) var time: Date
 
-    /// Difficulty bits.
-    public private(set) var target: Int
+    /// The proof-of-work target in its compact header encoding, Bitcoin Core's `nBits`.
+    ///
+    /// It's kept as is, because the block hash covers these exact bits, and a block whose bits don't encode a valid
+    /// target still has to decode to be rejected. Use ``target`` for the target itself.
+    public private(set) var compactTarget: Int
 
     /// The number miners vary to find a block hash that meets the target.
     public private(set) var nonce: Int
@@ -74,6 +77,10 @@ public struct Block: Equatable, Sendable {
     }
 
     package var idHex: String { id.displayHex }
+
+    /// The proof-of-work target that ``compactTarget`` encodes, or `nil` if it doesn't encode a valid one: negative,
+    /// zero or over 256 bits.
+    public var target: Target? { Target(compact: compactTarget) }
 
     /// Returns a copy of self without the transactions – i.e. header only.
     public var header: Self {
@@ -150,7 +157,7 @@ extension Block: BinaryCodable {
             let previous = try BlockHash(parsing: &input)
             let merkleRoot = try MerkleRoot(parsing: &input)
             let time = Date(timeIntervalSince1970: Double(try UInt32(parsingLittleEndian: &input)))
-            let target = Int(try UInt32(parsingLittleEndian: &input))
+            let compactTarget = Int(try UInt32(parsingLittleEndian: &input))
             let nonce = Int(try UInt32(parsingLittleEndian: &input))
 
             let txs: [Transaction] =
@@ -160,7 +167,7 @@ extension Block: BinaryCodable {
                     try [Transaction](parsing: &input, format: format == .noWitness ? (nil, .noWitness) : nil)
                 }
             self.init(
-                unchecked: version, previous: previous, merkleRoot: merkleRoot, time: time, target: target,
+                unchecked: version, previous: previous, merkleRoot: merkleRoot, time: time, compactTarget: compactTarget,
                 nonce: nonce, txs: txs)
         case .signet: throw BinaryDecodingError.invalidData("The signet format is for encoding only")
         case .file(let magicBytes):
@@ -184,7 +191,7 @@ extension Block: BinaryCodable {
             //out.append(contentsOf: merkleRoot)
             merkleRoot.encode(into: &out)
             out.append(UInt32(time.timeIntervalSince1970), as: UInt32.self, .littleEndian)
-            out.append(UInt32(target), as: UInt32.self, .littleEndian)
+            out.append(UInt32(compactTarget), as: UInt32.self, .littleEndian)
             out.append(UInt32(nonce), as: UInt32.self, .littleEndian)
             if format != .headerOnly {
                 try txs.encode(into: &out, format: format == .noWitness ? (nil, .noWitness) : nil)

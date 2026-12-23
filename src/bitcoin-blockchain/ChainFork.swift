@@ -21,9 +21,9 @@ import Foundation
 import Playgrounds
 
 #Playground {
-    let ref1 = BlockRef(.init(previous: .init(), merkleRoot: .init(), target: 0), height: 0, chainwork: .init(0), chainTxCount: 1, status: .merkle)
-    let ref2 = BlockRef(.init(previous: .init(), merkleRoot: .init(), target: 0), height: 0, chainwork: .init(0), chainTxCount: 2, status: .stale)
-    let ref3 = BlockRef(.init(previous: .init(), merkleRoot: .init(), target: 0), height: 0, chainwork: .init(0), chainTxCount: 3, status: .active)
+    let ref1 = BlockRef(.init(previous: .init(), merkleRoot: .init(), compactTarget: 0), height: 0, chainwork: .init(0), chainTxCount: 1, status: .merkle)
+    let ref2 = BlockRef(.init(previous: .init(), merkleRoot: .init(), compactTarget: 0), height: 0, chainwork: .init(0), chainTxCount: 2, status: .stale)
+    let ref3 = BlockRef(.init(previous: .init(), merkleRoot: .init(), compactTarget: 0), height: 0, chainwork: .init(0), chainTxCount: 3, status: .active)
     var tips = [ChainFork]([
         .init(ref1), .init(ref2), .init(ref3)
     ])

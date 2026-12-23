@@ -19,7 +19,7 @@ extension GetBlockRPC {
         }
 
         let blockVersionData = withUnsafeBytes(of: Int32(block.version).bigEndian) { unsafe Array($0) }
-        let blockTargetData = withUnsafeBytes(of: UInt32(block.target).bigEndian) { unsafe Array($0) }
+        let blockTargetData = withUnsafeBytes(of: UInt32(block.compactTarget).bigEndian) { unsafe Array($0) }
 
         let txs = block.txs.map { $0.idHex }
         return .init(
@@ -32,7 +32,7 @@ extension GetBlockRPC {
             time: Int(block.time.timeIntervalSince1970),
             medianTime: Int(info.medianTime.timeIntervalSince1970),
             nonce: block.nonce,
-            bits: blockTargetData.hex, // block.target as hex
+            bits: blockTargetData.hex, // block.compactTarget as hex
             difficulty: info.difficulty, // block.difficulty as double
             chainwork: info.chainwork,
             transactionCount: txs.count,

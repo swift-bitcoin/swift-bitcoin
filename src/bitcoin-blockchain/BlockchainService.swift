@@ -1254,7 +1254,7 @@ extension BlockchainService {
         let nextTip = BlockRef(
             Block(
                 unchecked: Block.versionBitsTopBits, previous: tip.header.id, merkleRoot: .zero,
-                time: Date(timeIntervalSince1970: 0), target: 0, nonce: 0, txs: []),
+                time: Date(timeIntervalSince1970: 0), compactTarget: 0, nonce: 0, txs: []),
             height: tip.height + 1, chainwork: .zero, chainTxCount: 0)
 
         // When SequenceLocks() is called within ConnectBlock(), the height
@@ -1395,7 +1395,7 @@ extension BlockchainService {
         let nextBlockPlaceholder = BlockRef(
             Block(
                 unchecked: Block.versionBitsTopBits, previous: tip.header.id, merkleRoot: .zero,
-                time: Date(timeIntervalSince1970: 0), target: 0, nonce: 0, txs: []),
+                time: Date(timeIntervalSince1970: 0), compactTarget: 0, nonce: 0, txs: []),
             height: tip.height + 1, chainwork: .zero, chainTxCount: 0)
 
         try await evaluateSequenceLocks(
@@ -1558,17 +1558,17 @@ extension BlockchainService {
         }
 
         let target = await getNextWorkRequired(lastHeader: previousHeader, newBlockTime: header.time, params: params)
-        guard header.target == target else {
-            logger.error("Header \(header.idHex) - invalid difficulty target \(header.target)")
+        guard header.compactTarget == target else {
+            logger.error("Header \(header.idHex) - invalid difficulty target \(header.compactTarget)")
             throw .invalidDifficultyTarget
         }
 
         guard
             header.id
-                .satisfiesProofOfWork(compact: header.target, powLimit: params.powLimit)
+                .satisfiesProofOfWork(compact: header.compactTarget, powLimit: params.powLimit)
         else {
-            //guard try! DifficultyTarget(header.id) <= DifficultyTarget(compact: header.target) else {
-            logger.error("Header \(header.idHex) - insufficient proof of work \(header.target)")
+            //guard try! DifficultyTarget(header.id) <= Difficultyheader.target else {
+            logger.error("Header \(header.idHex) - insufficient proof of work \(header.compactTarget)")
             throw .insufficientProofOfWork
         }
 
@@ -1626,15 +1626,15 @@ extension BlockchainService {
                     var height = heightLast
                     var header = lastHeader
                     while height > 0 && height % params.difficultyAdjustmentInterval != 0
-                        && header.header.target == proofOfWorkLimit
+                        && header.header.compactTarget == proofOfWorkLimit
                     {
                         height -= 1
                         header = await blockIndex.get(at: height)
                     }
-                    return header.header.target
+                    return header.header.compactTarget
                 }
             }
-            return lastHeader.header.target
+            return lastHeader.header.compactTarget
         }
 
         // Go back by what we want to be 14 days worth of blocks
@@ -1649,7 +1649,7 @@ extension BlockchainService {
         -> Int
     {
         if params.powNoRetargeting {
-            return lastHeader.header.target
+            return lastHeader.header.compactTarget
         }
 
         let base: BlockRef
@@ -1670,7 +1670,7 @@ extension BlockchainService {
         }
 
         // A header is only accepted with a valid target, so its own nBits always decodes.
-        guard let baseTarget = Target(compact: base.header.target) else {
+        guard let baseTarget = base.header.target else {
             preconditionFailure("accepted header has invalid nBits")
         }
 
@@ -2393,7 +2393,7 @@ extension BlockchainService {
     }
 
     private func blockProofEquivalentTime(to: BlockRef, from: BlockRef, tip: BlockRef) -> Int {
-        guard let tipTarget = Target(compact: tip.header.target) else { return 0 }
+        guard let tipTarget = tip.header.target else { return 0 }
         return Chainwork.blockProofEquivalentTime(
             to: to.chainwork, from: from.chainwork, tipTarget: tipTarget, targetSpacing: params.powTargetSpacing)
     }
@@ -2524,7 +2524,7 @@ extension BlockchainService {
         repeat {
             guard
                 let candidate = Block(
-                    previous: previousBlockHash, merkleRoot: merkleRoot, time: blockTime, target: target, nonce: nonce)
+                    previous: previousBlockHash, merkleRoot: merkleRoot, time: blockTime, compactTarget: target, nonce: nonce)
             else {
                 logger.error("Block header out of range: the nonce space is exhausted, or the time or target is invalid")
                 return nil
@@ -2570,7 +2570,7 @@ extension BlockchainService {
         // The block time comes from a header this service built, so it fits the header's field.
         let modifiedBlock = Block(
             unchecked: Block.versionBitsTopBits, previous: previousBlockHash,
-            merkleRoot: calculateMerkleRoot([coinbaseWithSignetHeader] + txs), time: blockTime, target: 0, nonce: 0,
+            merkleRoot: calculateMerkleRoot([coinbaseWithSignetHeader] + txs), time: blockTime, compactTarget: 0, nonce: 0,
             txs: [])
         let blockData = modifiedBlock.data(binaryFormat: .signet)
 
