@@ -35,7 +35,7 @@ struct PSBTv2RoleTests {
     @Test("A v2 PSBT goes through every role, to the transaction of its v0 PSBT", arguments: Kind.allCases)
     func everyRole(_ kind: Kind) throws {
         let secretKey = SecretKey()
-        var (psbt, prevouts) = try Self.psbt(kind, secretKey.pubkey, count: 2)
+        var (psbt, prevouts) = try Self.psbt(kind, secretKey.publicKey, count: 2)
         var v0 = psbt
         try v0.convert(to: .v0)
         for i in psbt.ins.indices {
@@ -117,7 +117,7 @@ struct PSBTv2RoleTests {
 
     @Test("Updaters set the maps' fields, not the transaction's")
     func updaterKeepsTransaction() async throws {
-        var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
+        var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().publicKey)
         psbt[input: 0].witnessScript = [.constant(1)]
         psbt[output: 0].redeemScript = [.constant(2)]
         #expect(psbt.ins[0].witnessScript == [.constant(1)])
@@ -126,11 +126,11 @@ struct PSBTv2RoleTests {
         #expect(psbt.ins[0].witnessScript == nil)
         #if os(macOS) || os(Linux)
             await #expect(processExitsWith: .failure) {
-                var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
+                var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().publicKey)
                 psbt[input: 0] = .init(outpoint: .coinbase)
             }
             await #expect(processExitsWith: .failure) {
-                var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
+                var (psbt, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().publicKey)
                 psbt[output: 0] = .init(value: 1, script: psbt.outs[0].script)
             }
         #endif
@@ -140,7 +140,7 @@ struct PSBTv2RoleTests {
 
     @Test("Inputs and outputs are added and removed as the flags allow (BIP370)")
     func constructorFlags() throws {
-        let key = SecretKey().pubkey
+        let key = SecretKey().publicKey
         let input = PartiallySignedTransaction.Input(outpoint: .coinbase)
         let output = PartiallySignedTransaction.Output(value: 1000, script: .payToWitnessPubkeyHash(key))
         var psbt = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
@@ -225,7 +225,7 @@ struct PSBTv2RoleTests {
     @Test("Inputs that would change the lock time of signed inputs aren't added or removed (BIP370)")
     func constructorLocktimeOfSignedInputs() throws {
         let secretKey = SecretKey()
-        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
+        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.publicKey)
         psbt[input: 0].sighashType = .sighash(.allAnyCanPay)
         try psbt.sign(input: 0, using: secretKey, allowing: [.allAnyCanPay])
         #expect(psbt.modifiable == [.inputs])
@@ -247,7 +247,7 @@ struct PSBTv2RoleTests {
     @Test("SIGHASH_SINGLE signatures keep their input and output (BIP370)")
     func constructorSighashSingle() throws {
         let secretKey = SecretKey()
-        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
+        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.publicKey, count: 2)
         psbt[input: 0].sighashType = .sighash(.singleAnyCanPay)
         try psbt.sign(input: 0, using: secretKey, allowing: [.singleAnyCanPay])
         #expect(psbt.modifiable == [.inputs, .hasSighashSingle])
@@ -259,7 +259,7 @@ struct PSBTv2RoleTests {
 
         // With the second input's SIGHASH_SINGLE signature, as if outputs had stayed modifiable.
         let output = PartiallySignedTransaction.Output(value: 1, script: .empty)
-        var (pair, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, count: 2)
+        var (pair, _) = try Self.psbt(.p2wpkh, secretKey.publicKey, count: 2)
         try pair.appendOutput(output)
         pair[input: 1].sighashType = .sighash(.singleAnyCanPay)
         try pair.sign(input: 1, using: secretKey, allowing: [.singleAnyCanPay])
@@ -289,7 +289,7 @@ struct PSBTv2RoleTests {
     func signerUpdatesModifiable(_ sighashType: SighashType, _ modifiable: PartiallySignedTransaction.Modifiable) throws
     {
         let secretKey = SecretKey()
-        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
+        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.publicKey)
         psbt[input: 0].sighashType = .sighash(sighashType)
         // No signature, no change.
         try psbt.sign(input: 0, using: SecretKey(), allowing: [sighashType])
@@ -317,7 +317,7 @@ struct PSBTv2RoleTests {
 
     @Test("Signers don't add flags to a PSBT without them") func signerWithoutModifiable() throws {
         let secretKey = SecretKey()
-        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, modifiable: nil)
+        var (psbt, _) = try Self.psbt(.p2wpkh, secretKey.publicKey, modifiable: nil)
         psbt[input: 0].sighashType = .sighash(.single)
         try psbt.sign(input: 0, using: secretKey, allowing: [.single])
         #expect(psbt.modifiable == nil)
@@ -327,7 +327,7 @@ struct PSBTv2RoleTests {
 
     @Test("Updaters set sequences of v2 PSBTs, which don't change their unique ID (BIP370)")
     func updaterSequence() throws {
-        var (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().pubkey)
+        var (psbt, _) = try Self.psbt(.p2wpkh, SecretKey().publicKey)
         let (id, uniqueID) = (try psbt.unsignedTransaction.id, try psbt.uniqueID)
         try psbt.setSequence(.secondFinal, ofInput: 0)
         #expect(psbt.ins[0].sequence == .secondFinal)
@@ -336,7 +336,7 @@ struct PSBTv2RoleTests {
         #expect(try psbt.uniqueID == uniqueID)
         #expect(try PartiallySignedTransaction(psbt.data) == psbt)
 
-        var (v0, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().pubkey)
+        var (v0, _) = try PSBTRoleTests.psbt(.p2wpkh, SecretKey().publicKey)
         #expect(throws: PartiallySignedTransactionError.requiresVersion2) {
             try v0.setSequence(.secondFinal, ofInput: 0)
         }
@@ -347,7 +347,7 @@ struct PSBTv2RoleTests {
     @Test("The finalizer keeps BIP370's fields, for the extractor (BIP370)")
     func finalizerKeepsFields() throws {
         let secretKey = SecretKey()
-        var (psbt, prevouts) = try Self.psbt(.p2wpkh, secretKey.pubkey)
+        var (psbt, prevouts) = try Self.psbt(.p2wpkh, secretKey.publicKey)
         try psbt.setSequence(.secondFinal, ofInput: 0)
         let unsignedTransaction = try psbt.unsignedTransaction
         try psbt.sign(input: 0, using: secretKey)
@@ -366,7 +366,7 @@ struct PSBTv2RoleTests {
     @Test("v2 PSBTs of the same unique ID combine, with what both let constructors do (BIP370)")
     func combine() throws {
         let secretKey = SecretKey()
-        let (created, _) = try Self.psbt(.p2wpkh, secretKey.pubkey)
+        let (created, _) = try Self.psbt(.p2wpkh, secretKey.publicKey)
         var sequenced = created
         try sequenced.setSequence(.secondFinal, ofInput: 0)
         var signed = created
@@ -380,7 +380,7 @@ struct PSBTv2RoleTests {
             #expect(combined.modifiable == [.inputs, .hasSighashSingle])
         }
         // Without flags, nothing is modifiable.
-        let (fixed, _) = try Self.psbt(.p2wpkh, secretKey.pubkey, modifiable: nil)
+        let (fixed, _) = try Self.psbt(.p2wpkh, secretKey.publicKey, modifiable: nil)
         var combined = created
         try combined.combine(with: fixed)
         #expect(combined.modifiable == [])
@@ -388,7 +388,7 @@ struct PSBTv2RoleTests {
 
     @Test("Combiners keep their own values of conflicting fields, or refuse them")
     func combineConflicts() throws {
-        let key = SecretKey().pubkey
+        let key = SecretKey().publicKey
         var (psbt, _) = try Self.psbt(.p2wpkh, key)
         let xpub = DescriptorPSBTTests.master.neutered
         psbt.extendedPublicKeys[xpub] = DerivationPath(fingerprint: Fingerprint("00000001")!, indices: [])
@@ -445,7 +445,7 @@ struct PSBTv2RoleTests {
 
     @Test("PSBTs of different transactions or versions don't combine")
     func combineDifferent() throws {
-        let key = SecretKey().pubkey
+        let key = SecretKey().publicKey
         var (psbt, _) = try Self.psbt(.p2wpkh, key)
         var other = psbt
         try other.appendOutput(.init(value: 1, script: .empty))
@@ -475,7 +475,7 @@ struct PSBTv2RoleTests {
 
     @Test("v0 and v2 PSBTs convert to each other (BIP370)", arguments: Kind.allCases)
     func conversion(_ kind: Kind) throws {
-        let (v0, _) = try PSBTRoleTests.psbt(kind, SecretKey().pubkey, count: 2)
+        let (v0, _) = try PSBTRoleTests.psbt(kind, SecretKey().publicKey, count: 2)
         var v2 = v0
         try v2.convert(to: .v2)
         #expect(v2.version == .v2)

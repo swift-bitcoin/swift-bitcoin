@@ -156,7 +156,7 @@ struct DescriptorKeyTests {
         #expect(
             try DescriptorKey("\(Self.xpub)/1/2").keySource
                 == DerivationPath(fingerprint: xpub.fingerprint, indices: [1, 2]))
-        let key = try #require(PublicKey(Self.key))
+        let key = try #require(PublicKey(hex: Self.key))
         #expect(try DescriptorKey(Self.key).keySource == DerivationPath(fingerprint: key.fingerprint, indices: []))
         #expect(try DescriptorKey("[deadbeef/1h]\(Self.key)").keySource?.indices == [1 + (1 << 31)])
         #expect(try DescriptorKey("\(Self.xpub)/*").keySource == nil)

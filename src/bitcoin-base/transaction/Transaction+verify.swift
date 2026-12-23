@@ -206,7 +206,7 @@ extension Transaction {
                 sighashCache: &runtime.sighashCache
             ).data
             // As in Bitcoin Core, an output key that isn't on the curve is checked last, and fails like a bad signature.
-            guard let pubkey = PublicKey(xOnly: witnessProgram), extendedSig.sig.verify(hash: sighash, pubkey: pubkey)
+            guard let pubkey = PublicKey(xOnly: witnessProgram), pubkey.isValidSignature(extendedSig.sig, forHash: sighash.span)
             else {
                 throw ScriptError.invalidSchnorrSignature
             }

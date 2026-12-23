@@ -39,7 +39,7 @@ public struct ConsensusParams: Sendable {
         preventBlockStorms: Bool = false,
         blockSubsidy: Amount = 5_000_000_000,
         genesisMessage: String = "The Times 03/Jan/2009 Chancellor on brink of second bailout for banks",
-        genesisScript: Script = [.pushBytes(PublicKey.satoshi.uncompressedData!), .checkSig],
+        genesisScript: Script = [.pushBytes(PublicKey.satoshi.x963Representation), .checkSig],
         genesisReward: Amount = 5_000_000_000,
         genesisBlockTime: Int = 1_231_006_505,
         genesisBlockNonce: Int = 2_083_236_893,

@@ -6,7 +6,7 @@ struct SignMessageHash: ParsableCommand {
     @Argument var hash: String
 
     func run() throws(ValidationError) {
-        guard let key = SecretKey(secretKey) else {
+        guard let key = SecretKey(hex: secretKey) else {
             throw ValidationError("Invalid secret key")
         }
         guard let hash = try? Base16Decoder().decode(hash) else {
@@ -15,7 +15,7 @@ struct SignMessageHash: ParsableCommand {
         guard hash.count == Hash256.Digest.byteCount else {
             throw ValidationError("Hash data must be \(Hash256.Digest.byteCount) bytes long")
         }
-        let signature = key.sign(hash: hash)
+        let signature = key.ecdsaSignature(forHash: hash)
         print("ECDSA signature: \(signature)")
     }
 }

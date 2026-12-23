@@ -344,7 +344,7 @@ extension Script.Operation {
             }
             if attemptSighashDecode,
                 let extendedSig = ECDSASignature.Extended(d, skipCheck: true),
-                extendedSig.sig.isEncodingValid,
+                extendedSig.sig.isStrictDER,
                 let annotation = Self.sighashTypeAnnotations[d.last!]
             {
                 return Array(d.dropLast()).hex + annotation

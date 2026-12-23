@@ -90,7 +90,7 @@ public struct TransactionSigner {
 
         var sigs = [[UInt8]]()
         for secretKey in secretKeys {
-            let sig = secretKey.sign(hash: sighash)
+            let sig = secretKey.ecdsaSignature(forHash: sighash)
             let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
             sigs.append(sigExt.data)
             lastSig = sigExt
@@ -121,7 +121,7 @@ public struct TransactionSigner {
     public mutating func sign(input: Int, with secretKey: SecretKey) -> Transaction {
         let lockScript = prevouts[input].script
 
-        let pubkeyHash = [UInt8](Hash160.hash(data: secretKey.pubkey.data))
+        let pubkeyHash = [UInt8](Hash160.hash(data: secretKey.publicKey.data))
         let redeemScript = Script.payToWitnessPubkeyHash(pubkeyHash)
 
         precondition(
@@ -155,12 +155,12 @@ public struct TransactionSigner {
         let sigData: [UInt8]
 
         if lockScript.isPayToTaproot {
-            let sig = secretKey.taprootSecretKey().signSchnorr(hash: sighash)
+            let sig = secretKey.taprootSecretKey().schnorrSignature(forHash: sighash)
             sigData = SchnorrSignature.Extended(sig, sighashType: sighashType).data
         } else {
             guard let sighashType else { preconditionFailure() }
 
-            let sig = secretKey.sign(hash: sighash)
+            let sig = secretKey.ecdsaSignature(forHash: sighash)
             let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
             lastSig = sigExt
             sigData = sigExt.data
@@ -170,7 +170,7 @@ public struct TransactionSigner {
         var witnessData: [[UInt8]] = [sigData]
         if lockScript.isPayToPubkeyHash || lockScript.isPayToWitnessKeyHash || lockScript.isPayToScriptHash {
             // For pay-to-public-key-hash we need to also add the public key to the unlock script.
-            witnessData.append(secretKey.pubkey.data)
+            witnessData.append(secretKey.publicKey.data)
         }
         if lockScript.isPayToWitnessKeyHash || lockScript.isPayToScriptHash || lockScript.isPayToTaproot {
             // For pay-to-witness-public-key-hash we sign a different hash and we add the signature and public key to the input's _witness_.

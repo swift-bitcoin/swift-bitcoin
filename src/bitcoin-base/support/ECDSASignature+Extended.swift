@@ -21,7 +21,7 @@ extension ECDSASignature.Extended {
     package init?(_ data: Span<UInt8>, skipCheck: Bool = false) {
         guard data.count > 0 else { return nil }
         let last = data[data.count - 1]
-        guard let sig = ECDSASignature(data.extracting(0..<(data.count - 1))) else {
+        guard let sig = ECDSASignature(derRepresentation: data.extracting(0..<(data.count - 1))) else {
             return nil
         }
         self.sig = sig
@@ -33,6 +33,6 @@ extension ECDSASignature.Extended {
     }
 
     public var data: [UInt8] {
-        sig.data + sighashType.data
+        sig.derRepresentation + sighashType.data
     }
 }

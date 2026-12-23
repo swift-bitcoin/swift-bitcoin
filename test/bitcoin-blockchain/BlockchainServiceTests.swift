@@ -10,7 +10,7 @@ struct BlockchainServiceTests {
     @Test("Dual blockchain synchronization")
     func dualBlockchainSync() async throws {
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         let alice = try await BlockchainService()
         let block1_ = try #require(await alice.generateTo(pubkey))
@@ -37,7 +37,7 @@ struct BlockchainServiceTests {
     @Test("Blockchain synchronization with traffic limit")
     func trafficLimitBlockchainSync() async throws {
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         let alice = try await BlockchainService()
 
@@ -87,7 +87,7 @@ struct BlockchainServiceTests {
     @Test("Mine and spend") func mineAndSpend() async throws {
         // Generate a secret key, corresponding public key, hash and address.
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         // Instantiate a fresh Bitcoin service (regtest).
         let blockchain = try await BlockchainService()
@@ -115,7 +115,7 @@ struct BlockchainServiceTests {
         let sighash = SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptCode: prevout.script.data).data
 
         // Obtain the signature using our secret key and append the signature hash type.
-        let sig = ECDSASignature(hash: sighash, secretKey: secretKey)
+        let sig = secretKey.ecdsaSignature(forHash: sighash)
         let sigData = ECDSASignature.Extended(sig, sighashType: .all).data
 
         // Sign our input by including the signature and public key.
@@ -159,7 +159,7 @@ struct BlockchainServiceTests {
     @Test("Coin index excludes provably unspendable outputs")
     func coinIndexExcludesUnspendableOutputs() async throws {
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         let blockchain = try await BlockchainService()
         let block = try #require(await blockchain.generateTo(pubkey))

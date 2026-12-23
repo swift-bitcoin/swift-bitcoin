@@ -115,7 +115,7 @@ struct PolicyTests {
     /// As deep as policies parse: the compiler and the analyses don't recurse that deep on the small stacks of test
     /// threads.
     @Test func deepPolicies() throws {
-        let keys = (0..<257).map { _ in SecretKey().pubkey.xOnlyData.hex }
+        let keys = (0..<257).map { _ in SecretKey().publicKey.xOnlyData.hex }
         func chain(_ n: Int) -> String { keys[1..<n].reduce("pk(\(keys[0]))") { "and(\($0),pk(\($1)))" } }
         let policy = try Policy(chain(256))
         #expect(try Policy(policy.description) == policy)
@@ -196,7 +196,7 @@ struct PolicyTests {
 
     @Test func rawKeyHashes() throws {
         let secret = SatisfactionTests.secrets[1]
-        let key = secret.pubkey.compressedData!
+        let key = secret.publicKey.compressedData!
         let script = Script(try Miniscript("pkh(\(key.hex))").evaluated)
         let hash = [UInt8](Hash160.hash(data: key))
         #expect(throws: ParseError.unknownKeyHash(hash)) { try Miniscript(decoding: script) }

@@ -14,13 +14,13 @@ struct VerifyRecoverableSignature: ParsableCommand {
         guard hash.count == Hash160.Digest.byteCount else {
             throw ValidationError("Hash data must be \(Hash160.Digest.byteCount) bytes long")
         }
-        guard let signature = RecoverableSignature(signature) else {
+        guard let signature = RecoverableSignature(base64Encoded: signature) else {
             throw ValidationError("Invalid signature data")
         }
         let messageData = Array(message.utf8)
         let result =
-            if let publicKey = signature.recoverPubkey(messageData: messageData) {
-                Hash160.hash(data: publicKey.data).elementsEqual(hash)
+            if let publicKey = signature.recoverPublicKey(for: messageData) {
+                Hash160.hash(data: publicKey.compressedRepresentation).elementsEqual(hash)
             } else {
                 false
             }

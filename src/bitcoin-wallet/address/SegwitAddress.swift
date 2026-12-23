@@ -34,7 +34,7 @@ public struct SegwitAddress: AddressProtocol {
     public let hash: [UInt8]
 
     public init(_ secretKey: SecretKey, network: WalletNetwork = .mainnet) {
-        self.init(secretKey.pubkey, network: network)
+        self.init(secretKey.publicKey, network: network)
     }
 
     public init(_ pubkey: PublicKey, network: WalletNetwork = .mainnet) {

@@ -472,7 +472,7 @@ struct BIP341Tests {
         let internalKey = try #require(PublicKey(xOnly: givenInternalPubkey))
         let (merkleRoot, leafHashes, controlBlocks) = internalKey.computeControlBlocks(givenScriptTree)
         let tweak = internalKey.tapTweak(merkleRoot: merkleRoot)
-        let tweakedPubkeyData = Array(try #require(internalKey.tweakXOnly(tweak)).xOnlyData)
+        let tweakedPubkeyData = Array(try #require(internalKey.xOnlyTweaked(by: tweak)).xOnlyData)
         let scriptPubKey = Script([.constant(1), .pushBytes(tweakedPubkeyData)]).data
 
         // TODO-024: Restore BIP350 address assertion after module move
@@ -1131,14 +1131,14 @@ struct BIP341Tests {
             let expectedWitness = testCase.expectedWitness
 
             let secretKey = try #require(SecretKey(secretKeyData))
-            let internalPubkey = secretKey.xOnlyPubkey
+            let internalPubkey = secretKey.xOnlyPublicKey
             let internalPubkeyData = Array(internalPubkey.xOnlyData)
             #expect(internalPubkeyData == expectedInternalPubkey)
 
             let tweak = internalPubkey.tapTweak(merkleRoot: merkleRoot)
             #expect(tweak == expectedTweak)
 
-            let tweakedSecretKey = try #require(secretKey.tweakXOnly(tweak))
+            let tweakedSecretKey = try #require(secretKey.xOnlyTweaked(by: tweak))
             #expect(tweakedSecretKey.data == expectedTweakedSecretKey)
 
             let sigMsg = SignatureMessage.Taproot(
@@ -1162,7 +1162,7 @@ struct BIP341Tests {
             } else {
                 hashTypeSuffix = []
             }
-            let sig = SchnorrSignature(hash: sighash, secretKey: tweakedSecretKey)
+            let sig = tweakedSecretKey.schnorrSignature(forHash: sighash)
             let extSig = sig.data + hashTypeSuffix
             #expect([extSig] == expectedWitness)
         }

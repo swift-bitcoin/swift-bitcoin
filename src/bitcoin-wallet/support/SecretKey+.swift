@@ -1,7 +1,6 @@
 import Foundation
 
-public import struct BitcoinCrypto.Base58Decoder // Internal
-public import struct BitcoinCrypto.Base58Encoder // Internal
+public import enum BitcoinCrypto.Base58 // Internal
 public import struct BitcoinCrypto.PublicKey // Internal
 public import struct BitcoinCrypto.SecretKey
 
@@ -19,7 +18,7 @@ extension SecretKey {
     public init?(wif: String, metadata: inout WIFMetadata?) {
         precondition(metadata == nil)
 
-        guard var secretKeyData = Base58Decoder().decode(wif) else {
+        guard var secretKeyData = try? Base58.decode(wif) else {
             // TODO-075: Throw typed wallet error for malformed secret key
             return nil
         }
@@ -41,7 +40,7 @@ extension SecretKey {
             }
             compressedPubkeys = true
         } else {
-            guard secretKeyData.count == SecretKey.keyLength else {
+            guard secretKeyData.count == SecretKey.byteCount else {
                 // throw WalletError.invalidSecretKeyEncoding
                 return nil
             }
@@ -58,7 +57,7 @@ extension SecretKey {
         if compressedPubkeys {
             data.append(0x01)
         }
-        return Base58Encoder().encode(data)
+        return Base58.encode(data)
     }
 
     /// For use when WIF encoding/decoding secret keys.

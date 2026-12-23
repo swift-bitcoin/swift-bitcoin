@@ -14,9 +14,9 @@ struct BaseDocumentationExamples {
                 .init(outpoint: .coinbase)
             ],
             outs: [
-                .init(value: 100, script: .payToPubkey(sk.pubkey)),
-                .init(value: 100, script: .payToPubkeyHash(sk.pubkey)),
-                .init(value: 100, script: .payToWitnessPubkeyHash(sk.pubkey)),
+                .init(value: 100, script: .payToPubkey(sk.publicKey)),
+                .init(value: 100, script: .payToPubkeyHash(sk.publicKey)),
+                .init(value: 100, script: .payToWitnessPubkeyHash(sk.publicKey)),
                 // Pay-to-taproot requires an internal key instead of the regular public key.
                 .init(value: 100, script: .payToTaproot(internalKey: sk.taprootInternalKey)),
                 .init(value: 0, script: .dataCarrier("Hello, Bitcoin!")),
@@ -44,31 +44,31 @@ struct BaseDocumentationExamples {
 
         // For pay-to-public key we just need to sign the hash and add the signature to the input's unlock script.
         let sighash0 = SignatureHash(tx: spend, input: 0, sighashType: .all, scriptCode: prevout0.script.data).data
-        let sig0 = sk.sign(hash: sighash0)
+        let sig0 = sk.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: .all)
 
         // For pay-to-public-key-hash we need to also add the public key to the unlock script.
         let sighash1 = SignatureHash(tx: spend, input: 1, sighashType: .all, scriptCode: prevout1.script.data).data
-        let sig1 = sk.sign(hash: sighash1)
+        let sig1 = sk.ecdsaSignature(forHash: sighash1)
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: .all)
 
         // For pay-to-witness-public-key-hash we sign a different hash and we add the signature and public key to the input's _witness_.
         let sighash2 = SignatureHash.Segwit(tx: spend, input: 2, sighashType: .all, scriptCode: nil, prevout: prevout2)
             .data
 
-        let sig2 = sk.sign(hash: sighash2)
+        let sig2 = sk.ecdsaSignature(forHash: sighash2)
         let sigExt2 = ECDSASignature.Extended(sig2, sighashType: .all)
 
         // For pay-to-taproot with key we need a different sighash and a _tweaked_ version of our secret key to sign it. We use the default sighash type which is equal to _all_.
         let sighash3 = SignatureHash.Taproot(
             tx: spend, input: 3, sighashType: nil, prevouts: [prevout0, prevout1, prevout2, prevout3]
         ).data
-        let sig3 = sk.taprootSecretKey().signSchnorr(hash: sighash3)
+        let sig3 = sk.taprootSecretKey().schnorrSignature(forHash: sighash3)
         let sigExt3 = SchnorrSignature.Extended(sig3, sighashType: nil)
 
         spend.ins[0].script = [.pushBytes(sigExt0.data)]
-        spend.ins[1].script = [.pushBytes(sigExt1.data), .pushBytes(sk.pubkey.data)]
-        spend.ins[2].witness = .init([sigExt2.data, sk.pubkey.data])
+        spend.ins[1].script = [.pushBytes(sigExt1.data), .pushBytes(sk.publicKey.data)]
+        spend.ins[2].witness = .init([sigExt2.data, sk.publicKey.data])
         // The witness only requires the signature
         spend.ins[3].witness = .init([sigExt3.data])
         let result = spend.verifyScripts(prevouts: [prevout0, prevout1, prevout2, prevout3])
@@ -84,7 +84,7 @@ struct BaseDocumentationExamples {
             ins: [.init(outpoint: .coinbase)],
             outs: [
                 // Multisig 2-out-of-3
-                .init(value: 100, script: .payToMultisig(2, of: sk1.pubkey, sk2.pubkey, sk3.pubkey))
+                .init(value: 100, script: .payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey))
             ])
 
         var spend = Transaction(
@@ -102,10 +102,10 @@ struct BaseDocumentationExamples {
         let sighash0 = SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: prevout.script.data)
             .data
 
-        let sig0 = sk1.sign(hash: sighash0)
+        let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
 
-        let sig1 = sk3.sign(hash: sighash0)
+        let sig1 = sk3.ecdsaSignature(forHash: sighash0)
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: sighashType)
 
         // Signatures need to appear in the right order, plus a dummy value
@@ -120,7 +120,7 @@ struct BaseDocumentationExamples {
         let sk2 = SecretKey()
         let sk3 = SecretKey()
 
-        let redeemScript = Script.payToMultisig(2, of: sk1.pubkey, sk2.pubkey, sk3.pubkey)
+        let redeemScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
 
         let fund = Transaction(
             ins: [.init(outpoint: .coinbase)],
@@ -139,10 +139,10 @@ struct BaseDocumentationExamples {
         let sighash0 = SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: redeemScript.data)
             .data
 
-        let sig0 = sk1.sign(hash: sighash0)
+        let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
 
-        let sig1 = sk3.sign(hash: sighash0)
+        let sig1 = sk3.ecdsaSignature(forHash: sighash0)
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: sighashType)
 
         // Signatures need to appear in the right order, plus a dummy value
@@ -158,7 +158,7 @@ struct BaseDocumentationExamples {
         let sk1 = SecretKey()
         let sk2 = SecretKey()
         let sk3 = SecretKey()
-        let redeemScript = Script.payToMultisig(2, of: sk1.pubkey, sk2.pubkey, sk3.pubkey)
+        let redeemScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
 
         let fund = Transaction(
             ins: [
@@ -184,10 +184,10 @@ struct BaseDocumentationExamples {
             tx: spend, input: input, sighashType: sighashType, scriptCode: redeemScript.data, prevout: prevout
         ).data
 
-        let sig0 = sk1.sign(hash: sighash0)
+        let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
 
-        let sig1 = sk3.sign(hash: sighash0)
+        let sig1 = sk3.ecdsaSignature(forHash: sighash0)
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: sighashType)
 
         // Signatures need to appear in the right order, plus a dummy value
@@ -200,7 +200,7 @@ struct BaseDocumentationExamples {
     @Test func signScriptHashWitnessKey() async throws {
         let sk = SecretKey()
 
-        let redeemScript = Script.payToWitnessPubkeyHash(sk.pubkey)
+        let redeemScript = Script.payToWitnessPubkeyHash(sk.publicKey)
 
         let fund = Transaction(
             ins: [.init(outpoint: .coinbase)],
@@ -219,7 +219,7 @@ struct BaseDocumentationExamples {
                 .init(value: 100)
             ])
 
-        let pubkey = sk.pubkey
+        let pubkey = sk.publicKey
         let pubkeyHash = [UInt8](Hash160.hash(data: pubkey.data))
         let scriptCode = Script.segwitPKHScriptCode(pubkeyHash).data
 
@@ -229,7 +229,7 @@ struct BaseDocumentationExamples {
         let sighash = SignatureHash.Segwit(
             tx: spend, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout
         ).data
-        let sig = sk.sign(hash: sighash)
+        let sig = sk.ecdsaSignature(forHash: sighash)
         let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
 
         spend.ins[input].witness = .init([sigExt.data, pubkey.data])
@@ -244,7 +244,7 @@ struct BaseDocumentationExamples {
         let sk2 = SecretKey()
         let sk3 = SecretKey()
 
-        let witnessScript = Script.payToMultisig(2, of: sk1.pubkey, sk2.pubkey, sk3.pubkey)
+        let witnessScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
         let redeemScript = Script.payToWitnessScriptHash(witnessScript)
 
         let fund = Transaction(
@@ -271,10 +271,10 @@ struct BaseDocumentationExamples {
             tx: spend, input: input, sighashType: sighashType, scriptCode: witnessScript.data, prevout: prevout
         ).data
 
-        let sig0 = sk1.sign(hash: sighash0)
+        let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
 
-        let sig1 = sk3.sign(hash: sighash0)
+        let sig1 = sk3.ecdsaSignature(forHash: sighash0)
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: sighashType)
 
         // Signatures need to appear in the right order, plus a dummy value
@@ -292,9 +292,9 @@ struct BaseDocumentationExamples {
         let sk2 = SecretKey()
         let sk3 = SecretKey()
         let internalKey = sk.taprootInternalKey
-        let pubkey1 = sk1.xOnlyPubkey
-        let pubkey2 = sk2.xOnlyPubkey
-        let pubkey3 = sk3.xOnlyPubkey
+        let pubkey1 = sk1.xOnlyPublicKey
+        let pubkey2 = sk2.xOnlyPublicKey
+        let pubkey3 = sk3.xOnlyPublicKey
 
         let tapscript = Script([
             .encodeMinimally(pubkey1.xOnlyData.span),
@@ -332,9 +332,9 @@ struct BaseDocumentationExamples {
             tx: spend, input: input, sighashType: sighashType, prevouts: prevouts,
             tapscriptExtension: .init(tapLeafHash: leafHashes[leafIndex])
         ).data
-        let sig1 = sk1.signSchnorr(hash: sighash)
+        let sig1 = sk1.schnorrSignature(forHash: sighash)
         let sigExt1 = SchnorrSignature.Extended(sig1, sighashType: sighashType)
-        let sig3 = sk3.signSchnorr(hash: sighash)
+        let sig3 = sk3.schnorrSignature(forHash: sighash)
         let sigExt3 = SchnorrSignature.Extended(sig3, sighashType: sighashType)
 
         spend.ins[input].witness = .init([

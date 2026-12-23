@@ -1,8 +1,7 @@
 import Crypto
 
 package import struct BinaryParsing.ParserSpan
-public import struct BitcoinCrypto.Base58Decoder // Internal
-public import struct BitcoinCrypto.Base58Encoder // Internal
+public import enum BitcoinCrypto.Base58 // Internal
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.HMAC // Internal
@@ -70,7 +69,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
     }
 
     public init(_ serialized: String) throws {
-        guard let data = Base58Decoder().decode(serialized) else {
+        guard let data = try? Base58.decode(serialized) else {
             throw Error.invalidEncoding
         }
         try self.init(data)
@@ -87,7 +86,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
     }
 
     public var serialized: String {
-        Base58Encoder().encode(data)
+        Base58.encode(data)
     }
 
     private func derive(_ keyIndex: Int) -> Self {
@@ -124,7 +123,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
         // TODO: Skip the index instead (wallet API pass).
         let newSecretKey: SecretKey? =
             if let secretKey {
-                secretKey.tweak(tweak)
+                secretKey.tweaked(by: tweak)
             } else { nil }
         if secretKey != nil && newSecretKey == nil {
             preconditionFailure("BIP32 derivation produced an invalid key at index \(keyIndex)")
@@ -132,7 +131,7 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
 
         let newPubkey: PublicKey? =
             if let pubkey = self.pubkey {
-                pubkey.tweak(tweak)
+                pubkey.tweaked(by: tweak)
             } else { nil }
         if self.pubkey != nil && newPubkey == nil {
             preconditionFailure("BIP32 derivation produced an invalid key at index \(keyIndex)")
@@ -260,7 +259,7 @@ extension ExtendedKey: BinaryCodable {
 
             let secretKeyData: [UInt8]
             do {
-                secretKeyData = try [UInt8](parsing: &input, byteCount: SecretKey.keyLength)
+                secretKeyData = try [UInt8](parsing: &input, byteCount: SecretKey.byteCount)
             } catch {
                 throw .binaryDecodingError
             }

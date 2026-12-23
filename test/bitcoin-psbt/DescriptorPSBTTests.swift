@@ -182,7 +182,7 @@ struct DescriptorPSBTTests {
         func input(_ entry: [UInt8]) -> [UInt8] { Array(empty.prefix(empty.count - 2)) + entry + [0, 0] }
         func output(_ entry: [UInt8]) -> [UInt8] { Array(empty.prefix(empty.count - 1)) + entry + [0] }
         let key = [UInt8](SecretKey().taprootInternalKey.xOnlyData)
-        let compressed = SecretKey().pubkey.data
+        let compressed = SecretKey().publicKey.data
         let signature = [UInt8](repeating: 1, count: 64)
         let hash = [UInt8](repeating: 2, count: 32)
         let notAKey = [UInt8](repeating: 0xff, count: 32)

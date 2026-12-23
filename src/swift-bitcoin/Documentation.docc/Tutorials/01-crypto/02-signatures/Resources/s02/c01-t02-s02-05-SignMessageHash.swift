@@ -6,12 +6,10 @@ struct SignMessage: ParsableCommand {
     @Argument var message: String
 
     func run() throws(ValidationError) {
-        guard let key = SecretKey(secretKey) else {
+        guard let key = SecretKey(hex: secretKey) else {
             throw ValidationError("Invalid secret key")
         }
-        guard let signature = key.sign(message) else {
-            throw ValidationError("Problem signing the message")
-        }
+        let signature = key.ecdsaSignature(for: message.utf8)
         print("ECDSA signature: \(signature)")
     }
 }

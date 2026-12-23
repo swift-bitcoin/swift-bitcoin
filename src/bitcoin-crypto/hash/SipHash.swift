@@ -16,12 +16,12 @@ public import protocol Crypto.HashFunction
 ///
 /// ```swift
 /// // From the 16 key bytes
-/// var hasher = SipHash(key: keyBytes.span)!
-/// hasher.update(bytes: message.span)
-/// let tag = hasher.finalize().value        // UInt64
+/// var hasher = SipHash(key: keyBytes)!
+/// hasher.update(data: message)
+/// let tag = hasher.finalize().value  // UInt64
 ///
 /// // One shot, with the key as two little-endian words
-/// let digest = SipHash.hash(bytes: message.span, k0: k0, k1: k1)
+/// let digest = SipHash.hash(data: message, k0: k0, k1: k1)
 /// ```
 ///
 /// - Important: SipHash is a MAC/PRF for hash tables and short-input authentication (and BIP152
@@ -69,8 +69,14 @@ public struct SipHash: HashFunction, Sendable {
         v3 = k1 ^ 0x7465_6462_7974_6573
     }
 
-    /// Creates a hasher from a 16-byte key, or returns `nil` if `key` is not exactly 16 bytes.
-    public init?(key: Span<UInt8>) {
+    /// Creates a hasher from a 16-byte key.
+    ///
+    /// - Returns: `nil` unless `key` is 16 bytes.
+    public init?(key: some Collection<UInt8>) {
+        self.init(key: Array(key).span)
+    }
+
+    package init?(key: Span<UInt8>) {
         guard key.count == 16 else { return nil }
         self.init(k0: Self.word(key, 0), k1: Self.word(key, 8))
     }
@@ -78,9 +84,7 @@ public struct SipHash: HashFunction, Sendable {
     // MARK: - Span API
 
     /// Absorbs `bytes` into the hash computation.
-    ///
-    /// Obtain a `Span<UInt8>` from any contiguous byte buffer via `.span`.
-    public mutating func update(bytes: Span<UInt8>) {
+    package mutating func update(bytes: Span<UInt8>) {
         let count = bytes.count
         length &+= UInt8(truncatingIfNeeded: count)
         var offset = 0
@@ -112,8 +116,9 @@ public struct SipHash: HashFunction, Sendable {
         }
     }
 
-    /// Returns the digest of everything absorbed so far. The hasher is not modified and may
-    /// continue to be updated.
+    /// Returns the digest of everything absorbed so far.
+    ///
+    /// The hasher isn't modified, and can go on absorbing data.
     public func finalize() -> Digest {
         var copy = self
         let last = pending | UInt64(length) &<< 56
@@ -126,8 +131,14 @@ public struct SipHash: HashFunction, Sendable {
         return Digest(value: copy.v0 ^ copy.v1 ^ copy.v2 ^ copy.v3)
     }
 
-    /// Hashes `bytes` under the key `(k0, k1)` in one call.
-    public static func hash(bytes: Span<UInt8>, k0: UInt64, k1: UInt64) -> Digest {
+    /// Hashes `data` in one call, under the key whose two little-endian 64-bit words are `k0` and `k1`.
+    ///
+    /// BIP152 short transaction IDs are computed this way.
+    public static func hash(data: some Collection<UInt8>, k0: UInt64, k1: UInt64) -> Digest {
+        hash(bytes: Array(data).span, k0: k0, k1: k1)
+    }
+
+    package static func hash(bytes: Span<UInt8>, k0: UInt64, k1: UInt64) -> Digest {
         var hasher = SipHash(k0: k0, k1: k1)
         hasher.update(bytes: bytes)
         return hasher.finalize()
@@ -135,7 +146,10 @@ public struct SipHash: HashFunction, Sendable {
 
     // MARK: - HashFunction conformance (the only unsafe boundary)
 
-    /// `HashFunction` requirement. Immediately wrapped into a `Span`.
+    /// Absorbs the bytes `bufferPointer` points to into the hash computation.
+    ///
+    /// The `HashFunction` requirement that `update(data:)` calls. The bytes are read through a `Span` straight
+    /// away, and the pointer isn't kept.
     @unsafe
     public mutating func update(bufferPointer: UnsafeRawBufferPointer) {
         // `bufferPointer` is valid for the duration of this call and the span does not escape it.

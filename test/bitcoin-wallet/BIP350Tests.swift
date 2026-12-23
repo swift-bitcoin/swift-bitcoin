@@ -19,16 +19,16 @@ struct BIP350Tests {
             "?1v759aa",
         ])
     func validChecksum(valid: String) throws {
-        let decoded = try Bech32Decoder(.m).decode(valid)
-        #expect(!decoded.hrp.isEmpty, "Empty result.")
-        let recoded = try Bech32Encoder(.m).encode(decoded.hrp, values: decoded.checksum)
+        let decoded = try Bech32.decode(valid, variant: .bech32m)
+        #expect(!decoded.humanReadablePart.isEmpty, "Empty result.")
+        let recoded = try Bech32.encode(humanReadablePart: decoded.humanReadablePart, values: decoded.values, variant: .bech32m)
         #expect(valid.lowercased() == recoded.lowercased(), "Roundtrip encoding failed.")
     }
 
     @Test(
         "Invalid checksum",
         arguments: [
-            (" 1xj0phk", Bech32Decoder.Error.nonPrintableCharacter),
+            (" 1xj0phk", Bech32.Error.nonPrintableCharacter),
             ("\u{7f}1g6xzxy", .nonPrintableCharacter),
             ("\u{80}1vctc34", .nonPrintableCharacter),
             (
@@ -46,9 +46,9 @@ struct BIP350Tests {
             ("16plkw9", .incorrectHrpSize),
             ("1p2gdwpf", .incorrectHrpSize),
         ])
-    func invalidChecksum(encoded: String, reason: Bech32Decoder.Error) {
+    func invalidChecksum(encoded: String, reason: Bech32.Error) {
         #expect(throws: reason) {
-            try Bech32Decoder(.m).decode(encoded)
+            try Bech32.decode(encoded, variant: .bech32m)
         }
     }
 
@@ -171,7 +171,7 @@ struct BIP350Tests {
             _ = try SegwitAddressDecoder(hrp: "bc").decode(invalid)
             _ = try SegwitAddressDecoder(hrp: "tb").decode(invalid)
         } throws: {
-            $0 is Bech32Decoder.Error || $0 is SegwitAddressDecoder.Error
+            $0 is Bech32.Error || $0 is SegwitAddressDecoder.Error
         }
     }
 

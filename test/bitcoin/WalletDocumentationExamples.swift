@@ -49,7 +49,7 @@ struct WalletDocumentationExamples {
         let sk = SecretKey()
 
         let p2pkh = LegacyAddress(sk)
-        let p2sh_p2wpkh = LegacyAddress(.payToWitnessPubkeyHash(sk.pubkey))
+        let p2sh_p2wpkh = LegacyAddress(.payToWitnessPubkeyHash(sk.publicKey))
         let p2wpkh = SegwitAddress(sk)
         let p2tr = TaprootAddress(sk)
 
@@ -57,7 +57,7 @@ struct WalletDocumentationExamples {
         let fund = Transaction(
             ins: [.init(outpoint: .coinbase)],
             outs: [
-                .init(value: 100, script: .payToPubkey(sk.pubkey)),
+                .init(value: 100, script: .payToPubkey(sk.publicKey)),
                 p2pkh.out(200),
                 p2sh_p2wpkh.out(300),
                 p2wpkh.out(400),
@@ -98,7 +98,7 @@ struct WalletDocumentationExamples {
         let sk3 = SecretKey()
 
         // Multisig 2-out-of-3
-        let multisigScript = Script.payToMultisig(2, of: sk1.pubkey, sk2.pubkey, sk3.pubkey)
+        let multisigScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
 
         // Some different types of addresses
         let p2sh = LegacyAddress(multisigScript)

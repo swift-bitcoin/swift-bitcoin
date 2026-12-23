@@ -7,7 +7,7 @@ import Testing
 struct TransactionStandardnessTests {
     @Test("maxDatacarrierBytes zero rejects OP_RETURN outputs")
     func datacarrierBudget() throws {
-        let pubkey = SecretKey().pubkey
+        let pubkey = SecretKey().publicKey
         let tx = Transaction(
             ins: [.init(outpoint: .coinbase)],
             outs: [
@@ -31,7 +31,7 @@ struct TransactionStandardnessTests {
 
     @Test("dustRelayFeerate participates in dust policy")
     func dustRelayFeerate() throws {
-        let pubkey = SecretKey().pubkey
+        let pubkey = SecretKey().publicKey
         let tx = Transaction(
             ins: [.init(outpoint: .coinbase)],
             outs: [

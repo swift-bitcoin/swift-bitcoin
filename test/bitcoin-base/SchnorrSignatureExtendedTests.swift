@@ -78,7 +78,7 @@ struct SchnorrSignatureExtendedTests {
             tx: tx, input: input, sighashType: sighashType, prevouts: prevouts,
             tapscriptExtension: leaf ? .init(tapLeafHash: leafHashes[0]) : nil)
         let signingKey = leaf ? secretKey : secretKey.taprootSecretKey()
-        let sig = SchnorrSignature(hash: sighash.data, secretKey: signingKey).data + suffix
+        let sig = signingKey.schnorrSignature(forHash: sighash.data).data + suffix
         guard case .leaf(_, let script) = tree else { fatalError() }
         tx.ins[input].witness = .init(leaf ? [sig, script, controlBlocks[0]] : [sig])
         var runtime = ScriptRuntime(.standard, tx: tx, input: input, prevouts: prevouts)
@@ -124,7 +124,7 @@ struct SchnorrSignatureExtendedTests {
 
         // Key path: any well-formed signature.
         let sighash = SignatureHash.Taproot(tx: tx, input: 0, prevouts: [prevout])
-        tx.ins[0].witness = .init([SchnorrSignature(hash: sighash.data, secretKey: secretKey).data])
+        tx.ins[0].witness = .init([secretKey.schnorrSignature(forHash: sighash.data).data])
         var runtime = ScriptRuntime(.standard, tx: tx, input: 0, prevouts: [prevout])
         #expect(throws: ScriptError.invalidSchnorrSignature) { try tx.verifyScript(&runtime) }
 
@@ -152,7 +152,7 @@ struct SchnorrSignatureExtendedTests {
         let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(tree)
         let sighash = SignatureHash.Taproot(
             tx: tx, input: 0, prevouts: [prevout], tapscriptExtension: .init(tapLeafHash: leafHashes[0]))
-        let sig = SchnorrSignature(hash: sighash.data, secretKey: secretKey).data
+        let sig = secretKey.schnorrSignature(forHash: sighash.data).data
         tx.ins[0].witness = .init([sig, script, controlBlocks[0]])
         var runtime = ScriptRuntime(config, tx: tx, input: 0, prevouts: [prevout])
         #expect(throws: ScriptError.invalidSchnorrSignature) { try tx.verifyScript(&runtime) }

@@ -378,7 +378,7 @@ extension PartiallySignedTransaction {
     /// Call after ``checkForSigning()``, which checks the redeem and witness scripts against the previous output.
     mutating func signECDSA(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTransactionError) {
         let prevout = try prevout(i)
-        let key = secretKey.pubkey
+        let key = secretKey.publicKey
         let keyHash = [UInt8](Hash160.hash(data: key.data))
         func hasKey(_ script: Script) -> Bool {
             script.ops.contains(.pushBytes(key.data)) || script.ops.contains(.pushBytes(keyHash))
@@ -409,7 +409,7 @@ extension PartiallySignedTransaction {
             sighash =
                 SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data).data
         }
-        ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.sign(hash: sighash), sighashType: sighashType)
+        ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.ecdsaSignature(forHash: sighash), sighashType: sighashType)
     }
 
     /// Signs a taproot input by its key path and every leaf with the key (BIP371).
@@ -421,13 +421,13 @@ extension PartiallySignedTransaction {
         let unsignedTransaction = try unsignedTransaction
         let key = secretKey.taprootInternalKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
-            guard let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? [])) else {
+            guard let tweaked = secretKey.xOnlyTweaked(by: key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? [])) else {
                 preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
             }
             let sighash = SignatureHash.Taproot(
                 tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
             ins[i].tapKeySignature = SchnorrSignature.Extended(
-                SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType)
+                tweaked.schnorrSignature(forHash: sighash.data), sighashType: sighashType)
         }
         let xOnly = [UInt8](key.xOnlyData)
         for leaf in ins[i].tapLeafScripts.values
@@ -437,7 +437,7 @@ extension PartiallySignedTransaction {
                 tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
                 tapscriptExtension: .init(tapLeafHash: leafHash.data))
             ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
-                SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType)
+                secretKey.schnorrSignature(forHash: sighash.data), sighashType: sighashType)
         }
     }
 }

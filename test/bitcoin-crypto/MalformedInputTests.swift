@@ -13,85 +13,88 @@ struct MalformedInputTests {
 
     @Test func ecdsaRejectsBytesThatArentDER() {
         for count in [8, 9, 40, 72] {
-            #expect(ECDSASignature([UInt8](repeating: 0, count: count)) == nil)
+            #expect(ECDSASignature(derRepresentation: [UInt8](repeating: 0, count: count)) == nil)
         }
     }
 
     @Test func ecdsaAcceptsLaxDERAndVerifiesIt() throws {
-        let signature = secretKey.sign(hash: hash)
+        let signature = secretKey.ecdsaSignature(forHash: hash)
         // Lax DER, as in the blockchain before BIP66, allows garbage after the signature.
-        let lax = try #require(ECDSASignature(signature.data + [0x00]))
-        #expect(!lax.isEncodingValid)
+        let laxBytes = signature.derRepresentation + [0x00]
+        let lax = try #require(ECDSASignature(derRepresentation: laxBytes))
+        #expect(!lax.isStrictDER)
         #expect(lax.isLowS)
-        #expect(lax.verify(hash: hash, pubkey: secretKey.pubkey))
+        #expect(lax.derRepresentation == laxBytes)
+        #expect(secretKey.publicKey.isValidSignature(lax, forHash: hash))
     }
 
-    @Test func ecdsaRejectsCompactSignaturesThatDontParse() {
-        #expect(ECDSASignature(overOrder + overOrder, format: .compact) == nil)
+    @Test func ecdsaRejectsRawSignaturesThatDontParse() {
+        #expect(ECDSASignature(rawRepresentation: overOrder + overOrder) == nil)
     }
 
-    @Test func compactSignatureIsNotStrictDER() {
-        let signature = secretKey.sign(hash: hash, signatureFormat: .compact)
-        #expect(!signature.isEncodingValid)
-        #expect(signature.verify(hash: hash, pubkey: secretKey.pubkey))
+    @Test func rawSignatureSerializesToStrictDER() throws {
+        let signature = secretKey.ecdsaSignature(forHash: hash)
+        let raw = try #require(ECDSASignature(rawRepresentation: signature.rawRepresentation))
+        #expect(raw.isStrictDER)
+        #expect(raw.derRepresentation == signature.derRepresentation)
+        #expect(secretKey.publicKey.isValidSignature(raw, forHash: hash))
     }
 
-    @Test func ecdsaVerificationRejectsHashesThatArent32Bytes() {
-        let signature = secretKey.sign(hash: hash)
-        let compact = secretKey.sign(hash: hash, signatureFormat: .compact)
+    @Test func ecdsaVerificationRejectsHashesThatArent32Bytes() throws {
+        let signature = secretKey.ecdsaSignature(forHash: hash)
+        let raw = try #require(ECDSASignature(rawRepresentation: signature.rawRepresentation))
         for count in [0, 31, 33] {
             let wrong = [UInt8](repeating: 0x2a, count: count)
-            #expect(!signature.verify(hash: wrong, pubkey: secretKey.pubkey))
-            #expect(!compact.verify(hash: wrong, pubkey: secretKey.pubkey))
+            #expect(!secretKey.publicKey.isValidSignature(signature, forHash: wrong))
+            #expect(!secretKey.publicKey.isValidSignature(raw, forHash: wrong))
         }
     }
 
     // MARK: - Schnorr
 
     @Test func schnorrVerificationRejectsHashesThatArent32Bytes() {
-        let signature = secretKey.signSchnorr(hash: hash)
-        #expect(!signature.verify(hash: [UInt8](repeating: 0x2a, count: 31), pubkey: secretKey.pubkey))
+        let signature = secretKey.schnorrSignature(forHash: hash)
+        #expect(!secretKey.publicKey.isValidSignature(signature, forHash: [UInt8](repeating: 0x2a, count: 31)))
     }
 
     @Test func schnorrVerifiesWithAnUncompressedKey() throws {
-        let signature = secretKey.signSchnorr(hash: hash)
-        let uncompressedData = try #require(secretKey.pubkey.uncompressedData)
-        let uncompressed = try #require(PublicKey(uncompressed: uncompressedData))
-        #expect(signature.verify(hash: hash, pubkey: uncompressed))
+        let signature = secretKey.schnorrSignature(forHash: hash)
+        let uncompressed = try #require(PublicKey(x963Representation: secretKey.publicKey.x963Representation))
+        #expect(uncompressed.isValidSignature(signature, forHash: hash))
     }
 
     // MARK: - Recoverable
 
     @Test func recoverableRejectsHeadersOutsideTheValidRange() throws {
-        let signature = try #require(secretKey.signRecoverable("message"))
-        let body = Array(signature.data.dropFirst())
+        let signature = secretKey.recoverableSignature(for: "message".utf8)
+        let body = Array(signature.rawRepresentation.dropFirst())
         for header: UInt8 in [0, 26, 35, 0xff] {
-            #expect(RecoverableSignature([header] + body) == nil)
+            #expect(RecoverableSignature(rawRepresentation: [header] + body) == nil)
         }
-        #expect(RecoverableSignature(signature.data) == signature)
+        #expect(RecoverableSignature(rawRepresentation: signature.rawRepresentation) == signature)
     }
 
     @Test func recoverableRejectsSignaturesThatDontParse() {
-        #expect(RecoverableSignature([27] + overOrder + overOrder) == nil)
+        #expect(RecoverableSignature(rawRepresentation: [27] + overOrder + overOrder) == nil)
     }
 
     @Test func recoveryRejectsHashesThatArent32Bytes() {
-        let signature = RecoverableSignature(hash: hash, secretKey: secretKey)
+        let signature = secretKey.recoverableSignature(forHash: hash)
         let wrong = [UInt8](repeating: 0x2a, count: 31)
-        #expect(signature.recoverPubkey(hash: wrong.span) == nil)
-        #expect(!signature.verify(hash: wrong, pubkey: secretKey.pubkey))
-        #expect(signature.recoverPubkey(hash: hash.span) == secretKey.pubkey)
+        #expect(signature.recoverPublicKey(forHash: wrong) == nil)
+        #expect(!secretKey.publicKey.isValidSignature(signature, forHash: wrong))
+        #expect(signature.recoverPublicKey(forHash: hash) == secretKey.publicKey)
     }
 
     // MARK: - Tweaks
 
     @Test func invalidTweaksReturnNil() {
-        let pubkey = secretKey.pubkey
+        let publicKey = secretKey.publicKey
         for tweak in [overOrder, [UInt8](repeating: 1, count: 31), []] {
-            #expect(secretKey.tweak(tweak) == nil)
-            #expect(secretKey.tweakXOnly(tweak) == nil)
-            #expect(pubkey.tweak(tweak) == nil)
-            #expect(pubkey.tweakXOnly(tweak) == nil)
+            #expect(secretKey.tweaked(by: tweak) == nil)
+            #expect(secretKey.xOnlyTweaked(by: tweak) == nil)
+            #expect(publicKey.tweaked(by: tweak) == nil)
+            #expect(publicKey.xOnlyTweaked(by: tweak) == nil)
         }
     }
 
@@ -101,32 +104,45 @@ struct MalformedInputTests {
             0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfe,
             0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41, 0x41,
         ]
+        let key = secretKey.rawRepresentation
         var negated = [UInt8](repeating: 0, count: 32)
         var borrow = 0
         for i in (0..<32).reversed() {
-            let difference = Int(order[i]) - Int(secretKey.data[i]) - borrow
+            let difference = Int(order[i]) - Int(key[i]) - borrow
             negated[i] = UInt8((difference + 256) % 256)
             borrow = difference < 0 ? 1 : 0
         }
-        #expect(secretKey.tweak(negated) == nil)
-        #expect(secretKey.pubkey.tweak(negated) == nil)
+        #expect(secretKey.tweaked(by: negated) == nil)
+        #expect(secretKey.publicKey.tweaked(by: negated) == nil)
     }
 
     // MARK: - Public keys
 
     @Test func xOnlyViewOfAnUncompressedKeyIsItsXCoordinate() throws {
-        let compressed = secretKey.pubkey
-        let uncompressedData = try #require(compressed.uncompressedData)
-        let uncompressed = try #require(PublicKey(uncompressed: uncompressedData))
-        #expect(Array(uncompressed.xOnlyData) == Array(compressed.xOnlyData))
+        let compressed = secretKey.publicKey
+        let uncompressed = try #require(PublicKey(x963Representation: compressed.x963Representation))
+        #expect(!uncompressed.isCompressed)
+        #expect(uncompressed.xOnlyRepresentation == compressed.xOnlyRepresentation)
         #expect(uncompressed.check(useXOnly: true))
+    }
+
+    @Test func publicKeyEncodingsRoundTrip() throws {
+        let publicKey = secretKey.publicKey
+        #expect(publicKey.isCompressed)
+        #expect(PublicKey(compressedRepresentation: publicKey.compressedRepresentation) == publicKey)
+        #expect(PublicKey(hex: publicKey.description) == publicKey)
+        #expect(PublicKey(compressedRepresentation: publicKey.x963Representation) == nil)
+        #expect(PublicKey(x963Representation: publicKey.compressedRepresentation) == nil)
+        let xOnly = try #require(PublicKey(xOnlyRepresentation: publicKey.xOnlyRepresentation))
+        #expect(xOnly.hasEvenY)
+        #expect(xOnly == secretKey.xOnlyPublicKey)
     }
 
     // MARK: - Bech32
 
     @Test func bech32EncodingRejectsValuesAbove31() {
-        #expect(throws: Bech32Encoder.Error.invalidValue(32)) {
-            try Bech32Encoder(.bech32).encode("bc", values: [0, 31, 32])
+        #expect(throws: Bech32.Error.invalidValue(32)) {
+            try Bech32.encode(humanReadablePart: "bc", values: [0, 31, 32], variant: .bech32)
         }
     }
 
@@ -136,35 +152,40 @@ struct MalformedInputTests {
     /// reproduces.
     @Test func randomBytesNeverTrap() throws {
         var random = SplitMix64(seed: 0x5eed)
-        let pubkey = secretKey.pubkey
+        let publicKey = secretKey.publicKey
         for _ in 0..<3_000 {
             let bytes = (0..<Int.random(in: 0...80, using: &random)).map { _ in UInt8.random(in: 0...255, using: &random) }
             let derLike = [0x30] + bytes
 
             for candidate in [bytes, derLike] {
-                if let signature = ECDSASignature(candidate) {
+                if let signature = ECDSASignature(derRepresentation: candidate) {
                     _ = signature.isLowS
-                    _ = signature.isEncodingValid
-                    _ = signature.verify(hash: hash, pubkey: pubkey)
+                    _ = signature.isStrictDER
+                    _ = signature.rawRepresentation
+                    _ = publicKey.isValidSignature(signature, forHash: hash)
                 }
-                if let signature = ECDSASignature(candidate, format: .compact) {
-                    _ = signature.verify(hash: hash, pubkey: pubkey)
+                if let signature = ECDSASignature(rawRepresentation: candidate) {
+                    _ = signature.derRepresentation
+                    _ = publicKey.isValidSignature(signature, forHash: hash)
                 }
-                if let signature = RecoverableSignature(candidate) {
-                    _ = signature.recoverPubkey(hash: hash.span)
+                if let signature = RecoverableSignature(rawRepresentation: candidate) {
+                    _ = signature.recoverPublicKey(forHash: hash)
                 }
-                if let signature = SchnorrSignature(candidate) {
-                    _ = signature.verify(hash: hash, pubkey: pubkey)
+                if let signature = SchnorrSignature(rawRepresentation: candidate) {
+                    _ = publicKey.isValidSignature(signature, forHash: hash)
                 }
-                if let key = PublicKey(candidate) {
-                    _ = key.tweak(hash)
-                    _ = key.tweakXOnly(hash)
+                for key in [
+                    PublicKey(compressedRepresentation: candidate), PublicKey(x963Representation: candidate),
+                    PublicKey(xOnlyRepresentation: candidate),
+                ].compactMap(\.self) {
+                    _ = key.tweaked(by: hash)
+                    _ = key.xOnlyTweaked(by: hash)
                     _ = key.check(useXOnly: true)
+                    _ = key.x963Representation
                 }
-                _ = PublicKey(xOnly: candidate)
-                _ = SecretKey(candidate)
-                _ = Base58Decoder().decode(String(decoding: candidate, as: UTF8.self))
-                _ = try? Bech32Decoder().decode(String(decoding: candidate, as: UTF8.self))
+                _ = SecretKey(rawRepresentation: candidate)
+                _ = try? Base58.decode(String(decoding: candidate, as: UTF8.self))
+                _ = try? Bech32.decode(String(decoding: candidate, as: UTF8.self))
                 _ = Base64.decode(String(decoding: candidate, as: UTF8.self))
             }
         }

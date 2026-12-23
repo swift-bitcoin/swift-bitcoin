@@ -12,19 +12,19 @@ struct BlockchainIntegrationTests {
     @Test("New block transaction already in mempool")
     func blockTxInMempool() async throws {
         let aliceKey = SecretKey()
-        let alicePK = aliceKey.pubkey
+        let alicePK = aliceKey.publicKey
         let bobKey = SecretKey()
-        let bobPK = bobKey.pubkey
+        let bobPK = bobKey.publicKey
         let carolKey = SecretKey()
-        let carolPK = carolKey.pubkey
+        let carolPK = carolKey.publicKey
         let derekKey = SecretKey()
-        let derekPK = derekKey.pubkey
+        let derekPK = derekKey.publicKey
         let errolKey = SecretKey()
-        let errolPK = errolKey.pubkey
+        let errolPK = errolKey.publicKey
         let fionaKey = SecretKey()
-        let fionaPK = fionaKey.pubkey
+        let fionaPK = fionaKey.publicKey
         let gabrielKey = SecretKey()
-        let gabrielPK = gabrielKey.pubkey
+        let gabrielPK = gabrielKey.publicKey
 
         let alice = try await BlockchainService()
         let bob = try await BlockchainService()
@@ -122,7 +122,7 @@ struct BlockchainIntegrationTests {
         let blockchain = try await BlockchainService(params: .swiftTesting)
 
         let aliceKey = SecretKey()
-        let alicePK = aliceKey.pubkey
+        let alicePK = aliceKey.publicKey
 
         let block = try #require(await blockchain.generateTo(alicePK))
         let coinbaseTx1 = block.txs[0]
@@ -212,7 +212,7 @@ struct BlockchainIntegrationTests {
         let carol = try await BlockchainService(params: .swiftTesting)
 
         let aliceKey = SecretKey()
-        let alicePK = aliceKey.pubkey
+        let alicePK = aliceKey.publicKey
 
         let blockA = try #require(await alice.generateTo(alicePK))
 
@@ -296,13 +296,13 @@ struct BlockchainIntegrationTests {
         )
 
         let satoshiKey = SecretKey()
-        let satoshiID = satoshiKey.pubkey
+        let satoshiID = satoshiKey.publicKey
 
         let aliceKey = SecretKey()
-        let aliceID = aliceKey.pubkey
+        let aliceID = aliceKey.publicKey
 
         let bobKey = SecretKey()
-        let bobID = bobKey.pubkey
+        let bobID = bobKey.publicKey
 
         let blockA = try #require(await satoshi.generateTo(satoshiID)) // S: 5B, A: 0, B: 0
         let coinbaseTxA = blockA.txs[0]

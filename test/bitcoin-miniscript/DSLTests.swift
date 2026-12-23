@@ -5,7 +5,7 @@ import Testing
 @testable import BitcoinMiniscript
 
 struct DSLTests {
-    static let key = SecretKey().pubkey
+    static let key = SecretKey().publicKey
     static let hash20 = [UInt8](repeating: 0xab, count: 20)
     static let hash32 = [UInt8](repeating: 0xcd, count: 32)
 
@@ -132,7 +132,7 @@ struct DSLTests {
     }
 
     @Test func threshBuilderLoops() throws {
-        let keys = (0..<25).map { _ in SecretKey().pubkey }
+        let keys = (0..<25).map { _ in SecretKey().publicKey }
         let exp = Tapscript.miniscript(
             Thresh(13) {
                 PK(keys[0])

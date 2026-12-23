@@ -2581,7 +2581,7 @@ extension BlockchainService {
         let witness: Transaction.Witness
         if let signetSecretKey {
             let sighash = SignatureHash.Taproot(tx: spending, input: 0, prevouts: [toSpend.outs[0]]).data
-            let sig = signetSecretKey.taprootSecretKey().signSchnorr(hash: sighash)
+            let sig = signetSecretKey.taprootSecretKey().schnorrSignature(forHash: sighash)
             let sigData = SchnorrSignature.Extended(sig).data
             witness = [sigData]
             spending.ins[0].witness = witness

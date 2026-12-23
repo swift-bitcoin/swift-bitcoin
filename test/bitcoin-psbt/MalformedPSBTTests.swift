@@ -10,7 +10,7 @@ struct MalformedPSBTTests {
     /// A PSBT with one input and one output.
     static let tx = Transaction(
         version: .v2, ins: [.init(outpoint: funding.outpoint(0))],
-        outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
+        outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().publicKey))])
 
     /// `tx`'s PSBT with `records` added to its global, input or output map.
     static func psbt(global: [UInt8] = [], input: [UInt8] = [], output: [UInt8] = []) throws -> [UInt8] {
@@ -90,7 +90,7 @@ struct MalformedPSBTTests {
     }
 
     @Test("Taproot key origin with more leaf hashes than an Int") func hugeTapLeafHashCount() throws {
-        let key = [UInt8](SecretKey().pubkey.xOnlyData)
+        let key = [UInt8](SecretKey().publicKey.xOnlyData)
         for count in [Self.maxCompactSize, [0xff, 0, 0, 0, 0, 0, 0, 0, 0x80], [0xff, 0, 0, 0, 0, 0, 0, 0, 0x40]] {
             let data = try Self.psbt(input: Self.record(0x16, key, value: count + [0, 0, 0, 0]))
             #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
@@ -135,7 +135,7 @@ struct MalformedPSBTTests {
 
     // MARK: Values in their format (BIP174)
 
-    static let prevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))
+    static let prevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().publicKey))
     static let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
 
     @Test(

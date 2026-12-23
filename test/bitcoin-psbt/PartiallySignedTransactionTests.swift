@@ -88,7 +88,7 @@ struct PartiallySignedTransactionTests {
 
     @Test("The fee is what the inputs spend minus what the outputs pay, with the amounts the PSBT proves")
     func fee() throws {
-        let script = Script.payToWitnessPubkeyHash(SecretKey().pubkey)
+        let script = Script.payToWitnessPubkeyHash(SecretKey().publicKey)
         let funding = Transaction(
             ins: [.init(outpoint: .coinbase)], outs: [.init(value: 60_000, script: script), .init(value: 40_000)])
         let tx = Transaction(
@@ -126,7 +126,7 @@ struct PartiallySignedTransactionTests {
     @Test("A PSBT is finalized when each input is, and its description is its base64")
     func finalizedAndDescription() throws {
         let secretKey = SecretKey()
-        let script = Script.payToWitnessPubkeyHash(secretKey.pubkey)
+        let script = Script.payToWitnessPubkeyHash(secretKey.publicKey)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 10_000, script: script)])
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: funding.outpoint(0))], outs: [.init(value: 9_000, script: script)])

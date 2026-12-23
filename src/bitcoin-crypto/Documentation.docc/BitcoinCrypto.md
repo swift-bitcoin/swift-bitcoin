@@ -5,44 +5,53 @@
     @TitleHeading("Swift Bitcoin Module")
 }
 
-Elliptic curve cryptography, hash function library and Bitcoin-specific coders.
+Keys, signatures, hash functions and encodings for Bitcoin.
 
 ## Overview
 
 > Modules: [Swift Bitcoin][swiftbitcoin] | Crypto | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
-Use BitcoinCrypto to perform Bitcoin-related cryptographic operations:
+BitcoinCrypto has the cryptography Bitcoin is built on, and works on its own: with it alone you can make keys, sign and verify, hash, and encode addresses' payloads.
 
-- Use public-key cryptography to create and evaluate ECDSA and Schnorr signatures.
-- Generate any of the cryptographically secure hashes used by the Bitcoin Protocol.
+- Make secp256k1 key pairs, and sign and verify ECDSA, BIP340 Schnorr and recoverable signatures, with an API in the style of CryptoKit.
+- Tweak keys, as BIP32 derivation and BIP341 taproot outputs do.
+- Hash with the functions Bitcoin uses (``SHA256d``, ``Hash160``, ``RIPEMD160``, ``SipHash`` and BIP340 tagged hashes), each a swift-crypto `HashFunction`.
+- Encode and decode Base58Check and Bech32 strings.
 
-Encode and decode binary data into and from strings using Base58 or Bech32 encoding.
+```swift
+let secretKey = SecretKey()
+let message = "Hello, Bitcoin!".utf8
+
+let signature = secretKey.schnorrSignature(for: message)
+secretKey.publicKey.isValidSignature(signature, for: message)  // true
+```
 
 ## Topics
 
-### Public-key cryptography
+### Keys
 
 - ``SecretKey``
 - ``PublicKey``
+
+### Signatures
+
 - ``ECDSASignature``
 - ``SchnorrSignature``
 - ``RecoverableSignature``
 
 ### Hash functions
 
-- ``RIPEMD160``
-- ``SipHash``
 - ``SHA256d``
 - ``Hash160``
+- ``RIPEMD160``
+- ``SipHash``
 - ``SHA256``
 - ``CryptoKit/SHA256/Tag``
 
-### Data/string coders
+### Encodings
 
-- ``Base58Encoder``
-- ``Base58Decoder``
-- ``Bech32Encoder``
-- ``Bech32Decoder``
+- ``Base58``
+- ``Bech32``
 
 <!-- links -->
 

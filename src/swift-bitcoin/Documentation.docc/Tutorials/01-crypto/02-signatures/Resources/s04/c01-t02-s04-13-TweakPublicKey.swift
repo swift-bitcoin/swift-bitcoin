@@ -7,12 +7,14 @@ struct TweakPublicKey: ParsableCommand {
     @Argument var publicKey: String
 
     func run() throws(ValidationError) {
-        guard let pubkey = PublicKey(publicKey) else {
+        guard let pubkey = PublicKey(hex: publicKey) else {
             throw ValidationError("Invalid public key")
         }
         let tweakData = Array(tweak.utf8)
         let tweakHash = [UInt8](Hash256.hash(data: tweakData))
-        let tweakedPubkey = pubkey.tweakXOnly(tweakHash)
+        guard let tweakedPubkey = pubkey.xOnlyTweaked(by: tweakHash) else {
+            throw ValidationError("Invalid tweak")
+        }
         print("Tweaked public key: \(tweakedPubkey)")
     }
 }

@@ -4,8 +4,8 @@ import BitcoinMiniscript
 import Testing
 
 struct MacroTests {
-    let key1 = SecretKey().pubkey
-    let key2 = SecretKey().pubkey
+    let key1 = SecretKey().publicKey
+    let key2 = SecretKey().publicKey
 
     @Test func expandsToTheDSL() throws {
         let exp = #miniscript("and_v(v:pk(\(key1)),or_d(pk(\(key2)),older(12960)))")
@@ -57,11 +57,11 @@ struct MacroTests {
         try agreesWithParser(hex)
 
         let keyHex = #miniscript("pk(0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798)")
-        #expect(keyHex.compiled == P2WSH.miniscript(PK(PublicKey("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")!)).compiled)
+        #expect(keyHex.compiled == P2WSH.miniscript(PK(PublicKey(hex: "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")!)).compiled)
     }
 
     @Test func threshAboveTheGeneratedAritiesUsesThePack() throws {
-        let keys = (0..<21).map { _ in SecretKey().pubkey }
+        let keys = (0..<21).map { _ in SecretKey().publicKey }
         let exp = #miniscript("""
             thresh(11,pk(\(keys[0])),s:pk(\(keys[1])),s:pk(\(keys[2])),s:pk(\(keys[3])),s:pk(\(keys[4])),\
             s:pk(\(keys[5])),s:pk(\(keys[6])),s:pk(\(keys[7])),s:pk(\(keys[8])),s:pk(\(keys[9])),s:pk(\(keys[10])),\

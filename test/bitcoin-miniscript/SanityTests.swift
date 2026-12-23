@@ -32,7 +32,7 @@ struct SanityTests {
         var testDescription: String { miniscript }
     }
 
-    static let keys = (0..<21).map { _ in SecretKey().pubkey }
+    static let keys = (0..<21).map { _ in SecretKey().publicKey }
 
     /// The Miniscript of `template` in `context`, with placeholders replaced.
     static func source(_ template: String, _ context: Miniscript.Context) -> String {
@@ -249,7 +249,7 @@ struct SanityTests {
 
     /// `and_b(pk(K1),a:and_b(pk(K2),a:…pk(Kn)))`
     static func chainOfKeys(_ n: Int, _ context: Miniscript.Context) throws -> Miniscript {
-        let keys = (0..<n).map { _ in SecretKey().pubkey }.map {
+        let keys = (0..<n).map { _ in SecretKey().publicKey }.map {
             context == .p2wsh ? $0.compressedData!.hex : $0.xOnlyData.hex
         }
         var source = "pk(\(keys[n - 1]))"

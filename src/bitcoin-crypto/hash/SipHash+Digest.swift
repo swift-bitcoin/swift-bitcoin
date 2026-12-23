@@ -7,6 +7,7 @@ extension SipHash {
     /// byte order used by the reference implementation's test vectors. `value` is the same
     /// number as an integer.
     public struct Digest: Crypto.Digest, Sendable {
+        /// The number of bytes in a digest: 8.
         public static let byteCount = 8
 
         /// The digest as an integer (the little-endian interpretation of the eight digest bytes).
@@ -18,7 +19,7 @@ extension SipHash {
         }
 
         /// Creates a digest from exactly 8 little-endian bytes, or returns `nil` for any other length.
-        public init?(bytes: Span<UInt8>) {
+        package init?(bytes: Span<UInt8>) {
             guard bytes.count == Self.byteCount else { return nil }
             var value: UInt64 = 0
             for i in 0..<Self.byteCount { value |= UInt64(bytes[i]) &<< UInt64(i &* 8) }
@@ -40,7 +41,8 @@ extension SipHash {
 
         // MARK: Digest raw bytes access
 
-        /// The eight bytes are always presented little-endian, regardless of the platform.
+        /// Calls `body` with a pointer to the eight digest bytes, in little-endian order on every platform. The
+        /// pointer is valid only during the call.
         @unsafe
         public func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R {
             try Swift.withUnsafeBytes(of: value.littleEndian, body)
@@ -48,6 +50,7 @@ extension SipHash {
 
         // MARK: CustomStringConvertible
 
+        /// The digest's hexadecimal string, after `SipHash digest: `.
         public var description: String { "SipHash digest: \(hexString)" }
     }
 }

@@ -27,17 +27,16 @@ struct BitcoinWalletTests {
 
         let message = "Hello, Bitcoin!"
         let messageData = Array(message.utf8)
-        let sig = RecoverableSignature(
-            messageData: messageData, secretKey: secretKey2, recoverCompressedKeys: metadata.compressedPubkeys)
+        let sig = secretKey2.recoverableSignature(for: messageData, compressedPublicKey: metadata.compressedPubkeys)
 
         #expect(
-            sig.base64 == "IN97K44jABXPVVQ5dnPo0AcLpmG/Q0b73Yxr6JQvIFtPJJQhshb4NJ2nHjqtRhKIUNGnFGr+tlHxzoOw6xpmJ5I=")
+            sig.base64EncodedString() == "IN97K44jABXPVVQ5dnPo0AcLpmG/Q0b73Yxr6JQvIFtPJJQhshb4NJ2nHjqtRhKIUNGnFGr+tlHxzoOw6xpmJ5I=")
 
         let address = "miueyHbQ33FDcjCYZpVJdC7VBbaVQzAUg5"
         // Decode P2PKH address
         let addressDecoded = try #require(LegacyAddress(address))
         let result =
-            if let pubkey = sig.recoverPubkey(messageData: messageData) {
+            if let pubkey = sig.recoverPublicKey(for: messageData) {
                 [UInt8](Hash160.hash(data: pubkey.data)) == addressDecoded.hash
             } else {
                 false

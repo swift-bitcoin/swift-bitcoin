@@ -14,7 +14,7 @@ extension SecretKey {
     public func taprootSecretKey(_ scriptTree: TapscriptTree? = nil) -> Self {
         let merkleRoot: [UInt8] = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { [] }
         let tweak = taprootInternalKey.tapTweak(merkleRoot: merkleRoot)
-        guard let tweaked = tweakXOnly(tweak) else {
+        guard let tweaked = xOnlyTweaked(by: tweak) else {
             preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
         }
         return tweaked
@@ -40,7 +40,7 @@ extension PublicKey {
 
     /// Used in BIP341 tests as well as internally.
     package func taprootOutputKey(merkleRoot: [UInt8]) -> PublicKey {
-        guard let outputKey = tweakXOnly(tapTweak(merkleRoot: merkleRoot)) else {
+        guard let outputKey = xOnlyTweaked(by: tapTweak(merkleRoot: merkleRoot)) else {
             preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
         }
         return outputKey

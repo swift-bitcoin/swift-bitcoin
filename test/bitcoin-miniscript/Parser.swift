@@ -33,14 +33,14 @@ struct Parser {
     }
 
     @Test func mixedTimeHeightInThresh() throws {
-        let k1 = SecretKey().pubkey.compressedData!.hex
+        let k1 = SecretKey().publicKey.compressedData!.hex
         let subs = "pk(\(k1)),s:pk(\(k1)),sln:older(1),sln:older(4194305)"
         #expect(try Miniscript("thresh(1,\(subs))").properties.k)
         #expect(try !Miniscript("thresh(2,\(subs))").properties.k)
     }
 
     @Test func orIRequiresMatchingTypes() throws {
-        let k1 = SecretKey().pubkey.compressedData!.hex
+        let k1 = SecretKey().publicKey.compressedData!.hex
         #expect(throws: ParseError.invalidFragmentArgumentType) {
             try Miniscript("or_i(pk(\(k1)),pk_k(\(k1)))")
         }
@@ -52,7 +52,7 @@ struct Parser {
     }
 
     @Test func multiA() throws {
-        let keys = (0..<3).map { _ in SecretKey().pubkey }
+        let keys = (0..<3).map { _ in SecretKey().publicKey }
         let hex = keys.map(\.xOnlyData.hex)
         let exp = MultiA(2, keys[0], keys[1], keys[2])
         let expected = "\(hex[0]) OP_CHECKSIG \(hex[1]) OP_CHECKSIGADD \(hex[2]) OP_CHECKSIGADD 2 OP_NUMEQUAL"
@@ -63,7 +63,7 @@ struct Parser {
     }
 
     @Test func multiAboveSixteen() throws {
-        let k = (0..<20).map { _ in SecretKey().pubkey }
+        let k = (0..<20).map { _ in SecretKey().publicKey }
         let exp = Multi(
             17, k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9], k[10], k[11], k[12], k[13], k[14], k[15],
             k[16], k[17], k[18], k[19])
@@ -78,7 +78,7 @@ struct Parser {
     }
 
     @Test func multiArgumentRanges() throws {
-        let hex = (0..<21).map { _ in SecretKey().pubkey.compressedData!.hex }
+        let hex = (0..<21).map { _ in SecretKey().publicKey.compressedData!.hex }
         #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("multi(0,\(hex[0]))") }
         #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("multi(2,\(hex[0]))") }
         #expect(throws: ParseError.invalidArgumentValue) {
@@ -95,7 +95,7 @@ struct Parser {
         #expect(miniscript.properties.k)
     }
 
-    let keyHex = SecretKey().pubkey.compressedData!.hex
+    let keyHex = SecretKey().publicKey.compressedData!.hex
 
     func mods(_ source: String) throws -> Set<TypeModifier> {
         try #require(try ASTNode(source)).desugared.properties(in: .p2wsh).mods
@@ -107,7 +107,7 @@ struct Parser {
         #expect(try mods("and_v(v:pk(\(keyHex)),1)") == [.o, .n, .u, .s, .f])
 
         // The DSL agrees.
-        let t: Any = P2WSH.miniscript(T∶V∶PK(SecretKey().pubkey))
+        let t: Any = P2WSH.miniscript(T∶V∶PK(SecretKey().publicKey))
         #expect(!(t is any ModD))
         #expect(t is any ModO & ModN & ModU)
     }

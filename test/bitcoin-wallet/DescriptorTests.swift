@@ -66,7 +66,7 @@ struct DescriptorTests {
     }
 
     @Test func treesKeepTheirShape() throws {
-        let keys = (0..<3).map { _ in SecretKey().pubkey.xOnlyData.hex }
+        let keys = (0..<3).map { _ in SecretKey().publicKey.xOnlyData.hex }
         let descriptor = try Descriptor(
             parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0])),{pk(\(keys[1])),pk(\(keys[2]))}})")
         #expect(descriptor.tapLeaves.map { "\($0.miniscript)" } == keys.map { "pk(\($0))" })
@@ -99,8 +99,8 @@ struct DescriptorTests {
             ).data
             var signatures = [PublicKey: [UInt8]]()
             for secret in signers {
-                signatures[secret.pubkey] =
-                    ECDSASignature.Extended(ECDSASignature(hash: sighash, secretKey: secret), sighashType: .all).data
+                signatures[secret.publicKey] =
+                    ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).data
             }
             witness = try descriptor.witness(using: Satisfier(signatures: signatures, sequence: sequence))
         } else {
@@ -113,9 +113,9 @@ struct DescriptorTests {
                 ).data
                 var signatures = [PublicKey: [UInt8]]()
                 for secret in signers {
-                    signatures[secret.pubkey] =
+                    signatures[secret.publicKey] =
                         SchnorrSignature.Extended(
-                            SchnorrSignature(hash: sighash, secretKey: secret)
+                            secret.schnorrSignature(forHash: sighash)
                         ).data
                 }
                 return Satisfier(signatures: signatures, sequence: sequence)
@@ -130,7 +130,7 @@ struct DescriptorTests {
     }
 
     @Test func spendsWSH() throws {
-        let k = Self.secrets.map { $0.pubkey.compressedData!.hex }
+        let k = Self.secrets.map { $0.publicKey.compressedData!.hex }
         let descriptor = try Descriptor(parsing: "wsh(or_d(multi(2,\(k[0]),\(k[1])),and_v(v:pk(\(k[2])),older(144))))")
         try Self.spend(descriptor, signers: [Self.secrets[0], Self.secrets[1]])
         try Self.spend(descriptor, signers: [Self.secrets[2]], sequence: 144)
@@ -138,7 +138,7 @@ struct DescriptorTests {
     }
 
     @Test func spendsTaprootScriptPaths() throws {
-        let k = Self.secrets.map { $0.pubkey.xOnlyData.hex }
+        let k = Self.secrets.map { $0.publicKey.xOnlyData.hex }
         // The internal key is a leaf key too, but only script paths are spent here.
         let descriptor = try Descriptor(
             parsing: "tr(\(k[3]),{multi_a(2,\(k[0]),\(k[1])),{and_v(v:pk(\(k[2])),older(144)),pk(\(k[3]))}})")
@@ -155,7 +155,7 @@ struct DescriptorTests {
 
     /// The descriptors inferred from output scripts parse back to themselves and give the same script.
     @Test func inferredDescriptorsRoundTrip() throws {
-        let keys = (0..<2).map { _ in SecretKey().pubkey }
+        let keys = (0..<2).map { _ in SecretKey().publicKey }
         for script in [
             Script.payToPubkey(keys[0]), .payToMultisig(1, of: keys[0], keys[1]), .payToPubkeyHash(keys[0]),
             .payToTaproot(internalKey: SecretKey().taprootInternalKey), .dataCarrier("hello"),
@@ -192,7 +192,7 @@ struct DescriptorTests {
 
     /// One satisfier for every leaf is enough to estimate: signatures here are placeholders.
     @Test func oneSatisfierForEveryLeaf() throws {
-        let keys = (0..<2).map { _ in SecretKey().pubkey }
+        let keys = (0..<2).map { _ in SecretKey().publicKey }
         let descriptor = try Descriptor(
             parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0].xOnlyData.hex)),pk(\(keys[1].xOnlyData.hex))})")
         let witness = try descriptor.witness(using: Satisfier(signatures: [keys[1]: [1]]))

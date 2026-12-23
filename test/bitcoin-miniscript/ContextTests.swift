@@ -7,7 +7,7 @@ import Testing
 
 /// P2WSH and Tapscript differences in the Miniscript specification.
 struct ContextTests {
-    let key = SecretKey().pubkey
+    let key = SecretKey().publicKey
     var compressedHex: String { key.compressedData!.hex }
     var xOnlyHex: String { key.xOnlyData.hex }
 

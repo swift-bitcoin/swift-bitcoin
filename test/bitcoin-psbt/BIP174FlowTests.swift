@@ -321,22 +321,22 @@ struct BIP174FlowTests {
             scriptCode: psbt.ins[0].redeemScript!.data
         ).data
 
-        let signatureA = try #require(psbt.ins[0].partialSignatures[secretKey0.pubkey])
-        let signatureA_ = try #require(expectedPSBT.ins[0].partialSignatures[secretKey0.pubkey])
+        let signatureA = try #require(psbt.ins[0].partialSignatures[secretKey0.publicKey])
+        let signatureA_ = try #require(expectedPSBT.ins[0].partialSignatures[secretKey0.publicKey])
 
-        #expect(signatureA.sig.verify(hash: sighash, pubkey: secretKey0.pubkey))
-        #expect(signatureA_.sig.verify(hash: sighash, pubkey: secretKey0.pubkey))
+        #expect(secretKey0.publicKey.isValidSignature(signatureA.sig, forHash: sighash))
+        #expect(secretKey0.publicKey.isValidSignature(signatureA_.sig, forHash: sighash))
 
         let sighashB = SignatureHash.Segwit(
             tx: try psbt.unsignedTransaction, input: 1, sighashType: sighashType1,
             scriptCode: psbt.ins[1].witnessScript!.data, prevout: psbt.ins[1].witnessPreviousOutput!
         ).data
 
-        let signatureB = try #require(psbt.ins[1].partialSignatures[secretKey1.pubkey])
-        let signatureB_ = try #require(expectedPSBT.ins[1].partialSignatures[secretKey1.pubkey])
+        let signatureB = try #require(psbt.ins[1].partialSignatures[secretKey1.publicKey])
+        let signatureB_ = try #require(expectedPSBT.ins[1].partialSignatures[secretKey1.publicKey])
 
-        #expect(signatureB.sig.verify(hash: sighashB, pubkey: secretKey1.pubkey))
-        #expect(signatureB_.sig.verify(hash: sighashB, pubkey: secretKey1.pubkey))
+        #expect(secretKey1.publicKey.isValidSignature(signatureB.sig, forHash: sighashB))
+        #expect(secretKey1.publicKey.isValidSignature(signatureB_.sig, forHash: sighashB))
     }
 
     @Test func combiner() throws {

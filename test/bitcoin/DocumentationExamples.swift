@@ -6,7 +6,7 @@ struct DocumentationExamples {
     @Test func gettingStarted() async throws {
         // Generate a secret key, corresponding public key, hash and address.
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
         let address = LegacyAddress(pubkey)
 
         // # Prepare the Blockchain service.

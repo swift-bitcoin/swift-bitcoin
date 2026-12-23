@@ -6,13 +6,11 @@ struct SchnorrSignMessage: ParsableCommand {
     @Argument var message: String
 
     func run() throws(ValidationError) {
-        guard let key = SecretKey(secretKey) else {
+        guard let key = SecretKey(hex: secretKey) else {
             throw ValidationError("Invalid secret key")
         }
         // TODO: Tweak key
-        guard let signature = key.signSchnorr(message) else {
-            throw ValidationError("Issue signing the message")
-        }
+        let signature = key.schnorrSignature(for: message.utf8)
         print("Schnorr signature: \(signature)")
     }
 }

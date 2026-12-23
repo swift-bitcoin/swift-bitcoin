@@ -14,7 +14,7 @@ struct SatisfactionTests {
     /// `hash160(h)`.
     static func source(_ template: String) -> String {
         var source = template
-        for i in (1...9).reversed() { source = source.replacing("K\(i)", with: secrets[i].pubkey.compressedData!.hex) }
+        for i in (1...9).reversed() { source = source.replacing("K\(i)", with: secrets[i].publicKey.compressedData!.hex) }
         for (name, function) in [
             ("sha256(H)", HashFunction.sha256), ("hash256(H)", .hash256), ("ripemd160(h)", .ripemd160),
             ("hash160(h)", .hash160),
@@ -48,8 +48,8 @@ struct SatisfactionTests {
         ).data
         var signatures = [PublicKey: [UInt8]]()
         for secret in spend.signers {
-            signatures[secret.pubkey] =
-                ECDSASignature.Extended(ECDSASignature(hash: sighash, secretKey: secret), sighashType: .all).data
+            signatures[secret.publicKey] =
+                ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).data
         }
         let satisfier = Satisfier(
             signatures: signatures, preimages: spend.preimages, sequence: spend.sequence, lockTime: spend.lockTime)
@@ -101,7 +101,7 @@ struct SatisfactionTests {
     }
 
     @Test func multiAPutsTheFirstKeysSignatureOnTop() throws {
-        let keys = [a, b, c].map(\.pubkey)
+        let keys = [a, b, c].map(\.publicKey)
         let exp = try Miniscript("multi_a(2,\(keys.map { $0.xOnlyData.hex }.joined(separator: ",")))", context: .tapscript)
         let satisfier = Satisfier(signatures: [keys[0]: [0xa], keys[2]: [0xc]])
         // CHECKSIG for the first key runs first, so its signature is on top; B gets an empty element.
@@ -110,8 +110,8 @@ struct SatisfactionTests {
 
     @Test func tapscriptKeysMatchByXOnlyEncoding() throws {
         // Whatever the parity of the signer's key, the expression only names its x coordinate.
-        var odd = SecretKey().pubkey
-        while odd.compressedData!.first != 0x03 { odd = SecretKey().pubkey }
+        var odd = SecretKey().publicKey
+        while odd.compressedData!.first != 0x03 { odd = SecretKey().publicKey }
         let exp = try Miniscript("pk(\(odd.xOnlyData.hex))", context: .tapscript)
         #expect(try exp.satisfaction(using: Satisfier(signatures: [odd: [1]])).witness == [[1]])
         // In P2WSH the parity is part of the key.
@@ -164,8 +164,8 @@ struct SatisfactionTests {
     }
 
     @Test func dslExpressions() throws {
-        let exp = P2WSH.miniscript(OrD(PK(a.pubkey), AndV(V∶PK(b.pubkey), Older(144))))
-        let satisfier = Satisfier(signatures: [b.pubkey: [1, 2, 3]], sequence: 144)
+        let exp = P2WSH.miniscript(OrD(PK(a.publicKey), AndV(V∶PK(b.publicKey), Older(144))))
+        let satisfier = Satisfier(signatures: [b.publicKey: [1, 2, 3]], sequence: 144)
         #expect(try exp.satisfaction(using: satisfier) == Miniscript(exp.description).satisfaction(using: satisfier))
     }
 
@@ -180,7 +180,7 @@ struct SatisfactionTests {
             let afters = Self.numbers("after", in: exp.description).filter { $0 < 500_000_000 }
             // Signing is the slow part: only sign with the keys the expression uses.
             let source = exp.description
-            let signers = Self.secrets.filter { source.contains($0.pubkey.compressedData!.hex) }
+            let signers = Self.secrets.filter { source.contains($0.publicKey.compressedData!.hex) }
             let spend = Spend(
                 signers: signers, preimages: [Self.preimage], sequence: olders.max() ?? 0xffff_fffe,
                 lockTime: afters.max() ?? 0, allowMalleable: true)

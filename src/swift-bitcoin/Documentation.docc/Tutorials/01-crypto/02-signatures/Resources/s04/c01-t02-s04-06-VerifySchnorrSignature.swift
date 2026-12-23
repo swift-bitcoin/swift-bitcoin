@@ -7,7 +7,7 @@ struct VerifySchnorrSignature: ParsableCommand {
     @Argument var message: String
 
     func run() throws(ValidationError) {
-        guard let pubkey = PublicKey(publicKey) else {
+        guard let pubkey = PublicKey(hex: publicKey) else {
             throw ValidationError("Invalid public key")
         }
         // TODO: Parse Schnorr signature

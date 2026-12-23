@@ -82,7 +82,7 @@ struct MempoolFeeTests {
         try await blockchain.addTransaction(tx)
         #expect(await blockchain.mempoolEntry(for: tx.id) != nil)
 
-        _ = try #require(await blockchain.generateTo(key.pubkey))
+        _ = try #require(await blockchain.generateTo(key.publicKey))
         #expect(await blockchain.mempoolEntry(for: tx.id) == nil)
     }
 

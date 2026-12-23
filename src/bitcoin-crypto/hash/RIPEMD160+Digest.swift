@@ -6,6 +6,7 @@ extension RIPEMD160 {
     /// Equality is evaluated in constant time. As a `Sequence` of `UInt8`,
     /// `Array(digest)` yields the 20 digest bytes.
     public struct Digest: Crypto.Digest, Sendable {
+        /// The number of bytes in a digest: 20.
         public static let byteCount = 20
 
         private var storage: InlineArray<20, UInt8>
@@ -21,14 +22,14 @@ extension RIPEMD160 {
         }
 
         /// Creates a digest from exactly 20 bytes, or returns `nil` for any other length.
-        public init?(bytes: Span<UInt8>) {
+        package init?(bytes: Span<UInt8>) {
             guard bytes.count == Self.byteCount else { return nil }
             storage = .init(repeating: 0)
             for i in 0..<Self.byteCount { storage[i] = bytes[i] }
         }
 
         /// Calls `body` with a view of the 20 digest bytes.
-        public func withBytes<R, E: Error>(_ body: (Span<UInt8>) throws(E) -> R) throws(E) -> R {
+        package func withBytes<R, E: Error>(_ body: (Span<UInt8>) throws(E) -> R) throws(E) -> R {
             try body(storage.span)
         }
 
@@ -46,6 +47,7 @@ extension RIPEMD160 {
 
         // MARK: Digest raw bytes access
 
+        /// Calls `body` with a pointer to the 20 digest bytes, which is valid only during the call.
         @unsafe
         public func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R {
             try storage.span.withUnsafeBytes(body)
@@ -53,16 +55,19 @@ extension RIPEMD160 {
 
         // MARK: Equatable / Hashable / CustomStringConvertible
 
+        /// Whether two digests are equal, compared in constant time.
         public static func == (lhs: Digest, rhs: Digest) -> Bool {
             var difference: UInt8 = 0
             for i in 0..<byteCount { difference |= lhs.storage[i] ^ rhs.storage[i] }
             return difference == 0
         }
 
+        /// Hashes the digest's bytes into `hasher`.
         public func hash(into hasher: inout Hasher) {
             for i in 0..<Self.byteCount { hasher.combine(storage[i]) }
         }
 
+        /// The digest's hexadecimal string, after `RIPEMD160 digest: `.
         public var description: String { "RIPEMD160 digest: \(hexString)" }
     }
 }

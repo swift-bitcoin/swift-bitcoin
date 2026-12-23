@@ -40,7 +40,7 @@ extension SchnorrSignature.Extended {
                 throw ScriptError.invalidSchnorrSighashType
             }
             sighashType = explicitType
-        case SchnorrSignature.schnorrSignatureLength:
+        case SchnorrSignature.byteCount:
             // If the sig is 64 bytes long, return Verify(q, hashTapSighash(0x00 || SigMsg(0x00, 0)), sig), where Verify is defined in BIP340.
             sigSpan = data
             sighashType = SighashType?.none

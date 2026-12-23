@@ -1,6 +1,6 @@
 public import struct Crypto.SHA256
 
-/// Includes support for tagged hashes as introduced by BIP340.
+/// The SHA-256 hash function of swift-crypto, extended with the tagged hashes of BIP340 (`SHA256.Tag`).
 public typealias SHA256 = Crypto.SHA256
 
 extension SHA256 {
@@ -10,12 +10,19 @@ extension SHA256 {
     /// The 64-byte prefix depends only on the tag, so a `Tag` computes it once and every hash
     /// starts from a copy of the saved hasher state instead of redoing two compressions.
     ///
-    /// The library declares no tags of its own. Declare the ones your protocol uses as static
-    /// constants in an extension (see `Examples/BitcoinTags.swift`).
+    /// Declare the tags a protocol uses as static constants, so each prefix is computed once:
+    ///
+    /// ```swift
+    /// extension SHA256.Tag {
+    ///     static let tapLeaf = SHA256.Tag("TapLeaf")
+    /// }
+    ///
+    /// let digest = SHA256.Tag.tapLeaf.hash(data: leafBytes)
+    /// ```
     public struct Tag: Sendable {
         private let midstate: SHA256
 
-        /// Creates a tag from its UTF-8 name, hashing the prefix once.
+        /// Creates a tag from its name, such as `TapLeaf` or `BIP0340/challenge`, and computes the prefix.
         public init(_ name: String) {
             let name = Array(name.utf8)
             let nameHash = SHA256.hash(bytes: name.span.bytes).copiedBytes
@@ -25,18 +32,21 @@ extension SHA256 {
             midstate = hasher
         }
 
-        /// A fresh hasher that has already absorbed the tag prefix.
+        /// A new hasher that has already absorbed the tag prefix, for hashing a message in parts.
         public func makeHasher() -> SHA256 { midstate }
 
-        /// The tagged hash of `bytes`.
-        public func hash(bytes: RawSpan) -> SHA256.Digest {
+        /// The tagged hash of `data`.
+        public func hash(data: some Collection<UInt8>) -> SHA256.Digest {
+            hash(bytes: Array(data).span.bytes)
+        }
+
+        package func hash(bytes: RawSpan) -> SHA256.Digest {
             var hasher = midstate
             hasher.update(bytes: bytes)
             return hasher.finalize()
         }
 
-        /// The tagged hash of `bytes`.
-        public func hash(bytes: Span<UInt8>) -> SHA256.Digest {
+        package func hash(bytes: Span<UInt8>) -> SHA256.Digest {
             hash(bytes: bytes.bytes)
         }
     }

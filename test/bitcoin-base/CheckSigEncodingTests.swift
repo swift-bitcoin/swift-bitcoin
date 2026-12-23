@@ -8,7 +8,7 @@ import Testing
 struct CheckSigEncodingTests {
     /// Nine bytes that aren't DER, not even lax, then `SIGHASH_ALL`.
     private let notDER: [UInt8] = [0x31, 1, 2, 3, 4, 5, 6, 7, 8, 0x01]
-    private let pubkey = SecretKey().pubkey.data
+    private let pubkey = SecretKey().publicKey.data
 
     @Test func withoutStrictDERItIsAnInvalidSignature() throws {
         // Before BIP66 a signature like this reached verification, which trapped on it.

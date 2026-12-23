@@ -1,8 +1,7 @@
 import Crypto
 
 public import struct BitcoinBase.Script
-public import struct BitcoinCrypto.Base58Decoder // Internal
-public import struct BitcoinCrypto.Base58Encoder // Internal
+public import enum BitcoinCrypto.Base58 // Internal
 public import struct BitcoinCrypto.Hash160 // Internal
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.SecretKey
@@ -14,7 +13,7 @@ public struct LegacyAddress: AddressProtocol {
     public let hash: [UInt8]
 
     public init(_ secretKey: SecretKey, mainnet: Bool = true) {
-        self.init(secretKey.pubkey, mainnet: mainnet)
+        self.init(secretKey.publicKey, mainnet: mainnet)
     }
 
     public init(_ pubkey: PublicKey, mainnet: Bool = true) {
@@ -38,7 +37,7 @@ public struct LegacyAddress: AddressProtocol {
 
     public init?(_ address: String) {
         // Decode P2PKH address
-        guard let data = Base58Decoder().decode(address),
+        guard let data = try? Base58.decode(address),
             let versionByte = data.first,
             versionByte == base58VersionMain || versionByte == base58VersionTest
                 || versionByte == base58VersionScriptMain || versionByte == base58VersionScriptTest
@@ -56,8 +55,8 @@ public struct LegacyAddress: AddressProtocol {
             data.append(isMainnet ? base58VersionMain : base58VersionTest)
         }
         data.append(contentsOf: hash)
-        let encoded = Base58Encoder().encode(data)
-        // let decoded = Base58Decoder().decode(encoded); precondition(decoded == data)
+        let encoded = Base58.encode(data)
+        // let decoded = (try? Base58.decode(encoded)); precondition(decoded == data)
         return encoded
     }
 

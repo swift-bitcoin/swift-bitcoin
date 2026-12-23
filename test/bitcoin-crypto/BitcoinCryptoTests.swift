@@ -6,114 +6,120 @@ struct BitcoinCryptoTests {
     @Test func basics() async throws {
         let secretKey = SecretKey()
 
-        let pubkey = secretKey.pubkey
-        #expect(pubkey == secretKey.pubkey)
+        let pubkey = secretKey.publicKey
+        #expect(pubkey == secretKey.publicKey)
 
         let pubkeyCopy = PublicKey(secretKey)
         #expect(pubkey == pubkeyCopy)
 
-        let message = "Hello, Bitcoin!"
-        let sig = try #require(secretKey.signSchnorr(message))
-
-        let isSignatureValid = pubkey.verify(sig, for: message)
-        #expect(isSignatureValid)
+        let message = "Hello, Bitcoin!".utf8
+        let sig = secretKey.schnorrSignature(for: message)
+        #expect(pubkey.isValidSignature(sig, for: message))
 
         // ECDSA signature
-        let sigECDSA = try #require(secretKey.sign(message, signatureFormat: .compact))
-
-        let isECDSASignatureValid = sigECDSA.verify(message: message, pubkey: pubkey)
-        #expect(isECDSASignatureValid)
+        let sigECDSA = secretKey.ecdsaSignature(for: message)
+        #expect(pubkey.isValidSignature(sigECDSA, for: message))
     }
 
     @Test func ecdsaSignaturesUseLowR() throws {
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         for i in 0..<32 {
             var hash = [UInt8](repeating: 0, count: 32)
             hash[hash.count - 1] = UInt8(i)
 
-            let sig = ECDSASignature(hash: hash, secretKey: secretKey)
-            #expect(sig.data.count <= 70)
+            let sig = secretKey.ecdsaSignature(forHash: hash)
+            #expect(sig.derRepresentation.count <= 70)
             #expect(sig.isLowS)
-            #expect(sig.verify(hash: hash, pubkey: pubkey))
+            #expect(sig.isStrictDER)
+            #expect(pubkey.isValidSignature(sig, forHash: hash))
         }
     }
 
     @Test func deserialization() async throws {
         let secretKey = try #require(
-            SecretKey([
+            SecretKey(rawRepresentation: [
                 0x49, 0xc3, 0xa4, 0x4b, 0xf0, 0xe2, 0xb8, 0x1e, 0x4a, 0x74, 0x11, 0x02, 0xb4, 0x08, 0xe3, 0x11, 0x70,
                 0x2c, 0x7e, 0x3b, 0xe0, 0x21, 0x5c, 0xa2, 0xc4, 0x66, 0xb3, 0xb5, 0x4d, 0x9c, 0x54, 0x63,
             ]))
 
         let pubkey = try #require(
-            PublicKey([
+            PublicKey(compressedRepresentation: [
                 0x02, 0xc8, 0xd2, 0x1f, 0x79, 0x52, 0x9d, 0xee, 0xaa, 0x27, 0x69, 0x19, 0x8d, 0x3d, 0xf6, 0x20, 0x9a,
                 0x06, 0x4c, 0x99, 0x15, 0xae, 0x55, 0x7f, 0x7a, 0x9d, 0x01, 0xd7, 0x24, 0x59, 0x0d, 0x63, 0x34,
             ]))
-        #expect(pubkey == secretKey.pubkey)
+        #expect(pubkey == secretKey.publicKey)
 
         let pubkeyCopy = PublicKey(secretKey)
         #expect(pubkey == pubkeyCopy)
 
-        let message = "Hello, Bitcoin!"
+        let message = "Hello, Bitcoin!".utf8
         let sig = try #require(
             SchnorrSignature(
-                "c211fc6a0d3b89170af26e1bfcc511de813a01e855b862788e1fa576280a7abc202f1bc1535dc51c54ecbae48dcc9b5752ffa4a8852f7d81aafb695f5efd8876"
+                hex: "c211fc6a0d3b89170af26e1bfcc511de813a01e855b862788e1fa576280a7abc202f1bc1535dc51c54ecbae48dcc9b5752ffa4a8852f7d81aafb695f5efd8876"
             ))
 
-        let isSignatureValid = pubkey.verify(sig, for: message)
-        #expect(isSignatureValid)
+        #expect(pubkey.isValidSignature(sig, for: message))
 
-        let sigCopy = try #require(secretKey.signSchnorr(message))
+        let sigCopy = secretKey.schnorrSignature(for: message)
         #expect(sig == sigCopy)
 
         // ECDSA signature
         let sigECDSA = try #require(
             ECDSASignature(
-                "151756497fb7ad7b910341814aed135e5835b8fa3c6b63132cb36f4b453bdc3c61defc72d99ef44170bd130ef66a9ef4122c96e623d20bff79d0b740c29af2af",
-                format: .compact))
+                rawRepresentation: [UInt8](
+                    hex: "151756497fb7ad7b910341814aed135e5835b8fa3c6b63132cb36f4b453bdc3c61defc72d99ef44170bd130ef66a9ef4122c96e623d20bff79d0b740c29af2af"
+                )!))
+        #expect(pubkey.isValidSignature(sigECDSA, for: message))
 
-        let isECDSASignatureValid = sigECDSA.verify(message: message, pubkey: pubkey)
-        #expect(isECDSASignatureValid)
-
-        let sigECDSACopy = try #require(secretKey.sign(message, signatureFormat: .compact))
-        #expect(sigECDSA == sigECDSACopy)
+        let sigECDSACopy = secretKey.ecdsaSignature(for: message)
+        #expect(sigECDSA.rawRepresentation == sigECDSACopy.rawRepresentation)
+        #expect(sigECDSA.derRepresentation == sigECDSACopy.derRepresentation)
     }
 
     @Test func serializationRoundTrips() async throws {
         let secretKey = SecretKey()
-        let secretKey2 = try #require(SecretKey(secretKey.description))
+        let secretKey2 = try #require(SecretKey(hex: secretKey.rawRepresentation.hex))
         #expect(secretKey == secretKey2)
+        let secretKey3 = try #require(SecretKey(rawRepresentation: secretKey.rawRepresentation))
+        #expect(secretKey == secretKey3)
+        #expect(secretKey.description == "SecretKey(redacted)")
 
-        let pubkey = secretKey.pubkey
-        let pubkey2 = try #require(PublicKey(pubkey.description))
+        let pubkey = secretKey.publicKey
+        let pubkey2 = try #require(PublicKey(hex: pubkey.description))
         #expect(pubkey == pubkey2)
+
+        let ecdsa = secretKey.ecdsaSignature(forHash: [UInt8](repeating: 1, count: 32))
+        #expect(ECDSASignature(hex: ecdsa.description)?.derRepresentation == ecdsa.derRepresentation)
+        #expect(ECDSASignature(derRepresentation: ecdsa.derRepresentation)?.rawRepresentation == ecdsa.rawRepresentation)
+
+        let schnorr = secretKey.schnorrSignature(forHash: [UInt8](repeating: 1, count: 32))
+        #expect(SchnorrSignature(hex: schnorr.description) == schnorr)
+
+        let recoverable = secretKey.recoverableSignature(for: "Hello".utf8)
+        #expect(RecoverableSignature(hex: recoverable.description) == recoverable)
+        #expect(RecoverableSignature(base64Encoded: recoverable.base64EncodedString()) == recoverable)
     }
 
     @Test func schnorr() throws {
         let secretKey = SecretKey()
 
-        let message = "Hello, Bitcoin!"
-        let sig = try #require(secretKey.signSchnorr(message))
+        let message = "Hello, Bitcoin!".utf8
+        let sig = secretKey.schnorrSignature(for: message)
 
-        let pubkey = secretKey.pubkey
-        #expect(pubkey == secretKey.pubkey)
-        let valid = pubkey.verify(sig, for: message)
-        #expect(valid)
+        let pubkey = secretKey.publicKey
+        #expect(pubkey.isValidSignature(sig, for: message))
 
         // Tweak
-        let tweak = Array(SHA256d.hash(bytes: Array("I am Satoshi.".utf8).span.bytes))
-        let tweakedSecretKey = try #require(secretKey.tweakXOnly(tweak))
-        let sig2 = try #require(tweakedSecretKey.signSchnorr(message))
+        let tweak = Array(SHA256d.hash(data: Array("I am Satoshi.".utf8)))
+        let tweakedSecretKey = try #require(secretKey.xOnlyTweaked(by: tweak))
+        let sig2 = tweakedSecretKey.schnorrSignature(for: message)
 
-        let tweakedPubkey = try #require(pubkey.tweakXOnly(tweak))
-        let valid2 = tweakedPubkey.verify(sig2, for: message)
-        #expect(valid2)
-
-        let valid3 = pubkey.verify(sig2, for: message)
-        #expect(!valid3)
+        let tweakedPubkey = try #require(pubkey.xOnlyTweaked(by: tweak))
+        #expect(tweakedPubkey == tweakedSecretKey.publicKey)
+        #expect(tweakedPubkey.isValidSignature(sig2, for: message))
+        #expect(!pubkey.isValidSignature(sig2, for: message))
     }
 
     @Test(
@@ -132,10 +138,10 @@ struct BitcoinCryptoTests {
     }
 
     @Test func xOnlyOnCurve() throws {
-        let xOnly = [UInt8](SecretKey().pubkey.xOnlyData)
+        let xOnly = SecretKey().publicKey.xOnlyRepresentation
         for hasEvenY in [true, false] {
-            let key = try #require(PublicKey(xOnly: xOnly, hasEvenY: hasEvenY))
-            #expect(key.xOnlyData.elementsEqual(xOnly))
+            let key = try #require(PublicKey(xOnlyRepresentation: xOnly, hasEvenY: hasEvenY))
+            #expect(key.xOnlyRepresentation == xOnly)
             #expect(key.hasEvenY == hasEvenY)
             #expect(PublicKey(xOnly: xOnly.span, hasEvenY: hasEvenY) == key)
         }
@@ -146,38 +152,32 @@ struct BitcoinCryptoTests {
     @Test func recoverable() throws {
         let secretKey = SecretKey()
 
-        let message = "Hello, Bitcoin!"
-        let sig = try #require(secretKey.signRecoverable(message))
+        let message = "Hello, Bitcoin!".utf8
+        let sig = secretKey.recoverableSignature(for: message)
 
-        let recovered = try #require(sig.recoverPubkey(from: message))
-        #expect(recovered == secretKey.pubkey)
+        let recovered = try #require(sig.recoverPublicKey(for: message))
+        #expect(recovered == secretKey.publicKey)
+        #expect(recovered.isValidSignature(sig, for: message))
 
-        let valid = recovered.verify(sig, for: message)
-        #expect(valid)
-
-        let pubkey = secretKey.pubkey
-        #expect(pubkey == recovered)
-
-        let otherKey = SecretKey().pubkey
-        #expect(!sig.verify(message: message, pubkey: otherKey))
-        #expect(!otherKey.verify(sig, for: message))
+        let otherKey = SecretKey().publicKey
+        #expect(!otherKey.isValidSignature(sig, for: message))
 
         // Recovery header commits to compressed/uncompressed form.
-        let uncompressedSig = try #require(secretKey.signRecoverable(message, recoverCompressedKeys: false))
-        let recoveredUncompressed = try #require(uncompressedSig.recoverPubkey(from: message))
-        #expect(recoveredUncompressed.data.count == PublicKey.uncompressedLength)
-        #expect(uncompressedSig.verify(message: message, pubkey: recoveredUncompressed))
-        #expect(!uncompressedSig.verify(message: message, pubkey: secretKey.pubkey))
+        let uncompressedSig = secretKey.recoverableSignature(for: message, compressedPublicKey: false)
+        let recoveredUncompressed = try #require(uncompressedSig.recoverPublicKey(for: message))
+        #expect(!recoveredUncompressed.isCompressed)
+        #expect(recoveredUncompressed.isValidSignature(uncompressedSig, for: message))
+        #expect(!secretKey.publicKey.isValidSignature(uncompressedSig, for: message))
     }
 
     @Test func secretKeyDeserialization() async throws {
         let hex = "49c3a44bf0e2b81e4a741102b408e311702c7e3be0215ca2c466b3b54d9c5463"
-        let secretKey = try #require(SecretKey(hex))
+        let secretKey = try #require(SecretKey(hex: hex))
 
-        let hex2 = secretKey.description
+        let hex2 = secretKey.rawRepresentation.hex
         #expect(hex2 == hex)
 
-        let secretKey2 = try #require(SecretKey(hex))
+        let secretKey2 = try #require(SecretKey(hex: hex))
         #expect(secretKey == secretKey2)
     }
 }

@@ -5,7 +5,7 @@ struct DerivePublicKey: ParsableCommand {
     @Argument var secretKey: String
 
     func run() throws(ValidationError) {
-        guard let key = SecretKey(secretKey) else {
+        guard let key = SecretKey(hex: secretKey) else {
             throw ValidationError("Invalid secret key")
         }
         // TODO: Derive the public key for the secret key argument

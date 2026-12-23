@@ -20,7 +20,7 @@ struct PersistenceTests {
             try fm.createDirectory(at: dataDirURL, withIntermediateDirectories: true)
 
             let secretKey = SecretKey()
-            let pubkey = secretKey.pubkey
+            let pubkey = secretKey.publicKey
 
             let alice = try await BlockchainService(config: .init(dataLocation: .custom(path: dataDir.string)))
 
@@ -71,7 +71,7 @@ struct PersistenceTests {
             try fm.createDirectory(at: dataDirURL, withIntermediateDirectories: true)
 
             let secretKey = SecretKey()
-            let pubkey = secretKey.pubkey
+            let pubkey = secretKey.publicKey
 
             let alice = try await BlockchainService()
 
