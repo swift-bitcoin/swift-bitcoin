@@ -2,18 +2,8 @@ import BitcoinCrypto
 import Crypto
 
 /// Aka `sigMsg`. See https://en.bitcoin.it/wiki/OP_CHECKSIG
-public struct SignatureHash: Equatable, Sendable {
-    /// An error that prevents computing a signature hash.
-    public enum Error: Swift.Error, Equatable, Sendable {
-        /// The transaction has no input at the given index.
-        case inputOutOfRange
-        /// The previous outputs don't match the transaction's inputs one to one.
-        case prevoutsMismatch
-        /// A segwit signature hash needs a script code, which only a P2WPKH previous output implies.
-        case missingScriptCode
-        /// `SIGHASH_SINGLE` signs the output at the input's index, and there's none (BIP341).
-        case noOutputForSingle
-    }
+package struct SignatureHash: Equatable, Sendable {
+    package typealias Error = Transaction.SignatureHashError
 
     /// The legacy signature hash of an input.
     ///
@@ -22,8 +12,8 @@ public struct SignatureHash: Equatable, Sendable {
     ///   - input: The index of the input to sign.
     ///   - sighashType: Which parts of the transaction the signature commits to.
     ///   - scriptCode: The serialized script being run: the previous output's script, or for P2SH the redeem script.
-    /// - Throws: ``Error/inputOutOfRange`` unless the transaction has an input at `input`.
-    public init(tx: Transaction, input: Int, sighashType: SighashType, scriptCode: [UInt8]) throws(Error) {
+    /// - Throws: ``Transaction/SignatureHashError/inputOutOfRange`` unless the transaction has an input at `input`.
+    package init(tx: Transaction, input: Int, sighashType: SighashType, scriptCode: [UInt8]) throws(Error) {
         guard tx.ins.indices.contains(input) else { throw .inputOutOfRange }
         self.init(unchecked: tx, input: input, sighashType: sighashType, scriptCode: scriptCode)
     }
@@ -42,5 +32,5 @@ public struct SignatureHash: Equatable, Sendable {
         data = [UInt8](SHA256d.hash(data: message.data))
     }
 
-    public let data: [UInt8]
+    package let data: [UInt8]
 }

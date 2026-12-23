@@ -43,9 +43,9 @@ struct SatisfactionTests {
             version: .v2, locktime: Transaction.Locktime(rawValue: spend.lockTime)!,
             ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: spend.sequence)!)],
             outs: [.init(value: 90_000, script: .payToWitnessScriptHash(witnessScript))])
-        let sighash = try! SignatureHash.Segwit(
-            tx: tx, input: 0, sighashType: .all, scriptCode: witnessScript.data, prevout: prevout
-        ).data
+        let sighash = try! tx.segwitSignatureHash(
+            input: 0, sighashType: .all, scriptCode: witnessScript, prevout: prevout
+        )
         var signatures = [PublicKey: [UInt8]]()
         for secret in spend.signers {
             signatures[secret.publicKey] =

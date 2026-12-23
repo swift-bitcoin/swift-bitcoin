@@ -163,35 +163,43 @@ struct MalformedInputTests {
 
     @Test("A legacy signature hash for an input the transaction doesn't have throws")
     func legacySighash() {
-        #expect(throws: SignatureHash.Error.inputOutOfRange) {
-            try SignatureHash(tx: Self.tx, input: 2, sighashType: .all, scriptCode: [])
+        #expect(throws: Transaction.SignatureHashError.inputOutOfRange) {
+            try Self.tx.legacySignatureHash(input: 2, sighashType: .all, scriptCode: .empty)
         }
     }
 
     @Test("A segwit signature hash checks the input and the script code")
     func segwitSighash() {
-        #expect(throws: SignatureHash.Error.inputOutOfRange) {
-            try SignatureHash.Segwit(tx: Self.tx, input: -1, sighashType: .all, scriptCode: [], prevout: Self.prevout)
+        #expect(throws: Transaction.SignatureHashError.inputOutOfRange) {
+            try Self.tx.segwitSignatureHash(input: -1, sighashType: .all, scriptCode: .empty, prevout: Self.prevout)
         }
-        #expect(throws: SignatureHash.Error.missingScriptCode) {
-            try SignatureHash.Segwit(tx: Self.tx, input: 0, sighashType: .all, scriptCode: nil, prevout: Self.prevout)
+        #expect(throws: Transaction.SignatureHashError.missingScriptCode) {
+            try Self.tx.segwitSignatureHash(input: 0, sighashType: .all, prevout: Self.prevout)
         }
     }
 
     @Test("A taproot signature hash checks the input, the previous outputs and SIGHASH_SINGLE")
     func taprootSighash() throws {
-        #expect(throws: SignatureHash.Error.inputOutOfRange) {
-            try SignatureHash.Taproot(tx: Self.tx, input: 2, prevouts: [Self.prevout, Self.prevout])
+        let prevouts = [Self.prevout, Self.prevout]
+        #expect(throws: Transaction.SignatureHashError.inputOutOfRange) {
+            try Self.tx.taprootSignatureHash(input: 2, prevouts: prevouts)
         }
-        #expect(throws: SignatureHash.Error.prevoutsMismatch) {
-            try SignatureHash.Taproot(tx: Self.tx, input: 0, prevouts: [Self.prevout])
+        #expect(throws: Transaction.SignatureHashError.prevoutsMismatch) {
+            try Self.tx.taprootSignatureHash(input: 0, prevouts: [Self.prevout])
         }
-        #expect(throws: SignatureHash.Error.noOutputForSingle) {
-            try SignatureHash.Taproot(
-                tx: Self.tx, input: 1, sighashType: .single, prevouts: [Self.prevout, Self.prevout])
+        #expect(throws: Transaction.SignatureHashError.noOutputForSingle) {
+            try Self.tx.taprootSignatureHash(input: 1, sighashType: .single, prevouts: prevouts)
         }
-        _ = try SignatureHash.Taproot(
-            tx: Self.tx, input: 0, sighashType: .single, prevouts: [Self.prevout, Self.prevout])
+        #expect(try Self.tx.taprootSignatureHash(input: 0, sighashType: .single, prevouts: prevouts).count == 32)
+    }
+
+    @Test("A tapscript extension takes a 32-byte leaf hash and a 32-bit code separator position")
+    func tapscriptExtension() {
+        let leafHash = [UInt8](repeating: 1, count: 32)
+        #expect(TapscriptExtension(tapLeafHash: leafHash[...]) != nil)
+        #expect(TapscriptExtension(tapLeafHash: leafHash.dropLast()) == nil)
+        #expect(TapscriptExtension(tapLeafHash: leafHash[...], codeSeparatorPosition: -1) == nil)
+        #expect(TapscriptExtension(tapLeafHash: leafHash[...], codeSeparatorPosition: Int(UInt32.max) + 1) == nil)
     }
 
     @Test("Verifying scripts with one previous output too few or too many fails")

@@ -3,10 +3,10 @@ import Crypto
 
 extension SignatureHash {
     /// BIP341
-    public struct Taproot: Equatable, Sendable {
+    package struct Taproot: Equatable, Sendable {
         private init() { fatalError() }
 
-        public let data: [UInt8]
+        package let data: [UInt8]
     }
 }
 
@@ -21,10 +21,10 @@ extension SignatureHash.Taproot {
     ///     commits to.
     ///   - tapscriptExtension: For a script path spend, the leaf and code separator position the signature commits
     ///     to; `nil` for a key path spend.
-    /// - Throws: ``SignatureHash/Error/inputOutOfRange`` unless the transaction has an input at `input`,
-    ///   ``SignatureHash/Error/prevoutsMismatch`` unless there's one previous output per input, and
-    ///   ``SignatureHash/Error/noOutputForSingle`` for `SIGHASH_SINGLE` without an output at `input`.
-    public init(
+    /// - Throws: ``Transaction/SignatureHashError/inputOutOfRange`` unless the transaction has an input at `input`,
+    ///   ``Transaction/SignatureHashError/prevoutsMismatch`` unless there's one previous output per input, and
+    ///   ``Transaction/SignatureHashError/noOutputForSingle`` for `SIGHASH_SINGLE` without an output at `input`.
+    package init(
         tx: Transaction, input: Int, sighashType: SighashType? = nil, prevouts: [TransactionOutput],
         tapscriptExtension: TapscriptExtension? = nil
     ) throws(SignatureHash.Error) {

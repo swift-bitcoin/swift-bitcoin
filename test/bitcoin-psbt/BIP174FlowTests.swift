@@ -316,10 +316,9 @@ struct BIP174FlowTests {
             Issue.record("The inputs have no sighash types.")
             return
         }
-        let sighash = try SignatureHash(
-            tx: try psbt.unsignedTransaction, input: 0, sighashType: sighashType0,
-            scriptCode: psbt.ins[0].redeemScript!.data
-        ).data
+        let sighash = try (try psbt.unsignedTransaction).legacySignatureHash(
+            input: 0, sighashType: sighashType0, scriptCode: psbt.ins[0].redeemScript!
+        )
 
         let signatureA = try #require(psbt.ins[0].partialSignatures[secretKey0.publicKey])
         let signatureA_ = try #require(expectedPSBT.ins[0].partialSignatures[secretKey0.publicKey])
@@ -327,10 +326,9 @@ struct BIP174FlowTests {
         #expect(secretKey0.publicKey.isValidSignature(signatureA.signature, forHash: sighash))
         #expect(secretKey0.publicKey.isValidSignature(signatureA_.signature, forHash: sighash))
 
-        let sighashB = try SignatureHash.Segwit(
-            tx: try psbt.unsignedTransaction, input: 1, sighashType: sighashType1,
-            scriptCode: psbt.ins[1].witnessScript!.data, prevout: psbt.ins[1].witnessPreviousOutput!
-        ).data
+        let sighashB = try (try psbt.unsignedTransaction).segwitSignatureHash(
+            input: 1, sighashType: sighashType1, scriptCode: psbt.ins[1].witnessScript!, prevout: psbt.ins[1].witnessPreviousOutput!
+        )
 
         let signatureB = try #require(psbt.ins[1].partialSignatures[secretKey1.publicKey])
         let signatureB_ = try #require(expectedPSBT.ins[1].partialSignatures[secretKey1.publicKey])

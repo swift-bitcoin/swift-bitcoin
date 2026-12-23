@@ -2,7 +2,7 @@
 /// `Solver` recognizes it.
 ///
 /// Get an output script's template with ``Script/outputTemplate``. Each case but ``nonStandard`` matches one of the
-/// script builders, like ``Script/payToPubkeyHash(_:)``, and holds what that builder takes, hashed where the script
+/// script builders, like ``Script/payToPubkeyHash(_:)-(PublicKey)``, and holds what that builder takes, hashed where the script
 /// holds a hash. Keys are kept as the bytes the script holds: the script's form doesn't make them valid points.
 public enum OutputTemplate: Hashable, Sendable {
     /// Pay to public key (P2PK): a compressed or uncompressed public key.

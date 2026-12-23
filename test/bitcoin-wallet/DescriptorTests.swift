@@ -94,9 +94,9 @@ struct DescriptorTests {
         let witness: [[UInt8]]
         if case .wsh(let miniscript) = descriptor {
             let script = Script(try #require(miniscript.miniscript).evaluated)
-            let sighash = try SignatureHash.Segwit(
-                tx: tx, input: 0, sighashType: .all, scriptCode: script.data, prevout: prevout
-            ).data
+            let sighash = try tx.segwitSignatureHash(
+                input: 0, sighashType: .all, scriptCode: script, prevout: prevout
+            )
             var signatures = [PublicKey: [UInt8]]()
             for secret in signers {
                 signatures[secret.publicKey] =
@@ -107,10 +107,9 @@ struct DescriptorTests {
             // Tapscript signatures commit to the leaf.
             let unsigned = tx
             witness = try descriptor.witness { leaf in
-                let sighash = try! SignatureHash.Taproot(
-                    tx: unsigned, input: 0, prevouts: [prevout],
-                    tapscriptExtension: .init(tapLeafHash: leaf.leafHash)
-                ).data
+                let sighash = try! unsigned.taprootSignatureHash(
+                    input: 0, prevouts: [prevout], tapscriptExtension: .init(tapLeafHash: leaf.leafHash)
+                )
                 var signatures = [PublicKey: [UInt8]]()
                 for secret in signers {
                     signatures[secret.publicKey] =

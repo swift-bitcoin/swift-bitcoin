@@ -43,26 +43,25 @@ struct BaseDocumentationExamples {
         let prevout3 = fund.outs[3]
 
         // For pay-to-public key we just need to sign the hash and add the signature to the input's unlock script.
-        let sighash0 = try SignatureHash(tx: spend, input: 0, sighashType: .all, scriptCode: prevout0.script.data).data
+        let sighash0 = try spend.legacySignatureHash(input: 0, sighashType: .all, scriptCode: prevout0.script)
         let sig0 = sk.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: .all)
 
         // For pay-to-public-key-hash we need to also add the public key to the unlock script.
-        let sighash1 = try SignatureHash(tx: spend, input: 1, sighashType: .all, scriptCode: prevout1.script.data).data
+        let sighash1 = try spend.legacySignatureHash(input: 1, sighashType: .all, scriptCode: prevout1.script)
         let sig1 = sk.ecdsaSignature(forHash: sighash1)
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: .all)
 
         // For pay-to-witness-public-key-hash we sign a different hash and we add the signature and public key to the input's _witness_.
-        let sighash2 = try SignatureHash.Segwit(tx: spend, input: 2, sighashType: .all, scriptCode: nil, prevout: prevout2)
-            .data
+        let sighash2 = try spend.segwitSignatureHash(input: 2, sighashType: .all, prevout: prevout2)
 
         let sig2 = sk.ecdsaSignature(forHash: sighash2)
         let sigExt2 = ECDSASignature.Extended(sig2, sighashType: .all)
 
         // For pay-to-taproot with key we need a different sighash and a _tweaked_ version of our secret key to sign it. We use the default sighash type which is equal to _all_.
-        let sighash3 = try SignatureHash.Taproot(
-            tx: spend, input: 3, sighashType: nil, prevouts: [prevout0, prevout1, prevout2, prevout3]
-        ).data
+        let sighash3 = try spend.taprootSignatureHash(
+            input: 3, sighashType: nil, prevouts: [prevout0, prevout1, prevout2, prevout3]
+        )
         let sig3 = sk.taprootSecretKey().schnorrSignature(forHash: sighash3)
         let sigExt3 = SchnorrSignature.Extended(sig3, sighashType: nil)
 
@@ -98,8 +97,7 @@ struct BaseDocumentationExamples {
         // Same sighash for all signatures
         let input = 0
         let sighashType = SighashType.all
-        let sighash0 = try SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: prevout.script.data)
-            .data
+        let sighash0 = try spend.legacySignatureHash(input: input, sighashType: sighashType, scriptCode: prevout.script)
 
         let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
@@ -134,8 +132,7 @@ struct BaseDocumentationExamples {
         let prevout = fund.outs[0]
         let input = 0
         let sighashType = SighashType.all // Same sighash for all signatures
-        let sighash0 = try SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: redeemScript.data)
-            .data
+        let sighash0 = try spend.legacySignatureHash(input: input, sighashType: sighashType, scriptCode: redeemScript)
 
         let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
@@ -177,9 +174,9 @@ struct BaseDocumentationExamples {
         let prevout = fund.outs[0]
         let input = 0
         let sighashType = SighashType.all
-        let sighash0 = try SignatureHash.Segwit(
-            tx: spend, input: input, sighashType: sighashType, scriptCode: redeemScript.data, prevout: prevout
-        ).data
+        let sighash0 = try spend.segwitSignatureHash(
+            input: input, sighashType: sighashType, scriptCode: redeemScript, prevout: prevout
+        )
 
         let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
@@ -216,15 +213,15 @@ struct BaseDocumentationExamples {
             ])
 
         let pubkey = sk.publicKey
-        let pubkeyHash = [UInt8](Hash160.hash(data: pubkey.data))
-        let scriptCode = Script.segwitPKHScriptCode(pubkeyHash).data
+        // A P2WPKH input's script code is the P2PKH script for its key.
+        let scriptCode = Script.payToPubkeyHash(pubkey)
 
         // Same sighash for all signatures
         let input = 0
         let sighashType = SighashType.all
-        let sighash = try SignatureHash.Segwit(
-            tx: spend, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout
-        ).data
+        let sighash = try spend.segwitSignatureHash(
+            input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout
+        )
         let sig = sk.ecdsaSignature(forHash: sighash)
         let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
 
@@ -262,9 +259,9 @@ struct BaseDocumentationExamples {
         // Same sighash for all signatures
         let input = 0
         let sighashType = SighashType.all
-        let sighash0 = try SignatureHash.Segwit(
-            tx: spend, input: input, sighashType: sighashType, scriptCode: witnessScript.data, prevout: prevout
-        ).data
+        let sighash0 = try spend.segwitSignatureHash(
+            input: input, sighashType: sighashType, scriptCode: witnessScript, prevout: prevout
+        )
 
         let sig0 = sk1.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: sighashType)
@@ -322,10 +319,9 @@ struct BaseDocumentationExamples {
         let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(scriptTree)
 
         let sighashType = SighashType?.none
-        let sighash = try SignatureHash.Taproot(
-            tx: spend, input: input, sighashType: sighashType, prevouts: prevouts,
-            tapscriptExtension: .init(tapLeafHash: leafHashes[leafIndex])
-        ).data
+        let sighash = try spend.taprootSignatureHash(
+            input: input, sighashType: sighashType, prevouts: prevouts, tapscriptExtension: .init(tapLeafHash: leafHashes[leafIndex])
+        )
         let sig1 = sk1.schnorrSignature(forHash: sighash)
         let sigExt1 = SchnorrSignature.Extended(sig1, sighashType: sighashType)
         let sig3 = sk3.schnorrSignature(forHash: sighash)

@@ -37,7 +37,7 @@ let unsignedTx = Transaction(
     ])
 
 // Sign the transaction by first calculating the signature hash.
-let sighash = try SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptCode: prevout.script.serialized)
+let sighash = try unsignedTx.legacySignatureHash(input: 0, sighashType: .all, scriptCode: prevout.script)
 …
 ```
 
@@ -53,6 +53,14 @@ let sighash = try SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scr
 - ``FeeRate``
 - ``SigVersion``
 - ``SighashType``
+
+### Signing
+
+- ``Transaction/legacySignatureHash(input:sighashType:scriptCode:)``
+- ``Transaction/segwitSignatureHash(input:sighashType:scriptCode:prevout:)``
+- ``Transaction/taprootSignatureHash(input:sighashType:prevouts:tapscriptExtension:)``
+- ``Transaction/SignatureHashError``
+- ``TapscriptExtension``
 
 ### Script verification
 

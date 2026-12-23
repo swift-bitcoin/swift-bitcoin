@@ -112,7 +112,7 @@ struct BlockchainServiceTests {
             ])
 
         // Sign the transaction by first calculating the signature hash.
-        let sighash = try SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptCode: prevout.script.data).data
+        let sighash = try unsignedTx.legacySignatureHash(input: 0, sighashType: .all, scriptCode: prevout.script)
 
         // Obtain the signature using our secret key and append the signature hash type.
         let sig = secretKey.ecdsaSignature(forHash: sighash)

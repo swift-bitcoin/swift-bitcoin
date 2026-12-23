@@ -3,10 +3,10 @@ import Crypto
 
 extension SignatureHash {
     /// BIP143
-    public struct Segwit: Equatable, Sendable {
+    package struct Segwit: Equatable, Sendable {
         private init() { fatalError() }
 
-        public let data: [UInt8]
+        package let data: [UInt8]
     }
 }
 
@@ -20,9 +20,9 @@ extension SignatureHash.Segwit {
     ///   - scriptCode: The serialized witness script, or `nil` for a P2WPKH previous output, whose script code is
     ///     implied.
     ///   - prevout: The output the input spends, whose amount the signature commits to.
-    /// - Throws: ``SignatureHash/Error/inputOutOfRange`` unless the transaction has an input at `input`, and
-    ///   ``SignatureHash/Error/missingScriptCode`` for a `nil` script code when `prevout` isn't P2WPKH.
-    public init(
+    /// - Throws: ``Transaction/SignatureHashError/inputOutOfRange`` unless the transaction has an input at `input`, and
+    ///   ``Transaction/SignatureHashError/missingScriptCode`` for a `nil` script code when `prevout` isn't P2WPKH.
+    package init(
         tx: Transaction, input: Int, sighashType: SighashType, scriptCode: [UInt8]?, prevout: TransactionOutput
     ) throws(SignatureHash.Error) {
         guard tx.ins.indices.contains(input) else { throw .inputOutOfRange }

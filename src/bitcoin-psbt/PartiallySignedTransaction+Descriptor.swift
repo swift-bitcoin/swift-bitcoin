@@ -390,27 +390,23 @@ extension PartiallySignedTransaction {
         let sighash: [UInt8]
         if let witnessPreviousOutput = ins[i].witnessPreviousOutput {
             guard let (version, program) = script.witnessVersionProgram, version == 0 else { return }
-            let scriptCode: [UInt8]
+            let scriptCode: Script
             if program.count == 20 {
                 guard program == keyHash else { return }
-                scriptCode = Script.segwitPKHScriptCode(keyHash).data
+                scriptCode = Script.segwitPKHScriptCode(keyHash)
             } else if program.count == 32, let witnessScript = ins[i].witnessScript, hasKey(witnessScript) {
-                scriptCode = witnessScript.data
+                scriptCode = witnessScript
             } else {
                 return
             }
-            sighash =
-                try signatureHash { () throws(SignatureHash.Error) in
-                    try SignatureHash.Segwit(
-                    tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: scriptCode,
-                    prevout: witnessPreviousOutput
-                ).data
-                }
+            sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.segwitSignatureHash(
+                    input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPreviousOutput)
+            }
         } else {
             guard hasKey(script) else { return }
-            sighash = try signatureHash { () throws(SignatureHash.Error) in
-                try SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data)
-                    .data
+            sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.legacySignatureHash(input: i, sighashType: sighashType, scriptCode: script)
             }
         }
         ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.ecdsaSignature(forHash: sighash), sighashType: sighashType)
@@ -428,23 +424,23 @@ extension PartiallySignedTransaction {
             guard let tweaked = secretKey.xOnlyTweaked(by: key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? [])) else {
                 preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
             }
-            let sighash = try signatureHash { () throws(SignatureHash.Error) in
-                try SignatureHash.Taproot(tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
+            let sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.taprootSignatureHash(input: i, sighashType: sighashType, prevouts: prevouts)
             }
             ins[i].tapKeySignature = SchnorrSignature.Extended(
-                tweaked.schnorrSignature(forHash: sighash.data), sighashType: sighashType)
+                tweaked.schnorrSignature(forHash: sighash), sighashType: sighashType)
         }
         let xOnly = [UInt8](key.xOnlyData)
         for leaf in ins[i].tapLeafScripts.values
         where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
             let leafHash = TapLeafHash(leafVersion: leaf.leafVersion, script: leaf.script)
-            let sighash = try signatureHash { () throws(SignatureHash.Error) in
-                try SignatureHash.Taproot(
-                    tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
+            let sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.taprootSignatureHash(
+                    input: i, sighashType: sighashType, prevouts: prevouts,
                     tapscriptExtension: .init(tapLeafHash: leafHash.data))
             }
             ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
-                secretKey.schnorrSignature(forHash: sighash.data), sighashType: sighashType)
+                secretKey.schnorrSignature(forHash: sighash), sighashType: sighashType)
         }
     }
 }
@@ -452,7 +448,7 @@ extension PartiallySignedTransaction {
 /// Computes a signature hash for an input whose index and previous outputs the signer has already checked, so
 /// the only error left is a `SIGHASH_SINGLE` without its output.
 private func signatureHash<T>(
-    _ body: () throws(SignatureHash.Error) -> T
+    _ body: () throws(Transaction.SignatureHashError) -> T
 ) throws(PartiallySignedTransactionError) -> T {
     do {
         return try body()

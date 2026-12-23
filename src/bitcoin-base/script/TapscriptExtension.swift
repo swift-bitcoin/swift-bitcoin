@@ -1,15 +1,30 @@
 package import protocol BitcoinCrypto.BinaryEncodable
 package import struct BitcoinCrypto.BinarySizeCounter
 
-/// BIP342: The TapRoot Script (Tapscript) Common Message Extension as defined in BIP342
+/// What a signature for a taproot script path spend commits to beyond a key path one: the tapscript message
+/// extension (BIP342).
 public struct TapscriptExtension: Equatable, Sendable {
-    public init(tapLeafHash: Span<UInt8>, keyVersion: UInt8 = 0, codesepPos: UInt32 = 0xffff_ffff) {
+    /// Creates the extension for a signature in a tapscript.
+    ///
+    /// - Parameters:
+    ///   - tapLeafHash: The 32-byte hash of the leaf whose script holds the signature check.
+    ///   - codeSeparatorPosition: The position of the last `OP_CODESEPARATOR` run before the signature check,
+    ///     counting every operation from 0, or `nil` if none ran.
+    /// - Returns: `nil` unless `tapLeafHash` has 32 bytes and `codeSeparatorPosition` fits 32 bits.
+    public init?(tapLeafHash: some Collection<UInt8>, codeSeparatorPosition: Int? = nil) {
+        guard tapLeafHash.count == 32 else { return nil }
+        let position = codeSeparatorPosition ?? Int(UInt32.max)
+        guard (0...Int(UInt32.max)).contains(position) else { return nil }
+        self.init(tapLeafHash: Array(tapLeafHash), keyVersion: 0, codesepPos: UInt32(position))
+    }
+
+    package init(tapLeafHash: Span<UInt8>, keyVersion: UInt8 = 0, codesepPos: UInt32 = 0xffff_ffff) {
         self.tapLeafHash = [UInt8](tapLeafHash.bytes)
         self.keyVersion = keyVersion
         self.codesepPos = codesepPos
     }
 
-    public init(tapLeafHash: [UInt8], keyVersion: UInt8 = 0, codesepPos: UInt32 = 0xffff_ffff) {
+    package init(tapLeafHash: [UInt8], keyVersion: UInt8 = 0, codesepPos: UInt32 = 0xffff_ffff) {
         self.init(tapLeafHash: tapLeafHash.span, keyVersion: keyVersion, codesepPos: codesepPos)
     }
 
