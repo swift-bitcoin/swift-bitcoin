@@ -19,7 +19,7 @@ extension SignatureMessage.Segwit {
         //If the ANYONECANPAY flag is not set, hashPrevouts is the double SHA256 of the serialization of all input outpoints;
         // Otherwise, hashPrevouts is a uint256 of 0x0000......0000.
         let hashPrevouts: [UInt8]
-        if sighashType.hasAnyCanPay {
+        if sighashType.isAnyCanPay {
             hashPrevouts = [UInt8](repeating: 0, count: SHA256d.Digest.byteCount)
         } else {
             var hasher = SHA256d()
@@ -32,7 +32,7 @@ extension SignatureMessage.Segwit {
         // If none of the ANYONECANPAY, SINGLE, NONE sighash type is set, hashSequence is the double SHA256 of the serialization of nSequence of all inputs;
         // Otherwise, hashSequence is a uint256 of 0x0000......0000.
         let hashSequence: [UInt8]
-        if !sighashType.hasAnyCanPay && !sighashType.isSingle && !sighashType.isNone {
+        if !sighashType.isAnyCanPay && !sighashType.isSingle && !sighashType.isNone {
             var hasher = SHA256d()
             for input in tx.ins {
                 hasher.update(bytes: input.sequence.data.span.bytes)

@@ -225,7 +225,7 @@ extension PartiallySignedTransaction {
         guard let sighashType = ins[i].sighashType else { return true }
         let input = ins[i]
         // An ECDSA signature ends in its sighash type; a 64-byte Schnorr signature is SIGHASH_DEFAULT's.
-        let ecdsa = input.partialSignatures.values.map { UInt32($0.data.last ?? 0) }
+        let ecdsa = input.partialSignatures.values.map { UInt32($0.serialized.last ?? 0) }
         let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).map {
             $0.sighashType.map { UInt32($0.value) } ?? 0
         }
@@ -262,7 +262,7 @@ extension PartiallySignedTransaction {
             guard Script.payToWitnessScriptHash(witnessScript) == program else { throw .wrongScript }
             let keys = Array(input.partialSignatures.keys) + Array(input.derivationPaths.keys)
             let miniscript = try Self.miniscript(witnessScript, .p2wsh, keys)
-            let satisfier = satisfier(i, tx, signatures: input.partialSignatures.mapValues(\.data))
+            let satisfier = satisfier(i, tx, signatures: input.partialSignatures.mapValues(\.serialized))
             let satisfaction = try Self.satisfy(miniscript, satisfier, allowMalleable)
             return (scriptSig, .init(satisfaction.witness + [witnessScript.data]))
         case (1, 32) where scriptSig == nil:
@@ -277,7 +277,7 @@ extension PartiallySignedTransaction {
         -> [[UInt8]]
     {
         let input = ins[i]
-        if let signature = input.tapKeySignature { return [signature.data] }
+        if let signature = input.tapKeySignature { return [signature.serialized] }
         guard !input.tapLeafScripts.isEmpty else { throw .missingScript }
         let keys = input.tapScriptSignatures.keys.map(\.key) + Array(input.tapDerivationPaths.keys)
         var best = [[UInt8]]?.none
@@ -286,7 +286,7 @@ extension PartiallySignedTransaction {
             let leafHash = TapLeafHash(leafVersion: leaf.leafVersion, script: leaf.script)
             var signatures = [PublicKey: [UInt8]]()
             for (key, signature) in input.tapScriptSignatures where key.leafHash == leafHash {
-                signatures[key.key] = signature.data
+                signatures[key.key] = signature.serialized
             }
             do throws(FinalizationError) {
                 let miniscript = try Self.miniscript(leaf.script, .tapscript, keys)
@@ -341,7 +341,7 @@ extension PartiallySignedTransaction {
     /// The signature of the key with HASH160 `hash`.
     private func signature(_ i: Int, keyHash hash: [UInt8]) -> (PublicKey, [UInt8])? {
         ins[i].partialSignatures.first { [UInt8](Hash160.hash(data: $0.key.data)) == hash }.map {
-            ($0.key, $0.value.data)
+            ($0.key, $0.value.serialized)
         }
     }
 
@@ -350,7 +350,7 @@ extension PartiallySignedTransaction {
         let ops = script.ops
         if ops.count == 2, case .pushBytes(let data) = ops[0], ops[1] == .checkSig, let key = PublicKey(data) {
             guard let signature = ins[i].partialSignatures[key] else { throw .satisfaction(.unavailable) }
-            return [.pushBytes(signature.data)]
+            return [.pushBytes(signature.serialized)]
         }
         if script.isPayToPubkeyHash, case .pushBytes(let hash) = ops[2] {
             guard let (key, signature) = signature(i, keyHash: hash) else { throw .satisfaction(.unavailable) }
@@ -360,7 +360,7 @@ extension PartiallySignedTransaction {
             // Signatures in the order of their keys.
             let signatures = ops.dropFirst().dropLast(2).compactMap { op -> [UInt8]? in
                 guard case .pushBytes(let data) = op, let key = PublicKey(data) else { return nil }
-                return ins[i].partialSignatures[key]?.data
+                return ins[i].partialSignatures[key]?.serialized
             }
             guard signatures.count >= k else { throw .satisfaction(.unavailable) }
             return [.zero] + signatures.prefix(Int(k)).map { .pushBytes($0) }

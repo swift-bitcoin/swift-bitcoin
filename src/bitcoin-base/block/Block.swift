@@ -46,21 +46,29 @@ public struct Block: Equatable, Sendable {
 
     // MARK: - Instance Properties
 
-    // Header
+    /// The block version, which signals soft fork readiness through BIP9 version bits.
     public private(set) var version: Int
+    /// The hash of the previous block in the chain.
     public var previous: BlockHash
+    /// The root of the merkle tree of the block's transactions.
+    ///
+    /// Call ``recalculateMerkleRoot()`` after changing ``txs``.
     public var merkleRoot: MerkleRoot
+    /// The time the miner put in the header, to the second.
     public private(set) var time: Date
 
     /// Difficulty bits.
     public private(set) var target: Int
 
+    /// The number miners vary to find a block hash that meets the target.
     public private(set) var nonce: Int
 
+    /// The block's transactions, starting with the coinbase. Empty for a header alone.
     public var txs: [Transaction]
 
     // MARK: - Computed Properties
 
+    /// The block's identifier: the double SHA-256 of its 80-byte header.
     public var id: BlockHash {
         BlockHash(Hash256(SHA256d.hash(data: data(binaryFormat: .headerOnly))))
     }
@@ -74,6 +82,7 @@ public struct Block: Equatable, Sendable {
         return header
     }
 
+    /// The block's weight (BIP141): its size without witness data times 3, plus its full size.
     public var weight: Int {
         binarySize(format: .noWitness) * 3 + binarySize
     }

@@ -100,7 +100,7 @@ struct DescriptorTests {
             var signatures = [PublicKey: [UInt8]]()
             for secret in signers {
                 signatures[secret.publicKey] =
-                    ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).data
+                    ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).serialized
             }
             witness = try descriptor.witness(using: Satisfier(signatures: signatures, sequence: sequence))
         } else {
@@ -115,7 +115,7 @@ struct DescriptorTests {
                     signatures[secret.publicKey] =
                         SchnorrSignature.Extended(
                             secret.schnorrSignature(forHash: sighash)
-                        ).data
+                        ).serialized
                 }
                 return Satisfier(signatures: signatures, sequence: sequence)
             }

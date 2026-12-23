@@ -9,15 +9,19 @@ public import struct BinaryParsing.ParsingError
 /// 16-byte alignment costs nothing that matters here.
 @frozen
 public struct Chainwork: Hashable, Comparable, AdditiveArithmetic, Sendable, CustomStringConvertible {
+    /// The low 128 bits.
     public var low: UInt128
+    /// The high 128 bits.
     public var high: UInt128
 
+    /// Creates an amount of work from its low and high 128 bits.
     @inlinable
     public init(low: UInt128, high: UInt128 = 0) {
         self.low = low
         self.high = high
     }
 
+    /// No work.
     public static let zero = Chainwork(low: 0)
 
     /// The expected number of hashes to find a block hash at or below `target`: 2²⁵⁶ / (target + 1).
@@ -37,18 +41,21 @@ public struct Chainwork: Hashable, Comparable, AdditiveArithmetic, Sendable, Cus
 
     // MARK: Arithmetic (traps on overflow, like the standard integer types)
 
+    /// Adds two amounts of work. Traps on overflow.
     @inlinable
     public static func + (lhs: Self, rhs: Self) -> Self {
         let (low, carry) = lhs.low.addingReportingOverflow(rhs.low)
         return Chainwork(low: low, high: lhs.high + rhs.high + (carry ? 1 : 0))
     }
 
+    /// Subtracts one amount of work from another. Traps on overflow.
     @inlinable
     public static func - (lhs: Self, rhs: Self) -> Self {
         let (low, borrow) = lhs.low.subtractingReportingOverflow(rhs.low)
         return Chainwork(low: low, high: lhs.high - rhs.high - (borrow ? 1 : 0))
     }
 
+    /// Whether one amount of work is less than another.
     @inlinable
     public static func < (lhs: Self, rhs: Self) -> Bool {
         (lhs.high, lhs.low) < (rhs.high, rhs.low)
@@ -63,7 +70,7 @@ public struct Chainwork: Hashable, Comparable, AdditiveArithmetic, Sendable, Cus
 // MARK: - Binary encoding
 
 extension Chainwork {
-    public static let encodedByteCount = Hash256.byteCount
+    @usableFromInline package static let encodedByteCount = Hash256.byteCount
 
     /// Consumes 32 bytes: the value little-endian, least significant byte first, throwing if
     /// fewer remain.

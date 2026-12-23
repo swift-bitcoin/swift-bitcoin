@@ -48,14 +48,17 @@ extension Transaction.Input {
 }
 
 extension Transaction.Input.Sequence {
+    /// Whether the BIP68 disable flag is set, so the sequence isn't a relative lock time.
     public var isLocktimeDisabled: Bool {
         rawValue & Self.locktimeDisableFlag != 0
     }
 
+    /// Whether a relative lock time would be in blocks rather than time: the BIP68 type flag isn't set.
     public var isLocktimeBlocks: Bool {
         rawValue & Self.locktimeClockFlag == 0
     }
 
+    /// The relative lock time in blocks, or `nil` if the sequence isn't one.
     public var locktimeBlocks: Int? {
         guard !isLocktimeDisabled && isLocktimeBlocks else {
             return nil
@@ -63,6 +66,7 @@ extension Transaction.Input.Sequence {
         return rawValue & Self.locktimeMask
     }
 
+    /// The relative lock time in seconds, a multiple of 512, or `nil` if the sequence isn't one.
     public var locktimeSeconds: Int? {
         guard !isLocktimeDisabled && !isLocktimeBlocks else {
             return nil
@@ -70,13 +74,22 @@ extension Transaction.Input.Sequence {
         return (rawValue & Self.locktimeMask) << Self.granularity
     }
 
+    /// Zero: a relative lock time of no blocks, which also opts in to replace by fee (BIP125).
     public static let initial = Self(unchecked: 0)
+    /// `0xfffffffe`: no relative lock time, but the transaction's lock time applies.
     public static let secondFinal = Self(unchecked: 0xffff_fffe)
+    /// `0xffffffff`: no relative lock time, and the transaction's lock time is disabled unless another input enables
+    /// it.
     public static let final = Self(unchecked: 0xffff_ffff)
+    /// The BIP68 disable flag alone: no relative lock time.
     public static let locktimeDisabled = Self(unchecked: locktimeDisableFlag)
+    /// A relative lock time of zero blocks. Same as ``initial``.
     public static let zeroLocktimeBlocks = initial
+    /// The longest relative lock time in blocks: 65,535.
     public static let maxLocktimeBlocks = Self(unchecked: locktimeMask)
+    /// A relative lock time of zero seconds.
     public static let zeroLocktimeSeconds = Self(unchecked: locktimeClockFlag)
+    /// The longest relative lock time in time: 65,535 × 512 seconds, about 388 days.
     public static let maxLocktimeSeconds = Self(unchecked: locktimeClockFlag | locktimeMask)
 
     /// BIP112

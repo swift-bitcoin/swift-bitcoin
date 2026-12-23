@@ -46,21 +46,39 @@ let sighash = try unsignedTx.legacySignatureHash(input: 0, sighashType: .all, sc
 ### Essentials
 
 - ``Transaction``
-- ``Script``
 - ``Transaction/Input``
 - ``TransactionOutput``
+- ``Outpoint``
 - ``Amount``
 - ``FeeRate``
+
+### Transaction fields
+
+- ``Transaction/Version``
+- ``Transaction/Locktime``
+- ``Transaction/Input/Sequence``
+- ``Transaction/Witness``
+
+### Scripts
+
+- ``Script``
+- ``Script/Operation``
+- ``OutputTemplate``
+- ``ScriptNumber``
 - ``SigVersion``
-- ``SighashType``
+
+### Taproot
+
+- ``TapscriptTree``
+- ``TapscriptExtension``
 
 ### Signing
 
+- ``SighashType``
 - ``Transaction/legacySignatureHash(input:sighashType:scriptCode:)``
 - ``Transaction/segwitSignatureHash(input:sighashType:scriptCode:prevout:)``
 - ``Transaction/taprootSignatureHash(input:sighashType:prevouts:tapscriptExtension:)``
 - ``Transaction/SignatureHashError``
-- ``TapscriptExtension``
 
 ### Script verification
 
@@ -68,6 +86,22 @@ let sighash = try unsignedTx.legacySignatureHash(input: 0, sighashType: .all, sc
 - ``Transaction/ScriptVerificationError``
 - ``ScriptError``
 - ``ScriptConfig``
+
+### Blocks
+
+- ``Block``
+- ``Target``
+- ``Chainwork``
+
+### Hashes and identifiers
+
+- ``Hash256``
+- ``Hash256Identifier``
+- ``TransactionIdentifier``
+- ``WitnessTransactionIdentifier``
+- ``BlockHash``
+- ``MerkleRoot``
+- ``WitnessMerkleRoot``
 
 ### Serialization
 

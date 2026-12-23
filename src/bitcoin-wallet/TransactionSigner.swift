@@ -92,7 +92,7 @@ public struct TransactionSigner {
         for secretKey in secretKeys {
             let sig = secretKey.ecdsaSignature(forHash: sighash)
             let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
-            sigs.append(sigExt.data)
+            sigs.append(sigExt.serialized)
             lastSig = sigExt
         }
         if let redeemScript { sigs.append(redeemScript.data) }
@@ -158,14 +158,14 @@ public struct TransactionSigner {
 
         if lockScript.isPayToTaproot {
             let sig = secretKey.taprootSecretKey().schnorrSignature(forHash: sighash)
-            sigData = SchnorrSignature.Extended(sig, sighashType: sighashType).data
+            sigData = SchnorrSignature.Extended(sig, sighashType: sighashType).serialized
         } else {
             guard let sighashType else { preconditionFailure() }
 
             let sig = secretKey.ecdsaSignature(forHash: sighash)
             let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
             lastSig = sigExt
-            sigData = sigExt.data
+            sigData = sigExt.serialized
         }
 
         // For pay-to-public key we just need to sign the hash and add the signature to the input's unlock script.

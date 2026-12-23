@@ -1,15 +1,24 @@
 public import struct BitcoinCrypto.ECDSASignature // Internal
 public import struct BitcoinCrypto.SchnorrSignature
 
+/// Signatures for taproot inputs.
 extension SchnorrSignature {
     /// A signature with sighash type extension.
     public struct Extended: Equatable, Sendable {
+        /// Pairs a signature with the sighash type it was made with.
+        ///
+        /// - Parameters:
+        ///   - signature: The signature.
+        ///   - sighashType: The sighash type, or `nil` for the default, `SIGHASH_DEFAULT`, which commits like
+        ///     ``SighashType/all`` and adds no byte.
         public init(_ signature: SchnorrSignature, sighashType: SighashType? = nil) {
             self.signature = signature
             self.sighashType = sighashType
         }
 
+        /// The signature.
         public let signature: SchnorrSignature
+        /// The parts of the transaction the signature commits to, or `nil` for `SIGHASH_DEFAULT`.
         public let sighashType: SighashType?
     }
 }
@@ -57,7 +66,7 @@ extension SchnorrSignature.Extended {
     }
 
     /// The signature as it appears in a witness: 64 bytes for `SIGHASH_DEFAULT` (a `nil` sighash type), 65 bytes otherwise.
-    public var data: [UInt8] {
+    public var serialized: [UInt8] {
         signature.data + (sighashType.map { [$0.value] } ?? [])
     }
 }

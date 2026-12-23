@@ -1,9 +1,11 @@
 /// Script verification flags represented by config options. All flags are intended to be soft forks: the set of acceptable scripts under flags (A | B) is a subset of the acceptable scripts under flag (A).
 public struct ScriptConfig: OptionSet, Sendable {
+    /// Creates a set of flags from its bits.
     public init(rawValue: Int) {
         self.rawValue = rawValue
     }
 
+    /// The flags' bits.
     public let rawValue: Int
 
     /// BIP66 (consensus) and BIP62 rule 1 (policy)

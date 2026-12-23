@@ -116,7 +116,7 @@ struct BlockchainServiceTests {
 
         // Obtain the signature using our secret key and append the signature hash type.
         let sig = secretKey.ecdsaSignature(forHash: sighash)
-        let sigData = ECDSASignature.Extended(sig, sighashType: .all).data
+        let sigData = ECDSASignature.Extended(sig, sighashType: .all).serialized
 
         // Sign our input by including the signature and public key.
         let signedInput = Transaction.Input(

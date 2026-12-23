@@ -8,6 +8,7 @@ extension Transaction {
     ///
     /// Refer to BIP141 for more information.
     public struct Witness: Equatable, Sendable {
+        /// Creates a witness from its stack elements.
         public init(_ stack: [[UInt8]]) {
             self.stack = stack
         }
@@ -47,6 +48,7 @@ extension Transaction {
 }
 
 extension Transaction.Witness: ExpressibleByArrayLiteral {
+    /// Creates a witness from a list of stack elements.
     public init(arrayLiteral stack: [UInt8]...) {
         self.init(stack)
     }

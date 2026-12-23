@@ -601,7 +601,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     witnessPreviousOutput.data
             }
             for (k, s) in partialSignatures {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.partialSignature, data: k.data)] = s.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.partialSignature, data: k.data)] = s.serialized
             }
             if let sighashType {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.sighashType)] = (0..<4).map {
@@ -649,13 +649,13 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                         data: [UInt8](SHA256d.hash(data: preimage)))] = preimage
             }
             if let tapKeySignature {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.tapKeySignature)] = tapKeySignature.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapKeySignature)] = tapKeySignature.serialized
             }
             for (k, sig) in tapScriptSignatures {
                 entries[
                     .init(
                         PartiallySignedTransaction.Input.KeyType.tapScriptSignature,
-                        data: [UInt8](k.key.xOnlyData) + k.leafHash.data)] = sig.data
+                        data: [UInt8](k.key.xOnlyData) + k.leafHash.data)] = sig.serialized
             }
             for (controlBlock, leaf) in tapLeafScripts {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.tapLeafScript, data: controlBlock.data)] =

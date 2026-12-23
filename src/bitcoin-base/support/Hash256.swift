@@ -11,10 +11,13 @@ public import struct Crypto.SHA256
 /// number; see `BlockHash.meetsTarget(_:)`.
 @frozen
 public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
+    /// The number of bytes in a hash: 32.
     public static let byteCount = 32
 
+    /// The hash's bytes, in wire order.
     public var bytes: InlineArray<32, UInt8>
 
+    /// Creates a hash from its bytes, in wire order.
     @inlinable
     public init(_ bytes: InlineArray<32, UInt8>) {
         self.bytes = bytes

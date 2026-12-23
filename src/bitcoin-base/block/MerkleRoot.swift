@@ -139,7 +139,7 @@ package func calculateMerkleRoot(_ hashes: [[UInt8]]) -> [UInt8] {
     return [UInt8](nodes[0].bytes.span.bytes)
 }
 
-public func calculateWitnessMerkleRoot(_ txs: [Transaction], addCoinbaseID: Bool = false) -> WitnessMerkleRoot {
+package func calculateWitnessMerkleRoot(_ txs: [Transaction], addCoinbaseID: Bool = false) -> WitnessMerkleRoot {
     // calculateMerkleRoot((addCoinbaseID ? [Transaction.coinbaseWitnessID] : []) + txs.map(\.witnessID))
     WitnessMerkleRoot(
         witnessTransactionIdentifiers: (addCoinbaseID ? [Transaction.coinbaseWitnessID] : []) + txs.map(\.witnessID))

@@ -2597,7 +2597,7 @@ extension BlockchainService {
             guard let sighash = try? spending.taprootSignatureHash(input: 0, prevouts: [toSpend.outs[0]])
             else { throw .badSignetBlockSignature }
             let sig = signetSecretKey.taprootSecretKey().schnorrSignature(forHash: sighash)
-            let sigData = SchnorrSignature.Extended(sig).data
+            let sigData = SchnorrSignature.Extended(sig).serialized
             witness = [sigData]
             spending.ins[0].witness = witness
         } else {

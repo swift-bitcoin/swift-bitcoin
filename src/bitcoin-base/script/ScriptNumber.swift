@@ -23,17 +23,26 @@ import func Foundation.pow // Internal
 /// In particular, note that zero could be encoded as `01 80` (negative zero) if using the non-shortest form is allowed.
 ///
 public struct ScriptNumber: Equatable, Sendable {
+    /// Zero.
     public static let zero = Self(unsafeValue: 0)
+    /// One.
     public static let one = Self(unsafeValue: 1)
+    /// Minus one.
     public static let negativeOne = Self(unsafeValue: -1)
+    /// The largest number, 2³⁹ − 1, as 5 bytes can hold.
     public static let max = Self(unsafeValue: maxValue)
+    /// The smallest number, −(2³⁹ − 1).
     public static let min = Self(unsafeValue: minValue)
 
     private static let maxValue: Int = 0x0000_007f_ffff_ffff
     private static let minValue: Int = -0x0000_007f_ffff_ffff
 
+    /// The number's value.
     public private(set) var value: Int
 
+    /// Creates a number from an integer.
+    ///
+    /// - Throws: ``ScriptError/numberOverflow`` if `value` is out of the range from ``min`` to ``max``.
     public init(_ value: Int) throws(ScriptError) {
         guard value.magnitude <= Self.maxValue else {
             throw ScriptError.numberOverflow
@@ -67,12 +76,19 @@ public struct ScriptNumber: Equatable, Sendable {
 }
 
 extension ScriptNumber: BinaryEncodable {
-    /// BIP62 rule 4: Zero-padded number pushes Any time a script opcode consumes a stack value that is interpreted as a number, it must be encoded in its shortest possible form. 'Negative zero' is not allowed.
+    /// Creates a number from a stack element, as an operation that reads a number does.
+    ///
+    /// - Parameters:
+    ///   - data: The element: little endian, with the sign in the top bit of the last byte.
+    ///   - extendedLength: Whether to accept 5 bytes, as lock time operations do, instead of 4.
+    ///   - minimal: Whether to require the shortest encoding (BIP62 rule 4): no zero padding and no negative zero.
+    /// - Throws: ``ScriptError/numberOverflow`` if the element is too long, and with `minimal`,
+    ///   ``ScriptError/zeroPaddedNumber`` or ``ScriptError/negativeZero``.
     public init(_ data: [UInt8], extendedLength: Bool = false, minimal: Bool = false) throws(ScriptError) {
         try self.init(data.span, extendedLength: extendedLength, minimal: minimal)
     }
 
-    public init(_ data: Span<UInt8>, extendedLength: Bool = false, minimal: Bool = false) throws(ScriptError) {
+    package init(_ data: Span<UInt8>, extendedLength: Bool = false, minimal: Bool = false) throws(ScriptError) {
         if data.isEmpty {
             value = 0
             return

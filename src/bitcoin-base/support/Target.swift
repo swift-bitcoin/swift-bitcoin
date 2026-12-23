@@ -37,6 +37,7 @@ public struct Target: Hashable, Comparable, Sendable, CustomStringConvertible {
     /// `difficulty` is measured against.
     public static let difficultyOne = Target(compact: 0x1D00_FFFF)!
 
+    /// Whether one target is lower, and so harder to meet, than another.
     @inlinable
     public static func < (lhs: Self, rhs: Self) -> Bool {
         Hash256.numericallyPrecedes(lhs.value, rhs.value)
@@ -52,6 +53,7 @@ public struct Target: Hashable, Comparable, Sendable, CustomStringConvertible {
         hasher.combine(words.high)
     }
 
+    /// The target as 64 hex digits, most significant first.
     public var description: String { hex }
 
     /// The expected number of hashes needed to meet this target.

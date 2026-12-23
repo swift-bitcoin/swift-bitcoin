@@ -24,6 +24,7 @@ extension Transaction {
         /// The numeric version.
         public let rawValue: Int
 
+        /// Whether one version is lower than another.
         public static func < (lhs: Transaction.Version, rhs: Transaction.Version) -> Bool {
             lhs.rawValue < rhs.rawValue
         }
@@ -42,9 +43,13 @@ extension Transaction {
         /// BIP431 - Transaction version 3 (TRUC).
         public static let v3 = Self(3)
 
+        /// The version for new transactions: ``v2``.
         public static let current = Self.v2
-        public static let minStandard = Self.v1
-        public static let maxStandard = Self.v3
+        /// The lowest version that's standard for relay: ``v1``.
+        package static let minStandard = Self.v1
+
+        /// The highest version that's standard for relay: ``v3``.
+        package static let maxStandard = Self.v3
     }
 }
 

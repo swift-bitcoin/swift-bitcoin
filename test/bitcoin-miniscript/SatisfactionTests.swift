@@ -49,7 +49,7 @@ struct SatisfactionTests {
         var signatures = [PublicKey: [UInt8]]()
         for secret in spend.signers {
             signatures[secret.publicKey] =
-                ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).data
+                ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).serialized
         }
         let satisfier = Satisfier(
             signatures: signatures, preimages: spend.preimages, sequence: spend.sequence, lockTime: spend.lockTime)

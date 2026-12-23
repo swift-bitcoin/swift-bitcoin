@@ -16,8 +16,8 @@ struct SchnorrSignatureExtendedTests {
 
         #expect(extended.signature == sig)
         #expect(extended.sighashType == nil)
-        #expect(extended.data == signatureBytes)
-        #expect(SchnorrSignature.Extended(sig).data.count == 64)
+        #expect(extended.serialized == signatureBytes)
+        #expect(SchnorrSignature.Extended(sig).serialized.count == 64)
     }
 
     @Test("An explicit 0x00 sighash byte is rejected")
@@ -41,7 +41,7 @@ struct SchnorrSignatureExtendedTests {
 
         #expect(extended.signature == sig)
         #expect(extended.sighashType?.value == byte)
-        #expect(extended.data == sig.data + [byte])
+        #expect(extended.serialized == sig.data + [byte])
     }
 
     @Test("Other lengths are rejected", arguments: [0, 1, 63, 66])

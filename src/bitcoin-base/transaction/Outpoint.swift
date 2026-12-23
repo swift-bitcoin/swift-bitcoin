@@ -21,7 +21,7 @@ public struct Outpoint: Equatable, Hashable, Sendable {
         self.out = out
     }
 
-    // The identifier for the transaction containing the referenced output.
+    /// The identifier of the transaction with the referenced output.
     public let txID: TransactionIdentifier
 
     /// The index of an output in the referenced transaction.

@@ -7,6 +7,9 @@ public import struct BitcoinCrypto.SecretKey
 
 /// Extensions for BIP341 taproot.
 extension SecretKey {
+    /// The key that signs for a taproot output with this internal key and script tree, for a key path spend (BIP341).
+    ///
+    /// - Parameter scriptTree: The output's script tree, or `nil` for an output with none.
     public func taprootSecretKey(_ scriptTree: TapscriptTree? = nil) -> Self {
         let merkleRoot = scriptTree?.merkleRoot ?? []
         let tweak = xOnlyPublicKey.tapTweak(merkleRoot: merkleRoot)

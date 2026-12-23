@@ -65,11 +65,11 @@ struct BaseDocumentationExamples {
         let sig3 = sk.taprootSecretKey().schnorrSignature(forHash: sighash3)
         let sigExt3 = SchnorrSignature.Extended(sig3, sighashType: nil)
 
-        spend.ins[0].script = [.pushBytes(sigExt0.data)]
-        spend.ins[1].script = [.pushBytes(sigExt1.data), .pushBytes(sk.publicKey.data)]
-        spend.ins[2].witness = .init([sigExt2.data, sk.publicKey.data])
+        spend.ins[0].script = [.pushBytes(sigExt0.serialized)]
+        spend.ins[1].script = [.pushBytes(sigExt1.serialized), .pushBytes(sk.publicKey.data)]
+        spend.ins[2].witness = .init([sigExt2.serialized, sk.publicKey.data])
         // The witness only requires the signature
-        spend.ins[3].witness = .init([sigExt3.data])
+        spend.ins[3].witness = .init([sigExt3.serialized])
         try spend.verifyScripts(prevouts: [prevout0, prevout1, prevout2, prevout3])
     }
 
@@ -106,7 +106,7 @@ struct BaseDocumentationExamples {
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: sighashType)
 
         // Signatures need to appear in the right order, plus a dummy value
-        spend.ins[input].script = [.zero, .pushBytes(sigExt0.data), .pushBytes(sigExt1.data)]
+        spend.ins[input].script = [.zero, .pushBytes(sigExt0.serialized), .pushBytes(sigExt1.serialized)]
 
         try spend.verifyScripts(prevouts: [prevout])
     }
@@ -142,7 +142,7 @@ struct BaseDocumentationExamples {
 
         // Signatures need to appear in the right order, plus a dummy value
         spend.ins[input].script = [
-            .zero, .pushBytes(sigExt0.data), .pushBytes(sigExt1.data), .encodeMinimally(redeemScript.data),
+            .zero, .pushBytes(sigExt0.serialized), .pushBytes(sigExt1.serialized), .encodeMinimally(redeemScript.data),
         ]
 
         try spend.verifyScripts(prevouts: [prevout])
@@ -185,7 +185,7 @@ struct BaseDocumentationExamples {
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: sighashType)
 
         // Signatures need to appear in the right order, plus a dummy value
-        spend.ins[input].witness = .init([[], sigExt0.data, sigExt1.data, redeemScript.data])
+        spend.ins[input].witness = .init([[], sigExt0.serialized, sigExt1.serialized, redeemScript.data])
 
         try spend.verifyScripts(prevouts: [prevout])
     }
@@ -225,7 +225,7 @@ struct BaseDocumentationExamples {
         let sig = sk.ecdsaSignature(forHash: sighash)
         let sigExt = ECDSASignature.Extended(sig, sighashType: sighashType)
 
-        spend.ins[input].witness = .init([sigExt.data, pubkey.data])
+        spend.ins[input].witness = .init([sigExt.serialized, pubkey.data])
         spend.ins[input].script = [.encodeMinimally(redeemScript.data)]
 
         try spend.verifyScripts(prevouts: [prevout])
@@ -271,7 +271,7 @@ struct BaseDocumentationExamples {
 
         // Signatures need to appear in the right order, plus a dummy value
 
-        spend.ins[input].witness = .init([[], sigExt0.data, sigExt1.data, witnessScript.data])
+        spend.ins[input].witness = .init([[], sigExt0.serialized, sigExt1.serialized, witnessScript.data])
         spend.ins[input].script = [.encodeMinimally(redeemScript.data)]
 
         try spend.verifyScripts(prevouts: [prevout])
@@ -328,9 +328,9 @@ struct BaseDocumentationExamples {
         let sigExt3 = SchnorrSignature.Extended(sig3, sighashType: sighashType)
 
         spend.ins[input].witness = .init([
-            sigExt3.data,
+            sigExt3.serialized,
             [],
-            sigExt1.data,
+            sigExt1.serialized,
             tapscript.serialized,
             controlBlock,
         ])

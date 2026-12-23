@@ -76,10 +76,12 @@ public struct Transaction: Equatable, Sendable {
     ///  BIP141: Virtual transaction size is defined as Transaction weight / 4 (rounded up to the next integer).
     public var virtualSize: Int { Int((Double(weight) / 4).rounded(.up)) }
 
+    /// Whether this is a coinbase transaction: one input, spending the ``Outpoint/coinbase`` outpoint.
     public var isCoinbase: Bool {
         ins.count == 1 && ins[0].outpoint == Outpoint.coinbase
     }
 
+    /// The total value of the outputs, in satoshis.
     public var valueOut: Amount {
         outs.reduce(0) { $0 + $1.value }
     }
@@ -101,6 +103,16 @@ public struct Transaction: Equatable, Sendable {
 
     // MARK: - Type Methods
 
+    /// A coinbase transaction for a new block, with a BIP141 witness commitment.
+    ///
+    /// The input script starts with the block height (BIP34). The witness reserved value is zero.
+    ///
+    /// - Parameters:
+    ///   - version: The transaction version, or `nil` for ``Version/current``.
+    ///   - blockHeight: The new block's height.
+    ///   - out: The output that collects the subsidy and fees.
+    ///   - witnessMerkleRoot: The root of the block's witness merkle tree.
+    ///   - tag: Text to add to the input script, such as the miner's name.
     public static func coinbase(
         version: Version? = nil, blockHeight: Int, out: TransactionOutput, witnessMerkleRoot: WitnessMerkleRoot,
         tag: String? = nil
@@ -133,7 +145,7 @@ public struct Transaction: Equatable, Sendable {
 extension Transaction {
     // MARK: - Computed Properties
 
-    public static let coinbaseWitnessID = WitnessTransactionIdentifier.zero
+    package static let coinbaseWitnessID = WitnessTransactionIdentifier.zero
 
     /// BIP141
     private static let segwitMarkerAndFlag: [UInt8] = [0, 1]

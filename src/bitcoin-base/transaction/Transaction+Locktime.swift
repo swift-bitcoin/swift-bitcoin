@@ -22,6 +22,7 @@ extension Transaction {
         /// The numeric lock time value.
         public let rawValue: Int
 
+        /// The block height the transaction is locked until, or `nil` if the lock time is a time.
         public var blockHeight: Int? {
             guard rawValue <= Self.maxBlock.rawValue else {
                 return nil
@@ -29,6 +30,10 @@ extension Transaction {
             return rawValue
         }
 
+        /// The time the transaction is locked until, in seconds since 1970, or `nil` if the lock time is a block
+        /// height.
+        ///
+        /// The time is compared with the median time of the past 11 blocks (BIP113).
         public var secondsSince1970: Int? {
             guard rawValue >= Self.minClock.rawValue else {
                 return nil
@@ -36,10 +41,15 @@ extension Transaction {
             return rawValue
         }
 
+        /// Zero: no lock time.
         public static let disabled = Self(unchecked: 0)
+        /// The lowest block height lock time: 1.
         public static let minBlock = Self(unchecked: 1)
+        /// The highest block height lock time: 499,999,999.
         public static let maxBlock = Self(unchecked: minClock.rawValue - 1)
+        /// The earliest time lock time: 500,000,000 seconds since 1970, in November 1985.
         public static let minClock = Self(unchecked: 500_000_000)
+        /// The latest time lock time: `UInt32.max` seconds since 1970, in February 2106.
         public static let maxClock = Self(unchecked: Int(UInt32.max))
     }
 }

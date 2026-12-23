@@ -52,7 +52,7 @@ public struct Script: Hashable, Sendable {
         ops.isEmpty && unparsable.isEmpty
     }
 
-    // BIP62
+    /// Whether every operation pushes data (BIP62), as an input script must for pay-to-script-hash.
     public var isPushOnly: Bool {
         ops.allSatisfy(\.isPush) && unparsable.isEmpty
     }
@@ -64,7 +64,7 @@ public struct Script: Hashable, Sendable {
         //(size() > 0 && *begin() == OP_RETURN) || (size() > MAX_SCRIPT_SIZE);
     }
 
-    // BIP16
+    /// Whether this is a pay-to-script-hash output script (BIP16): `OP_HASH160 <20 bytes> OP_EQUAL`.
     public var isPayToScriptHash: Bool {
         if binarySize == RIPEMD160.Digest.byteCount + 3,
             ops.count == 3,
@@ -90,13 +90,15 @@ public struct Script: Hashable, Sendable {
         }
     }
 
-    public var witnessVersionProgram: (Int, [UInt8])? {
+    /// The witness version and program of a segwit output script (BIP141), or `nil` for any other script.
+    public var witnessVersionProgram: (version: Int, program: [UInt8])? {
         guard isSegwit else {
             return nil
         }
         return (witnessVersion, witnessProgram)
     }
 
+    /// Whether this is a pay-to-witness-script-hash output script: segwit version 0 with a 32-byte program.
     public var isPayToWitnessScriptHash: Bool {
         witnessVersion == 0 && witnessProgram.count == SHA256.Digest.byteCount
     }
@@ -165,6 +167,7 @@ public struct Script: Hashable, Sendable {
 
     // MARK: - Type Properties
 
+    /// The script with no operations.
     public static let empty: Self = []
 
     /// Maximum number of public keys per multisig.
@@ -186,10 +189,14 @@ public struct Script: Hashable, Sendable {
 
     // MARK: - Type Methods
 
+    /// A pay-to-public-key output script: `<key> OP_CHECKSIG`.
     public static func payToPubkey(_ pubkey: PublicKey) -> Self {
         [.pushBytes(pubkey.data), .checkSig]
     }
 
+    /// A pay-to-public-key-hash output script: `OP_DUP OP_HASH160 <key hash> OP_EQUALVERIFY OP_CHECKSIG`.
+    ///
+    /// It's also the script code for signing a pay-to-witness-public-key-hash input with the same key.
     public static func payToPubkeyHash(_ pubkey: PublicKey) -> Self {
         payToPubkeyHash([UInt8](Hash160.hash(data: pubkey.data)))
     }
@@ -228,6 +235,7 @@ public struct Script: Hashable, Sendable {
         )
     }
 
+    /// A pay-to-script-hash output script (BIP16) for a redeem script: `OP_HASH160 <script hash> OP_EQUAL`.
     public static func payToScriptHash(_ redeem: Script) -> Self {
         payToScriptHash([UInt8](Hash160.hash(data: redeem.data)))
     }
@@ -236,6 +244,9 @@ public struct Script: Hashable, Sendable {
         [.hash160, .pushBytes(hash), .equal]
     }
 
+    /// A pay-to-witness-public-key-hash output script (BIP141): `OP_0 <key hash>`.
+    ///
+    /// Use a compressed key: segwit policy rejects spends with uncompressed ones.
     public static func payToWitnessPubkeyHash(_ pubkey: PublicKey) -> Self {
         payToWitnessPubkeyHash([UInt8](Hash160.hash(data: pubkey.data)))
     }
@@ -244,6 +255,7 @@ public struct Script: Hashable, Sendable {
         [.zero, .pushBytes(hash)]
     }
 
+    /// A pay-to-witness-script-hash output script (BIP141) for a witness script: `OP_0 <SHA-256 of the script>`.
     public static func payToWitnessScriptHash(_ witness: Script) -> Self {
         let hash = [UInt8](SHA256.hash(data: witness.data))
         return payToWitnessScriptHash(hash)
@@ -266,6 +278,7 @@ public struct Script: Hashable, Sendable {
         [.constant(1), .pushBytes(Array(outputKey.xOnlyData))]
     }
 
+    /// A null data output script, `OP_RETURN <message>`, that carries a message and can't be spent.
     public static func dataCarrier(_ message: String) -> Self {
         let messageData = Array(message.utf8)
         precondition(messageData.count <= UInt32.max)
@@ -301,10 +314,10 @@ public struct Script: Hashable, Sendable {
 }
 
 extension Script {
-    // BIP433 Anchor program pattern: witness v1 with 2-byte program 0x4e 0x73
+    /// The witness program of a pay-to-anchor output (BIP433): segwit version 1 with these 2 bytes.
     public static let anchorProgram: [UInt8] = [0x4e, 0x73]
 
-    // Returns true if this script is a segwit v1 program with the anchor payload
+    /// Whether this is a pay-to-anchor output script (BIP433): `OP_1 <0x4e73>`.
     public var isPayToAnchor: Bool {
         guard isSegwit, witnessVersion == 1 else { return false }
         return witnessProgram == Script.anchorProgram
@@ -361,6 +374,7 @@ extension Script {
 }
 
 extension Script: ExpressibleByArrayLiteral {
+    /// Creates a script from a list of operations.
     public init(arrayLiteral ops: Script.Operation...) {
         self.init(ops)
     }
