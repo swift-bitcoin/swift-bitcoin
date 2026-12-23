@@ -41,23 +41,31 @@ for dir in "${MODULE_DIRS[@]}"; do
     ln -s "../../swift-bitcoin/Documentation.docc/header.html" "$catalog/"
 done
 
+TARGETS=(
+    SwiftBitcoin
+    BitcoinCrypto
+    BitcoinBase
+    BitcoinBlockchain
+    BitcoinMiniscript
+    BitcoinWallet
+    BitcoinPSBT
+    BitcoinTransport
+    BitcoinRPC
+    BitcoinNode
+    BitcoinUtility
+)
+TARGET_ARGS=()
+for target in "${TARGETS[@]}"; do
+    TARGET_ARGS+=(--target "$target")
+done
+
 rm -rf "$WWW_ROOT"
 mkdir -p "$WWW_ROOT"
 
 swift package \
     --allow-writing-to-directory "$WWW_ROOT" \
     generate-documentation \
-    --target SwiftBitcoin \
-    --target BitcoinCrypto \
-    --target BitcoinBase \
-    --target BitcoinBlockchain \
-    --target BitcoinMiniscript \
-    --target BitcoinWallet \
-    --target BitcoinPSBT  \
-    --target BitcoinTransport \
-    --target BitcoinRPC \
-    --target BitcoinNode \
-    --target BitcoinUtility \
+    "${TARGET_ARGS[@]}" \
     --disable-indexing \
     --symbol-graph-minimum-access-level internal \
     --transform-for-static-hosting \
@@ -66,6 +74,23 @@ swift package \
     --checkout-path "$PWD" \
     --experimental-enable-custom-templates \
     --enable-experimental-combined-documentation \
+    --output-path "$WWW_ROOT"
+
+# Merge the per-module archives again, because the plugin can't pass options to `docc merge`: show
+# the modules as a list on the package landing page. Name and kind are the plugin's defaults.
+# Only this run's targets are merged, since the plugin keeps archives from earlier runs.
+DOCC="${DOCC_EXEC:-$(xcrun --find docc 2>/dev/null || command -v docc)}"
+INTERMEDIATES=.build/plugins/Swift-DocC/outputs/intermediates
+ARCHIVES=()
+for target in "${TARGETS[@]}"; do
+    ARCHIVES+=("$INTERMEDIATES/$target.doccarchive")
+done
+
+rm -rf "$WWW_ROOT"
+"$DOCC" merge "${ARCHIVES[@]}" \
+    --synthesized-landing-page-name swift-bitcoin \
+    --synthesized-landing-page-kind Package \
+    --synthesized-landing-page-topics-style list \
     --output-path "$WWW_ROOT"
 
 # Additional options:
