@@ -1,9 +1,9 @@
 /// Summary of current blockchain information such as total number of headers, blocks and a list of block IDs (hashes).
-public struct GetBlockchainInfoRPC: RPCCommand, Sendable {
-    public typealias Params = Never
+package struct GetBlockchainInfoRPC: RPCCommand, Sendable {
+    package typealias Params = Never
 
-    public struct Result: Codable, Sendable {
-        public init(
+    package struct Result: Codable, Sendable {
+        package init(
             chain: String, blocks: Int, headers: Int, bestBlockHash: String, difficulty: String, time: Int,
             medianTime: Int, verificationProgress: Double, initialBlockDownload: Bool, chainwork: String,
             sizeOnDisk: Int /*, hashes: [String]*/
@@ -23,47 +23,47 @@ public struct GetBlockchainInfoRPC: RPCCommand, Sendable {
         }
 
         /// Current network name (main, test, testnet4,, regtest, signet).
-        public let chain: String
+        package let chain: String
 
         /// The height of the most-work fully-validated chain. The genesis block has height 0.
-        public let blocks: Int
+        package let blocks: Int
 
         /// The current number of headers we have validated.
-        public let headers: Int
+        package let headers: Int
 
         /// The hash of the currently best block.
-        public let bestBlockHash: String
+        package let bestBlockHash: String
 
         /// The current difficulty. Contains a double formatted as a scientific notation string.
 
         // Should be a double but the Swift JSON encoder formats scientific notation a little different than Bitcoin Core's (one less digit)
-        public let difficulty: String
+        package let difficulty: String
 
         /// The block time expressed in UNIX epoch time
-        public let time: Int
+        package let time: Int
 
         /// The median block time expressed in UNIX epoch time
-        public let medianTime: Int
+        package let medianTime: Int
 
         /// estimate of verification progress [0..1]
-        public let verificationProgress: Double
+        package let verificationProgress: Double
 
         /// (debug information) estimate of whether this node is in Initial Block Download mode
-        public let initialBlockDownload: Bool
+        package let initialBlockDownload: Bool
 
         /// total amount of work in active chain, in hexadecimal
-        public let chainwork: String
+        package let chainwork: String
 
         /// the estimated size of the block and undo files on disk
-        public let sizeOnDisk: Int
+        package let sizeOnDisk: Int
 
-        //public let hashes: [String]
+        //package let hashes: [String]
     }
 
-    public init() {}
+    package init() {}
 
-    public static let method = "get-blockchain-info"
-    public static let params = ""
-    public static let description: String =
+    package static let method = "get-blockchain-info"
+    package static let params = ""
+    package static let description: String =
         "Returns an object containing various state info regarding blockchain processing."
 }

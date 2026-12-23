@@ -2,20 +2,20 @@
 
 import Foundation
 
-public struct ConnectRPC: RPCCommand, Sendable {
-    public struct Params: Codable, Sendable {
-        public init(host: String, port: Int?) {
+package struct ConnectRPC: RPCCommand, Sendable {
+    package struct Params: Codable, Sendable {
+        package init(host: String, port: Int?) {
             self.host = host
             self.port = port
         }
 
-        public let host: String
-        public let port: Int?
+        package let host: String
+        package let port: Int?
     }
 
-    public typealias Result = Int // PeerID
+    package typealias Result = Int // PeerID
 
-    public static let method = "connect"
-    public static let params = "<host> [<port>]"
-    public static let description = "Connects to a peer. Returns the new peer's ID if successful."
+    package static let method = "connect"
+    package static let params = "<host> [<port>]"
+    package static let description = "Connects to a peer. Returns the new peer's ID if successful."
 }

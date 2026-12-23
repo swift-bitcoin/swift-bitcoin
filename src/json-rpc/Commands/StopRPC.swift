@@ -1,8 +1,8 @@
-public struct StopRPC: RPCCommand, Sendable {
-    public typealias Params = Never
-    public typealias Result = Never
+package struct StopRPC: RPCCommand, Sendable {
+    package typealias Params = Never
+    package typealias Result = Never
 
-    public static let method = "stop"
-    public static let params = ""
-    public static let description = "Stops all services."
+    package static let method = "stop"
+    package static let params = ""
+    package static let description = "Stops all services."
 }

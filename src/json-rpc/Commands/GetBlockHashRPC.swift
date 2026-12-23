@@ -1,28 +1,28 @@
 /// Block hash by height.
-public struct GetBlockHashRPC: RPCCommand, Sendable {
-    public struct Params: Codable, Sendable {
-        public init(height: Int) {
+package struct GetBlockHashRPC: RPCCommand, Sendable {
+    package struct Params: Codable, Sendable {
+        package init(height: Int) {
             self.height = height
         }
 
-        public let height: Int
+        package let height: Int
     }
 
-    public struct Result: Codable, Sendable {
-        public init(hash: String) {
+    package struct Result: Codable, Sendable {
+        package init(hash: String) {
             self.hash = hash
         }
 
-        public let hash: String
+        package let hash: String
     }
 
-    public init(_ params: Params) {
+    package init(_ params: Params) {
         self.params = params
     }
 
-    public let params: Params
+    package let params: Params
 
-    public static let method = "get-block-hash"
-    public static let params = "<height>"
-    public static let description = "Returns hash of block in best-block-chain at height provided."
+    package static let method = "get-block-hash"
+    package static let params = "<height>"
+    package static let description = "Returns hash of block in best-block-chain at height provided."
 }

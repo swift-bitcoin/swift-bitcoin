@@ -1,10 +1,10 @@
 import BitcoinBase
 
-public import class BitcoinBlockchain.BlockchainService
-public import struct JSONRPC.GetChainTipsRPC
+package import class BitcoinBlockchain.BlockchainService
+package import struct JSONRPC.GetChainTipsRPC
 
 extension GetChainTipsRPC {
-    public func run(blockchain: BlockchainService) async -> Result {
+    package func run(blockchain: BlockchainService) async -> Result {
         let tips = await blockchain.chainTips
 
         return tips.map {

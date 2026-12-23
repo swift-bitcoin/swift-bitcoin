@@ -3,10 +3,10 @@ import NIOCore
 import NIOJSONRPC
 import NIOPosix
 
-public import struct JSONRPC.JSONRPCRequest
-public import struct JSONRPC.JSONRPCResponse // Internal
+package import struct JSONRPC.JSONRPCRequest
+package import struct JSONRPC.JSONRPCResponse // Internal
 
-public func sendRPC(host: String, port: Int, request: JSONRPCRequest) async throws {
+package func sendRPC(host: String, port: Int, request: JSONRPCRequest) async throws {
     let eventLoopGroup = MultiThreadedEventLoopGroup(numberOfThreads: System.coreCount)
 
     let clientChannel = try await ClientBootstrap(

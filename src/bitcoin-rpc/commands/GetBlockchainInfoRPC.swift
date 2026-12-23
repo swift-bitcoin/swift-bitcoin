@@ -1,12 +1,12 @@
 import BitcoinBase
 
-public import class BitcoinBlockchain.BlockchainService
+package import class BitcoinBlockchain.BlockchainService
 import struct Foundation.FloatingPointFormatStyle
 import struct Foundation.Locale
-public import struct JSONRPC.GetBlockchainInfoRPC
+package import struct JSONRPC.GetBlockchainInfoRPC
 
 extension GetBlockchainInfoRPC {
-    public func run(blockchain: BlockchainService) async -> Result {
+    package func run(blockchain: BlockchainService) async -> Result {
         let chain = await blockchain.params.chain
         let blocks = await blockchain.height
         let headerHeight = await blockchain.headerHeight

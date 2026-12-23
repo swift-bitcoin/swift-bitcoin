@@ -1,15 +1,15 @@
 /// Get information about the block header.
-public struct GetHeaderRPC: RPCCommand, Sendable {
-    public struct Params: Codable, Sendable {
-        public init(blockID: String) {
+package struct GetHeaderRPC: RPCCommand, Sendable {
+    package struct Params: Codable, Sendable {
+        package init(blockID: String) {
             self.blockID = blockID
         }
 
-        public let blockID: String // A block identifier.
+        package let blockID: String // A block identifier.
     }
 
-    public struct Result: Codable, Sendable {
-        public init(
+    package struct Result: Codable, Sendable {
+        package init(
             id: String, confirmations: Int, status: String, height: Int, version: Int, versionHex: String,
             merkleRoot: String, time: Int, medianTime: Int, nonce: Int, bits: String, difficulty: Double,
             chainwork: String, previous: String, nextBlock: String?
@@ -32,42 +32,42 @@ public struct GetHeaderRPC: RPCCommand, Sendable {
         }
 
         /// Block ID or _hash_ e.g. `1205ad9b86df6d01c2fbdaef1cc08dcbd02ec3b875763c978da44d87f55fedc2`
-        public let id: String
+        package let id: String
 
         /// How many mined blocks on top of this one or `chain.totalBlocks - block.height`. Always 1 or higher.
-        public let confirmations: Int
+        package let confirmations: Int
 
-        public let status: String
+        package let status: String
 
         /// The height of this block (0-based index).
-        public let height: Int
+        package let height: Int
 
-        public let version: Int // "version": 536870912,
-        public let versionHex: String // "versionHex": "20000000",
+        package let version: Int // "version": 536870912,
+        package let versionHex: String // "versionHex": "20000000",
 
         // "merkleroot": "cda84ffb2707461958ad15d50387a167d31c0fd77205496b0761230e460c4ccc",
-        public let merkleRoot: String
-        public let time: Int // "time": 1740763178,
-        public let medianTime: Int // "mediantime": 1740763178,
-        public let nonce: Int // "nonce": 4,
-        public let bits: String // "bits": "207fffff",
-        public let difficulty: Double // "difficulty": 4.656542373906925e-10,
-        public let chainwork: String // "chainwork": "0000000000000000000000000000000000000000000000000000000000000004",
+        package let merkleRoot: String
+        package let time: Int // "time": 1740763178,
+        package let medianTime: Int // "mediantime": 1740763178,
+        package let nonce: Int // "nonce": 4,
+        package let bits: String // "bits": "207fffff",
+        package let difficulty: Double // "difficulty": 4.656542373906925e-10,
+        package let chainwork: String // "chainwork": "0000000000000000000000000000000000000000000000000000000000000004",
 
         // "previousblockhash": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
-        public let previous: String
+        package let previous: String
 
         // "nextblockhash": "3dc83cd173be15191c8f1bdbf5ac00a28a8c53f5ac40a912a4c9612378a1f258",
-        public let nextBlock: String?
+        package let nextBlock: String?
     }
 
-    public init(_ params: Params) {
+    package init(_ params: Params) {
         self.params = params
     }
 
-    public let params: Params
+    package let params: Params
 
-    public static let method = "get-header"
-    public static let params = "<block-id>"
-    public static let description = "Returns information about the specified block header."
+    package static let method = "get-header"
+    package static let params = "<block-id>"
+    package static let description = "Returns information about the specified block header."
 }

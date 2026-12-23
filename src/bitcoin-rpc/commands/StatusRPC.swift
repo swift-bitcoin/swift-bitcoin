@@ -1,7 +1,7 @@
-public import struct JSONRPC.StatusRPC
+package import struct JSONRPC.StatusRPC
 
 extension StatusRPC {
-    public func run(rpcStatus: Result.RPCService, p2pStatus: Result.P2PService, p2pClientStatus: [Result.P2PClient])
+    package func run(rpcStatus: Result.RPCService, p2pStatus: Result.P2PService, p2pClientStatus: [Result.P2PClient])
         async -> Result
     {
         .init(

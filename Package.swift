@@ -24,7 +24,6 @@ let package = Package(
     ],
     products: [
         .library(name: "Bitcoin", targets: ["Bitcoin"]),
-        .library(name: "BitcoinRPC", targets: ["BitcoinRPC"]),
         .library(name: "BitcoinTransport", targets: ["BitcoinTransport"]),
         .library(name: "BitcoinBlockchain", targets: ["BitcoinBlockchain"]),
         .library(name: "BitcoinPSBT", targets: ["BitcoinPSBT"]),

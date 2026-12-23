@@ -1,18 +1,18 @@
 /// Return information about all known tips in the block tree, including the main chain as well as orphaned branches.
-public struct GetChainTipsRPC: RPCCommand, Sendable {
-    public typealias Params = Never
+package struct GetChainTipsRPC: RPCCommand, Sendable {
+    package typealias Params = Never
 
-    public typealias Result = [Tip]
+    package typealias Result = [Tip]
 
-    public struct Tip: Codable, Sendable {
-        public init(height: Int, hash: String, branchlen: Int, status: GetChainTipsRPC.Tip.Status) {
+    package struct Tip: Codable, Sendable {
+        package init(height: Int, hash: String, branchlen: Int, status: GetChainTipsRPC.Tip.Status) {
             self.height = height
             self.hash = hash
             self.branchlen = branchlen
             self.status = status
         }
 
-        public enum Status: String, Codable, Sendable {
+        package enum Status: String, Codable, Sendable {
             /// This branch contains at least one invalid block
             case invalid
 
@@ -30,22 +30,22 @@ public struct GetChainTipsRPC: RPCCommand, Sendable {
         }
 
         /// height of the chain tip
-        public let height: Int
+        package let height: Int
 
         /// block hash of the tip
-        public let hash: String
+        package let hash: String
 
         /// zero for main chain, otherwise length of branch connecting the tip to the main chain
-        public let branchlen: Int
+        package let branchlen: Int
 
         /// status of the chain, "active" for the main chain
-        public let status: Status
+        package let status: Status
     }
 
-    public init() {}
+    package init() {}
 
-    public static let method = "get-chain-tips"
-    public static let params = ""
-    public static let description: String =
+    package static let method = "get-chain-tips"
+    package static let params = ""
+    package static let description: String =
         "Return information about all known tips in the block tree, including the main chain as well as orphaned branches."
 }

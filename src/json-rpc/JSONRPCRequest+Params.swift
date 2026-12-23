@@ -1,7 +1,7 @@
 import Foundation
 
 extension JSONRPCRequest {
-    public enum Params: Codable, Sendable {
+    package enum Params: Codable, Sendable {
         case
             help(HelpRPC.Params)
         case
@@ -40,14 +40,14 @@ extension JSONRPCRequest {
 }
 
 extension JSONRPCRequest.Params {
-    public init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         guard let method = decoder.userInfo[.method] as? String else {
             throw DecodingError.typeMismatch(Self.self, .init(codingPath: decoder.codingPath, debugDescription: ""))
         }
         try self.init(from: decoder, method: method)
     }
 
-    public init(from decoder: any Decoder, method: String) throws {
+    package init(from decoder: any Decoder, method: String) throws {
         self =
             switch method {
             case HelpRPC.method: .help(try .init(from: decoder))
@@ -75,7 +75,7 @@ extension JSONRPCRequest.Params {
             }
     }
 
-    public func encode(to encoder: any Encoder) throws {
+    package func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case .help(let params): try params.encode(to: encoder)
@@ -101,7 +101,7 @@ extension JSONRPCRequest.Params {
         }
     }
 
-    public var method: String {
+    package var method: String {
         switch self {
         case .help(_): HelpRPC.method
         case .status: StatusRPC.method

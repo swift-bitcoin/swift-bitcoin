@@ -2,13 +2,13 @@ import BitcoinBase
 import BitcoinCrypto
 import BitcoinWallet
 
-public import class BitcoinBlockchain.BlockchainService
-public import struct JSONRPC.GenerateToAddressRPC
-public import struct JSONRPC.JSONRPCResponse
+package import class BitcoinBlockchain.BlockchainService
+package import struct JSONRPC.GenerateToAddressRPC
+package import struct JSONRPC.JSONRPCResponse
 
 extension GenerateToAddressRPC {
-    /// Request must contain single public key ( hex string) parameter.
-    public func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> [String] {
+    /// Request must contain single package key ( hex string) parameter.
+    package func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> [String] {
         guard params.blocks >= 1 else {
             throw .init(.invalidParams, "Parameter <blocks> must be an integer between 1 and \(Int.max).")
         }

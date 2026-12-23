@@ -2,12 +2,12 @@ import BitcoinBase
 import BitcoinCrypto
 import Foundation
 
-public import class BitcoinBlockchain.BlockchainService
-public import struct JSONRPC.GetBlockRPC
-public import struct JSONRPC.JSONRPCResponse
+package import class BitcoinBlockchain.BlockchainService
+package import struct JSONRPC.GetBlockRPC
+package import struct JSONRPC.JSONRPCResponse
 
 extension GetBlockRPC {
-    public func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> Result {
+    package func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> Result {
         guard let blockID = BlockHash(displayHex: params.blockID) else {
             throw .init(.invalidParams, "Invalid block hash.")
         }

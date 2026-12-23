@@ -5,25 +5,33 @@
     @TitleHeading("Swift Bitcoin Module")
 }
 
-Bitcoin RPC (Remote Procedure Call) contains the basic JSON-RPC types along with implementations for the various commands.
+The commands of the node's JSON-RPC interface, which `bcnode` serves and `bcutil` calls.
 
 ## Overview
 
 > Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Miniscript Builder][miniscriptbuilder] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | RPC | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
-_BitcoinRPC_ example:
+This module is package-only: it's plumbing between `bcnode` and `bcutil`, not a library for other applications yet.
+The command types, with their parameters, results and method names, live in the internal `JSONRPC` target, together
+with the request and response envelopes. This module adds the server side, a `run` method on each command that
+answers it from a `BlockchainService` or a `NodeService`:
 
 ```swift
-import BitcoinRPC
-
-let command = GetBlockchainInfoCommand(blockchain: satoshiChain)
-let output = await command.run(.init(id: "1", method: "get-blockchain-info", params: nil))
-let result = try #require(output.result)
-guard case .string(let blockchainInfo) = result else { fatalError() }
-print(blockchainInfo)
-
-// {"blocks": 2, "hashes": ["0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",    "23b822b7912cf1b96f1ec5bb07fba40fdd0e889b1f650662f2c0336db9220851"],"headers": 2}
+let info = await GetBlockchainInfoRPC().run(blockchain: blockchain)
+print(info.blocks, info.bestBlockHash)
 ```
+
+`bcnode`'s `RPCService` decodes each request, routes it to its command and writes the response. `bcutil` builds
+requests from its command line and prints the results.
+
+<doc:SharedClientServerAPI> assesses what it would take to make the interface a library that other clients and
+servers can share.
+
+## Topics
+
+### Design
+
+- <doc:SharedClientServerAPI>
 
 <!-- links -->
 

@@ -1,9 +1,9 @@
 /// Summary of current mempool information including a list of transaction IDs.
-public struct GetMempoolRPC: RPCCommand, Sendable {
-    public typealias Params = Never
+package struct GetMempoolRPC: RPCCommand, Sendable {
+    package typealias Params = Never
 
-    public struct Result: Codable, Sendable {
-        public init(size: Int, txs: [String]) {
+    package struct Result: Codable, Sendable {
+        package init(size: Int, txs: [String]) {
             self.size = size
             self.txs = txs
         }
@@ -12,10 +12,10 @@ public struct GetMempoolRPC: RPCCommand, Sendable {
         let txs: [String]
     }
 
-    public init() {}
+    package init() {}
 
-    public static let method = "get-mempool"
-    public static let params = ""
-    public static let description: String =
+    package static let method = "get-mempool"
+    package static let params = ""
+    package static let description: String =
         "Summary of current mempool information including a list of transaction IDs."
 }
