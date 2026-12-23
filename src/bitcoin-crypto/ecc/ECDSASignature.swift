@@ -22,8 +22,9 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
         self.init(messageData: messageData.span, secretKey: secretKey, format: format)
     }
 
+    /// Signs `hash`, which must be 32 bytes.
     public init(hash: Span<UInt8>, secretKey: SecretKey, format: Format = .full) {
-        precondition(hash.count == Self.hashLength)
+        precondition(hash.count == Self.hashLength, "An ECDSA signature hash must be 32 bytes")
         switch format {
         case .full:
             data = signECDSA(hash: hash, secretKey: secretKey)
@@ -51,7 +52,11 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
     public init?(_ data: Span<UInt8>, format: Format = .full) {
         switch format {
         case .full:
-            guard data.count >= Self.ecdsaSignatureMinLength && data.count <= Self.ecdsaSignatureMaxLength else {
+            // Lax DER, as Bitcoin Core accepts it: the signatures in the blockchain from before BIP66 include format
+            // violations. Strict DER is checked separately (`isEncodingValid`) where consensus requires it.
+            guard data.count >= Self.ecdsaSignatureMinLength && data.count <= Self.ecdsaSignatureMaxLength,
+                ecdsaSignatureParseDERLax(data) != nil
+            else {
                 return nil
             }
             self.data = [UInt8](data.bytes)
@@ -60,6 +65,7 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
                 return nil // This check covers high R because there would be 1 extra byte.
             }
             let bytes = [UInt8](data.bytes)
+            // Rejects R or S at or above the curve order, which don't parse, and high S.
             guard internalIsLowS(compactSignatureData: bytes) else {
                 return nil
             }
@@ -104,8 +110,9 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
         verify(hash: hash.span, pubkey: pubkey)
     }
 
+    /// Whether this is a valid signature of `hash` by `pubkey`; `false` for a hash that isn't 32 bytes.
     public func verify(hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
-        assert(hash.count == Self.hashLength)
+        guard hash.count == Self.hashLength else { return false }
         switch format {
         case .full:
             return verifyECDSA(sigData: data, hash: hash, pubkey: pubkey)
@@ -123,7 +130,20 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
     ///
     /// This function is consensus-critical since BIP66.
     ///
+    /// Always `false` for a compact signature, which isn't DER.
     public var isEncodingValid: Bool {
+        format == .full && Self.isStrictDER(data.span)
+    }
+
+    /// Whether `bytes`, a signature without its sighash type byte, is in strict DER (BIP66).
+    ///
+    /// Script evaluation checks this on the raw bytes before it parses them, as Bitcoin Core does, so a signature
+    /// that isn't DER at all fails with an encoding error rather than as an invalid signature.
+    package static func isStrictDER(_ bytes: [UInt8]) -> Bool {
+        isStrictDER(bytes.span)
+    }
+
+    package static func isStrictDER(_ data: Span<UInt8>) -> Bool {
         // Format: 0x30 [total-length] 0x02 [R-length] [R] 0x02 [S-length] [S]
         // * total-length: 1-byte length descriptor of everything that follows.
         // * R-length: 1-byte length descriptor of the R value that follows.
@@ -132,8 +152,6 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
         //   the start, except a single one when the next byte has its highest bit set).
         // * S-length: 1-byte length descriptor of the S value that follows.
         // * S: arbitrary-length big-endian encoded S value. The same rules apply.
-        precondition(format == .full)
-
         // Minimum and maximum size constraints.
         guard
             data.count >= ECDSASignature.ecdsaSignatureMinLength && data.count <= ECDSASignature.ecdsaSignatureMaxLength
@@ -141,7 +159,7 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
             return false
         }
 
-        let start = data.startIndex
+        let start = 0
 
         // A signature is of type 0x30 (compound).
         if data[start] != 0x30 { return false }
@@ -280,13 +298,13 @@ private func verifyCompact(sigData: [UInt8], hash: Span<UInt8>, pubkey: PublicKe
     var sig = CollectionOfOne(CSECP256K1::ECDSASignature())
     var sigSpan = sig.mutableSpan
     guard SECP256K1Context.shared.ecdsaSignatureParseCompact(&sigSpan, compact: sigBytes.span) != 0 else {
-        preconditionFailure()
+        return false
     }
 
     var parsedPubkey = CollectionOfOne(Pubkey())
     var parsedPubkeySpan = parsedPubkey.mutableSpan
     guard SECP256K1Context.shared.ecPubkeyParse(&parsedPubkeySpan, from: pubkey.data.span) != 0 else {
-        preconditionFailure()
+        return false
     }
 
     return SECP256K1Context.shared.ecdsaVerify(sig.span, messageHash: hash, publicKey: parsedPubkey.span) != 0
@@ -358,7 +376,7 @@ private func verifyECDSA(sigData: [UInt8], hash: Span<UInt8>, pubkey: PublicKey)
     // guard !pubkey.data.isEmpty else { return false }
 
     guard let sig = ecdsaSignatureParseDERLax(sigData) else {
-        preconditionFailure()
+        return false
     }
 
     var sigNormalized = CollectionOfOne(CSECP256K1::ECDSASignature())
@@ -368,7 +386,7 @@ private func verifyECDSA(sigData: [UInt8], hash: Span<UInt8>, pubkey: PublicKey)
     var parsedPubkey = CollectionOfOne(Pubkey())
     var parsedPubkeySpan = parsedPubkey.mutableSpan
     guard SECP256K1Context.shared.ecPubkeyParse(&parsedPubkeySpan, from: pubkey.data.span) != 0 else {
-        preconditionFailure()
+        return false
     }
 
     return SECP256K1Context.shared.ecdsaVerify(sigNormalized.span, messageHash: hash, publicKey: parsedPubkey.span) != 0
@@ -393,7 +411,7 @@ private func internalIsLowS(compactSignatureData: [UInt8]) -> Bool {
     var sig = CollectionOfOne(CSECP256K1::ECDSASignature())
     var sigSpan = sig.mutableSpan
     guard SECP256K1Context.shared.ecdsaSignatureParseCompact(&sigSpan, compact: compactSignatureData.span) != 0 else {
-        preconditionFailure()
+        return false
     }
 
     var emptySpan = MutableSpan<CSECP256K1::ECDSASignature>?.none
@@ -403,7 +421,7 @@ private func internalIsLowS(compactSignatureData: [UInt8]) -> Bool {
 
 private func internalIsLowS(laxSignatureData: Span<UInt8>) -> Bool {
     guard let sig = ecdsaSignatureParseDERLax(laxSignatureData) else {
-        preconditionFailure()
+        return false
     }
     let sigCollection = CollectionOfOne(sig)
     var emptySpan = MutableSpan<CSECP256K1::ECDSASignature>?.none

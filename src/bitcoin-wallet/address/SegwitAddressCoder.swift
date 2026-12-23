@@ -27,7 +27,9 @@ struct SegwitAddressEncoder {
             throw Error.bitsConversionFailed
         }
         enc.append(contentsOf: conv)
-        let result = Bech32Encoder(version > 0 ? .m : .bech32).encode(hrp, values: enc)
+        guard let result = try? Bech32Encoder(version > 0 ? .m : .bech32).encode(hrp, values: enc) else {
+            throw Error.encodingCheckFailed
+        }
         guard (try? SegwitAddressDecoder(hrp: hrp).decode(result)) != nil else {
             throw Error.encodingCheckFailed
         }

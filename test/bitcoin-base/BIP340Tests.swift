@@ -129,11 +129,11 @@ struct BIP340Tests {
             let auxRnd = getRandomBytes(32)
             let internalKey = try #require(PublicKey(xOnly: internalKeyData))
             let tweak = internalKey.tapTweak(merkleRoot: merkleRoot)
-            let outputKey = internalKey.tweakXOnly(tweak)
+            let outputKey = try #require(internalKey.tweakXOnly(tweak))
 
             #expect(internalKey.checkTweak(tweak, outputKey: outputKey))
 
-            let tweakedSecretKey = secretKey.tweakXOnly(tweak)
+            let tweakedSecretKey = try #require(secretKey.tweakXOnly(tweak))
             let altSignature = SchnorrSignature(hash: msgData, secretKey: tweakedSecretKey, additionalEntropy: auxRnd)
             let verificationResult = altSignature.verify(hash: msgData, pubkey: outputKey)
             #expect(verificationResult)

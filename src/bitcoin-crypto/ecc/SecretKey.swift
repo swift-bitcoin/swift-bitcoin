@@ -66,30 +66,34 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         signSchnorr(hash: hash.span)
     }
 
-    /// BIP32: Used to derive private keys. Requires global signing context to be initialized.
-    public func tweak(_ tweak: Span<UInt8>) -> SecretKey {
+    /// BIP32: Used to derive private keys.
+    ///
+    /// Returns `nil` unless `tweak` is 32 bytes and a valid tweak for this key: a number below the curve order that,
+    /// added to this key, doesn't give zero. BIP32 skips to the next index when this happens.
+    public func tweak(_ tweak: Span<UInt8>) -> SecretKey? {
+        guard tweak.count == 32 else { return nil }
         var secretKeyBytes = data
         var secretKeyBytesSpan = secretKeyBytes.mutableSpan
-        let result = eccSigningContext.ecSeckeyTweakAdd(seckey: &secretKeyBytesSpan, tweak32: tweak)
-        assert(result != 0)
-
-        return Self(secretKeyBytes.span)!
+        guard eccSigningContext.ecSeckeyTweakAdd(seckey: &secretKeyBytesSpan, tweak32: tweak) != 0 else {
+            return nil
+        }
+        return Self(secretKeyBytes.span)
     }
 
     public func signRecoverable(_ message: String, recoverCompressedKeys: Bool = true) -> RecoverableSignature? {
         .init(message: message, secretKey: self, recoverCompressedKeys: recoverCompressedKeys)
     }
 
-    /// BIP32: Used to derive private keys. Requires global signing context to be initialized.
-    public func tweak(_ tweak: [UInt8]) -> SecretKey {
+    /// BIP32: Used to derive private keys. Returns `nil` for a tweak that isn't valid, as the `Span` overload does.
+    public func tweak(_ tweak: [UInt8]) -> SecretKey? {
         self.tweak(tweak.span)
     }
 
     /// There is no such thing as an x-only _secret_ key. This is to differenciate taproot x-only tweaking from BIP32 derivation EC tweaking. This functions is used in BIP341 tests.
     ///
-    /// Requires global signing context to be initialized.
-    ///
-    public func tweakXOnly(_ tweak: Span<UInt8>) -> SecretKey {
+    /// Returns `nil` unless `tweak` is 32 bytes and a valid tweak for this key (BIP341).
+    public func tweakXOnly(_ tweak: Span<UInt8>) -> SecretKey? {
+        guard tweak.count == 32 else { return nil }
         var keypair = CollectionOfOne(Keypair())
         var keypairSpan = keypair.mutableSpan
         guard eccSigningContext.keypairCreate(keypair: &keypairSpan, seckey: data.span) != 0 else {
@@ -98,7 +102,7 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
 
         // Tweak the keypair
         guard SECP256K1Context.shared.keypairXOnlyTweakAdd(keypair: &keypairSpan, tweak32: tweak) != 0 else {
-            preconditionFailure()
+            return nil
         }
 
         var tweakedSecretKey = [UInt8](repeating: 0, count: 32)
@@ -107,10 +111,10 @@ public struct SecretKey: Equatable, Hashable, Sendable, CustomStringConvertible 
             preconditionFailure()
         }
         // Result output
-        return Self(tweakedSecretKey.span)!
+        return Self(tweakedSecretKey.span)
     }
 
-    public func tweakXOnly(_ tweak: [UInt8]) -> SecretKey {
+    public func tweakXOnly(_ tweak: [UInt8]) -> SecretKey? {
         self.tweakXOnly(tweak.span)
     }
 

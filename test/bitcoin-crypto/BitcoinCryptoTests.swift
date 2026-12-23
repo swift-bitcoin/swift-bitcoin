@@ -105,10 +105,10 @@ struct BitcoinCryptoTests {
 
         // Tweak
         let tweak = Array(SHA256d.hash(bytes: Array("I am Satoshi.".utf8).span.bytes))
-        let tweakedSecretKey = secretKey.tweakXOnly(tweak)
+        let tweakedSecretKey = try #require(secretKey.tweakXOnly(tweak))
         let sig2 = try #require(tweakedSecretKey.signSchnorr(message))
 
-        let tweakedPubkey = pubkey.tweakXOnly(tweak)
+        let tweakedPubkey = try #require(pubkey.tweakXOnly(tweak))
         let valid2 = tweakedPubkey.verify(sig2, for: message)
         #expect(valid2)
 

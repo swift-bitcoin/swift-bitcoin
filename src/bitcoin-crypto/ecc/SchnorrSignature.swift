@@ -21,8 +21,10 @@ public struct SchnorrSignature: Equatable, Sendable, CustomStringConvertible {
         self.init(hash: hash.span, secretKey: secretKey, additionalEntropy: additionalEntropy)
     }
 
+    /// Signs `hash`, which must be 32 bytes, as must `additionalEntropy` when given (BIP340 auxiliary randomness).
     public init(hash: Span<UInt8>, secretKey: SecretKey, additionalEntropy: [UInt8]? = nil) {
-        precondition(hash.count == Self.hashLength)
+        precondition(hash.count == Self.hashLength, "A Schnorr signature hash must be 32 bytes")
+        precondition(additionalEntropy.map { $0.count == 32 } ?? true, "Additional entropy must be 32 bytes")
         data = signSchnorr(hash: hash, secretKey: secretKey, additionalEntropy: additionalEntropy)
         assert(data.count == Self.schnorrSignatureLength)
     }
@@ -71,8 +73,10 @@ public struct SchnorrSignature: Equatable, Sendable, CustomStringConvertible {
         verify(hash: hash.span, pubkey: pubkey)
     }
 
+    /// Whether this is a valid BIP340 signature of `hash` by `pubkey`'s x-only key; `false` for a hash that isn't 32
+    /// bytes.
     public func verify(hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
-        assert(hash.count == Self.hashLength)
+        guard hash.count == Self.hashLength else { return false }
         return verifySchnorr(sigData: data.span, hash: hash, pubkey: pubkey)
     }
 
@@ -132,12 +136,14 @@ private func verifySchnorr(sigData: Span<UInt8>, hash: Span<UInt8>, pubkey: Publ
     precondition(hash.count == ECDSASignature.hashLength)
     // guard !pubkeyData.isEmpty else { return false }
 
-    var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
-    var xonlyPubkeySpan = xonlyPubkey.mutableSpan
-    guard
-        SECP256K1Context.shared.xonlyPubkeyParse(
-            pubkey: &xonlyPubkeySpan, input32: pubkey.data.span.extracting(1..<pubkey.data.count)) != 0
-    else {
+    // The X coordinate, bytes 1 to 32 of both the compressed and the uncompressed encoding.
+    let parsed = pubkey.withXOnlySpan { input32 in
+        var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
+        var xonlyPubkeySpan = xonlyPubkey.mutableSpan
+        let result = SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: input32)
+        return result != 0 ? xonlyPubkey : nil
+    }
+    guard let xonlyPubkey = parsed else {
         return false
     }
     return SECP256K1Context.shared.schnorrsigVerify(sig64: sigData, msg: hash, pubkey: xonlyPubkey.span) != 0

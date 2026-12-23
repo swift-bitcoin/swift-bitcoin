@@ -21,7 +21,7 @@ struct BIP350Tests {
     func validChecksum(valid: String) throws {
         let decoded = try Bech32Decoder(.m).decode(valid)
         #expect(!decoded.hrp.isEmpty, "Empty result.")
-        let recoded = Bech32Encoder(.m).encode(decoded.hrp, values: decoded.checksum)
+        let recoded = try Bech32Encoder(.m).encode(decoded.hrp, values: decoded.checksum)
         #expect(valid.lowercased() == recoded.lowercased(), "Roundtrip encoding failed.")
     }
 

@@ -48,7 +48,17 @@ public struct Bech32Encoder: Sendable {
 
     public let variant: Bech32Variant
 
-    public func encode(_ hrp: String, values: Span<UInt8>) -> String {
+    /// An error that occurs when encoding.
+    public enum Error: Swift.Error, Equatable, Sendable {
+        /// A value that doesn't fit in 5 bits.
+        case invalidValue(UInt8)
+    }
+
+    /// Encodes `values`, each of which must be below 32, after the human-readable part `hrp`.
+    public func encode(_ hrp: String, values: Span<UInt8>) throws(Error) -> String {
+        for value in values where value > 31 {
+            throw .invalidValue(value)
+        }
         let checksum = createChecksum(hrp: hrp, values: values)
         var ret = Array(hrp.utf8)
         ret.append(UInt8(ascii: "1"))
@@ -58,8 +68,8 @@ public struct Bech32Encoder: Sendable {
         return String(decoding: ret, as: UTF8.self)
     }
 
-    public func encode(_ hrp: String, values: [UInt8]) -> String {
-        encode(hrp, values: values.span)
+    public func encode(_ hrp: String, values: [UInt8]) throws(Error) -> String {
+        try encode(hrp, values: values.span)
     }
 
     private func createChecksum(hrp: String, values: Span<UInt8>) -> [UInt8] {

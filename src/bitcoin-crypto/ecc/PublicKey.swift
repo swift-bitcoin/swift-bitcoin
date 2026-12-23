@@ -57,11 +57,11 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         data = Array(pubkeyBytes.prefix(length[0]))
     }
 
-    public init?(_ hex: String, skipCheck: Bool = false) {
+    public init?(_ hex: String) {
         guard let data = [UInt8](hex: hex) else {
             return nil
         }
-        self.init(data, skipCheck: skipCheck)
+        self.init(data)
     }
 
     /// Creates a public key from an x-only key (BIP340), with the given parity for its Y coordinate.
@@ -83,7 +83,19 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     }
 
     /// BIP143: Checks that the public key is compressed.
-    public init?(compressed data: [UInt8], skipCheck: Bool = false) {
+    public init?(compressed data: [UInt8]) {
+        self.init(compressed: data, skipCheck: false)
+    }
+
+    public init?(compressed data: Span<UInt8>) {
+        self.init(compressed: data, skipCheck: false)
+    }
+
+    /// Creates a public key from a compressed encoding, skipping the curve check when `skipCheck` is set.
+    ///
+    /// Script evaluation uses this to check only the encoding of a key, which consensus rules require of keys that
+    /// may not be on the curve. A key made without the check can trap in operations that parse it.
+    package init?(compressed data: [UInt8], skipCheck: Bool) {
         guard
             data.count == PublicKey.compressedLength
                 && (data.first! == Self.pubkeySerializationTagEven || data.first! == Self.pubkeySerializationTagOdd)
@@ -92,7 +104,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         if !skipCheck && !check() { return nil }
     }
 
-    public init?(compressed data: Span<UInt8>, skipCheck: Bool = false) {
+    package init?(compressed data: Span<UInt8>, skipCheck: Bool) {
         guard
             data.count == PublicKey.compressedLength
                 && (data[0] == Self.pubkeySerializationTagEven || data[0] == Self.pubkeySerializationTagOdd)
@@ -103,7 +115,15 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
 
     /// Used mainly for Satoshi's hard-coded key (genesis block).
     /// Checks that the public key is uncompressed.
-    public init?(uncompressed data: [UInt8], skipCheck: Bool = false) {
+    public init?(uncompressed data: [UInt8]) {
+        self.init(uncompressed: data, skipCheck: false)
+    }
+
+    public init?(uncompressed data: Span<UInt8>) {
+        self.init(uncompressed: data, skipCheck: false)
+    }
+
+    package init?(uncompressed data: [UInt8], skipCheck: Bool) {
         guard
             data.count == PublicKey.uncompressedLength && data.first! == Self.pubkeySerializationTagUncompressed
         else { return nil }
@@ -111,7 +131,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         if !skipCheck && !check() { return nil }
     }
 
-    public init?(uncompressed data: Span<UInt8>, skipCheck: Bool = false) {
+    package init?(uncompressed data: Span<UInt8>, skipCheck: Bool) {
         guard data.count == PublicKey.uncompressedLength && data[0] == Self.pubkeySerializationTagUncompressed else {
             return nil
         }
@@ -120,7 +140,15 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     }
 
     /// The input is checked as either compressed or uncompressed public key encoding.
-    public init?(_ data: [UInt8], skipCheck: Bool = false) {
+    public init?(_ data: [UInt8]) {
+        self.init(data, skipCheck: false)
+    }
+
+    public init?(_ data: Span<UInt8>) {
+        self.init(data, skipCheck: false)
+    }
+
+    package init?(_ data: [UInt8], skipCheck: Bool) {
         if data.count == PublicKey.uncompressedLength {
             self.init(uncompressed: data, skipCheck: skipCheck)
         } else {
@@ -128,7 +156,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         }
     }
 
-    public init?(_ data: Span<UInt8>, skipCheck: Bool = false) {
+    package init?(_ data: Span<UInt8>, skipCheck: Bool) {
         if data.count == PublicKey.uncompressedLength {
             self.init(uncompressed: data, skipCheck: skipCheck)
         } else {
@@ -176,12 +204,13 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
 
     /// A zero-copy view of the x-coordinate bytes.
     ///
-    /// The slice shares `data`'s storage and keeps its indices (normally starting at 1).
-    public var xOnlyData: ArraySlice<UInt8> { data.dropFirst() }
+    /// The slice shares `data`'s storage and keeps its indices (starting at 1). The X coordinate is bytes 1 to 32 of
+    /// both the compressed and the uncompressed encoding.
+    public var xOnlyData: ArraySlice<UInt8> { data[1...Self.xOnlyLength] }
 
     /// Passes the x-coordinate bytes as a span without copying them.
     public func withXOnlySpan<R>(_ body: (Span<UInt8>) -> R) -> R {
-        body(data.span.extracting(1..<data.count))
+        body(data.span.extracting(1..<(1 + Self.xOnlyLength)))
     }
 
     public var xOnlyDataWithParity: (x: [UInt8], parity: Bool) {
@@ -249,46 +278,45 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     }
 
     /// BIP32: Used to derive public keys.
-    public func tweak(_ tweak: [UInt8]) -> PublicKey {
+    ///
+    /// Returns `nil` unless `tweak` is 32 bytes and a valid tweak for this key: a number below the curve order whose
+    /// point, added to this key, isn't the point at infinity. BIP32 skips to the next index when this happens.
+    public func tweak(_ tweak: [UInt8]) -> PublicKey? {
         self.tweak(tweak.span)
     }
 
-    public func tweak(_ tweak: Span<UInt8>) -> PublicKey {
+    public func tweak(_ tweak: Span<UInt8>) -> PublicKey? {
+        guard tweak.count == 32 else { return nil }
         var pubkey = CollectionOfOne(Pubkey())
         var pubkeySpan = pubkey.mutableSpan
-        var result = SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: data.span)
-        assert(result != 0)
-
-        result = SECP256K1Context.shared.ecPubkeyTweakAdd(pubkey: &pubkeySpan, tweak32: tweak)
-        assert(result != 0)
+        guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: data.span) != 0,
+            SECP256K1Context.shared.ecPubkeyTweakAdd(pubkey: &pubkeySpan, tweak32: tweak) != 0
+        else {
+            return nil
+        }
 
         var tweakedKey = [UInt8](repeating: 0, count: PublicKey.uncompressedLength)
         var outputLen = CollectionOfOne(tweakedKey.count)
         var tweakedKeySpan = tweakedKey.mutableSpan
         var outputLenSpan = outputLen.mutableSpan
-        result = SECP256K1Context.shared.ecPubkeySerialize(
+        let result = SECP256K1Context.shared.ecPubkeySerialize(
             output: &tweakedKeySpan, outputlen: &outputLenSpan, pubkey: pubkey.span,
             flags: UInt32(SECP256K1_EC_COMPRESSED))
         assert(result != 0)
         assert(outputLen[0] == PublicKey.compressedLength)
-        return PublicKey(Array(tweakedKey.prefix(outputLen[0])))!
+        return PublicKey(Array(tweakedKey.prefix(outputLen[0])))
     }
 
     /// Internal key is an x-only public key.
-    public func tweakXOnly(_ tweak: [UInt8]) -> PublicKey {
+    ///
+    /// Returns `nil` unless `tweak` is 32 bytes and a valid tweak for this key's x-only key (BIP341). The chance of
+    /// a tagged hash not being one is negligible.
+    public func tweakXOnly(_ tweak: [UInt8]) -> PublicKey? {
         self.tweakXOnly(tweak.span)
     }
 
-    public func tweakXOnly(_ tweak: Span<UInt8>) -> PublicKey {
-        // Base point (x)
-        let xonlyPubkey: XOnlyPubkey = withXOnlySpan { input32 in
-            var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
-            var xonlyPubkeySpan = xonlyPubkey.mutableSpan
-            guard SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: input32) != 0 else {
-                preconditionFailure()
-            }
-            return xonlyPubkey[0]
-        }
+    public func tweakXOnly(_ tweak: Span<UInt8>) -> PublicKey? {
+        guard tweak.count == 32, let xonlyPubkey = parsedXOnly else { return nil }
 
         var pubkey = CollectionOfOne(Pubkey())
         var pubkeySpan = pubkey.mutableSpan
@@ -296,7 +324,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
             SECP256K1Context.shared.xonlyPubkeyTweakAdd(
                 outputPubkey: &pubkeySpan, internalPubkey: CollectionOfOne(xonlyPubkey).span, tweak32: tweak) != 0
         else {
-            preconditionFailure()
+            return nil
         }
 
         var pubkeyBytes = [UInt8](repeating: 0, count: PublicKey.uncompressedLength)
@@ -310,23 +338,30 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         assert(result != 0)
         assert(outputLen[0] == PublicKey.compressedLength)
 
-        return PublicKey(Array(pubkeyBytes.prefix(outputLen[0])))!
+        return PublicKey(Array(pubkeyBytes.prefix(outputLen[0])))
     }
 
-    package func checkTweak(_ tweakData: [UInt8], outputKey: PublicKey) -> Bool {
-        let xonlyPubkey: XOnlyPubkey = withXOnlySpan { input32 in
+    /// This key's X coordinate parsed as a BIP340 x-only key, or `nil` if it isn't on the curve.
+    private var parsedXOnly: XOnlyPubkey? {
+        withXOnlySpan { input32 in
             var xonlyPubkey = CollectionOfOne(XOnlyPubkey())
             var xonlyPubkeySpan = xonlyPubkey.mutableSpan
             guard SECP256K1Context.shared.xonlyPubkeyParse(pubkey: &xonlyPubkeySpan, input32: input32) != 0 else {
-                preconditionFailure()
+                return nil
             }
             return xonlyPubkey[0]
         }
+    }
+
+    package func checkTweak(_ tweakData: [UInt8], outputKey: PublicKey) -> Bool {
+        guard tweakData.count == 32, let xonlyPubkey = parsedXOnly else { return false }
 
         let parity = Int32(outputKey.hasOddY ? 1 : 0)
-        return SECP256K1Context.shared.xonlyPubkeyTweakAddCheck(
-            tweakedPubkey32: outputKey.data.span.extracting(1..<outputKey.data.count), tweakedPkParity: parity,
-            internalPubkey: CollectionOfOne(xonlyPubkey).span, tweak32: tweakData.span) != 0
+        return outputKey.withXOnlySpan { tweakedPubkey32 in
+            SECP256K1Context.shared.xonlyPubkeyTweakAddCheck(
+                tweakedPubkey32: tweakedPubkey32, tweakedPkParity: parity,
+                internalPubkey: CollectionOfOne(xonlyPubkey).span, tweak32: tweakData.span) != 0
+        }
     }
 
     public static let uncompressedLength = 65

@@ -171,16 +171,18 @@ extension ScriptRuntime {
         // Check signature
         // Empty signature. Not strictly DER encoded, but allowed to provide a
         // compact way to provide an invalid signature for use with CHECK(MULTI)SIG
-        guard /* !sig.isEmpty, */
-            let extendedSig = ECDSASignature.Extended(sig, skipCheck: true)
-        else {
-            return false
-        }
-
-        if config.contains(.strictDER) || config.contains(.lowS) || config.contains(.strictEncoding) {
-            guard extendedSig.sig.isEncodingValid else {
+        //
+        // As in Bitcoin Core, strict DER is checked on the raw bytes, before parsing: a signature that isn't DER at
+        // all is an encoding error under these flags, not an invalid signature.
+        if !sig.isEmpty, config.contains(.strictDER) || config.contains(.lowS) || config.contains(.strictEncoding) {
+            guard ECDSASignature.isStrictDER(sig.span.extracting(0..<(sig.count - 1))) else {
                 throw ScriptError.invalidSignatureEncoding
             }
+        }
+
+        // A signature that doesn't parse, even as lax DER, is invalid.
+        guard let extendedSig = ECDSASignature.Extended(sig, skipCheck: true) else {
+            return false
         }
         if config.contains(.lowS) && !extendedSig.sig.isLowS {
             throw ScriptError.nonLowSSignature

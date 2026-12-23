@@ -119,15 +119,24 @@ public struct ExtendedKey: Equatable, Hashable, Sendable {
         let hmacResult = [UInt8](hmac.finalize())
         let chaincode = Array(hmacResult.dropFirst(32))
         let tweak = Array(hmacResult.prefix(32))
+        // BIP32: a tweak at or above the curve order, or one that gives the zero key or the point at infinity, makes
+        // the index invalid and derivation skips to the next one. The chance is below 1 in 2^127.
+        // TODO: Skip the index instead (wallet API pass).
         let newSecretKey: SecretKey? =
             if let secretKey {
                 secretKey.tweak(tweak)
             } else { nil }
+        if secretKey != nil && newSecretKey == nil {
+            preconditionFailure("BIP32 derivation produced an invalid key at index \(keyIndex)")
+        }
 
         let newPubkey: PublicKey? =
             if let pubkey = self.pubkey {
                 pubkey.tweak(tweak)
             } else { nil }
+        if self.pubkey != nil && newPubkey == nil {
+            preconditionFailure("BIP32 derivation produced an invalid key at index \(keyIndex)")
+        }
 
         guard
             let ret = try? Self(

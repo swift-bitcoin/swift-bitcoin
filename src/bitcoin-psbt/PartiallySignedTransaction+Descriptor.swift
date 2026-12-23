@@ -421,7 +421,9 @@ extension PartiallySignedTransaction {
         let unsignedTransaction = try unsignedTransaction
         let key = secretKey.taprootInternalKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
-            let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? []))
+            guard let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? [])) else {
+                preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
+            }
             let sighash = SignatureHash.Taproot(
                 tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
             ins[i].tapKeySignature = SchnorrSignature.Extended(

@@ -25,8 +25,9 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
             recoverCompressedKeys: recoverCompressedKeys)
     }
 
+    /// Signs `hash`, which must be 32 bytes.
     public init(hash: Span<UInt8>, secretKey: SecretKey, recoverCompressedKeys: Bool = true) {
-        precondition(hash.count == Self.hashLength)
+        precondition(hash.count == Self.hashLength, "A recoverable signature hash must be 32 bytes")
         data = signRecoverable(hash: hash, secretKey: secretKey, compressedPubkeys: recoverCompressedKeys)
         assert(data.count == Self.recoverableSignatureLength)
     }
@@ -42,8 +43,9 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
         self.init(data)
     }
 
+    /// Returns `nil` unless `data` is 65 bytes: a header from 27 to 34 and a compact signature that parses.
     public init?(_ data: Span<UInt8>) {
-        guard data.count == Self.recoverableSignatureLength else {
+        guard data.count == Self.recoverableSignatureLength, parseRecoverable(data) != nil else {
             return nil
         }
         self.data = [UInt8](data.bytes)
@@ -84,7 +86,7 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
     /// The signature's recovery header commits to the public key encoding (compressed or uncompressed),
     /// so verification compares the recovered key's serialized form to `pubkey` exactly.
     public func verify(hash: Span<UInt8>, pubkey: PublicKey) -> Bool {
-        assert(hash.count == Self.hashLength)
+        guard hash.count == Self.hashLength else { return false }
         guard let recovered = internalRecoverPubkey(sigData: data, hash: hash) else { return false }
         return recovered == pubkey.data
     }
@@ -101,8 +103,10 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
         recoverPubkey(messageData: messageData.span)
     }
 
+    /// The public key that produced this signature of `hash`; `nil` for a hash that isn't 32 bytes, or if no key
+    /// recovers.
     public func recoverPubkey(hash: Span<UInt8>) -> PublicKey? {
-        guard let pubkeyData = internalRecoverPubkey(sigData: data, hash: hash) else {
+        guard hash.count == Self.hashLength, let pubkeyData = internalRecoverPubkey(sigData: data, hash: hash) else {
             return nil
         }
         return PublicKey(pubkeyData)
@@ -182,21 +186,33 @@ private func signRecoverable(hash: Span<UInt8>, secretKey: SecretKey, compressed
     return [firstByte] + sigBytes
 }
 
-/// Recovers public key from signature which also verifies the signature as valid.
-private func internalRecoverPubkey(sigData: [UInt8], hash: Span<UInt8>) -> [UInt8]? {
-    precondition(sigData.count == RecoverableSignature.recoverableSignatureLength) // throw?
-
-    let recid = Int32((sigData[0] - 27) & 3)
-    let comp = ((sigData[0] - 27) & 4) != 0
-
-    let sigSansPrefix = sigData.span.extracting(1..<sigData.count)
+/// Parses a 65-byte recoverable signature: a header byte from 27 to 34, which encodes the recovery ID and whether the
+/// key is compressed, then the 64-byte compact signature. `nil` if either isn't valid.
+private func parseRecoverable(
+    _ sigData: Span<UInt8>
+) -> (sig: CollectionOfOne<ECDSARecoverableSignature>, compressed: Bool)? {
+    guard sigData.count == RecoverableSignature.recoverableSignatureLength,
+        (27...34).contains(sigData[0])
+    else {
+        return nil
+    }
+    let header = sigData[0] - 27
+    let recid = Int32(header & 3)
     var sig = CollectionOfOne(ECDSARecoverableSignature())
     var sigSpan = sig.mutableSpan
     guard
         SECP256K1Context.shared.ecdsaRecoverableSignatureParseCompact(
-            sig: &sigSpan, input64: sigSansPrefix, recid: recid) != 0
+            sig: &sigSpan, input64: sigData.extracting(1..<sigData.count), recid: recid) != 0
     else {
-        preconditionFailure() // throw?
+        return nil
+    }
+    return (sig, header & 4 != 0)
+}
+
+/// Recovers public key from signature which also verifies the signature as valid.
+private func internalRecoverPubkey(sigData: [UInt8], hash: Span<UInt8>) -> [UInt8]? {
+    guard let (sig, comp) = parseRecoverable(sigData.span) else {
+        return nil
     }
 
     var pubkey = CollectionOfOne(Pubkey())
