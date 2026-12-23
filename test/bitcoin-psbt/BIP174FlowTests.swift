@@ -36,7 +36,7 @@ struct BIP174FlowTests {
                                 0x58, 0xe8, 0x7a, 0x21, 0xb5, 0x6d, 0xaf, 0x0c, 0x23, 0xbe, 0x8e, 0x70, 0x70, 0x45,
                                 0x6c, 0x33, 0x6f, 0x7c, 0xba, 0xa5, 0xc8, 0x75, 0x79, 0x24, 0xf5, 0x45, 0x88, 0x7b,
                                 0xb2, 0xab, 0xdd, 0x75,
-                            ])), out: 0)),
+                            ])), out: 0)!),
 
                 .init(
                     outpoint: .init(
@@ -45,7 +45,7 @@ struct BIP174FlowTests {
                                 0x83, 0x8d, 0x04, 0x27, 0xd0, 0xec, 0x65, 0x0a, 0x68, 0xaa, 0x46, 0xbb, 0x0b, 0x09,
                                 0x8a, 0xea, 0x44, 0x22, 0xc0, 0x71, 0xb2, 0xca, 0x78, 0x35, 0x2a, 0x07, 0x79, 0x59,
                                 0xd0, 0x7c, 0xea, 0x1d,
-                            ])), out: 1)),
+                            ])), out: 1)!),
                 //.init(outpoint: .init(tx: .init([0x1d, 0xea, 0x7c, 0xd0, 0x59, 0x79, 0x07, 0x2a, 0x35, 0x78, 0xca, 0xb2, 0x71, 0xc0, 0x22, 0x44, 0xea, 0x8a, 0x09, 0x0b, 0xbb, 0x46, 0xaa, 0x68, 0x0a, 0x65, 0xec, 0xd0, 0x27, 0x04, 0x8d, 0x83].reversed()), out: 1))
             ],
             outs: [
@@ -316,7 +316,7 @@ struct BIP174FlowTests {
             Issue.record("The inputs have no sighash types.")
             return
         }
-        let sighash = SignatureHash(
+        let sighash = try SignatureHash(
             tx: try psbt.unsignedTransaction, input: 0, sighashType: sighashType0,
             scriptCode: psbt.ins[0].redeemScript!.data
         ).data
@@ -327,7 +327,7 @@ struct BIP174FlowTests {
         #expect(secretKey0.publicKey.isValidSignature(signatureA.sig, forHash: sighash))
         #expect(secretKey0.publicKey.isValidSignature(signatureA_.sig, forHash: sighash))
 
-        let sighashB = SignatureHash.Segwit(
+        let sighashB = try SignatureHash.Segwit(
             tx: try psbt.unsignedTransaction, input: 1, sighashType: sighashType1,
             scriptCode: psbt.ins[1].witnessScript!.data, prevout: psbt.ins[1].witnessPreviousOutput!
         ).data

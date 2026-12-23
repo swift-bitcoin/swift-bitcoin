@@ -13,14 +13,17 @@ extension Block {
     public static func genesis(_ params: ConsensusParams) -> Self {
         let genesisTx = Transaction.genesis(params.genesisTxParams)
         let target = params.genesisBlockTarget
-        let genesisBlock = Block(
-            version: 1,
-            previous: BlockHash.zero,
-            merkleRoot: calculateMerkleRoot([genesisTx]),
-            time: Date(timeIntervalSince1970: TimeInterval(params.genesisBlockTime)),
-            target: target,
-            nonce: params.genesisBlockNonce,
-            txs: [genesisTx])
+        // TODO: Validate the genesis header fields when consensus parameters are created (Blockchain API pass).
+        guard
+            let genesisBlock = Block(
+                version: 1,
+                previous: BlockHash.zero,
+                merkleRoot: calculateMerkleRoot([genesisTx]),
+                time: Date(timeIntervalSince1970: TimeInterval(params.genesisBlockTime)),
+                target: target,
+                nonce: params.genesisBlockNonce,
+                txs: [genesisTx])
+        else { preconditionFailure("The consensus parameters' genesis header fields are out of range") }
         return genesisBlock
     }
 

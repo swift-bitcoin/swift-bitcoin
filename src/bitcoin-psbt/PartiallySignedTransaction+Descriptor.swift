@@ -400,14 +400,18 @@ extension PartiallySignedTransaction {
                 return
             }
             sighash =
-                SignatureHash.Segwit(
+                try signatureHash { () throws(SignatureHash.Error) in
+                    try SignatureHash.Segwit(
                     tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: scriptCode,
                     prevout: witnessPreviousOutput
                 ).data
+                }
         } else {
             guard hasKey(script) else { return }
-            sighash =
-                SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data).data
+            sighash = try signatureHash { () throws(SignatureHash.Error) in
+                try SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data)
+                    .data
+            }
         }
         ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.ecdsaSignature(forHash: sighash), sighashType: sighashType)
     }
@@ -424,8 +428,9 @@ extension PartiallySignedTransaction {
             guard let tweaked = secretKey.xOnlyTweaked(by: key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? [])) else {
                 preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
             }
-            let sighash = SignatureHash.Taproot(
-                tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
+            let sighash = try signatureHash { () throws(SignatureHash.Error) in
+                try SignatureHash.Taproot(tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
+            }
             ins[i].tapKeySignature = SchnorrSignature.Extended(
                 tweaked.schnorrSignature(forHash: sighash.data), sighashType: sighashType)
         }
@@ -433,12 +438,28 @@ extension PartiallySignedTransaction {
         for leaf in ins[i].tapLeafScripts.values
         where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
             let leafHash = TapLeafHash(leafVersion: leaf.leafVersion, script: leaf.script)
-            let sighash = SignatureHash.Taproot(
-                tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
-                tapscriptExtension: .init(tapLeafHash: leafHash.data))
+            let sighash = try signatureHash { () throws(SignatureHash.Error) in
+                try SignatureHash.Taproot(
+                    tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
+                    tapscriptExtension: .init(tapLeafHash: leafHash.data))
+            }
             ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
                 secretKey.schnorrSignature(forHash: sighash.data), sighashType: sighashType)
         }
+    }
+}
+
+/// Computes a signature hash for an input whose index and previous outputs the signer has already checked, so
+/// the only error left is a `SIGHASH_SINGLE` without its output.
+private func signatureHash<T>(
+    _ body: () throws(SignatureHash.Error) -> T
+) throws(PartiallySignedTransactionError) -> T {
+    do {
+        return try body()
+    } catch .noOutputForSingle {
+        throw .noOutputForSighashSingle
+    } catch {
+        preconditionFailure("The signer checks the input index and previous outputs before signing: \(error)")
     }
 }
 

@@ -40,10 +40,10 @@ struct SatisfactionTests {
         let prevout = TransactionOutput(value: 100_000, script: .payToWitnessScriptHash(witnessScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
-            version: .v2, locktime: .init(spend.lockTime),
-            ins: [.init(outpoint: funding.outpoint(0), sequence: .init(spend.sequence))],
+            version: .v2, locktime: Transaction.Locktime(spend.lockTime)!,
+            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(spend.sequence)!)],
             outs: [.init(value: 90_000, script: .payToWitnessScriptHash(witnessScript))])
-        let sighash = SignatureHash.Segwit(
+        let sighash = try! SignatureHash.Segwit(
             tx: tx, input: 0, sighashType: .all, scriptCode: witnessScript.data, prevout: prevout
         ).data
         var signatures = [PublicKey: [UInt8]]()

@@ -1,0 +1,203 @@
+import BitcoinCrypto
+import Foundation
+import Testing
+
+@testable import BitcoinBase
+
+/// Out-of-range values given to Base's public API: they return `nil` or throw instead of trapping, and values that
+/// used to trap or encode wrongly now behave as Bitcoin Core does.
+struct MalformedInputTests {
+
+    // MARK: - Wire fields
+
+    @Test("A locktime outside 32 bits is rejected")
+    func locktimeRange() {
+        #expect(Transaction.Locktime(-1) == nil)
+        #expect(Transaction.Locktime(Int(UInt32.max) + 1) == nil)
+        #expect(Transaction.Locktime(0) == .disabled)
+        #expect(Transaction.Locktime(Int(UInt32.max)) == .maxClock)
+    }
+
+    @Test("The latest clock locktime is the largest 32-bit value")
+    func maxClock() {
+        #expect(Transaction.Locktime.maxClock.locktimeValue == 0xffff_ffff)
+        #expect(Transaction.Locktime.maxClock.secondsSince1970 == 0xffff_ffff)
+    }
+
+    @Test("A sequence outside 32 bits is rejected")
+    func sequenceRange() {
+        #expect(Transaction.Input.Sequence(-1) == nil)
+        #expect(Transaction.Input.Sequence(Int(UInt32.max) + 1) == nil)
+        #expect(Transaction.Input.Sequence(Int(UInt32.max)) == .final)
+    }
+
+    @Test("A relative locktime in seconds sets the BIP68 time flag")
+    func sequenceSeconds() throws {
+        let sequence = try #require(Transaction.Input.Sequence(locktimeSeconds: 512 * 10))
+        #expect(sequence.sequenceValue == 1 << 22 | 10)
+        #expect(!sequence.isLocktimeBlocks)
+        #expect(sequence.locktimeSeconds == 512 * 10)
+        #expect(Transaction.Input.Sequence(locktimeSeconds: 0) == .zeroLocktimeSeconds)
+    }
+
+    @Test("An output index outside 32 bits is rejected")
+    func outpointRange() {
+        #expect(Outpoint(tx: .zero, out: -1) == nil)
+        #expect(Outpoint(tx: .zero, out: Int(UInt32.max) + 1) == nil)
+        #expect(Outpoint(tx: .zero, out: Int(UInt32.max)) != nil)
+    }
+
+    @Test("A block header field that doesn't fit its encoding is rejected")
+    func blockFields() {
+        #expect(Block(version: Int(Int32.max) + 1, previous: .zero, merkleRoot: .zero, target: 0) == nil)
+        #expect(Block(version: Int(Int32.min) - 1, previous: .zero, merkleRoot: .zero, target: 0) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, target: -1) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, target: Int(UInt32.max) + 1) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, target: 0, nonce: -1) == nil)
+        #expect(Block(previous: .zero, merkleRoot: .zero, target: 0, nonce: Int(UInt32.max) + 1) == nil)
+        #expect(
+            Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: -1), target: 0) == nil)
+        #expect(
+            Block(
+                previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: Double(UInt32.max) + 1),
+                target: 0) == nil)
+    }
+
+    @Test("A block's time is rounded down to the second")
+    func blockTime() throws {
+        let block = try #require(
+            Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: 1.75), target: 0))
+        #expect(block.time == Date(timeIntervalSince1970: 1))
+        #expect(try Block(block.data) == block)
+    }
+
+    // MARK: - Script operations
+
+    @Test("A push whose data doesn't fit its opcode can't be encoded or run")
+    func invalidPush() {
+        let tooLong = Script.Operation.pushBytes(.init(repeating: 1, count: 76))
+        #expect(!tooLong.isEncodable)
+        #expect(!Script.Operation.pushBytes([]).isEncodable)
+        #expect(!Script.Operation.constant(17).isEncodable)
+        #expect(!Script.Operation.success(1).isEncodable)
+        #expect(Script.Operation.pushBytes(.init(repeating: 1, count: 75)).isEncodable)
+
+        var stack = [[UInt8]]()
+        #expect(throws: ScriptError.unknownOperation) {
+            try Script([tooLong]).run(&stack)
+        }
+    }
+
+    @Test(
+        "Minimal number encoding works for any Int",
+        arguments: [
+            (Int.max, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f]),
+            (Int.min, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80]),
+            (Int.min + 1, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
+            (0x80, [0x80, 0x00]),
+            (-0x80, [0x80, 0x80]),
+            (-17, [0x91]),
+        ] as [(Int, [UInt8])])
+    func minimalNumber(value: Int, expected: [UInt8]) {
+        let op = Script.Operation.encodeMinimally(value)
+        #expect(op == .pushBytes(expected))
+        #expect(op.isEncodable)
+    }
+
+    @Test("Small numbers encode as their constant opcodes")
+    func minimalSmallNumber() {
+        #expect(Script.Operation.encodeMinimally(0) == .zero)
+        #expect(Script.Operation.encodeMinimally(-1) == .oneNegate)
+        #expect(Script.Operation.encodeMinimally(16) == .constant(16))
+    }
+
+    // MARK: - Scripts
+
+    @Test("A P2SH input script counts the redeem script's sigops like Bitcoin Core")
+    func p2shSigopCount() throws {
+        let redeemScript: Script = [.checkSig, .checkSig]
+        let p2sh = Script.payToScriptHash(redeemScript)
+        #expect(p2sh.sigopCount(inputScript: [.zero, .encodeMinimally(redeemScript.data)]) == 2)
+        // An operation other than a push.
+        #expect(p2sh.sigopCount(inputScript: [.noOp, .encodeMinimally(redeemScript.data)]) == 0)
+        // No pushes.
+        #expect(p2sh.sigopCount(inputScript: .empty) == 0)
+        // Bytes that don't parse: a 5-byte push with one byte.
+        let truncated = try Script([0x05, 0x01])
+        #expect(!truncated.unparsable.isEmpty)
+        #expect(p2sh.sigopCount(inputScript: truncated) == 0)
+        // A redeem script that doesn't parse completely counts what it can.
+        #expect(p2sh.sigopCount(inputScript: [.pushBytes([0xac, 0x05])]) == 1)
+    }
+
+    @Test("A multisig script with too many keys or a bad threshold is nil")
+    func multisigLimits() {
+        let keys = (0..<21).map { _ in SecretKey().publicKey }
+        #expect(Script.payToMultisig(1, of: keys) == nil)
+        #expect(Script.payToMultisig(1, of: Array(keys.prefix(20))) != nil)
+        #expect(Script.payToMultisig(3, of: Array(keys.prefix(2))) == nil)
+        #expect(Script.payToMultisig(-1, of: Array(keys.prefix(2))) == nil)
+    }
+
+    @Test("A taproot output takes an internal key with an odd Y coordinate")
+    func taprootOddY() {
+        var key = SecretKey().publicKey
+        while key.hasEvenY { key = SecretKey().publicKey }
+        #expect(Script.payToTaproot(internalKey: key) == Script.payToTaproot(internalKey: key.evenY))
+    }
+
+    @Test("A tapscript tree takes any number of leaves", arguments: [1, 2, 3, 8, 9, 17])
+    func tapscriptTreeLeaves(count: Int) throws {
+        let scripts = (0..<count).map { [UInt8(truncatingIfNeeded: $0), 0x51] }
+        let tree = try #require(TapscriptTree(scripts, leafVersion: 0xc0))
+        let (leaves, _) = tree.calcMerkleRoot()
+        #expect(leaves.count == count)
+        #expect(TapscriptTree([], leafVersion: 0xc0) == nil)
+    }
+
+    // MARK: - Signature hashes and verification
+
+    static let tx = Transaction(
+        version: .v2, ins: [.init(outpoint: .coinbase), .init(outpoint: .coinbase)],
+        outs: [.init(value: 100)])
+    static let prevout = TransactionOutput(value: 200, script: .payToTaproot(internalKey: SecretKey().publicKey))
+
+    @Test("A legacy signature hash for an input the transaction doesn't have throws")
+    func legacySighash() {
+        #expect(throws: SignatureHash.Error.inputOutOfRange) {
+            try SignatureHash(tx: Self.tx, input: 2, sighashType: .all, scriptCode: [])
+        }
+    }
+
+    @Test("A segwit signature hash checks the input and the script code")
+    func segwitSighash() {
+        #expect(throws: SignatureHash.Error.inputOutOfRange) {
+            try SignatureHash.Segwit(tx: Self.tx, input: -1, sighashType: .all, scriptCode: [], prevout: Self.prevout)
+        }
+        #expect(throws: SignatureHash.Error.missingScriptCode) {
+            try SignatureHash.Segwit(tx: Self.tx, input: 0, sighashType: .all, scriptCode: nil, prevout: Self.prevout)
+        }
+    }
+
+    @Test("A taproot signature hash checks the input, the previous outputs and SIGHASH_SINGLE")
+    func taprootSighash() throws {
+        #expect(throws: SignatureHash.Error.inputOutOfRange) {
+            try SignatureHash.Taproot(tx: Self.tx, input: 2, prevouts: [Self.prevout, Self.prevout])
+        }
+        #expect(throws: SignatureHash.Error.prevoutsMismatch) {
+            try SignatureHash.Taproot(tx: Self.tx, input: 0, prevouts: [Self.prevout])
+        }
+        #expect(throws: SignatureHash.Error.noOutputForSingle) {
+            try SignatureHash.Taproot(
+                tx: Self.tx, input: 1, sighashType: .single, prevouts: [Self.prevout, Self.prevout])
+        }
+        _ = try SignatureHash.Taproot(
+            tx: Self.tx, input: 0, sighashType: .single, prevouts: [Self.prevout, Self.prevout])
+    }
+
+    @Test("Verifying scripts with one previous output too few or too many fails")
+    func verifyScriptsPrevouts() {
+        #expect(!Self.tx.verifyScripts(prevouts: [Self.prevout]))
+        #expect(!Self.tx.verifyScripts(prevouts: [Self.prevout, Self.prevout, Self.prevout]))
+    }
+}

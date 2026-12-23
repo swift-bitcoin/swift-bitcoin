@@ -43,24 +43,24 @@ struct BaseDocumentationExamples {
         let prevout3 = fund.outs[3]
 
         // For pay-to-public key we just need to sign the hash and add the signature to the input's unlock script.
-        let sighash0 = SignatureHash(tx: spend, input: 0, sighashType: .all, scriptCode: prevout0.script.data).data
+        let sighash0 = try SignatureHash(tx: spend, input: 0, sighashType: .all, scriptCode: prevout0.script.data).data
         let sig0 = sk.ecdsaSignature(forHash: sighash0)
         let sigExt0 = ECDSASignature.Extended(sig0, sighashType: .all)
 
         // For pay-to-public-key-hash we need to also add the public key to the unlock script.
-        let sighash1 = SignatureHash(tx: spend, input: 1, sighashType: .all, scriptCode: prevout1.script.data).data
+        let sighash1 = try SignatureHash(tx: spend, input: 1, sighashType: .all, scriptCode: prevout1.script.data).data
         let sig1 = sk.ecdsaSignature(forHash: sighash1)
         let sigExt1 = ECDSASignature.Extended(sig1, sighashType: .all)
 
         // For pay-to-witness-public-key-hash we sign a different hash and we add the signature and public key to the input's _witness_.
-        let sighash2 = SignatureHash.Segwit(tx: spend, input: 2, sighashType: .all, scriptCode: nil, prevout: prevout2)
+        let sighash2 = try SignatureHash.Segwit(tx: spend, input: 2, sighashType: .all, scriptCode: nil, prevout: prevout2)
             .data
 
         let sig2 = sk.ecdsaSignature(forHash: sighash2)
         let sigExt2 = ECDSASignature.Extended(sig2, sighashType: .all)
 
         // For pay-to-taproot with key we need a different sighash and a _tweaked_ version of our secret key to sign it. We use the default sighash type which is equal to _all_.
-        let sighash3 = SignatureHash.Taproot(
+        let sighash3 = try SignatureHash.Taproot(
             tx: spend, input: 3, sighashType: nil, prevouts: [prevout0, prevout1, prevout2, prevout3]
         ).data
         let sig3 = sk.taprootSecretKey().schnorrSignature(forHash: sighash3)
@@ -84,7 +84,7 @@ struct BaseDocumentationExamples {
             ins: [.init(outpoint: .coinbase)],
             outs: [
                 // Multisig 2-out-of-3
-                .init(value: 100, script: .payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey))
+                .init(value: 100, script: .payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)!)
             ])
 
         var spend = Transaction(
@@ -99,7 +99,7 @@ struct BaseDocumentationExamples {
         // Same sighash for all signatures
         let input = 0
         let sighashType = SighashType.all
-        let sighash0 = SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: prevout.script.data)
+        let sighash0 = try SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: prevout.script.data)
             .data
 
         let sig0 = sk1.ecdsaSignature(forHash: sighash0)
@@ -120,7 +120,7 @@ struct BaseDocumentationExamples {
         let sk2 = SecretKey()
         let sk3 = SecretKey()
 
-        let redeemScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
+        let redeemScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)!
 
         let fund = Transaction(
             ins: [.init(outpoint: .coinbase)],
@@ -136,7 +136,7 @@ struct BaseDocumentationExamples {
         let prevout = fund.outs[0]
         let input = 0
         let sighashType = SighashType.all // Same sighash for all signatures
-        let sighash0 = SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: redeemScript.data)
+        let sighash0 = try SignatureHash(tx: spend, input: input, sighashType: sighashType, scriptCode: redeemScript.data)
             .data
 
         let sig0 = sk1.ecdsaSignature(forHash: sighash0)
@@ -158,7 +158,7 @@ struct BaseDocumentationExamples {
         let sk1 = SecretKey()
         let sk2 = SecretKey()
         let sk3 = SecretKey()
-        let redeemScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
+        let redeemScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)!
 
         let fund = Transaction(
             ins: [
@@ -180,7 +180,7 @@ struct BaseDocumentationExamples {
         let prevout = fund.outs[0]
         let input = 0
         let sighashType = SighashType.all
-        let sighash0 = SignatureHash.Segwit(
+        let sighash0 = try SignatureHash.Segwit(
             tx: spend, input: input, sighashType: sighashType, scriptCode: redeemScript.data, prevout: prevout
         ).data
 
@@ -226,7 +226,7 @@ struct BaseDocumentationExamples {
         // Same sighash for all signatures
         let input = 0
         let sighashType = SighashType.all
-        let sighash = SignatureHash.Segwit(
+        let sighash = try SignatureHash.Segwit(
             tx: spend, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout
         ).data
         let sig = sk.ecdsaSignature(forHash: sighash)
@@ -244,7 +244,7 @@ struct BaseDocumentationExamples {
         let sk2 = SecretKey()
         let sk3 = SecretKey()
 
-        let witnessScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
+        let witnessScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)!
         let redeemScript = Script.payToWitnessScriptHash(witnessScript)
 
         let fund = Transaction(
@@ -267,7 +267,7 @@ struct BaseDocumentationExamples {
         // Same sighash for all signatures
         let input = 0
         let sighashType = SighashType.all
-        let sighash0 = SignatureHash.Segwit(
+        let sighash0 = try SignatureHash.Segwit(
             tx: spend, input: input, sighashType: sighashType, scriptCode: witnessScript.data, prevout: prevout
         ).data
 
@@ -328,7 +328,7 @@ struct BaseDocumentationExamples {
         let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(scriptTree)
 
         let sighashType = SighashType?.none
-        let sighash = SignatureHash.Taproot(
+        let sighash = try SignatureHash.Taproot(
             tx: spend, input: input, sighashType: sighashType, prevouts: prevouts,
             tapscriptExtension: .init(tapLeafHash: leafHashes[leafIndex])
         ).data

@@ -60,5 +60,7 @@ enum ScriptError: Error {
         disallowedNoOp,
         invalidCheckSigAddArgument,
         minimumTxVersionRequired,
-        sequenceLocktimeDisabled
+        sequenceLocktimeDisabled,
+        /// The previous outputs don't match the transaction's inputs one to one, or the input index is out of range.
+        prevoutsMismatch
 }

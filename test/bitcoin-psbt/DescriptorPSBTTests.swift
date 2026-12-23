@@ -18,7 +18,7 @@ struct DescriptorPSBTTests {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         let tx = Transaction(
-            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: .init(sequence))],
+            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(sequence)!)],
             outs: [.init(value: 90_000, script: prevout.script)])
         var psbt = try PartiallySignedTransaction(tx)
         if legacy {

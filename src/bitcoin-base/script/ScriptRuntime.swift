@@ -226,7 +226,8 @@ public struct ScriptRuntime {
 
     // TODO-028: Expose public interpreter that enforces script limits
     private mutating func execute(_ op: Script.Operation) throws {
-        op.operationPreconditions()
+        // Parsed operations always are; one built by hand may not be.
+        guard op.isEncodable else { throw ScriptError.unknownOperation }
 
         // If branch consideration
         if !evaluateBranch {

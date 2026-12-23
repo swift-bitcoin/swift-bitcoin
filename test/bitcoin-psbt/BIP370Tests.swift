@@ -233,8 +233,8 @@ struct BIP370Tests {
     func locktime(_ description: String, _ locktime: Int?, _ base64: String) throws {
         let psbt = try PartiallySignedTransaction(try Self.bytes(base64))
         if let locktime {
-            #expect(try psbt.locktime == .init(locktime), "\(description)")
-            #expect(try psbt.unsignedTransaction.locktime == .init(locktime))
+            #expect(try psbt.locktime == .init(locktime)!, "\(description)")
+            #expect(try psbt.unsignedTransaction.locktime == .init(locktime)!)
         } else {
             #expect(throws: PartiallySignedTransactionError.indeterminateLocktime, "\(description)") {
                 try psbt.locktime

@@ -63,7 +63,7 @@ struct PSBTRoleTests {
     }
 
     @Test("A key that isn't in the multisig adds no signature (BIP174)") func foreignMultisigKey() throws {
-        let redeemScript = Script.payToMultisig(2, of: SecretKey().publicKey, SecretKey().publicKey)
+        let redeemScript = Script.payToMultisig(2, of: SecretKey().publicKey, SecretKey().publicKey)!
         let funding = Transaction(
             ins: [.init(outpoint: .coinbase)], outs: [.init(value: 100_000, script: .payToScriptHash(redeemScript))])
         let tx = Transaction(
@@ -165,7 +165,7 @@ struct PSBTRoleTests {
         let funding = Transaction(
             ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1000, script: .payToPubkeyHash(secretKey.publicKey))])
         let tx = Transaction(
-            version: .v2, ins: [.init(outpoint: .init(tx: funding.id, out: 5))],
+            version: .v2, ins: [.init(outpoint: .init(tx: funding.id, out: 5)!)],
             outs: [.init(value: 900, script: .payToPubkeyHash(secretKey.publicKey))])
         var psbt = try PartiallySignedTransaction(tx)
         psbt[input: 0].previousTransaction = funding

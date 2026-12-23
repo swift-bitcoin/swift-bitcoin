@@ -79,13 +79,13 @@ public struct TransactionSigner {
 
         let sighash =
             if let witnessScript {
-                SignatureHash.Segwit(
+                try! SignatureHash.Segwit(
                     tx: tx, input: input, sighashType: sighashType, scriptCode: witnessScript.data, prevout: prevout
                 ).data
             } else if let redeemScript {
-                SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: redeemScript.data).data
+                try! SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: redeemScript.data).data
             } else {
-                SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: lockScript.data).data
+                try! SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: lockScript.data).data
             }
 
         var sigs = [[UInt8]]()
@@ -113,6 +113,8 @@ public struct TransactionSigner {
     }
 
     /// Signs a single key input.
+    ///
+    /// - Precondition: `input` is an input index and its previous output is one this signer supports.
     /// - Parameters:
     ///   - input: A valid input index.
     ///   - secretKey: A secret key for signing.
@@ -140,16 +142,16 @@ public struct TransactionSigner {
                     nil
                 } else { Script.segwitPKHScriptCode(pubkeyHash).data }
             sighash =
-                SignatureHash.Segwit(
+                try! SignatureHash.Segwit(
                     tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevouts[input]
                 ).data
         } else if lockScript.isPayToTaproot {
             // .witnessV1
-            sighash = SignatureHash.Taproot(tx: tx, input: input, sighashType: sighashType, prevouts: prevouts).data
+            sighash = try! SignatureHash.Taproot(tx: tx, input: input, sighashType: sighashType, prevouts: prevouts).data
         } else {
             guard let sighashType else { preconditionFailure() }
             // .base
-            sighash = SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: lockScript.data).data
+            sighash = try! SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: lockScript.data).data
         }
 
         let sigData: [UInt8]

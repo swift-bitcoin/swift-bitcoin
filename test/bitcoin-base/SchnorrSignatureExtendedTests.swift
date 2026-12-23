@@ -58,12 +58,12 @@ struct SchnorrSignatureExtendedTests {
     /// Two P2TR inputs locked to `secretKey` (by key path, or by a `<key> OP_CHECKSIG` leaf) and `outputs` outputs.
     private func spending(leaf: Bool, outputs: Int) -> (Transaction, [TransactionOutput], TapscriptTree) {
         let internalKey = secretKey.taprootInternalKey
-        let tree = TapscriptTree([Script([.pushBytes([UInt8](internalKey.xOnlyData)), .checkSig]).data], leafVersion: 0xc0)
+        let tree = TapscriptTree([Script([.pushBytes([UInt8](internalKey.xOnlyData)), .checkSig]).data], leafVersion: 0xc0)!
         let prevout = TransactionOutput(
             value: 100_000, script: .payToTaproot(internalKey: internalKey, script: leaf ? tree : nil))
         let funding = Transaction(ins: [], outs: [prevout, prevout])
         let tx = Transaction(
-            ins: [.init(outpoint: .init(tx: funding.id, out: 0)), .init(outpoint: .init(tx: funding.id, out: 1))],
+            ins: [.init(outpoint: .init(tx: funding.id, out: 0)!), .init(outpoint: .init(tx: funding.id, out: 1)!)],
             outs: .init(repeating: .init(value: 90_000), count: outputs))
         return (tx, [prevout, prevout], tree)
     }
@@ -74,7 +74,7 @@ struct SchnorrSignatureExtendedTests {
     ) throws {
         var (tx, prevouts, tree) = spending(leaf: leaf, outputs: outputs)
         let (_, leafHashes, controlBlocks) = secretKey.taprootInternalKey.computeControlBlocks(tree)
-        let sighash = SignatureHash.Taproot(
+        let sighash = try SignatureHash.Taproot(
             tx: tx, input: input, sighashType: sighashType, prevouts: prevouts,
             tapscriptExtension: leaf ? .init(tapLeafHash: leafHashes[0]) : nil)
         let signingKey = leaf ? secretKey : secretKey.taprootSecretKey()
@@ -120,10 +120,10 @@ struct SchnorrSignatureExtendedTests {
     func offCurveOutputKey(_ outputKey: [UInt8]) throws {
         let prevout = TransactionOutput(value: 100_000, script: [.constant(1), .pushBytes(outputKey)])
         let funding = Transaction(ins: [], outs: [prevout])
-        var tx = Transaction(ins: [.init(outpoint: .init(tx: funding.id, out: 0))], outs: [.init(value: 90_000)])
+        var tx = Transaction(ins: [.init(outpoint: .init(tx: funding.id, out: 0)!)], outs: [.init(value: 90_000)])
 
         // Key path: any well-formed signature.
-        let sighash = SignatureHash.Taproot(tx: tx, input: 0, prevouts: [prevout])
+        let sighash = try SignatureHash.Taproot(tx: tx, input: 0, prevouts: [prevout])
         tx.ins[0].witness = .init([secretKey.schnorrSignature(forHash: sighash.data).data])
         var runtime = ScriptRuntime(.standard, tx: tx, input: 0, prevouts: [prevout])
         #expect(throws: ScriptError.invalidSchnorrSignature) { try tx.verifyScript(&runtime) }
@@ -148,9 +148,9 @@ struct SchnorrSignatureExtendedTests {
         let tree = TapscriptTree([script], leafVersion: 0xc0)
         let prevout = TransactionOutput(value: 100_000, script: .payToTaproot(internalKey: internalKey, script: tree))
         let funding = Transaction(ins: [], outs: [prevout])
-        var tx = Transaction(ins: [.init(outpoint: .init(tx: funding.id, out: 0))], outs: [.init(value: 90_000)])
+        var tx = Transaction(ins: [.init(outpoint: .init(tx: funding.id, out: 0)!)], outs: [.init(value: 90_000)])
         let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(tree)
-        let sighash = SignatureHash.Taproot(
+        let sighash = try SignatureHash.Taproot(
             tx: tx, input: 0, prevouts: [prevout], tapscriptExtension: .init(tapLeafHash: leafHashes[0]))
         let sig = secretKey.schnorrSignature(forHash: sighash.data).data
         tx.ins[0].witness = .init([sig, script, controlBlocks[0]])

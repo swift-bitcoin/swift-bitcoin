@@ -216,7 +216,7 @@ struct BlockTests {
             target: 0x207f_ffff,
             nonce: 2,
             txs: []
-        )
+        )!
         let blockRoundTrip = try Block(emptyBlock.data)
         #expect(blockRoundTrip == emptyBlock)
     }

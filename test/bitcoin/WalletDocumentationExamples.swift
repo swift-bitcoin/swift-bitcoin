@@ -98,7 +98,7 @@ struct WalletDocumentationExamples {
         let sk3 = SecretKey()
 
         // Multisig 2-out-of-3
-        let multisigScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)
+        let multisigScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)!
 
         // Some different types of addresses
         let p2sh = LegacyAddress(multisigScript)

@@ -10,86 +10,24 @@ public indirect enum TapscriptTree: Equatable, Sendable {
     case leaf(Int, [UInt8])
     case branch(Self, Self)
 
-    public init(_ scripts: [[UInt8]], leafVersion v: Int) {
-        // TODO-030: Support arbitrary numbers of tapscript leaves
-        precondition(!scripts.isEmpty && scripts.count <= 8)
-        self =
-            switch scripts.count {
-            case 1:
-                TapscriptTree.leaf(v, scripts[0])
-            case 2:
-                TapscriptTree.branch(
-                    .leaf(v, scripts[0]),
-                    .leaf(v, scripts[1]))
-            case 3:
-                TapscriptTree.branch(
-                    .branch(
-                        .leaf(v, scripts[0]),
-                        .leaf(v, scripts[1])),
-                    .leaf(v, scripts[2]))
-            case 4:
-                TapscriptTree.branch(
-                    .branch(
-                        .leaf(v, scripts[0]),
-                        .leaf(v, scripts[1])),
-                    .branch(
-                        .leaf(v, scripts[2]),
-                        .leaf(v, scripts[3])))
-            case 5:
-                TapscriptTree.branch(
-                    .branch(
-                        .branch(
-                            .leaf(v, scripts[0]),
-                            .leaf(v, scripts[1])),
-                        .branch(
-                            .leaf(v, scripts[2]),
-                            .leaf(v, scripts[3]))),
-                    .leaf(v, scripts[4]))
-            case 6:
-                TapscriptTree.branch(
-                    .branch(
-                        .branch(
-                            .leaf(v, scripts[0]),
-                            .leaf(v, scripts[1])),
-                        .branch(
-                            .leaf(v, scripts[2]),
-                            .leaf(v, scripts[3]))),
-                    .branch(
-                        .leaf(v, scripts[4]),
-                        .leaf(v, scripts[5])))
-            case 7:
-                TapscriptTree.branch(
-                    .branch(
-                        .branch(
-                            .leaf(v, scripts[0]),
-                            .leaf(v, scripts[1])),
-                        .branch(
-                            .leaf(v, scripts[2]),
-                            .leaf(v, scripts[3]))),
-                    .branch(
-                        .branch(
-                            .leaf(v, scripts[4]),
-                            .leaf(v, scripts[5])),
-                        .leaf(v, scripts[6])))
-            case 8:
-                TapscriptTree.branch(
-                    .branch(
-                        .branch(
-                            .leaf(v, scripts[0]),
-                            .leaf(v, scripts[1])),
-                        .branch(
-                            .leaf(v, scripts[2]),
-                            .leaf(v, scripts[3]))),
-                    .branch(
-                        .branch(
-                            .leaf(v, scripts[4]),
-                            .leaf(v, scripts[5])),
-                        .branch(
-                            .leaf(v, scripts[6]),
-                            .leaf(v, scripts[7]))))
-            default:
-                preconditionFailure()
-            }
+    /// Creates a tree with `scripts` as its leaves, in order, all with the same leaf version.
+    ///
+    /// The tree is as balanced as it can be with the first leaves deepest: its left branch holds the largest power of
+    /// two of the leaves that is less than their number, and each branch is built the same way.
+    ///
+    /// - Returns: `nil` for no scripts.
+    public init?(_ scripts: [[UInt8]], leafVersion v: Int) {
+        guard !scripts.isEmpty else { return nil }
+        self = Self.balanced(scripts[...], leafVersion: v)
+    }
+
+    private static func balanced(_ scripts: ArraySlice<[UInt8]>, leafVersion: Int) -> Self {
+        guard scripts.count > 1 else { return .leaf(leafVersion, scripts[scripts.startIndex]) }
+        var leftCount = 1
+        while leftCount * 2 < scripts.count { leftCount *= 2 }
+        let split = scripts.startIndex + leftCount
+        return .branch(
+            balanced(scripts[..<split], leafVersion: leafVersion), balanced(scripts[split...], leafVersion: leafVersion))
     }
 
     /// Calculates the merkle root as well as some additional tree info for generating control blocks.

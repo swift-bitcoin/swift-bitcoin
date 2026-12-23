@@ -7,6 +7,7 @@ public import struct BitcoinBase.Amount // Internal
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Chainwork
+public import struct BitcoinBase.Hash256 // Internal
 public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.ScriptConfig // Internal
@@ -545,7 +546,7 @@ public actor BlockchainService: Sendable {
                 undoIndex += 1
             }
             for i in tx.outs.indices {
-                outpointsToRemove.append(.init(tx: tx.id, out: i))
+                outpointsToRemove.append(Outpoint(unchecked: tx.id, out: i))
             }
         }
         try await coinIndex.update(remove: outpointsToRemove, add: newCoins)
@@ -570,7 +571,7 @@ public actor BlockchainService: Sendable {
         var newCoins = [Outpoint: UnspentOutput]()
         for tx in block.txs {
             for (i, out) in tx.outs.enumerated() {
-                let outpoint = Outpoint(tx: tx.id, out: i)
+                let outpoint = Outpoint(unchecked: tx.id, out: i)
                 if outpointsToRemove.contains(outpoint) {
                     continue // Spend from the same block
                 }
@@ -1085,7 +1086,7 @@ extension BlockchainService {
         // Add coins
         let txid = tx.id
         for (i, out) in tx.outs.enumerated() {
-            mempoolCoins[.init(tx: txid, out: i)] = .init(out)
+            mempoolCoins[Outpoint(unchecked: txid, out: i)] = .init(out)
         }
     }
 
@@ -1157,7 +1158,7 @@ extension BlockchainService {
                 // Are inputs missing because we already have the tx?
                 for out in tx.outs.indices {
                     // Optimistically just do efficient check of cache for outputs
-                    guard (try! await coinIndex.get(Outpoint(tx: tx.id, out: out))) != nil else {
+                    guard (try! await coinIndex.get(Outpoint(unchecked: tx.id, out: out))) != nil else {
                         throw .transactionAlreadyKnown
                     }
                 }
@@ -1247,7 +1248,9 @@ extension BlockchainService {
 
         /// TODO-065: Avoid dummy tip lookups in sequence-lock calculation
         let nextTip = BlockRef(
-            .init(previous: tip.header.id, merkleRoot: .zero, time: Date(timeIntervalSince1970: 0), target: 0),
+            Block(
+                unchecked: Block.versionBitsTopBits, previous: tip.header.id, merkleRoot: .zero,
+                time: Date(timeIntervalSince1970: 0), target: 0, nonce: 0, txs: []),
             height: tip.height + 1, chainwork: .zero, chainTxCount: 0)
 
         // When SequenceLocks() is called within ConnectBlock(), the height
@@ -1386,7 +1389,9 @@ extension BlockchainService {
 
         /// TODO-065: Avoid dummy tip lookups in sequence-lock calculation
         let nextBlockPlaceholder = BlockRef(
-            .init(previous: tip.header.id, merkleRoot: .zero, time: Date(timeIntervalSince1970: 0), target: 0),
+            Block(
+                unchecked: Block.versionBitsTopBits, previous: tip.header.id, merkleRoot: .zero,
+                time: Date(timeIntervalSince1970: 0), target: 0, nonce: 0, txs: []),
             height: tip.height + 1, chainwork: .zero, chainTxCount: 0)
 
         try await evaluateSequenceLocks(
@@ -2085,7 +2090,10 @@ extension BlockchainService {
                 // invalid witness reserved value size
                 throw .badWitnessNonceSize
             }
-            let reservedValue = witnessStack[0]
+            let reservedBytes = witnessStack[0]
+            guard let reservedValue = Hash256(bytes: reservedBytes.span) else {
+                throw .badWitnessNonceSize
+            }
 
             // The malleation check is ignored; as the transaction tree itself already does not permit it, it is impossible to trigger in the witness tree.
 
@@ -2278,7 +2286,7 @@ extension BlockchainService {
             // Add coins
             let txid = tx.id
             for (i, out) in tx.outs.enumerated() {
-                tmpCoins[.init(tx: txid, out: i)] = .init(out, isCoinbase: tx.isCoinbase)
+                tmpCoins[Outpoint(unchecked: txid, out: i)] = .init(out, isCoinbase: tx.isCoinbase)
             }
         }
 
@@ -2308,7 +2316,7 @@ extension BlockchainService {
         var newCoins = [Outpoint: UnspentOutput]()
         for tx in block.txs {
             for (i, out) in tx.outs.enumerated() {
-                let outpoint = Outpoint(tx: tx.id, out: i)
+                let outpoint = Outpoint(unchecked: tx.id, out: i)
                 if outpointsToRemove.contains(outpoint) {
                     continue // Spend from the same block
                 }
@@ -2338,7 +2346,7 @@ extension BlockchainService {
             // Add coins
             let txid = tx.id
             for (i, out) in tx.outs.enumerated() {
-                mpCoins[.init(tx: txid, out: i)] = .init(out)
+                mpCoins[Outpoint(unchecked: txid, out: i)] = .init(out)
             }
         }
         mempool = newMempool
@@ -2508,13 +2516,14 @@ extension BlockchainService {
         var tries = maxTries
         var block: Block
         repeat {
-            block = .init(
-                previous: previousBlockHash,
-                merkleRoot: merkleRoot,
-                time: blockTime,
-                target: target,
-                nonce: nonce
-            )
+            guard
+                let candidate = Block(
+                    previous: previousBlockHash, merkleRoot: merkleRoot, time: blockTime, target: target, nonce: nonce)
+            else {
+                logger.error("Block header out of range: the nonce space is exhausted, or the time or target is invalid")
+                return nil
+            }
+            block = candidate
             nonce += 1
             tries -= 1
         } while tries > 0 && !block.id.meetsTarget(decodedTarget)
@@ -2552,12 +2561,11 @@ extension BlockchainService {
 
         var coinbaseWithSignetHeader = coinbaseTx
         coinbaseWithSignetHeader.outs[commitIndex].script.ops.append(.encodeMinimally(signetHeader))
+        // The block time comes from a header this service built, so it fits the header's field.
         let modifiedBlock = Block(
-            previous: previousBlockHash,
-            merkleRoot: calculateMerkleRoot([coinbaseWithSignetHeader] + txs),
-            time: blockTime,
-            target: 0
-        )
+            unchecked: Block.versionBitsTopBits, previous: previousBlockHash,
+            merkleRoot: calculateMerkleRoot([coinbaseWithSignetHeader] + txs), time: blockTime, target: 0, nonce: 0,
+            txs: [])
         let blockData = modifiedBlock.data(binaryFormat: .signet)
 
         let toSpend = Transaction(
@@ -2580,7 +2588,8 @@ extension BlockchainService {
 
         let witness: Transaction.Witness
         if let signetSecretKey {
-            let sighash = SignatureHash.Taproot(tx: spending, input: 0, prevouts: [toSpend.outs[0]]).data
+            guard let sighash = try? SignatureHash.Taproot(tx: spending, input: 0, prevouts: [toSpend.outs[0]]).data
+            else { throw .badSignetBlockSignature }
             let sig = signetSecretKey.taprootSecretKey().schnorrSignature(forHash: sighash)
             let sigData = SchnorrSignature.Extended(sig).data
             witness = [sigData]

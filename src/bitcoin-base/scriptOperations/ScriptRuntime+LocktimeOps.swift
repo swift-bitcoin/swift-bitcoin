@@ -12,7 +12,7 @@ extension ScriptRuntime {
             locktime64 <= UInt32.max
         else { throw ScriptError.invalidLocktimeArgument }
 
-        let locktime = Transaction.Locktime(locktime64)
+        let locktime = Transaction.Locktime(unchecked: locktime64)
 
         if let blockHeight = locktime.blockHeight, let txBlockHeight = tx.locktime.blockHeight {
             if blockHeight > txBlockHeight {
@@ -40,7 +40,8 @@ extension ScriptRuntime {
             sequence64 <= Transaction.Input.Sequence.maxCSVArgument
         else { throw ScriptError.invalidSequenceArgument }
 
-        let sequence = Transaction.Input.Sequence(sequence64)
+        // Up to 5 bytes, so it may not fit an input's sequence field; only its flag and mask bits count (BIP112).
+        let sequence = Transaction.Input.Sequence(unchecked: sequence64)
         if sequence.isLocktimeDisabled { return }
 
         if tx.version == .v1 { throw ScriptError.minimumTxVersionRequired }

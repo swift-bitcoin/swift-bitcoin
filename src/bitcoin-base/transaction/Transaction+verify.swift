@@ -9,7 +9,10 @@ private let taprootControlNodeSize = 32
 extension Transaction {
     // MARK: - Instance Methods
 
+    ///
+    /// - Returns: `false` unless there's one previous output per input and every input's scripts pass.
     public func verifyScripts(prevouts: [TransactionOutput], config: ScriptConfig = .standard) -> Bool {
+        guard prevouts.count == ins.count else { return false }
         var runtime = ScriptRuntime(config, tx: self, prevouts: prevouts)
         for i in ins.indices {
             runtime.input = i
@@ -29,7 +32,9 @@ extension Transaction {
         let prevouts = runtime.prevouts
         let config = runtime.config
 
-        precondition(runtime.tx == self && prevouts.count == ins.count)
+        guard runtime.tx == self, prevouts.count == ins.count, ins.indices.contains(input) else {
+            throw ScriptError.prevoutsMismatch
+        }
 
         let scriptSig = ins[input].script
         let scriptPubKey = prevouts[input].script

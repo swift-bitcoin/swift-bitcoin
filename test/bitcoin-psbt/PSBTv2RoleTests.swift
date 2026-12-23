@@ -68,11 +68,11 @@ struct PSBTv2RoleTests {
             ],
             outs: [.init(value: 90_000, script: prevout.script)])
         try psbt.update(input: 0, with: descriptor)
-        #expect(try psbt.locktime == .init(100))
+        #expect(try psbt.locktime == .init(100)!)
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize().isEmpty)
         let tx = try psbt.extractTransaction()
-        #expect(tx.locktime == .init(100))
+        #expect(tx.locktime == .init(100)!)
         #expect(tx.verifyScripts(prevouts: [prevout]))
     }
 
@@ -219,7 +219,7 @@ struct PSBTv2RoleTests {
             .init(
                 outpoint: .coinbase, requiredTimeLocktime: .init(600_000_000), requiredHeightLocktime: .init(200)))
         #expect(psbt.ins.count == 2)
-        #expect(try psbt.locktime == .init(200))
+        #expect(try psbt.locktime == .init(200)!)
     }
 
     @Test("Inputs that would change the lock time of signed inputs aren't added or removed (BIP370)")
@@ -393,7 +393,7 @@ struct PSBTv2RoleTests {
         let xpub = DescriptorPSBTTests.master.neutered
         psbt.extendedPublicKeys[xpub] = DerivationPath(fingerprint: Fingerprint("00000001")!, indices: [])
         psbt[input: 0].redeemScript = [.constant(1)]
-        try psbt.setSequence(.init(0xffff_fffe), ofInput: 0)
+        try psbt.setSequence(Transaction.Input.Sequence(0xffff_fffe)!, ofInput: 0)
         // The same values, and modifiable flags that differ, don't conflict.
         var same = psbt
         try same.disallowModifying(.inputs)
@@ -492,7 +492,7 @@ struct PSBTv2RoleTests {
         var unsequenced = try PartiallySignedTransaction(fallbackLocktime: .init(7), ins: [.init(outpoint: .coinbase)])
         try unsequenced.convert(to: .v0)
         #expect(try unsequenced.unsignedTransaction.ins[0].sequence == .final)
-        #expect(try unsequenced.unsignedTransaction.locktime == .init(7))
+        #expect(try unsequenced.unsignedTransaction.locktime == .init(7)!)
         #expect(try PartiallySignedTransaction(unsequenced.data) == unsequenced)
     }
 }

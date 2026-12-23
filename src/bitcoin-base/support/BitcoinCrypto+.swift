@@ -23,9 +23,17 @@ extension SecretKey {
 
 /// Extensions for BIP341 taproot.
 extension PublicKey {
-    /// Self is an x-only internal public key.
+    /// The key with this X coordinate and an even Y: the point a BIP340 x-only key stands for.
+    package var evenY: PublicKey {
+        if hasEvenY && isCompressed { return self }
+        guard let key = PublicKey(xOnly: Array(xOnlyData), hasEvenY: true) else {
+            preconditionFailure("A public key's X coordinate is on the curve")
+        }
+        return key
+    }
+
+    /// The BIP341 tweak of this key's x-only key; only the X coordinate counts.
     package func tapTweak(merkleRoot: [UInt8]) -> [UInt8] {
-        precondition(hasEvenY)
         var hasher = SHA256.Tag.tapTweak.makeHasher()
         withXOnlySpan { hasher.update(bytes: $0.bytes) }
         hasher.update(bytes: merkleRoot.span.bytes)
@@ -40,18 +48,17 @@ extension PublicKey {
 
     /// Used in BIP341 tests as well as internally.
     package func taprootOutputKey(merkleRoot: [UInt8]) -> PublicKey {
-        guard let outputKey = xOnlyTweaked(by: tapTweak(merkleRoot: merkleRoot)) else {
+        guard let outputKey = evenY.xOnlyTweaked(by: tapTweak(merkleRoot: merkleRoot)) else {
             preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
         }
         return outputKey
     }
 
-    /// Used exclusively  in `BIP341Tests`.
-    /// Self is an x-only public key.
+    /// The merkle root, leaf hashes and control blocks of a script tree for this internal key; only the key's X
+    /// coordinate counts.
     public func computeControlBlocks(_ givenScriptTree: TapscriptTree?) -> (
         merkleRoot: [UInt8], leafHashes: [[UInt8]], controlBlocks: [[UInt8]]
     ) {
-        precondition(hasEvenY)
         guard let givenScriptTree else {
             return ([], [], [])
         }

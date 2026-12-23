@@ -2,6 +2,7 @@ package import struct BinaryParsing.ParserSpan
 package import typealias BitcoinCrypto.BinaryCodable
 package import struct BitcoinCrypto.BinarySizeCounter
 package import struct BitcoinCrypto.ECDSASignature
+package import enum BitcoinCrypto.BinaryDecodingError
 
 extension Script {
     /// A script operation.
@@ -74,17 +75,17 @@ extension Script.Operation {
         }
     }
 
+    /// The opcode; meaningful only when ``isEncodable``.
     var opCode: UInt8 {
-        operationPreconditions()
-        return switch self {
+        switch self {
         case .zero: 0x00
-        case .pushBytes(let d): UInt8(d.count)
+        case .pushBytes(let d): UInt8(truncatingIfNeeded: d.count)
         case .pushData1(_): 0x4c
         case .pushData2(_): 0x4d
         case .pushData4(_): 0x4e
         case .oneNegate: 0x4f
         case .success(let k): k
-        case .constant(let k): 0x50 + k
+        case .constant(let k): 0x50 &+ k
         case .noOp: 0x61
         case .if: 0x63
         case .notIf: 0x64
@@ -180,8 +181,7 @@ extension Script.Operation {
     }
 
     func keyword(_ sigVersion: SigVersion = .witnessV1) -> String {
-        operationPreconditions()
-        return switch self {
+        switch self {
         case .zero: "OP_0"
         case .pushBytes(_): "OP_PUSHBYTES"
         case .pushData1(_): "OP_PUSHDATA1"
@@ -299,29 +299,20 @@ extension Script.Operation {
         }
     }
 
-    func operationPreconditions() {
+    /// Whether the operation has an encoding: a push's data fits its opcode or length prefix, and a `success`,
+    /// `constant` or `unknown` operation carries a value its opcode range allows.
+    var isEncodable: Bool {
         switch self {
-        case .pushBytes(let d):
-            precondition(d.count > 0 && d.count <= 75)
-            break
-        case .pushData1(let d):
-            precondition(d.count >= 0 && d.count <= UInt8.max)
-            break
-        case .pushData2(let d):
-            precondition(d.count >= 0 && d.count <= UInt16.max)
-            break
-        case .pushData4(let d):
-            precondition(d.count >= 0 && d.count <= UInt32.max)
-            break
+        case .pushBytes(let d): d.count > 0 && d.count <= 75
+        case .pushData1(let d): d.count <= UInt8.max
+        case .pushData2(let d): d.count <= UInt16.max
+        case .pushData4(let d): d.count <= UInt32.max
         case .success(let k):
-            precondition(
-                k == 80 || k == 98 || (k >= 126 && k <= 129) || (k >= 131 && k <= 134) || (k >= 137 && k <= 138)
-                    || (k >= 141 && k <= 142) || (k >= 149 && k <= 153) || (k >= 187 && k <= 254))
-        case .constant(let k):
-            precondition(k > 0 && k < 17)
-        case .unknown(let k):
-            precondition(k >= 0xbb && k <= 0xfc)
-        default: break
+            k == 80 || k == 98 || (k >= 126 && k <= 129) || (k >= 131 && k <= 134) || (k >= 137 && k <= 138)
+                || (k >= 141 && k <= 142) || (k >= 149 && k <= 153) || (k >= 187 && k <= 254)
+        case .constant(let k): k > 0 && k < 17
+        case .unknown(let k): k >= 0xbb && k <= 0xfc
+        default: true
         }
     }
 
@@ -364,11 +355,26 @@ extension Script.Operation {
         case 1...16:
             return .constant(UInt8(value))
         default:
-            guard let number = try? ScriptNumber(value) else {
-                preconditionFailure()
-            }
-            return encodeMinimally(number.data)
+            return encodeMinimally(minimalNumberEncoding(value))
         }
+    }
+
+    /// Bitcoin Core's `CScriptNum::serialize`: the shortest little-endian sign-and-magnitude encoding of `value`,
+    /// for any 64-bit value (script arithmetic is limited to smaller numbers, but pushes aren't).
+    private static func minimalNumberEncoding(_ value: Int) -> [UInt8] {
+        guard value != 0 else { return [] }
+        var magnitude = value.magnitude
+        var result = [UInt8]()
+        while magnitude > 0 {
+            result.append(UInt8(truncatingIfNeeded: magnitude))
+            magnitude >>= 8
+        }
+        if result[result.count - 1] & 0x80 != 0 {
+            result.append(value < 0 ? 0x80 : 0)
+        } else if value < 0 {
+            result[result.count - 1] |= 0x80
+        }
+        return result
     }
 
     public static func encodeMinimally(_ data: Span<UInt8>) -> Script.Operation {
@@ -580,6 +586,7 @@ extension Script.Operation: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
+        guard isEncodable else { throw BinaryDecodingError.outOfRange }
         out.append(opCode)
         switch self {
         case .pushData1(let d):

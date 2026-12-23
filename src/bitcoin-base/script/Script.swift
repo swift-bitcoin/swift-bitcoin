@@ -173,17 +173,27 @@ public struct Script: Equatable, Sendable {
     }
 
     /// This is the script code for signing Pay-to-Witness-Public-Key-Hash inputs. It contains the same operations as a Pay-to-Public-Key-Hash output script but the signature version is bumped to Witness V0.
-    public static func segwitPKHScriptCode(_ hash: Span<UInt8>) -> Self {
+    package static func segwitPKHScriptCode(_ hash: Span<UInt8>) -> Self {
         precondition(hash.count == Hash160.Digest.byteCount)
         return [.dup, .hash160, .pushBytes([UInt8](hash.bytes)), .equalVerify, .checkSig]
     }
 
-    public static func segwitPKHScriptCode(_ hash: [UInt8]) -> Self {
+    package static func segwitPKHScriptCode(_ hash: [UInt8]) -> Self {
         segwitPKHScriptCode(hash.span)
     }
 
-    public static func payToMultisig(_ threshold: Int, of keys: PublicKey...) -> Self {
-        precondition(keys.count <= 20 && threshold >= 0 && threshold <= keys.count)
+    /// A bare multisig output script: `threshold` of `keys` must sign.
+    ///
+    /// - Returns: `nil` unless there are at most 20 keys and `threshold` is between 0 and their number.
+    public static func payToMultisig(_ threshold: Int, of keys: PublicKey...) -> Self? {
+        payToMultisig(threshold, of: keys)
+    }
+
+    /// A bare multisig output script: `threshold` of `keys` must sign.
+    ///
+    /// - Returns: `nil` unless there are at most 20 keys and `threshold` is between 0 and their number.
+    public static func payToMultisig(_ threshold: Int, of keys: [PublicKey]) -> Self? {
+        guard keys.count <= maxMultisigPubkeys, threshold >= 0, threshold <= keys.count else { return nil }
         let keyOps = keys.map { key in
             Script.Operation.pushBytes(key.data)
         }
@@ -217,8 +227,11 @@ public struct Script: Equatable, Sendable {
         [.zero, .pushBytes(hash)]
     }
 
+    /// A taproot output script for an internal key and an optional script tree (BIP341).
+    ///
+    /// Only the internal key's X coordinate counts, as BIP341 defines internal keys as x-only, so the key may have
+    /// either parity.
     public static func payToTaproot(internalKey: PublicKey, script: TapscriptTree? = nil) -> Self {
-        precondition(internalKey.hasEvenY)
         let outputKey = internalKey.taprootOutputKey(script)
         return payToTaproot(outputKey)
     }
@@ -240,14 +253,10 @@ public struct Script: Equatable, Sendable {
     static let witnessCommitmentTag: [UInt8] = [0xaa, 0x21, 0xa9, 0xed]
 
     /// BIP141 witness commitment script
-    public static func witnessCommitment(witnessMerkleRoot: WitnessMerkleRoot, witnessReservedValue: [UInt8]) -> Script
+    public static func witnessCommitment(witnessMerkleRoot: WitnessMerkleRoot, witnessReservedValue: Hash256) -> Script
     {
-        precondition(witnessReservedValue.count == Transaction.Witness.reservedValueLength)
         // BIP141 Commitment Structure https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#commitment-structure
-        var hasher = SHA256d()
-        hasher.update(bytes: witnessMerkleRoot.hash.bytes.span.bytes)
-        hasher.update(bytes: witnessReservedValue.span.bytes)
-        let witnessCommitmentHash = hasher.finalize().map { $0 }
+        let witnessCommitmentHash = witnessMerkleRoot.commitment(witnessReservedValue: witnessReservedValue).data
 
         return Script([
             .return,
@@ -310,7 +319,8 @@ extension Script {
 
     /// If this is not P2SH, returns sigopCount(true). Otherwise, extracts the redeemScript from scriptSig's last push and returns its sigop count.
     ///
-    /// `GetSigopCount(const CScript& scriptSig)` from Bitcoin Core, adapted to Swift.
+    /// `GetSigopCount(const CScript& scriptSig)` from Bitcoin Core: an input script with an operation other than a
+    /// push, or that doesn't parse, counts 0, as does one with no pushes.
     public func sigopCount(inputScript scriptSig: Script) -> Int {
         guard isPayToScriptHash else {
             return sigopCount(accurate: true)
@@ -318,13 +328,9 @@ extension Script {
 
         // This is a pay-to-script-hash scriptPubKey;
         // get the last item that the scriptSig pushes onto the stack:
-        if let lastOp = scriptSig.ops.last, let lastPush = lastOp.pushedData,
-            let subScript = try? Script([UInt8](lastPush))
-        {
-            return subScript.sigopCount(accurate: true)
-        }
-        // TODO-029: Confirm script numeric-return semantics against Bitcoin Core
-        fatalError()
+        guard scriptSig.unparsable.isEmpty, scriptSig.ops.allSatisfy(\.isPush) else { return 0 }
+        guard let redeemScript = scriptSig.ops.last?.pushedData else { return 0 }
+        return (try? Script(redeemScript))?.sigopCount(accurate: true) ?? 0
     }
 }
 

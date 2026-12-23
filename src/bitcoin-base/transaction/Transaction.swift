@@ -90,9 +90,11 @@ public struct Transaction: Equatable, Sendable {
     // MARK: - Instance Methods
 
     /// Creates an outpoint from a particular output in this transaction to be used when creating an ``Transaction/Input`` instance.
+    ///
+    /// - Precondition: The transaction has an output at `index`, as for a subscript.
     public func outpoint(_ index: Int) -> Outpoint {
-        precondition(index < outs.count)
-        return .init(tx: id, out: index)
+        precondition(outs.indices.contains(index), "Output index out of range")
+        return Outpoint(unchecked: id, out: index)
     }
 
     // MARK: - Type Properties
@@ -128,11 +130,11 @@ public struct Transaction: Equatable, Sendable {
         }
         let version = version ?? Transaction.Version.current
 
-        let witnessReservedValue = [UInt8](repeating: 0, count: Witness.reservedValueLength)
+        let witnessReservedValue = Hash256.zero
         let coinbaseTx = Transaction(
             version: version,
             ins: [
-                .init(outpoint: .coinbase, script: .init(ops), witness: .init([witnessReservedValue]))
+                .init(outpoint: .coinbase, script: .init(ops), witness: .init([witnessReservedValue.data]))
             ],
             outs: [
                 out,

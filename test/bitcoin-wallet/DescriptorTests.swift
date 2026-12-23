@@ -89,12 +89,12 @@ struct DescriptorTests {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
-            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: .init(sequence))],
+            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(sequence)!)],
             outs: [.init(value: 90_000, script: prevout.script)])
         let witness: [[UInt8]]
         if case .wsh(let miniscript) = descriptor {
             let script = Script(try #require(miniscript.miniscript).evaluated)
-            let sighash = SignatureHash.Segwit(
+            let sighash = try SignatureHash.Segwit(
                 tx: tx, input: 0, sighashType: .all, scriptCode: script.data, prevout: prevout
             ).data
             var signatures = [PublicKey: [UInt8]]()
@@ -107,7 +107,7 @@ struct DescriptorTests {
             // Tapscript signatures commit to the leaf.
             let unsigned = tx
             witness = try descriptor.witness { leaf in
-                let sighash = SignatureHash.Taproot(
+                let sighash = try! SignatureHash.Taproot(
                     tx: unsigned, input: 0, prevouts: [prevout],
                     tapscriptExtension: .init(tapLeafHash: leaf.leafHash)
                 ).data
@@ -157,7 +157,7 @@ struct DescriptorTests {
     @Test func inferredDescriptorsRoundTrip() throws {
         let keys = (0..<2).map { _ in SecretKey().publicKey }
         for script in [
-            Script.payToPubkey(keys[0]), .payToMultisig(1, of: keys[0], keys[1]), .payToPubkeyHash(keys[0]),
+            Script.payToPubkey(keys[0]), .payToMultisig(1, of: keys[0], keys[1])!, .payToPubkeyHash(keys[0]),
             .payToTaproot(internalKey: SecretKey().taprootInternalKey), .dataCarrier("hello"),
         ] {
             let inferred = Descriptor(script)

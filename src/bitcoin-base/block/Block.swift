@@ -5,28 +5,40 @@ public import typealias BitcoinCrypto.BinaryCodable
 public import enum BitcoinCrypto.BinaryDecodingError
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.SHA256d
-public import struct Foundation.Calendar // Internal
 public import struct Foundation.Date
-public import typealias Foundation.TimeInterval // Internal
 
 /// A block of transactions. It may be interpreted as a just a block header when body of transactions is empty. It may also include additional contextual information such as the block's height within the blockchain.
 public struct Block: Equatable, Sendable {
     // MARK: - Initializers
 
-    public init(
+    /// Creates a block from its header fields and transactions.
+    ///
+    /// The header's time has a precision of one second, so `time` is rounded down to the second.
+    ///
+    /// - Returns: `nil` unless each header field fits its encoding: `version` in `Int32`'s range, `time` from 1970
+    ///   to `UInt32.max` seconds later, and `target` and `nonce` in `0...UInt32.max`.
+    public init?(
         version: Int = Self.versionBitsTopBits, previous: BlockHash, merkleRoot: MerkleRoot, time: Date = .now,
         target: Int, nonce: Int = 0, txs: [Transaction] = []
+    ) {
+        let seconds = time.timeIntervalSince1970.rounded(.down)
+        let uint32Range = 0...Int(UInt32.max)
+        guard (Int(Int32.min)...Int(Int32.max)).contains(version), seconds >= 0, seconds <= Double(UInt32.max),
+            uint32Range.contains(target), uint32Range.contains(nonce)
+        else { return nil }
+        self.init(
+            unchecked: version, previous: previous, merkleRoot: merkleRoot, time: Date(timeIntervalSince1970: seconds),
+            target: target, nonce: nonce, txs: txs)
+    }
+
+    package init(
+        unchecked version: Int, previous: BlockHash, merkleRoot: MerkleRoot, time: Date, target: Int, nonce: Int,
+        txs: [Transaction]
     ) {
         self.version = version
         self.previous = previous
         self.merkleRoot = merkleRoot
-
-        // Reset date's nanoseconds
-        var calendar = Calendar(identifier: .iso8601)
-        calendar.timeZone = .gmt
-        guard let time = calendar.date(bySetting: .nanosecond, value: 0, of: time) else { preconditionFailure() }
         self.time = time
-
         self.target = target
         self.nonce = nonce
         self.txs = txs
@@ -35,15 +47,15 @@ public struct Block: Equatable, Sendable {
     // MARK: - Instance Properties
 
     // Header
-    public var version: Int
+    public private(set) var version: Int
     public var previous: BlockHash
     public var merkleRoot: MerkleRoot
-    public var time: Date
+    public private(set) var time: Date
 
     /// Difficulty bits.
-    public var target: Int
+    public private(set) var target: Int
 
-    public var nonce: Int
+    public private(set) var nonce: Int
 
     public var txs: [Transaction]
 
@@ -107,7 +119,7 @@ extension Block: BinaryCodable {
             let version = Int(try Int32(parsingLittleEndian: &input))
             let previous = try BlockHash(parsing: &input)
             let merkleRoot = try MerkleRoot(parsing: &input)
-            let time = Date(timeIntervalSince1970: TimeInterval(try UInt32(parsingLittleEndian: &input)))
+            let time = Date(timeIntervalSince1970: Double(try UInt32(parsingLittleEndian: &input)))
             let target = Int(try UInt32(parsingLittleEndian: &input))
             let nonce = Int(try UInt32(parsingLittleEndian: &input))
 
@@ -118,9 +130,9 @@ extension Block: BinaryCodable {
                     try [Transaction](parsing: &input, format: format == .noWitness ? (nil, .noWitness) : nil)
                 }
             self.init(
-                version: version, previous: previous, merkleRoot: merkleRoot, time: time, target: target, nonce: nonce,
-                txs: txs)
-        case .signet: fatalError("Signet encoding is for use with encoder only.")
+                unchecked: version, previous: previous, merkleRoot: merkleRoot, time: time, target: target,
+                nonce: nonce, txs: txs)
+        case .signet: throw BinaryDecodingError.invalidData("The signet format is for encoding only")
         case .file(let magicBytes):
             let magic = Int(try UInt32(parsingLittleEndian: &input))
             guard magic == magicBytes else {

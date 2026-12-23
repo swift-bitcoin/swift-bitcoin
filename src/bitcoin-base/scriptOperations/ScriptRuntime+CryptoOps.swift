@@ -196,10 +196,10 @@ extension ScriptRuntime {
 
         let sighash: [UInt8] =
             if sigVersion == .base {
-                SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode).data
+                SignatureHash(unchecked: tx, input: input, sighashType: sighashType, scriptCode: scriptCode).data
             } else {
                 SignatureHash.Segwit(
-                    tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout
+                    unchecked: tx, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout
                 ).data
             }
         if let pubkeyObj = PublicKey(pubkeyData) {
