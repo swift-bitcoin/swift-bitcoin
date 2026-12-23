@@ -2,14 +2,14 @@
 
 @Metadata {
     @DisplayName("Bitcoin Base")
-    @TitleHeading("Swift Bitcoin framework")
+    @TitleHeading("Swift Bitcoin Module")
 }
 
 Basic elements of the Bitcoin protocol, namely transactions and scripts.
 
 ## Overview
 
-> Swift Bitcoin modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | Base | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | Base | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 _BitcoinBase_ basic usage:
 

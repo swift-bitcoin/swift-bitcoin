@@ -2,14 +2,14 @@
 
 @Metadata {
     @DisplayName("Bitcoin Crypto")
-    @TitleHeading("Swift Bitcoin framework")
+    @TitleHeading("Swift Bitcoin Module")
 }
 
 Elliptic curve cryptography, hash function library and Bitcoin-specific coders.
 
 ## Overview
 
-> Swift Bitcoin modules: [Swift Bitcoin][swiftbitcoin] | Crypto | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | Crypto | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 Use BitcoinCrypto to perform Bitcoin-related cryptographic operations:
 

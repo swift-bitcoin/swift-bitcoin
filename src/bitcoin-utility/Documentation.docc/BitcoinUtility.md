@@ -2,14 +2,14 @@
 
 @Metadata {
     @DisplayName("Bitcoin Utility (bcutil)")
-    @TitleHeading("Swift Bitcoin tool")
+    @TitleHeading("Swift Bitcoin Module")
 }
 
 Use the `bcutil` command control a running Bitcoin node instance or perform off-chain operations.
 
 ## Overview
 
-> Swift Bitcoin modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | Utility (bcutil) | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | Utility (bcutil) | [Node (bcnode)][bcnode]
 
 We can use `bcutil` to perform both offline operations as well as issuing RPC commands to a runing `bcnode`.
 
