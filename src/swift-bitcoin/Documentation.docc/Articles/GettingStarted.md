@@ -73,9 +73,8 @@ We can verify that the transaction was signed correctly.
 
 ```swift
 // Make sure the transaction was signed correctly by verifying the scripts.
-let isVerified = signedTx.verifyScripts(prevouts: [prevout])
-
-#expect(isVerified)
+// It throws an error that says which input failed, and why, if any did.
+try signedTx.verifyScripts(prevouts: [prevout])
 // Yay! Our transaction is valid.
 ```
 

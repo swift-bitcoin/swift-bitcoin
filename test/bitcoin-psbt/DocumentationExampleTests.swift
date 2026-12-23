@@ -42,7 +42,7 @@ struct DocumentationExampleTests {
         let failures = signed.finalize()
         #expect(failures.isEmpty)
         let transaction = try signed.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [funding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [funding.outs[0]])
     }
 
     @Test("Getting Started: handling errors")
@@ -98,7 +98,7 @@ struct DocumentationExampleTests {
         #expect(combined.ins[0].partialSignatures.count == 2)
         #expect(combined.finalize().isEmpty)
         let transaction = try combined.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [funding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [funding.outs[0]])
 
         // Conflicts.
         var resigned = psbt
@@ -148,7 +148,7 @@ struct DocumentationExampleTests {
         try psbt.sign(input: 1, using: bob)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]])
     }
 
     @Test("Constructing together: an offer signed before it's complete")
@@ -178,7 +178,7 @@ struct DocumentationExampleTests {
 
         #expect(offer.finalize().isEmpty)
         let transaction = try offer.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]])
     }
 
     @Test("Constructing together: sequences, unique IDs and versions")
@@ -223,7 +223,7 @@ struct DocumentationExampleTests {
         try psbt.sign(using: account)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [previousOutput]))
+        try transaction.verifyScripts(prevouts: [previousOutput])
     }
 
     @Test("Descriptors: a Miniscript input, with a timelock")
@@ -254,7 +254,7 @@ struct DocumentationExampleTests {
         try psbt.sign(using: bob)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [previousOutput]))
+        try transaction.verifyScripts(prevouts: [previousOutput])
     }
 
     @Test("Descriptors: describing change")

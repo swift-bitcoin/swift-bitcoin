@@ -227,8 +227,7 @@ struct SignetTests {
 
         let tx = try Transaction(txHex)
         let prevTx = try Transaction(prevTxHex)
-        let result = tx.verifyScripts(prevouts: [prevTx.outs[0]], config: .standard)
-        #expect(result)
+        try tx.verifyScripts(prevouts: [prevTx.outs[0]], config: .standard)
         // Issue while contextually checking block: nonFinalTransaction
         // 0000002060ab28d4443030648e182cc48057456147dc1fa03d4e6f9bbecff319470100003890c0f61da6eaebf74a96c7f65794c89418dbf9ac8ac51b6cc90fd400736964f7b3a261a96a011e3bb32400
         let _ = try Block(

@@ -31,7 +31,7 @@ struct DescriptorPSBTTests {
     }
 
     static func verify(_ psbt: PartiallySignedTransaction, _ prevout: TransactionOutput) throws {
-        #expect(try psbt.extractTransaction().verifyScripts(prevouts: [prevout]))
+        try psbt.extractTransaction().verifyScripts(prevouts: [prevout])
     }
 
     @Test func wsh() throws {

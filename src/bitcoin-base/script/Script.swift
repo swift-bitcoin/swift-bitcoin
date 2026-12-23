@@ -121,19 +121,44 @@ public struct Script: Equatable, Sendable {
     // MARK: - Instance Methods
 
     // BIP62
-    func checkPushOnly() throws {
+    func checkPushOnly() throws(ScriptError) {
         guard isPushOnly else {
             throw ScriptError.nonPushOnlyScript
         }
     }
 
-    /// Simple script execution ``ScriptRuntime``
+    /// Runs the script on its own, as part of spending an input of a transaction.
+    ///
+    /// To check whether a transaction can spend its previous outputs, which runs every script involved in the right
+    /// order, use ``Transaction/verifyScripts(prevouts:config:)`` instead.
+    ///
+    /// - Parameters:
+    ///   - config: The script verification rules to apply.
+    ///   - tx: The transaction the script spends an input of, which signature and lock time checks refer to.
+    ///   - input: The index of that input in `tx`.
+    ///   - prevouts: The outputs `tx` spends, one per input, which segwit and taproot signature checks need.
+    ///   - stack: The stack to start with.
+    ///   - sigVersion: How the script is run: as a legacy script, a segwit v0 script or a tapscript (a leaf of
+    ///     version `0xc0`).
+    /// - Returns: The stack after the script runs.
+    /// - Throws: ``ScriptError`` if the script fails, and ``ScriptError/prevoutsMismatch`` unless `tx` has an input
+    ///   at `input` and `prevouts` is empty or holds one output per input.
     public func run(
         _ config: ScriptConfig = .standard, tx: Transaction = .dummy, input: Int = 0,
         prevouts: [TransactionOutput] = [], stack: [[UInt8]] = [], sigVersion: SigVersion = .base
-    ) throws -> [[UInt8]] {
+    ) throws(ScriptError) -> [[UInt8]] {
+        guard tx.ins.indices.contains(input), prevouts.isEmpty || prevouts.count == tx.ins.count else {
+            throw .prevoutsMismatch
+        }
         var runtime = ScriptRuntime(config, tx: tx, input: input, prevouts: prevouts)
-        try runtime.run(self, stack: stack, sigVersion: sigVersion)
+        if sigVersion == .witnessV1 {
+            let leafVersion = Transaction.Witness.taprootLeafTapscript
+            try runtime.run(
+                self, stack: stack, sigVersion: sigVersion, leafVersion: leafVersion,
+                tapLeafHash: tapLeafHash(version: leafVersion, script: data.span))
+        } else {
+            try runtime.run(self, stack: stack, sigVersion: sigVersion)
+        }
         return runtime.stack
     }
 

@@ -41,8 +41,7 @@ struct WalletDocumentationExamples {
         let signedTx = signer.sign(input: 0, with: bobsSecretKey)
 
         // Verify transaction signatures.
-        let result = signedTx.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try signedTx.verifyScripts(prevouts: prevouts)
     }
 
     @Test func signSingleKeyTransactionIns() async throws {
@@ -88,8 +87,7 @@ struct WalletDocumentationExamples {
         let signed = signer.sign(input: 4, with: sk)
 
         // Verify transaction signatures.
-        let result = signed.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try signed.verifyScripts(prevouts: prevouts)
     }
 
     @Test func signMultisigTransactionIns() async throws {
@@ -132,7 +130,6 @@ struct WalletDocumentationExamples {
         let signed = signer.sign(input: 3, witnessScript: multisigScript, with: [sk1, sk2])
 
         // Verify transaction signatures.
-        let result = signed.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try signed.verifyScripts(prevouts: prevouts)
     }
 }

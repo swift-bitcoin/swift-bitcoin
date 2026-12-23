@@ -46,7 +46,7 @@ struct PSBTv2RoleTests {
         #expect(psbt.finalize().isEmpty)
         #expect(v0.finalize().isEmpty)
         let tx = try PartiallySignedTransaction(psbt.data).extractTransaction()
-        #expect(tx.verifyScripts(prevouts: prevouts))
+        try tx.verifyScripts(prevouts: prevouts)
         // Deterministic signatures of the same transaction.
         #expect(try v0.extractTransaction() == tx)
     }
@@ -73,7 +73,7 @@ struct PSBTv2RoleTests {
         #expect(psbt.finalize().isEmpty)
         let tx = try psbt.extractTransaction()
         #expect(tx.locktime == .init(100)!)
-        #expect(tx.verifyScripts(prevouts: [prevout]))
+        try tx.verifyScripts(prevouts: [prevout])
     }
 
     // MARK: Creator
@@ -312,7 +312,7 @@ struct PSBTv2RoleTests {
         // Bits BIP370 doesn't define stay.
         #expect(psbt.modifiable == .init(rawValue: 0x80))
         #expect(psbt.finalize().isEmpty)
-        #expect(try psbt.extractTransaction().verifyScripts(prevouts: [prevout]))
+        try psbt.extractTransaction().verifyScripts(prevouts: [prevout])
     }
 
     @Test("Signers don't add flags to a PSBT without them") func signerWithoutModifiable() throws {
@@ -358,7 +358,7 @@ struct PSBTv2RoleTests {
         #expect(reparsed.ins[0].sequence == .secondFinal)
         let tx = try reparsed.extractTransaction()
         #expect(tx.id == unsignedTransaction.id)
-        #expect(tx.verifyScripts(prevouts: prevouts))
+        try tx.verifyScripts(prevouts: prevouts)
     }
 
     // MARK: Combiner

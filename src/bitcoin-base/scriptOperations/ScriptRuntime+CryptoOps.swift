@@ -4,7 +4,7 @@ import Foundation
 
 extension ScriptRuntime {
     /// The entire transaction's outputs, inputs, and script (from the most recently-executed `OP_CODESEPARATOR` to the end) are hashed. The signature used by `OP_CHECKSIG` must be a valid signature for this hash and public key. If it is, `1` is returned, `0` otherwise.
-    mutating func opCheckSig() throws {
+    mutating func opCheckSig() throws(ScriptError) {
         let (sig, pubkeyData) = try getBinaryParams()
 
         if sigVersion == .witnessV1 {
@@ -22,26 +22,14 @@ extension ScriptRuntime {
     }
 
     /// Same as `OP_CHECKSIG`, but `OP_VERIFY` is executed afterward.
-    mutating func opCheckSigVerify() throws {
+    mutating func opCheckSigVerify() throws(ScriptError) {
         try opCheckSig()
         try opVerify()
     }
 
     /// Compares the first signature against each public key until it finds an ECDSA match. Starting with the subsequent public key, it compares the second signature against each remaining public key until it finds an ECDSA match. The process is repeated until all signatures have been checked or not enough public keys remain to produce a successful result. All signatures need to match a public key. Because public keys are not checked again if they fail any signature comparison, signatures must be placed in the `scriptSig` using the same order as their corresponding public keys were placed in the `scriptPubKey` or `redeemScript`. If all signatures are valid, `1` is returned, `0` otherwise. Due to a bug, one extra unused value is removed from the stack.
-    mutating func opCheckMultisig() throws {
-        let (n, pubkeys, m, sigs) = try getCheckMultisigParams()
-        precondition(m <= n)
-        precondition(pubkeys.count == n)
-        precondition(sigs.count == m)
-
-        guard n <= Script.maxMultisigPubkeys else {
-            throw ScriptError.maxPublicKeysExceeded
-        }
-
-        nonPushOps += n
-        guard nonPushOps <= Script.maxOps else {
-            throw ScriptError.operationsLimitExceeded
-        }
+    mutating func opCheckMultisig() throws(ScriptError) {
+        let (pubkeys, sigs) = try getCheckMultisigParams()
 
         let scriptCode = try sigVersion == .base ? getScriptCode(sigs: sigs) : segwitScriptCode
         var keysCount = pubkeys.count
@@ -69,17 +57,23 @@ extension ScriptRuntime {
             throw ScriptError.signatureNotEmpty
         }
 
+        // Bitcoin Core's bug: one more element than the arguments, the dummy, is removed.
+        let dummyValue = stack.removeLast()
+        if config.contains(.nullDummy), !dummyValue.isEmpty {
+            throw ScriptError.dummyValueNotNull
+        }
+
         stack.append(ScriptBool(success).data)
     }
 
     /// Same as `OP_CHECKMULTISIG`' but `OP_VERIFY` is executed afterward.
-    mutating func opCheckMultisigVerify() throws {
+    mutating func opCheckMultisigVerify() throws(ScriptError) {
         try opCheckMultisig()
         try opVerify()
     }
 
     /// BIP342: Three values are popped from the stack. The integer n is incremented by one and returned to the stack if the signature is valid for the public key and transaction. The integer n is returned to the stack unchanged if the signature is the empty vector (OP_0). In any other case, the script is invalid. This opcode is only available in tapscript.
-    mutating func opCheckSigAdd() throws {
+    mutating func opCheckSigAdd() throws(ScriptError) {
         // If fewer than 3 elements are on the stack, the script MUST fail and terminate immediately.
         let (sig, nData, pubkeyData) = try getTernaryParams()
 
@@ -105,56 +99,64 @@ extension ScriptRuntime {
     }
 
     /// The input is hashed twice: first with SHA-256 and then with RIPEMD-160.
-    mutating func opHash160() throws {
+    mutating func opHash160() throws(ScriptError) {
         let first = try getUnaryParam()
         stack.append([UInt8](Hash160.hash(data: first)))
     }
 
     /// The input is hashed twice with SHA-256.
-    mutating func opHash256() throws {
+    mutating func opHash256() throws(ScriptError) {
         let first = try getUnaryParam()
         stack.append([UInt8](SHA256d.hash(data: first)))
     }
 
     /// The input is hashed using RIPEMD-160.
-    mutating func opRIPEMD160() throws {
+    mutating func opRIPEMD160() throws(ScriptError) {
         let first = try getUnaryParam()
         stack.append([UInt8](RIPEMD160.hash(data: first)))
     }
 
     /// The input is hashed using SHA-1.
-    mutating func opSHA1() throws {
+    mutating func opSHA1() throws(ScriptError) {
         let first = try getUnaryParam()
         stack.append([UInt8](SHA1.hash(data: first)))
     }
 
     /// The input is hashed using SHA-256.
-    mutating func opSHA256() throws {
+    mutating func opSHA256() throws(ScriptError) {
         let first = try getUnaryParam()
         stack.append([UInt8](SHA256.hash(data: first)))
     }
 
-    private mutating func getCheckMultisigParams() throws -> (Int, [[UInt8]], Int, [[UInt8]]) {
-        guard stack.count > 4 else {
-            throw ScriptError.missingMultisigArgument
-        }
-        let n = try ScriptNumber(stack.removeLast(), minimal: config.contains(.minimalData)).value
+    /// Removes `OP_CHECKMULTISIG`'s arguments from the stack, as Bitcoin Core's `EvalScript` checks them: the key
+    /// count, the keys, the signature count and the signatures, in that order from the top. The dummy element
+    /// below them must be there, and stays on the stack.
+    ///
+    /// - Returns: The public keys and the signatures, each in the order they're checked.
+    private mutating func getCheckMultisigParams() throws(ScriptError) -> (pubkeys: [[UInt8]], sigs: [[UInt8]]) {
+        let minimal = config.contains(.minimalData)
+        guard let keysCountData = stack.last else { throw ScriptError.missingMultisigArgument }
+        let n = try ScriptNumber(keysCountData, minimal: minimal).value
+        guard n >= 0, n <= Script.maxMultisigPubkeys else { throw ScriptError.maxPublicKeysExceeded }
+        nonPushOps += n
+        guard nonPushOps <= Script.maxOps else { throw ScriptError.operationsLimitExceeded }
+
+        // The key count, the keys and the signature count.
+        guard stack.count >= n + 2 else { throw ScriptError.missingMultisigArgument }
+        let m = try ScriptNumber(stack[stack.count - n - 2], minimal: minimal).value
+        guard m >= 0, m <= n else { throw ScriptError.invalidSignatureCount }
+
+        // Those, the signatures and the dummy element.
+        guard stack.count >= n + m + 3 else { throw ScriptError.missingMultisigArgument }
+        stack.removeLast()
         let pubkeys = Array(stack.suffix(n).reversed())
-        stack.removeLast(n)
-        let m = try ScriptNumber(stack.removeLast(), minimal: config.contains(.minimalData)).value
+        stack.removeLast(n + 1)
         let sigs = Array(stack.suffix(m).reversed())
         stack.removeLast(m)
-        guard stack.count > 0 else {
-            throw ScriptError.missingDummyValue
-        }
-        let dummyValue = stack.removeLast()
-        if config.contains(.nullDummy), dummyValue.count > 0 {
-            throw ScriptError.dummyValueNotNull
-        }
-        return (n, pubkeys, m, sigs)
+        return (pubkeys, sigs)
     }
 
-    private func checkSigECDSA(_ sig: [UInt8], _ pubkeyData: [UInt8], scriptCode: [UInt8]) throws -> Bool {
+    private func checkSigECDSA(_ sig: [UInt8], _ pubkeyData: [UInt8], scriptCode: [UInt8]) throws(ScriptError) -> Bool {
         // Check public key
         if config.contains(.strictEncoding) {
             guard PublicKey(pubkeyData, skipCheck: true) != nil else {
@@ -194,6 +196,8 @@ extension ScriptRuntime {
             throw ScriptError.undefinedSighashType
         }
 
+        // Only a runtime that `Script.run` set up without previous outputs lacks the one a segwit signature hashes.
+        guard sigVersion == .base || prevouts.indices.contains(input) else { throw ScriptError.prevoutsMismatch }
         let sighash: [UInt8] =
             if sigVersion == .base {
                 SignatureHash(unchecked: tx, input: input, sighashType: sighashType, scriptCode: scriptCode).data
@@ -208,8 +212,9 @@ extension ScriptRuntime {
         return false
     }
 
-    private mutating func checkSigSchnorr(_ sig: [UInt8], _ pubkey: [UInt8]) throws -> Bool {
-        guard let tapLeafHash = tapLeafHash, let keyVersion = keyVersion else { preconditionFailure() }
+    private mutating func checkSigSchnorr(_ sig: [UInt8], _ pubkey: [UInt8]) throws(ScriptError) -> Bool {
+        // A tapscript runs with its leaf hash, and its signatures hash every previous output.
+        guard let tapLeafHash, let keyVersion else { throw ScriptError.invalidTapscriptControlBlock }
 
         if !sig.isEmpty { try checkSigopBudget() }
 
@@ -227,6 +232,7 @@ extension ScriptRuntime {
             if let type = extendedSig.sighashType, type.isSingle, input >= tx.outs.count {
                 throw ScriptError.invalidSchnorrSighashType
             }
+            guard prevouts.count == tx.ins.count else { throw ScriptError.prevoutsMismatch }
             let sighash = SignatureHash.Taproot(
                 tx: tx, input: input, sighashType: extendedSig.sighashType, prevouts: prevouts, tapscriptExtension: ext,
                 sighashCache: &sighashCache

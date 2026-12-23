@@ -39,11 +39,11 @@ extension ScriptBool: BinaryEncodable {
     }
 
     // Enforce `MINIMALIF` rule.
-    init(minimalData: [UInt8]) throws {
+    init(minimalData: [UInt8]) throws(ScriptError) {
         try self.init(minimalData: minimalData.span)
     }
 
-    init(minimalData: Span<UInt8>) throws {
+    init(minimalData: Span<UInt8>) throws(ScriptError) {
         if minimalData.isEmpty {
             value = false
         } else if minimalData.count == 1 && minimalData[0] == 1 {

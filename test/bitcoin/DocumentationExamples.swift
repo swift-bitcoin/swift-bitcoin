@@ -40,9 +40,7 @@ struct DocumentationExamples {
         // # We can verify that the transaction was signed correctly.
 
         // Make sure the transaction was signed correctly by verifying the scripts.
-        let isVerified = signedTx.verifyScripts(prevouts: [prevout])
-
-        #expect(isVerified)
+        try signedTx.verifyScripts(prevouts: [prevout])
         // Yay! Our transaction is valid.
 
         // # Now we're ready to submit our signed transaction to the mempool.

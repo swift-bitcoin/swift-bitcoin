@@ -80,20 +80,15 @@ struct ScriptTests {
                 .init(value: txCredit.outs[0].value)
             ]
         )
-        let result = txSpend.verifyScripts(prevouts: [txCredit.outs[0]], config: test.flags)
+        let prevouts = [txCredit.outs[0]]
         if test.evalTrue {
-            #expect(result)
-        } else if test.expectedErrors.isEmpty {
-            #expect(!result)
+            #expect(throws: Never.self) { try txSpend.verifyScripts(prevouts: prevouts, config: test.flags) }
         } else {
-            var runtime = ScriptRuntime(test.flags, tx: txSpend, input: 0, prevouts: [txCredit.outs[0]])
-            #expect {
-                try txSpend.verifyScript(&runtime)
-            } throws: { error in
-                guard let error = error as? ScriptError else {
-                    return false
-                }
-                return error == test.expectedErrors[0]
+            let error = #expect(throws: Transaction.ScriptVerificationError.self) {
+                try txSpend.verifyScripts(prevouts: prevouts, config: test.flags)
+            }
+            if let expected = test.expectedErrors.first {
+                #expect(error == .scriptFailure(input: 0, error: expected))
             }
         }
     }

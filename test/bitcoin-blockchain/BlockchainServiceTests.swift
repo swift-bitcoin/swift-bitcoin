@@ -136,7 +136,7 @@ struct BlockchainServiceTests {
             outs: unsignedTx.outs)
 
         // Make sure the transaction was signed correctly by verifying the scripts.
-        #expect(signedTx.verifyScripts(prevouts: [prevout]))
+        try signedTx.verifyScripts(prevouts: [prevout])
 
         // Submit the signed transaction to the mempool.
         try await blockchain.addTransaction(signedTx)

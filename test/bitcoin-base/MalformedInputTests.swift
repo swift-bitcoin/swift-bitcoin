@@ -7,7 +7,6 @@ import Testing
 /// Out-of-range values given to Base's public API: they return `nil` or throw instead of trapping, and values that
 /// used to trap or encode wrongly now behave as Bitcoin Core does.
 struct MalformedInputTests {
-
     // MARK: - Wire fields
 
     @Test("A locktime outside 32 bits is rejected")
@@ -197,7 +196,80 @@ struct MalformedInputTests {
 
     @Test("Verifying scripts with one previous output too few or too many fails")
     func verifyScriptsPrevouts() {
-        #expect(!Self.tx.verifyScripts(prevouts: [Self.prevout]))
-        #expect(!Self.tx.verifyScripts(prevouts: [Self.prevout, Self.prevout, Self.prevout]))
+        #expect(throws: Transaction.ScriptVerificationError.prevoutsMismatch) {
+            try Self.tx.verifyScripts(prevouts: [Self.prevout])
+        }
+        #expect(throws: Transaction.ScriptVerificationError.prevoutsMismatch) {
+            try Self.tx.verifyScripts(prevouts: [Self.prevout, Self.prevout, Self.prevout])
+        }
+    }
+
+    // MARK: - Script execution
+
+    @Test("A P2WSH input with an empty witness fails")
+    func p2wshEmptyWitness() {
+        let prevout = TransactionOutput(value: 1, script: .payToWitnessScriptHash([.constant(1)]))
+        let tx = Transaction(version: .v2, ins: [.init(outpoint: .coinbase)], outs: [])
+        #expect(throws: Transaction.ScriptVerificationError.scriptFailure(input: 0, error: .missingWitness)) {
+            try tx.verifyScripts(prevouts: [prevout])
+        }
+    }
+
+    @Test("A legacy signature check in a script with unparsable bytes runs")
+    func unparsableScriptCode() {
+        var script = Script([.pushBytes(SecretKey().publicKey.compressedRepresentation), .checkSig])
+        script.unparsable = [0x05]
+        // A well-formed DER signature with the SIGHASH_ALL byte, which doesn't match.
+        let signature: [UInt8] = [0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x01]
+        #expect(throws: Never.self) { try script.run([], stack: [signature]) }
+    }
+
+    @Test(
+        "A multisig's key and signature counts are checked against the stack",
+        arguments: [
+            ([.zero, .zero, .zero, .zero, .constant(16)], ScriptError.missingMultisigArgument),
+            ([.zero, .zero, .zero, .zero, .oneNegate], .maxPublicKeysExceeded),
+            ([.zero, .zero, .zero, .encodeMinimally(21)], .maxPublicKeysExceeded),
+            ([.zero, .zero, .constant(2), .zero], .invalidSignatureCount),
+            ([.zero, .oneNegate, .zero], .invalidSignatureCount),
+            ([.zero, .zero], .missingMultisigArgument),
+            ([.zero], .missingMultisigArgument),
+        ] as [([Script.Operation], ScriptError)])
+    func multisigCounts(arguments: [Script.Operation], expected: ScriptError) {
+        #expect(throws: expected) { try Script(arguments + [.checkMultisig]).run() }
+    }
+
+    @Test("A 0-of-0 multisig succeeds, as in Bitcoin Core")
+    func multisigZeroOfZero() throws {
+        #expect(try Script([.zero, .zero, .zero, .checkMultisig]).run() == [[1]])
+    }
+
+    @Test("Running a script for an input the transaction doesn't have throws")
+    func runInputOutOfRange() {
+        #expect(throws: ScriptError.prevoutsMismatch) { try Script([.constant(1)]).run(input: 1) }
+        #expect(throws: ScriptError.prevoutsMismatch) {
+            try Script([.constant(1)]).run(prevouts: [Self.prevout, Self.prevout])
+        }
+    }
+
+    @Test("A segwit signature check without previous outputs throws")
+    func segwitCheckSigWithoutPrevouts() {
+        let signature: [UInt8] = [0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x01]
+        let script = Script([.pushBytes(SecretKey().publicKey.compressedRepresentation), .checkSig])
+        #expect(throws: ScriptError.prevoutsMismatch) {
+            try script.run([], stack: [signature], sigVersion: .witnessV0)
+        }
+    }
+
+    @Test("A tapscript runs on its own, signature checks included")
+    func tapscriptOnItsOwn() {
+        let secretKey = SecretKey()
+        let script = Script([.pushBytes(Array(secretKey.xOnlyPublicKey.xOnlyRepresentation)), .checkSig])
+        #expect(throws: ScriptError.prevoutsMismatch) {
+            try script.run(stack: [[UInt8](repeating: 1, count: 64)], sigVersion: .witnessV1)
+        }
+        #expect(throws: Never.self) {
+            _ = try Script([.success(80)]).run(.standard.subtracting(.discourageOpSuccess), sigVersion: .witnessV1)
+        }
     }
 }

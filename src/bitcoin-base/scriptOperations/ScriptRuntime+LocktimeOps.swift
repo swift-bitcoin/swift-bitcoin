@@ -2,7 +2,7 @@ import Foundation
 
 extension ScriptRuntime {
     /// [BIP65](https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki)
-    mutating func opCheckLocktimeVerify() throws {
+    mutating func opCheckLocktimeVerify() throws(ScriptError) {
         let first = try getUnaryParam(keep: true)
         let locktime64 = try ScriptNumber(first, extendedLength: true, minimal: config.contains(.minimalData)).value
 
@@ -30,7 +30,7 @@ extension ScriptRuntime {
     }
 
     /// [BIP112](https://github.com/bitcoin/bips/blob/master/bip-0112.mediawiki)
-    mutating func opCheckSequenceVerify() throws {
+    mutating func opCheckSequenceVerify() throws(ScriptError) {
         let first = try getUnaryParam(keep: true)
         let sequence64 = try ScriptNumber(first, extendedLength: true, minimal: config.contains(.minimalData)).value
 

@@ -49,8 +49,7 @@ let signer = TransactionSigner(
 let signedTx = signer.sign(input: 0, with: bobsSecretKey)
 
 // Verify transaction signatures.
-let result = signedTx.verifyScript(prevouts: prevouts)
-#expect(result)
+try signedTx.verifyScripts(prevouts: prevouts)
 ```
 
 ## Miniscript descriptors

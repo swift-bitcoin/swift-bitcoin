@@ -1,5 +1,8 @@
-/// An error while executing a bitcoin script.
-enum ScriptError: Error {
+/// An error from running a script, alone with ``Script/run(_:tx:input:prevouts:stack:sigVersion:)`` or as part of
+/// ``Transaction/verifyScripts(prevouts:config:)``.
+///
+/// Most cases match a Bitcoin Core `ScriptError`.
+public enum ScriptError: Error, Equatable, Sendable {
     case malformedIfElseEndIf,
         missingStackArgument,
         missingAltStackArgument,
@@ -17,7 +20,6 @@ enum ScriptError: Error {
         invalidPublicKeyEncoding,
         invalidSignatureEncoding,
         undefinedSighashType,
-        missingDummyValue,
         dummyValueNotNull,
         invalidLocktimeArgument,
         lockTimeHeightEarly,
@@ -56,11 +58,15 @@ enum ScriptError: Error {
         scriptSizeLimitExceeded,
         operationsLimitExceeded,
         maxPublicKeysExceeded,
+        /// A multisig's signature count is negative or larger than its key count.
+        invalidSignatureCount,
         emptyPublicKey,
         disallowedNoOp,
         invalidCheckSigAddArgument,
         minimumTxVersionRequired,
         sequenceLocktimeDisabled,
+        /// A P2WSH output is spent with an empty witness, so there's no witness script.
+        missingWitness,
         /// The previous outputs don't match the transaction's inputs one to one, or the input index is out of range.
         prevoutsMismatch
 }

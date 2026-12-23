@@ -102,7 +102,7 @@ public struct ScriptRuntime {
     public mutating func run(
         _ newScript: Script, stack newStack: [[UInt8]] = [], sigVersion newSigVersion: SigVersion? = nil,
         leafVersion: UInt8? = nil, tapLeafHash: [UInt8]? = nil
-    ) throws {
+    ) throws(ScriptError) {
         reset()
         script = newScript
         stack = newStack
@@ -183,7 +183,7 @@ public struct ScriptRuntime {
     }
 
     /// Support for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`. Legacy scripts only.
-    func getScriptCode(sigs: [[UInt8]]) throws -> [UInt8] {
+    func getScriptCode(sigs: [[UInt8]]) throws(ScriptError) -> [UInt8] {
         precondition(sigVersion == .base)
         let scriptData = lastCodeSeparatorOffset.map { Array(script.data.dropFirst($0 + 1)) } ?? script.data
 
@@ -194,8 +194,10 @@ public struct ScriptRuntime {
         while offset < bytes.byteCount {
             var input = ParserSpan(bytes.extracting(offset..<bytes.byteCount))
             guard let op = try? Script.Operation(parsing: &input) else {
-                preconditionFailure()
-                // TODO-027: Define scriptCode behavior for undecodable scripts
+                // As in Bitcoin Core's `FindAndDelete` and script code serialization, bytes from the first one that
+                // doesn't parse are kept as they are.
+                scriptCode.append(contentsOf: scriptData[offset...])
+                break
             }
 
             var operationContainsSignature = false
@@ -219,13 +221,13 @@ public struct ScriptRuntime {
     }
 
     /// BIP342
-    mutating func checkSigopBudget() throws {
+    mutating func checkSigopBudget() throws(ScriptError) {
         sigopBudget -= Script.sigopBudgetDecrement
         if sigopBudget < 0 { throw ScriptError.sigopBudgetExceeded }
     }
 
     // TODO-028: Expose public interpreter that enforces script limits
-    private mutating func execute(_ op: Script.Operation) throws {
+    private mutating func execute(_ op: Script.Operation) throws(ScriptError) {
         // Parsed operations always are; one built by hand may not be.
         guard op.isEncodable else { throw ScriptError.unknownOperation }
 
@@ -355,14 +357,14 @@ public struct ScriptRuntime {
         }
     }
 
-    mutating func getUnaryNumericParam() throws -> ScriptNumber {
+    mutating func getUnaryNumericParam() throws(ScriptError) -> ScriptNumber {
         let first = try getUnaryParam()
         let minimal = config.contains(.minimalData)
         let a = try ScriptNumber(first, minimal: minimal)
         return a
     }
 
-    mutating func getUnaryParam(keep: Bool = false) throws -> [UInt8] {
+    mutating func getUnaryParam(keep: Bool = false) throws(ScriptError) -> [UInt8] {
         guard let param = stack.last else {
             throw ScriptError.missingStackArgument
         }
@@ -370,7 +372,7 @@ public struct ScriptRuntime {
         return param
     }
 
-    mutating func getBinaryNumericParams() throws -> (ScriptNumber, ScriptNumber) {
+    mutating func getBinaryNumericParams() throws(ScriptError) -> (ScriptNumber, ScriptNumber) {
         let (first, second) = try getBinaryParams()
         let minimal = config.contains(.minimalData)
         let a = try ScriptNumber(first, minimal: minimal)
@@ -378,7 +380,7 @@ public struct ScriptRuntime {
         return (a, b)
     }
 
-    mutating func getBinaryParams() throws -> ([UInt8], [UInt8]) {
+    mutating func getBinaryParams() throws(ScriptError) -> ([UInt8], [UInt8]) {
         guard stack.count > 1 else {
             throw ScriptError.missingStackArgument
         }
@@ -387,7 +389,7 @@ public struct ScriptRuntime {
         return (first, second)
     }
 
-    mutating func getTernaryNumericParams() throws -> (ScriptNumber, ScriptNumber, ScriptNumber) {
+    mutating func getTernaryNumericParams() throws(ScriptError) -> (ScriptNumber, ScriptNumber, ScriptNumber) {
         let (first, second, third) = try getTernaryParams()
         let minimal = config.contains(.minimalData)
         let a = try ScriptNumber(first, minimal: minimal)
@@ -396,7 +398,7 @@ public struct ScriptRuntime {
         return (a, b, c)
     }
 
-    mutating func getTernaryParams() throws -> ([UInt8], [UInt8], [UInt8]) {
+    mutating func getTernaryParams() throws(ScriptError) -> ([UInt8], [UInt8], [UInt8]) {
         guard stack.count > 2 else {
             throw ScriptError.missingStackArgument
         }
@@ -405,7 +407,7 @@ public struct ScriptRuntime {
         return (first, second, third)
     }
 
-    mutating func getQuaternaryParams() throws -> ([UInt8], [UInt8], [UInt8], [UInt8]) {
+    mutating func getQuaternaryParams() throws(ScriptError) -> ([UInt8], [UInt8], [UInt8], [UInt8]) {
         guard stack.count > 3 else {
             throw ScriptError.missingStackArgument
         }
@@ -414,7 +416,7 @@ public struct ScriptRuntime {
         return (first, second, third, fourth)
     }
 
-    mutating func getSenaryParams() throws -> ([UInt8], [UInt8], [UInt8], [UInt8], [UInt8], [UInt8]) {
+    mutating func getSenaryParams() throws(ScriptError) -> ([UInt8], [UInt8], [UInt8], [UInt8], [UInt8], [UInt8]) {
         guard stack.count > 5 else {
             throw ScriptError.missingStackArgument
         }

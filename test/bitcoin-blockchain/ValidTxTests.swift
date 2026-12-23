@@ -36,11 +36,11 @@ struct ValidTxTests {
                 config.remove(.discourageUpgradableWitnessProgram)
             }
 
-            let result = tx.verifyScripts(prevouts: prevouts, config: config)
-            #expect(result)
+            try tx.verifyScripts(prevouts: prevouts, config: config)
             if !excludeFlags.isEmpty {
-                let failure = tx.verifyScripts(prevouts: prevouts, config: .standard)
-                #expect(!failure)
+                #expect(throws: Transaction.ScriptVerificationError.self) {
+                    try tx.verifyScripts(prevouts: prevouts, config: .standard)
+                }
             }
         }
     }

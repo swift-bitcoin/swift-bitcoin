@@ -54,6 +54,13 @@ let sighash = try SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scr
 - ``SigVersion``
 - ``SighashType``
 
+### Script verification
+
+- ``Transaction/verifyScripts(prevouts:config:)``
+- ``Transaction/ScriptVerificationError``
+- ``ScriptError``
+- ``ScriptConfig``
+
 ### Serialization
 
 - ``DeserializationError``

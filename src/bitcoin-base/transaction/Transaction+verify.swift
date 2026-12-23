@@ -9,25 +9,41 @@ private let taprootControlNodeSize = 32
 extension Transaction {
     // MARK: - Instance Methods
 
+    /// An error from verifying a transaction's scripts.
+    public enum ScriptVerificationError: Error, Equatable, Sendable {
+        /// There isn't exactly one previous output per input.
+        case prevoutsMismatch
+
+        /// The scripts of the input at index `input` fail, with `error`.
+        case scriptFailure(input: Int, error: ScriptError)
+    }
+
+    /// Checks that each input can spend its previous output: runs the input's script, the previous output's script
+    /// and, for P2SH, segwit and taproot outputs, the redeem script, witness script or tapscript, as consensus does.
     ///
-    /// - Returns: `false` unless there's one previous output per input and every input's scripts pass.
-    public func verifyScripts(prevouts: [TransactionOutput], config: ScriptConfig = .standard) -> Bool {
-        guard prevouts.count == ins.count else { return false }
+    /// - Parameters:
+    ///   - prevouts: The outputs the transaction spends, one per input and in the same order.
+    ///   - config: The script verification rules to apply. ``ScriptConfig/standard`` adds policy rules to the
+    ///     ones consensus enforces.
+    /// - Throws: ``ScriptVerificationError/prevoutsMismatch`` unless there's one previous output per input, and
+    ///   ``ScriptVerificationError/scriptFailure(input:error:)`` for the first input whose scripts fail.
+    public func verifyScripts(
+        prevouts: [TransactionOutput], config: ScriptConfig = .standard
+    ) throws(ScriptVerificationError) {
+        guard prevouts.count == ins.count else { throw .prevoutsMismatch }
         var runtime = ScriptRuntime(config, tx: self, prevouts: prevouts)
         for i in ins.indices {
             runtime.input = i
-            do {
+            do throws(ScriptError) {
                 try verifyScript(&runtime)
             } catch {
-                // print("\(error) \(error.localizedDescription)")
-                return false
+                throw .scriptFailure(input: i, error: error)
             }
         }
-        return true
     }
 
     /// Initial simplified version of transaction verification that allows for script execution.
-    func verifyScript(_ runtime: inout ScriptRuntime) throws {
+    func verifyScript(_ runtime: inout ScriptRuntime) throws(ScriptError) {
         let input = runtime.input
         let prevouts = runtime.prevouts
         let config = runtime.config
@@ -127,7 +143,7 @@ extension Transaction {
         }
     }
 
-    private func verifyWitness(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws {
+    private func verifyWitness(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws(ScriptError) {
         let input = runtime.input
 
         var stack = ins[input].witness.stack
@@ -155,7 +171,7 @@ extension Transaction {
 
             // BIP141: The witnessScript (≤ 10,000 bytes) is popped off the initial witness stack.
             guard let witnessScriptRaw = stack.popLast() else {
-                preconditionFailure()
+                throw ScriptError.missingWitness
             }
             // This check is repeated inside ``Script.run()``.
             if witnessScriptRaw.count > Script.maxScriptSize {
@@ -181,7 +197,7 @@ extension Transaction {
     }
 
     /// BIP341, BIP342
-    private func verifyTaproot(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws {
+    private func verifyTaproot(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws(ScriptError) {
         let input = runtime.input
         let prevouts = runtime.prevouts
         let config = runtime.config

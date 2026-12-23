@@ -1052,14 +1052,18 @@ extension BlockchainService {
         }
 
         do {
-            if !tx.verifyScripts(prevouts: prevouts, config: .standard) {
-                logger.error("Failed script validation")
+            do {
+                try tx.verifyScripts(prevouts: prevouts, config: .standard)
+            } catch {
+                logger.error("Failed script validation: \(error)")
                 throw TransactionValidationError.scriptError
             }
 
             // TODO-062: Pass validation cache into policy checks
-            if !tx.verifyScripts(prevouts: prevouts, config: .mandatory) {
-                logger.error("Failed script validation")
+            do {
+                try tx.verifyScripts(prevouts: prevouts, config: .mandatory)
+            } catch {
+                logger.error("Failed script validation: \(error)")
                 throw TransactionValidationError.scriptError
             }
         } catch {
@@ -2009,11 +2013,11 @@ extension BlockchainService {
 
         let (toSpend, spending) = try createSignetTransactions(block: block, challenge: challenge)
 
-        guard
-            spending.verifyScripts(
+        do {
+            try spending.verifyScripts(
                 prevouts: [toSpend.outs[0]], config: [.payToScriptHash, .witness, .strictDER, .nullDummy])
-        else {
-            logger.error("signet block signature validation failure")
+        } catch {
+            logger.error("signet block signature validation failure: \(error)")
             throw .badSignetBlockSignature
         }
     }
@@ -2275,8 +2279,10 @@ extension BlockchainService {
             }
 
             if !tx.isCoinbase, scriptCheckReason != nil {
-                guard tx.verifyScripts(prevouts: prevouts, config: scriptConfig) else {
-                    logger.error("Invalid script in transaction #\(txIndex), block \(block.idHex)")
+                do {
+                    try tx.verifyScripts(prevouts: prevouts, config: scriptConfig)
+                } catch {
+                    logger.error("Invalid script in transaction #\(txIndex), block \(block.idHex): \(error)")
                     throw .invalidTransactionInBlock(.scriptError)
                 }
             }
@@ -2598,11 +2604,11 @@ extension BlockchainService {
             witness = []
         }
 
-        guard
-            spending.verifyScripts(
+        do {
+            try spending.verifyScripts(
                 prevouts: [toSpend.outs[0]], config: [.payToScriptHash, .witness, .strictDER, .nullDummy])
-        else {
-            logger.error("issue generating block: signet block signature validation failure")
+        } catch {
+            logger.error("issue generating block: signet block signature validation failure: \(error)")
             throw .badSignetBlockSignature
         }
 

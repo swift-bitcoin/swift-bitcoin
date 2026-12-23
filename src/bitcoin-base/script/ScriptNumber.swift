@@ -34,7 +34,7 @@ public struct ScriptNumber: Equatable, Sendable {
 
     public private(set) var value: Int
 
-    public init(_ value: Int) throws {
+    public init(_ value: Int) throws(ScriptError) {
         guard value.magnitude <= Self.maxValue else {
             throw ScriptError.numberOverflow
         }
@@ -53,7 +53,7 @@ public struct ScriptNumber: Equatable, Sendable {
         value.signum() == -1
     }
 
-    mutating func add(_ b: ScriptNumber) throws {
+    mutating func add(_ b: ScriptNumber) throws(ScriptError) {
         let newValue = value + b.value
         if newValue.magnitude > Self.maxValue {
             throw ScriptError.numberOverflow
@@ -68,11 +68,11 @@ public struct ScriptNumber: Equatable, Sendable {
 
 extension ScriptNumber: BinaryEncodable {
     /// BIP62 rule 4: Zero-padded number pushes Any time a script opcode consumes a stack value that is interpreted as a number, it must be encoded in its shortest possible form. 'Negative zero' is not allowed.
-    public init(_ data: [UInt8], extendedLength: Bool = false, minimal: Bool = false) throws {
+    public init(_ data: [UInt8], extendedLength: Bool = false, minimal: Bool = false) throws(ScriptError) {
         try self.init(data.span, extendedLength: extendedLength, minimal: minimal)
     }
 
-    public init(_ data: Span<UInt8>, extendedLength: Bool = false, minimal: Bool = false) throws {
+    public init(_ data: Span<UInt8>, extendedLength: Bool = false, minimal: Bool = false) throws(ScriptError) {
         if data.isEmpty {
             value = 0
             return

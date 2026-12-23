@@ -71,8 +71,7 @@ struct BaseDocumentationExamples {
         spend.ins[2].witness = .init([sigExt2.data, sk.publicKey.data])
         // The witness only requires the signature
         spend.ins[3].witness = .init([sigExt3.data])
-        let result = spend.verifyScripts(prevouts: [prevout0, prevout1, prevout2, prevout3])
-        #expect(result)
+        try spend.verifyScripts(prevouts: [prevout0, prevout1, prevout2, prevout3])
     }
 
     @Test func signMultisigInput() async throws {
@@ -111,8 +110,7 @@ struct BaseDocumentationExamples {
         // Signatures need to appear in the right order, plus a dummy value
         spend.ins[input].script = [.zero, .pushBytes(sigExt0.data), .pushBytes(sigExt1.data)]
 
-        let result = spend.verifyScripts(prevouts: [prevout])
-        #expect(result)
+        try spend.verifyScripts(prevouts: [prevout])
     }
 
     @Test func signScriptHashMultisig() async throws {
@@ -150,8 +148,7 @@ struct BaseDocumentationExamples {
             .zero, .pushBytes(sigExt0.data), .pushBytes(sigExt1.data), .encodeMinimally(redeemScript.data),
         ]
 
-        let result = spend.verifyScripts(prevouts: [prevout])
-        #expect(result)
+        try spend.verifyScripts(prevouts: [prevout])
     }
 
     @Test func signWitnessScriptHashMultisig() async throws {
@@ -193,8 +190,7 @@ struct BaseDocumentationExamples {
         // Signatures need to appear in the right order, plus a dummy value
         spend.ins[input].witness = .init([[], sigExt0.data, sigExt1.data, redeemScript.data])
 
-        let result = spend.verifyScripts(prevouts: [prevout])
-        #expect(result)
+        try spend.verifyScripts(prevouts: [prevout])
     }
 
     @Test func signScriptHashWitnessKey() async throws {
@@ -235,8 +231,7 @@ struct BaseDocumentationExamples {
         spend.ins[input].witness = .init([sigExt.data, pubkey.data])
         spend.ins[input].script = [.encodeMinimally(redeemScript.data)]
 
-        let result = spend.verifyScripts(prevouts: [prevout])
-        #expect(result)
+        try spend.verifyScripts(prevouts: [prevout])
     }
 
     @Test func signScriptHashWitnessScript() async throws {
@@ -282,8 +277,7 @@ struct BaseDocumentationExamples {
         spend.ins[input].witness = .init([[], sigExt0.data, sigExt1.data, witnessScript.data])
         spend.ins[input].script = [.encodeMinimally(redeemScript.data)]
 
-        let result = spend.verifyScripts(prevouts: [prevout])
-        #expect(result)
+        try spend.verifyScripts(prevouts: [prevout])
     }
 
     @Test func signTapscript() async throws {
@@ -345,8 +339,7 @@ struct BaseDocumentationExamples {
             controlBlocks[0],
         ])
 
-        let result = spend.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try spend.verifyScripts(prevouts: prevouts)
     }
 
     @Test func standaloneScript() async throws {

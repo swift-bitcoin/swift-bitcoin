@@ -55,7 +55,7 @@ struct SatisfactionTests {
             signatures: signatures, preimages: spend.preimages, sequence: spend.sequence, lockTime: spend.lockTime)
         let satisfaction = try miniscript.satisfaction(using: satisfier, allowMalleable: spend.allowMalleable)
         tx.ins[0].witness = .init(satisfaction.witness + [witnessScript.data])
-        #expect(tx.verifyScripts(prevouts: [prevout]), "\(miniscript)")
+        #expect(throws: Never.self, "\(miniscript)") { try tx.verifyScripts(prevouts: [prevout]) }
         return satisfaction
     }
 

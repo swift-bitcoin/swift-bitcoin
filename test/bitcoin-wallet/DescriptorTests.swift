@@ -122,7 +122,7 @@ struct DescriptorTests {
             }
         }
         tx.ins[0].witness = .init(witness)
-        #expect(tx.verifyScripts(prevouts: [prevout]), "\(descriptor)")
+        #expect(throws: Never.self, "\(descriptor)") { try tx.verifyScripts(prevouts: [prevout]) }
         // The witness, with its element count, fits the estimate.
         let size = 1 + witness.reduce(0) { $0 + ($1.count < 0xfd ? 1 : 3) + $1.count }
         #expect(size <= descriptor.maxWitnessSize ?? 0)

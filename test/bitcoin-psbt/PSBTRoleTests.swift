@@ -52,7 +52,7 @@ struct PSBTRoleTests {
         for i in psbt.ins.indices { try psbt.sign(input: i, using: secretKey) }
         #expect(psbt.ins.allSatisfy { $0.partialSignatures.count == 1 })
         #expect(psbt.finalize().isEmpty)
-        #expect(try psbt.extractTransaction().verifyScripts(prevouts: prevouts))
+        try psbt.extractTransaction().verifyScripts(prevouts: prevouts)
     }
 
     @Test("A key that isn't the input's adds no signature (BIP174)", arguments: Kind.allCases)
@@ -203,7 +203,7 @@ struct PSBTRoleTests {
         #expect(mismatched.ins[0].finalScriptSig == nil && mismatched.ins[0].finalScriptWitness == nil)
         #expect(mismatched.ins[0].partialSignatures.count == 1)
         #expect(psbt.finalize().isEmpty)
-        #expect(try psbt.extractTransaction().verifyScripts(prevouts: prevouts))
+        try psbt.extractTransaction().verifyScripts(prevouts: prevouts)
     }
 
     @Test("Taproot signatures of another sighash type than the input's aren't finalized (BIP174)")
