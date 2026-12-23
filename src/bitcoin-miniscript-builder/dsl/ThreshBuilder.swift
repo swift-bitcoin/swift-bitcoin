@@ -4,7 +4,9 @@
 ///
 /// You don't build these directly: ``ThreshBuilder`` and the `Thresh(k, x1, …)` functions do.
 public protocol ThreshSubexpressions: Sendable {
+    /// The script context all the subexpressions share.
     associatedtype Context: ScriptContext
+    /// The subexpressions, in order.
     var subexpressions: [any MiniscriptExp] { get }
 }
 
@@ -14,6 +16,7 @@ public protocol ThreshSubexpressionsZ: ThreshSubexpressions {}
 /// The first subexpression of a ``Thresh_``.
 public struct ThreshFirst<X: ExpB & ModD & ModU>: ThreshSubexpressions {
     public typealias Context = X.Context
+    /// Starts the subexpressions with `x`.
     public init(_ x: X) { self.x = x }
     let x: X
     public var subexpressions: [any MiniscriptExp] { [x] }
@@ -25,6 +28,7 @@ extension ThreshFirst: ThreshSubexpressionsZ where X: ModZ {}
 public struct ThreshNext<Previous: ThreshSubexpressions, X: ExpW & ModD & ModU>: ThreshSubexpressions
 where X.Context == Previous.Context {
     public typealias Context = Previous.Context
+    /// Appends `x` to `previous`.
     public init(_ previous: Previous, _ x: X) {
         self.previous = previous
         self.x = x
@@ -40,6 +44,7 @@ extension ThreshNext: ThreshSubexpressionsZ where Previous: ThreshSubexpressions
 public struct ThreshEach<Previous: ThreshSubexpressions, X: ExpW & ModD & ModU>: ThreshSubexpressions
 where X.Context == Previous.Context {
     public typealias Context = Previous.Context
+    /// Appends `xs` to `previous`.
     public init(_ previous: Previous, _ xs: [X]) {
         self.previous = previous
         self.xs = xs
@@ -60,10 +65,13 @@ extension ThreshEach: ThreshSubexpressionsZ where Previous: ThreshSubexpressions
 /// leaves infer it from the rest of the expression just as they do outside the block.
 @resultBuilder
 public enum ThreshBuilder<Context: ScriptContext> {
+    /// Accepts a `Bdu` line.
     public static func buildExpression<X: ExpB & ModD & ModU>(_ x: X) -> X where X.Context == Context { x }
 
+    /// Accepts a `Wdu` line.
     public static func buildExpression<X: ExpW & ModD & ModU>(_ x: X) -> X where X.Context == Context { x }
 
+    /// Starts the subexpressions with the first line, which must be `Bdu`.
     public static func buildPartialBlock<X: ExpB & ModD & ModU>(first x: X) -> ThreshFirst<X> {
         ThreshFirst(x)
     }
@@ -71,14 +79,17 @@ public enum ThreshBuilder<Context: ScriptContext> {
     /// The body of a `for` loop.
     public static func buildPartialBlock<X: ExpW & ModD & ModU>(first x: X) -> X { x }
 
+    /// Appends the next line, which must be `Wdu`.
     public static func buildPartialBlock<Previous: ThreshSubexpressions, X: ExpW & ModD & ModU>(
         accumulated previous: Previous, next x: X
     ) -> ThreshNext<Previous, X> where X.Context == Previous.Context {
         ThreshNext(previous, x)
     }
 
+    /// Collects the iterations of a `for` loop.
     public static func buildArray<X: ExpW & ModD & ModU>(_ xs: [X]) -> [X] { xs }
 
+    /// Appends the lines of a `for` loop.
     public static func buildPartialBlock<Previous: ThreshSubexpressions, X: ExpW & ModD & ModU>(
         accumulated previous: Previous, next xs: [X]
     ) -> ThreshEach<Previous, X> where X.Context == Previous.Context {

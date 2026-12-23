@@ -14,6 +14,7 @@ public protocol MiniscriptExp: Sendable, CustomStringConvertible {
     /// The script context, ``P2WSH`` or ``Tapscript``. All subexpressions share it.
     associatedtype Context: ScriptContext
 
+    /// The script this expression compiles to, as operations.
     var compiled: [Script.Operation] { get }
 
     /// The complete type and properties of this expression, including the "k" (no timelock mixing) property.

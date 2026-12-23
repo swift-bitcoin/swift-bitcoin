@@ -44,8 +44,11 @@ public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
         self.tree = tree
     }
 
+    /// The script context the expression is used in.
     public let context: Context
+    /// The expression's type and properties, including `k`: no timelock mixing.
     public let properties: MiniscriptProperties
+    /// The expression's script, as operations. `Script(miniscript)` makes a script from it.
     public let compiled: [Script.Operation]
     let keys: [String]
     /// The desugared expression.

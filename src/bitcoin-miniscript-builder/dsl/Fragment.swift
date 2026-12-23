@@ -15,6 +15,7 @@ public import struct BitcoinCrypto.SHA256d // internal
 
 /// Semantics: `false`; Miniscript: `0`;  BitcoinScript: `0`
 public struct Zero<Context: ScriptContext>: ExpB, ModZ, ModU, ModD {
+    /// Creates `0`.
     public init() {}
 
     public var compiled: [Script.Operation] {
@@ -28,6 +29,7 @@ public struct Zero<Context: ScriptContext>: ExpB, ModZ, ModU, ModD {
 
 /// Semantics: `true`; Miniscript: `1`; BitcoinScript: `1`.
 public struct One<Context: ScriptContext>: ExpB, ModZ, ModU {
+    /// Creates `1`.
     public init() {}
 
     public var compiled: [Script.Operation] {
@@ -41,6 +43,7 @@ public struct One<Context: ScriptContext>: ExpB, ModZ, ModU {
 
 /// Semantics: `check(key)`; Miniscript: `pk_k(key)`; BitcoinScript: `<key>`.
 public struct PK_K<Context: ScriptContext>: ExpK, ModO, ModN, ModD, ModU {
+    /// Creates `pk_k(key)`.
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
 
@@ -57,6 +60,7 @@ public struct PK_K<Context: ScriptContext>: ExpK, ModO, ModN, ModD, ModU {
 
 /// Semantics: `check(key)`; Miniscript: `pk_h(key)`; BitcoinScript: `DUP HASH160 <HASH160(key)> EQUALVERIFY`.
 public struct PK_H<Context: ScriptContext>: ExpK, ModN, ModD, ModU {
+    /// Creates `pk_h(key)`.
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
 
@@ -74,6 +78,7 @@ public struct PK_H<Context: ScriptContext>: ExpK, ModN, ModD, ModU {
 
 /// Semantics: `check(key)`; Miniscript: `pk(key) = c:pk_k(key)`; BitcoinScript: `<key> CHECKSIG`.
 public struct PK<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
+    /// Creates `pk(key)`.
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
     public var compiled: [Script.Operation] { C_(PK_K<Context>(key)).compiled }
@@ -87,6 +92,7 @@ public struct PK<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
 
 /// Semantics: `check(key)`; Miniscript: `pkh(key) = c:pk_h(key)`; BitcoinScript: `DUP HASH160 <HASH160(key)> EQUALVERIFY CHECKSIG`.
 public struct PKH<Context: ScriptContext>: ExpB, ModN, ModD, ModU {
+    /// Creates `pkh(key)`.
     public init(_ key: PublicKey) { self.key = key }
     let key: PublicKey
     public var compiled: [Script.Operation] { C_(PK_H<Context>(key)).compiled }
@@ -140,6 +146,9 @@ public struct After<Context: ScriptContext>: ExpB, ModZ {
 
 /// Semantics: `len(x) = 32 and SHA256(x) = h`; Miniscript: `sha256(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY SHA256 <h> EQUAL`.
 public struct SHA256<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
+    /// Creates `sha256(h)`.
+    ///
+    /// - Precondition: `h` is 32 bytes long.
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::SHA256.Digest.byteCount)
         self.h = h
@@ -159,6 +168,9 @@ public struct SHA256<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
 
 /// Semantics: `len(x) = 32 and HASH256(x) = h`; Miniscript: `hash256(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY HASH256 <h> EQUAL`.
 public struct Hash256<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
+    /// Creates `hash256(h)`.
+    ///
+    /// - Precondition: `h` is 32 bytes long.
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::SHA256d.Digest.byteCount)
         self.h = h
@@ -179,6 +191,9 @@ public struct Hash256<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
 
 /// Semantics: `len(x) = 32 and RIPEMD160(x) = h`; Miniscript: `ripemd160(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY RIPEMD160 <h> EQUAL`.
 public struct RIPEMD160<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
+    /// Creates `ripemd160(h)`.
+    ///
+    /// - Precondition: `h` is 20 bytes long.
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::RIPEMD160.Digest.byteCount)
         self.h = h
@@ -199,6 +214,9 @@ public struct RIPEMD160<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
 
 /// Semantics: `len(x) = 32 and HASH160(x) = h`; Miniscript: `hash160(h)`; BitcoinScript: `SIZE <32> EQUALVERIFY HASH160 <h> EQUAL`.
 public struct Hash160<Context: ScriptContext>: ExpB, ModO, ModN, ModD, ModU {
+    /// Creates `hash160(h)`.
+    ///
+    /// - Precondition: `h` is 20 bytes long.
     public init(_ h: [UInt8]) {
         precondition(h.count == BitcoinCrypto::Hash160.Digest.byteCount)
         self.h = h
@@ -248,14 +266,17 @@ where Y.Context == X.Context, Z.Context == X.Context {
 }
 
 extension AndOr: ExpB where Y: ExpB, Z: ExpB {
+    /// Creates `andor(x,y,z)`.
     public init(_ x: X, _ y: Y, _ z: Z) { self.init(x: x, y: y, z: z) }
 }
 
 extension AndOr: ExpK where Y: ExpK, Z: ExpK {
+    /// Creates `andor(x,y,z)`.
     public init(_ x: X, _ y: Y, _ z: Z) { self.init(x: x, y: y, z: z) }
 }
 
 extension AndOr: ExpV where Y: ExpV, Z: ExpV {
+    /// Creates `andor(x,y,z)`.
     public init(_ x: X, _ y: Y, _ z: Z) { self.init(x: x, y: y, z: z) }
 }
 
@@ -270,6 +291,7 @@ extension AndOr: ModD where Z: ModD {}
 public struct AndV<X: ExpV, Y: ExpBKV>: ExpBKV where Y.Context == X.Context {
     public typealias Context = X.Context
 
+    /// Creates `and_v(x,y)`.
     public init(_ x: X, _ y: Y) {
         self.x = x
         self.y = y
@@ -304,6 +326,7 @@ extension AndV: ModU where Y: ModU {}
 public struct AndB<X: ExpB, Y: ExpW>: ExpB, ModU where Y.Context == X.Context {
     public typealias Context = X.Context
 
+    /// Creates `and_b(x,y)`.
     public init(_ x: X, _ y: Y) {
         self.x = x
         self.y = y
@@ -332,6 +355,7 @@ extension AndB: ModD where X: ModD, Y: ModD {}
 public struct AndN<X: ExpB & ModD & ModU, Y: ExpB>: ExpB, ModD where Y.Context == X.Context {
     public typealias Context = X.Context
 
+    /// Creates `and_n(x,y)`.
     public init(_ x: X, _ y: Y) {
         self.x = x
         self.y = y
@@ -359,6 +383,7 @@ extension AndN: ModU where Y: ModU {}
 public struct OrB<X: ExpB & ModD, Z: ExpW & ModD>: ExpB, ModD, ModU where Z.Context == X.Context {
     public typealias Context = X.Context
 
+    /// Creates `or_b(x,z)`.
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -385,6 +410,7 @@ extension OrB: ModO where X: ModZ, Z: ModO {}
 public struct OrC<X: ExpB & ModD & ModU, Z: ExpV>: ExpV where Z.Context == X.Context {
     public typealias Context = X.Context
 
+    /// Creates `or_c(x,z)`.
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -411,6 +437,7 @@ extension OrC: ModO where X: ModO, Z: ModZ {}
 public struct OrD<X: ExpB & ModD & ModU, Z: ExpB>: ExpB where Z.Context == X.Context {
     public typealias Context = X.Context
 
+    /// Creates `or_d(x,z)`.
     public init(_ x: X, _ z: Z) {
         self.x = x
         self.z = z
@@ -462,14 +489,17 @@ public struct OrI<X: ExpBKV, Z: ExpBKV>: ExpBKV where Z.Context == X.Context {
 }
 
 extension OrI: ExpB where X: ExpB, Z: ExpB {
+    /// Creates `or_i(x,z)`.
     public init(_ x: X, _ z: Z) { self.init(x: x, z: z) }
 }
 
 extension OrI: ExpK where X: ExpK, Z: ExpK {
+    /// Creates `or_i(x,z)`.
     public init(_ x: X, _ z: Z) { self.init(x: x, z: z) }
 }
 
 extension OrI: ExpV where X: ExpV, Z: ExpV {
+    /// Creates `or_i(x,z)`.
     public init(_ x: X, _ z: Z) { self.init(x: x, z: z) }
 }
 
@@ -547,6 +577,9 @@ public struct Multi: ExpB, ModN, ModD, ModU {
     /// Maximum number of keys in `multi` (`CHECKMULTISIG` limit).
     public static let maxKeys = MiniscriptProperties.maxMultiKeys
 
+    /// Creates `multi(k,keys…)`.
+    ///
+    /// - Precondition: `1 ≤ k ≤ n ≤` ``maxKeys``, where `n` is the number of keys.
     public init(_ k: Int, _ keys: PublicKey...) {
         precondition(keys.count >= 1 && keys.count <= Self.maxKeys)
         precondition(k >= 1)
@@ -583,6 +616,9 @@ public struct Multi: ExpB, ModN, ModD, ModU {
 public struct MultiA: ExpB, ModD, ModU {
     public typealias Context = Tapscript
 
+    /// Creates `multi_a(k,keys…)`.
+    ///
+    /// - Precondition: `1 ≤ k ≤ n ≤ 255`, where `n` is the number of keys.
     public init(_ k: Int, _ keys: PublicKey...) {
         precondition(keys.count >= 1 && keys.count <= UInt8.max)
         precondition(k >= 1)

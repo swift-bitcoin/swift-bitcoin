@@ -24,16 +24,23 @@ extension Miniscript {
             /// The fragment with its arguments that aren't subexpressions (`pk_k(K)`, `thresh(2)`, `and_v`), or the
             /// wrapper (`v:`).
             public let expression: String
+            /// The subexpression's type and properties.
             public let properties: MiniscriptProperties
         }
 
+        /// The script context of the expression.
         public let context: Context
+        /// The expression's script, as operations.
         public let script: [Script.Operation]
+        /// Worst-case resources spending the expression uses.
         public let resources: ResourceUsage
+        /// Reasons the expression isn't safe or practical to use as a spending policy; empty when it is sane.
         public let sanityIssues: [SanityIssue]
         /// Every subexpression, the top-level expression first, each followed by its own subexpressions.
         public let subexpressions: [Subexpression]
 
+        /// A readable report: the script size, the satisfaction and dissatisfaction costs, the sanity issues, and each
+        /// subexpression with its properties, indented by depth.
         public var description: String {
             var lines = [String]()
             func witness(_ label: String, _ witness: ResourceUsage.Witness?) {

@@ -4,10 +4,12 @@ import Crypto
 
 /// Whether a satisfier can provide a value: a signature or a preimage.
 public enum Availability<Value: Sendable>: Sendable {
+    /// The value is available.
     case available(Value)
     /// Possibly available, for example a signature that will be added later. The value is a placeholder of the right
     /// size, so satisfactions built with it give the witness size.
     case maybe(Value)
+    /// The value isn't available.
     case unavailable
 }
 
@@ -15,8 +17,16 @@ extension Availability: Equatable where Value: Equatable {}
 
 /// A hash function of the `sha256`, `hash256`, `ripemd160` and `hash160` fragments.
 public enum HashFunction: Sendable {
-    case sha256, hash256, ripemd160, hash160
+    /// SHA-256.
+    case sha256
+    /// Double SHA-256.
+    case hash256
+    /// RIPEMD-160.
+    case ripemd160
+    /// RIPEMD-160 of SHA-256.
+    case hash160
 
+    /// The hash of `data` under this function.
     public func hash(_ data: [UInt8]) -> [UInt8] {
         switch self {
         case .sha256: [UInt8](BitcoinCrypto::SHA256.hash(data: data))
@@ -47,10 +57,15 @@ public protocol MiniscriptSatisfier {
 }
 
 extension MiniscriptSatisfier {
+    /// No signature.
     public func signature(for key: PublicKey, in context: Miniscript.Context) -> Availability<[UInt8]> { .unavailable }
+    /// No preimage.
     public func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]> { .unavailable }
+    /// Not satisfied.
     public func checkOlder(_ n: Int) -> Bool { false }
+    /// Not satisfied.
     public func checkAfter(_ n: Int) -> Bool { false }
+    /// No key.
     public func publicKey(forKeyHash hash: [UInt8], in context: Miniscript.Context) -> PublicKey? { nil }
 }
 
@@ -97,6 +112,7 @@ public struct Satisfier: MiniscriptSatisfier, Sendable {
         signatures.keys.first { [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData($0))) == hash }
     }
 
+    /// The first of the preimages that is 32 bytes long and hashes to `hash` under `function`.
     public func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]> {
         preimages.first { $0.count == 32 && function.hash($0) == hash }.map { .available($0) } ?? .unavailable
     }

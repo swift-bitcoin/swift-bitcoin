@@ -8,15 +8,26 @@ import BitcoinMiniscriptCore
 /// `and` and `or` are thresholds: `thresh(n,…)` of `n` subpolicies and `thresh(1,…)`. As in rust-miniscript, lifting
 /// gives the ``normalized`` form.
 public indirect enum SemanticPolicy: Hashable, Sendable, CustomStringConvertible {
+    /// `UNSATISFIABLE`: nothing can spend.
     case unsatisfiable
+    /// `TRIVIAL`: anyone can spend.
     case trivial
+    /// `pk(K)`: a signature by the key, in hex.
     case key(String)
+    /// `after(n)`: the transaction's lock time is at least `n`, a block height or a time.
     case after(Int)
+    /// `older(n)`: the spending input's relative lock time is at least `n`, in blocks or time, encoded as in a
+    /// sequence.
     case older(Int)
+    /// `sha256(H)`: the preimage of a SHA-256 hash.
     case sha256([UInt8])
+    /// `hash256(H)`: the preimage of a double SHA-256 hash.
     case hash256([UInt8])
+    /// `ripemd160(H)`: the preimage of a RIPEMD-160 hash.
     case ripemd160([UInt8])
+    /// `hash160(H)`: the preimage of a HASH160 hash.
     case hash160([UInt8])
+    /// `thresh(k,X1,…,Xn)`: at least `k` of the subpolicies. `and` and `or` are thresholds of all and of one.
     case thresh(Int, [SemanticPolicy])
 
     /// Flattens nested `and`s and `or`s, and removes `TRIVIAL` and `UNSATISFIABLE` subpolicies, as rust-miniscript's

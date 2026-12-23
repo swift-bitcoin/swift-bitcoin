@@ -12,18 +12,30 @@ private typealias Timelocks = MiniscriptProperties.Timelocks
 /// `or(99@X,1@Y)`, `thresh(k,X1,…,Xn)`, `UNSATISFIABLE` and `TRIVIAL`. Keys are written as they will appear in
 /// the compiled Miniscript: hex, compressed for P2WSH and x-only for Tapscript.
 public indirect enum Policy: Hashable, Sendable, CustomStringConvertible {
+    /// `UNSATISFIABLE`: nothing can spend.
     case unsatisfiable
+    /// `TRIVIAL`: anyone can spend.
     case trivial
+    /// `pk(K)`: a signature by the key, written in hex as it appears in the compiled Miniscript.
     case key(String)
+    /// `after(n)`: the transaction's lock time is at least `n`, a block height or a time.
     case after(Int)
+    /// `older(n)`: the spending input's relative lock time is at least `n`, in blocks or time, encoded as in a
+    /// sequence.
     case older(Int)
+    /// `sha256(H)`: the preimage of a SHA-256 hash.
     case sha256([UInt8])
+    /// `hash256(H)`: the preimage of a double SHA-256 hash.
     case hash256([UInt8])
+    /// `ripemd160(H)`: the preimage of a RIPEMD-160 hash.
     case ripemd160([UInt8])
+    /// `hash160(H)`: the preimage of a HASH160 hash.
     case hash160([UInt8])
+    /// `and(X,Y)`: both policies.
     case and(Policy, Policy)
     /// Either policy, with relative weights: the probabilities that each is the one used to spend.
     case or(Int, Policy, Int, Policy)
+    /// `thresh(k,X1,…,Xn)`: at least `k` of the policies.
     case thresh(Int, [Policy])
 
     /// `or(X,Y)` with equal weights.
@@ -66,6 +78,7 @@ public indirect enum Policy: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
+    /// The policy in the policy language, with the weights of `or`s that aren't equal.
     public var description: String {
         switch self {
         case .unsatisfiable: "UNSATISFIABLE"
