@@ -38,7 +38,7 @@ struct AnalysisTests {
         func signature(for key: PublicKey, in context: Miniscript.Context) -> Availability<[UInt8]> {
             .available([UInt8](repeating: 1, count: context == .tapscript ? 65 : 72))
         }
-        func preimage(for hash: [UInt8], _ function: Miniscript.HashFunction) -> Availability<[UInt8]> {
+        func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]> {
             .available([UInt8](repeating: 2, count: 32))
         }
         func checkOlder(_ n: Int) -> Bool { true }

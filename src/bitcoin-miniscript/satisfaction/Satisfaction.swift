@@ -200,7 +200,7 @@ extension ASTNode {
             case "after":
                 return (.invalid, satisfier.checkAfter(number(args[0])) ? .empty : .invalid)
             case "sha256", "hash256", "ripemd160", "hash160":
-                let function: Miniscript.HashFunction =
+                let function: HashFunction =
                     switch name {
                     case "sha256": .sha256
                     case "hash256": .hash256
