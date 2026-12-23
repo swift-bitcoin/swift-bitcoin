@@ -1,7 +1,7 @@
-# ``Bitcoin``
+# ``SwiftBitcoin``
 
 @Metadata {
-    @DisplayName("Bitcoin")
+    @DisplayName("Swift Bitcoin")
     @TitleHeading("Swift Bitcoin framework")
     @CallToAction(url: "https://github.com/swift-bitcoin/swift-bitcoin/archive/refs/heads/develop.zip", purpose: download)
 }
@@ -10,7 +10,7 @@ Pure-Swift Bitcoin client implementation with full node capabilities.
 
 ## Overview
 
-> Swift Bitcoin modules: Bitcoin (umbrella) | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Swift Bitcoin modules: Swift Bitcoin | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 The Swift Bitcoin package contains:
 - The _Bitcoin_ Swift umbrella library.
@@ -30,7 +30,7 @@ The Swift Bitcoin package contains:
 
 <!-- links -->
 
-[bitcoin]: /documentation/bitcoin
+[swiftbitcoin]: /documentation/swiftbitcoin
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript

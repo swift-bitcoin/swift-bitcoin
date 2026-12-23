@@ -9,7 +9,7 @@ Basic elements of the Bitcoin protocol, namely transactions and scripts.
 
 ## Overview
 
-> Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | [Crypto][crypto] | Base | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Swift Bitcoin modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | Base | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 _BitcoinBase_ basic usage:
 
@@ -56,7 +56,7 @@ let sighash = SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptC
 
 <!-- links -->
 
-[bitcoin]: /documentation/bitcoin
+[swiftbitcoin]: /documentation/swiftbitcoin
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript

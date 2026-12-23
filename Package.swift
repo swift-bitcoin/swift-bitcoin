@@ -80,6 +80,12 @@ let package = Package(
             path: "src/bitcoin",
             swiftSettings: swiftSettings
         ),
+        // Documentation only: package-wide articles and tutorials. No product; not part of the public API.
+        .target(
+            name: "SwiftBitcoin",
+            path: "src/swift-bitcoin",
+            swiftSettings: swiftSettings
+        ),
         .target(
             name: "BitcoinRPC",
             dependencies: [

@@ -9,7 +9,7 @@ Generate and decode Bitcoin addresses. Manage mnemonic seeds and derive Hierarch
 
 ## Overview
 
-> Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | Wallet | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Swift Bitcoin modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | Wallet | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 Use BitcoinWallet to generate addresses from public keys or scripts and to decode either legacy, segregated witness or taproot addresses.
 
@@ -110,7 +110,7 @@ Miniscript under `wsh()` and in `tr()` leaves takes key expressions too (``Descr
 [bip380]: https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki
 [bip389]: https://github.com/bitcoin/bips/blob/master/bip-0389.mediawiki
 
-[bitcoin]: /documentation/bitcoin
+[swiftbitcoin]: /documentation/swiftbitcoin
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript

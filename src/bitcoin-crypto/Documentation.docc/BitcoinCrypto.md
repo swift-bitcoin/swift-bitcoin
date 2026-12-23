@@ -9,7 +9,7 @@ Elliptic curve cryptography, hash function library and Bitcoin-specific coders.
 
 ## Overview
 
-> Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | Crypto | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Swift Bitcoin modules: [Swift Bitcoin][swiftbitcoin] | Crypto | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 Use BitcoinCrypto to perform Bitcoin-related cryptographic operations:
 
@@ -51,7 +51,7 @@ Encode and decode binary data into and from strings using Base58 or Bech32 encod
 
 <!-- links -->
 
-[bitcoin]: /documentation/bitcoin
+[swiftbitcoin]: /documentation/swiftbitcoin
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript
