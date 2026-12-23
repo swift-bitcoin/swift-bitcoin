@@ -203,7 +203,7 @@ struct NodeServiceTests: ~Copyable {
         #expect(messageHS6_getheaders.command == .getheaders)
 
         let halGetHeaders = try GetHeadersMessage(messageHS6_getheaders.payload)
-        #expect(halGetHeaders.locatorHashes.count == 1)
+        #expect(halGetHeaders.locator.count == 1)
 
         // Hal --(feefilter)->> …
         let messageHS7_feefilter = try #require(await hal.popMessage(satoshiPeer))
@@ -234,7 +234,7 @@ struct NodeServiceTests: ~Copyable {
         #expect(messageSH6_getheaders.command == .getheaders)
 
         let satoshiGetHeaders = try GetHeadersMessage(messageSH6_getheaders.payload)
-        #expect(satoshiGetHeaders.locatorHashes.count == 2)
+        #expect(satoshiGetHeaders.locator.count == 2)
 
         // Satoshi --(feefilter)->> …
         let messageSH7_feefilter = try #require(await satoshi.popMessage(halPeer))
@@ -268,7 +268,7 @@ struct NodeServiceTests: ~Copyable {
         #expect(messageSH9_headers.command == .headers)
 
         let satoshiHeaders = try HeadersMessage(messageSH9_headers.payload)
-        #expect(satoshiHeaders.items.count == 1)
+        #expect(satoshiHeaders.headers.count == 1)
 
         // … --(feefilter)->> Satoshi
         try await satoshi.processMessage(messageHS7_feefilter, from: halPeer) // No response expected
@@ -295,7 +295,7 @@ struct NodeServiceTests: ~Copyable {
         #expect(messageHS8_headers.command == .headers)
 
         let halHeaders = try HeadersMessage(messageHS8_headers.payload)
-        #expect(halHeaders.items.count == 0)
+        #expect(halHeaders.headers.count == 0)
 
         // … --(feefilter)->> Hal
         try await hal.processMessage(messageSH7_feefilter, from: satoshiPeer) // No response expected
@@ -408,7 +408,7 @@ struct NodeServiceTests: ~Copyable {
     func badInitialMessage() async throws {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
-        let messageHS0_verack = NetworkMessage(.verack)
+        let messageHS0_verack = NetworkMessage(.verack, magicBytes: NodeNetwork.regtest.magicBytes)
         await #expect(throws: NodeService.Error.versionMissing) {
             try await satoshi.processMessage(messageHS0_verack, from: halPeer)
         }
@@ -420,7 +420,7 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage().data)
+        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 
@@ -433,7 +433,7 @@ struct NodeServiceTests: ~Copyable {
         // Satoshi --(sendaddrv2)->> …
         _ = try #require(await satoshi.popMessage(halPeer))
 
-        let messageHS1_verack = NetworkMessage(.verack)
+        let messageHS1_verack = NetworkMessage(.verack, magicBytes: NodeNetwork.regtest.magicBytes)
         await #expect(throws: NodeService.Error.missingWTXIDRelayPreference) {
             try await satoshi.processMessage(messageHS1_verack, from: halPeer)
         }
@@ -445,7 +445,7 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage().data)
+        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 
@@ -458,10 +458,10 @@ struct NodeServiceTests: ~Copyable {
         // Satoshi --(sendaddrv2)->> …
         _ = try #require(await satoshi.popMessage(halPeer))
 
-        let messageHS1_wtxidrelay = NetworkMessage(.wtxidrelay)
+        let messageHS1_wtxidrelay = NetworkMessage(.wtxidrelay, magicBytes: NodeNetwork.regtest.magicBytes)
         try await satoshi.processMessage(messageHS1_wtxidrelay, from: halPeer)
 
-        let messageHS2_verack = NetworkMessage(.verack)
+        let messageHS2_verack = NetworkMessage(.verack, magicBytes: NodeNetwork.regtest.magicBytes)
         await #expect(throws: NodeService.Error.missingV2AddrPreference) {
             try await satoshi.processMessage(messageHS2_verack, from: halPeer)
         }
@@ -473,7 +473,7 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage().data)
+        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 
@@ -486,10 +486,10 @@ struct NodeServiceTests: ~Copyable {
         // Satoshi --(sendaddrv2)->> …
         _ = try #require(await satoshi.popMessage(halPeer))
 
-        let messageHS1_sendaddrv2 = NetworkMessage(.sendaddrv2)
+        let messageHS1_sendaddrv2 = NetworkMessage(.sendaddrv2, magicBytes: NodeNetwork.regtest.magicBytes)
         try await satoshi.processMessage(messageHS1_sendaddrv2, from: halPeer)
 
-        let messageHS2_verack = NetworkMessage(.verack)
+        let messageHS2_verack = NetworkMessage(.verack, magicBytes: NodeNetwork.regtest.magicBytes)
         await #expect(throws: NodeService.Error.missingWTXIDRelayPreference) {
             try await satoshi.processMessage(messageHS2_verack, from: halPeer)
         }
@@ -501,7 +501,7 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage().data)
+        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 
@@ -514,16 +514,16 @@ struct NodeServiceTests: ~Copyable {
         // Satoshi --(sendaddrv2)->> …
         _ = try #require(await satoshi.popMessage(halPeer))
 
-        let messageHS1_sendaddrv2 = NetworkMessage(.sendaddrv2)
+        let messageHS1_sendaddrv2 = NetworkMessage(.sendaddrv2, magicBytes: NodeNetwork.regtest.magicBytes)
         try await satoshi.processMessage(messageHS1_sendaddrv2, from: halPeer)
 
-        let messageHS2_wtxidrelay = NetworkMessage(.wtxidrelay)
+        let messageHS2_wtxidrelay = NetworkMessage(.wtxidrelay, magicBytes: NodeNetwork.regtest.magicBytes)
         try await satoshi.processMessage(messageHS2_wtxidrelay, from: halPeer)
 
         // Satoshi --(verack)->> …
         _ = try #require(await satoshi.popMessage(halPeer))
 
-        let messageHS3_verack = NetworkMessage(.verack)
+        let messageHS3_verack = NetworkMessage(.verack, magicBytes: NodeNetwork.regtest.magicBytes)
         try await satoshi.processMessage(messageHS3_verack, from: halPeer)
 
         // Satoshi --(sendcmpct)->> …

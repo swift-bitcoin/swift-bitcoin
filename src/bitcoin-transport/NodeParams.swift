@@ -1,6 +1,6 @@
 public struct NodeParams: Sendable {
     public init(
-        network: NodeNetwork = .regtest, version: ProtocolVersion = .latest, services: ProtocolServices = .all,
+        network: NodeNetwork = .regtest, version: ProtocolVersion = .latest, services: ProtocolServices = [.network, .witness],
         maxInTransitBlocks: Int = 16,
         highBandwidthCompactBlocks: Bool = false,
         keepAliveFrequency: Int? = 2 * 60, pongTolerance: Int = 20 * 60

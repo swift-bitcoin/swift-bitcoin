@@ -236,7 +236,7 @@ public actor NodeService: Sendable {
      */
 
     /// Registers a peer with the node. Incoming means we are the listener. Otherwise we are the node initiating the connection.
-    public func addPeer(host: String = IPv4Address.empty.description, port: Int = 0, incoming: Bool = true) -> PeerID {
+    public func addPeer(host: String = "0.0.0.0", port: Int = 0, incoming: Bool = true) -> PeerID {
         let id = maxPeerID
         maxPeerID += 1
         state.peers[id] = PeerState(address: IPv6Address.fromHost(host), host: host, port: port, incoming: incoming)
@@ -431,16 +431,13 @@ public actor NodeService: Sendable {
 
     private func sendTx(_ tx: Transaction, to id: PeerID) async {
         guard state.peers[id] != nil else { return }
-        let inventoryMessage = InventoryMessage(items: [.init(type: .witnessTx, hash: tx.witnessID.hash)])
+        let inventoryMessage = InventoryMessage(items: [.init(type: .witnessTransaction, hash: tx.witnessID.hash)])
         await send(.inv, payload: inventoryMessage.data, to: id)
     }
 
     private func sendBlock(_ block: Block, to id: PeerID, useQueue: Bool = false) async {
         guard state.peers[id] != nil else { return }
-        let nonce = UInt64.random(in: UInt64.min...UInt64.max)
-        let compactBlockMesssage = CompactBlockMessage(
-            header: block.header, nonce: nonce, txIDs: block.shortTransactionIDs(nonce: nonce, dropIndices: [0]),
-            txs: [.init(index: 0, tx: block.txs[0])])
+        let compactBlockMesssage = CompactBlockMessage(block)
         if useQueue {
             enqueue(.cmpctblock, payload: compactBlockMesssage.data, to: id)
         } else {
@@ -452,7 +449,7 @@ public actor NodeService: Sendable {
     private func requestHeaders(_ id: PeerID) async {
         guard state.peers[id] != nil else { preconditionFailure() }
         let locatorHashes = await blockchain.blockLocator()
-        let getHeaders = GetHeadersMessage(protocolVersion: .latest, locatorHashes: locatorHashes)
+        let getHeaders = GetHeadersMessage(locator: locatorHashes)
         enqueue(.getheaders, payload: getHeaders.data, to: id)
     }
 
@@ -463,11 +460,11 @@ public actor NodeService: Sendable {
         return .init(
             protocolVersion: config.version,
             services: config.services,
-            receiverServices: peer.version?.services,
-            receiverAddress: peer.version?.transmitterAddress,
-            receiverPort: peer.version?.transmitterPort,
-            transmitterAddress: address,
-            transmitterPort: port,
+            receiverServices: peer.version?.services ?? [],
+            receiverAddress: peer.version?.senderAddress ?? .any,
+            receiverPort: peer.version?.senderPort ?? 0,
+            senderAddress: address ?? .any,
+            senderPort: port ?? 0,
             nonce: nonce,
             startHeight: lastBlock)
     }
@@ -590,7 +587,7 @@ public actor NodeService: Sendable {
                     } else {
                         let header = block.header
                         let items = [header]
-                        let headersMessage = HeadersMessage(items: items)
+                        let headersMessage = HeadersMessage(headers: items)
                         if peer.prefersHeaders {
                             await self.send(.headers, payload: headersMessage.data, to: id)
                         } else {
@@ -660,7 +657,7 @@ public actor NodeService: Sendable {
         let ourTime = Date.now
 
         guard let peerVersion = try? VersionMessage(message.payload) else {
-            preconditionFailure()
+            throw .invalidPayload
         }
 
         if peerVersion.nonce == nonce {
@@ -871,9 +868,9 @@ public actor NodeService: Sendable {
             throw Error.invalidPayload
         }
 
-        logger.info("getheaders: \(getHeaders.locatorHashes.first?.displayHex ?? "-")")
-        let headers = await blockchain.headers(matching: getHeaders.locatorHashes)
-        let headersMessage = HeadersMessage(items: headers)
+        logger.info("getheaders: \(getHeaders.locator.first?.displayHex ?? "-")")
+        let headers = await blockchain.headers(matching: getHeaders.locator)
+        let headersMessage = HeadersMessage(headers: headers)
         enqueue(.headers, payload: headersMessage.data, to: id)
     }
 
@@ -884,11 +881,11 @@ public actor NodeService: Sendable {
             throw Error.invalidPayload
         }
 
-        state.peers[id]!.registerKnownBlocks(headersMessage.items.map(\.id))
+        state.peers[id]!.registerKnownBlocks(headersMessage.headers.map(\.id))
 
         let headerProcessingResult: MultipleHeadersProcessingResult
         do {
-            headerProcessingResult = try await blockchain.processHeaders(headersMessage.items)
+            headerProcessingResult = try await blockchain.processHeaders(headersMessage.headers)
         } catch {
             logger.error("Issue processing headers from peer \(id):\n\(error)")
             // state.peers[id]?.height = await blockchain.height
@@ -903,7 +900,7 @@ public actor NodeService: Sendable {
             headersSyncPeerID = id
         }
 
-        if headersMessage.moreItems {
+        if headersMessage.headers.count == HeadersMessage.maxCount {
             guard headersSyncPeerID == nil || headersSyncPeerID == id else {
                 return
             }
@@ -1063,7 +1060,7 @@ public actor NodeService: Sendable {
             }
         }
 
-        let txHashes = getDataMessage.items.filter { $0.type == .witnessTx }.map { TransactionIdentifier($0.hash) }
+        let txHashes = getDataMessage.items.filter { $0.type == .witnessTransaction }.map { TransactionIdentifier($0.hash) }
         if !txHashes.isEmpty {
             let txs = await blockchain.transactions(matching: txHashes)
             for tx in txs {
@@ -1085,7 +1082,7 @@ public actor NodeService: Sendable {
             switch item.type {
             case .witnessBlock, .block:
                 blockIDs.append(BlockHash(item.hash))
-            case .witnessTx, .transaction, .legacyWitnessTx:
+            case .witnessTransaction, .transaction, .legacyWitnessTransaction:
                 txIDs.append(TransactionIdentifier(item.hash))
             default:
                 preconditionFailure("Received unknown inventory type \(item.type)")
@@ -1094,7 +1091,7 @@ public actor NodeService: Sendable {
         var items = [InventoryItem]()
         if await !blockchain.isInitialBlockDownload {
             for txID in await blockchain.missingTransactions(matching: txIDs) {
-                items.append(.init(type: .witnessTx, hash: txID.hash))
+                items.append(.init(type: .witnessTransaction, hash: txID.hash))
             }
         }
         for blockID in await blockchain.missingBlocks(matching: blockIDs) {
@@ -1135,15 +1132,19 @@ public actor NodeService: Sendable {
         let header = compactBlockMessage.header
         state.peers[id]!.registerKnownBlocks([header.id])
 
-        let txCount = compactBlockMessage.txIDs.count + compactBlockMessage.txs.count
+        let txCount = compactBlockMessage.shortIDs.count + compactBlockMessage.prefilledTransactions.count
+        // The indices ascend, so the last must be in the block for all of them to be.
+        guard compactBlockMessage.prefilledTransactions.last.map({ $0.index < txCount }) ?? true else {
+            throw Error.invalidPayload
+        }
         var txs: [Transaction?] = .init(repeating: nil, count: txCount)
 
-        for prefilled in compactBlockMessage.txs {
-            txs[prefilled.index] = prefilled.tx
+        for prefilled in compactBlockMessage.prefilledTransactions {
+            txs[prefilled.index] = prefilled.transaction
         }
 
         let mempoolTxs = await blockchain.mempoolTransactions(
-            shortIDs: compactBlockMessage.txIDs, header: compactBlockMessage.header, nonce: compactBlockMessage.nonce)
+            shortIDs: compactBlockMessage.shortIDs, header: compactBlockMessage.header, nonce: compactBlockMessage.nonce)
 
         var j = 0
         for i in txs.indices {
@@ -1172,7 +1173,7 @@ public actor NodeService: Sendable {
 
             pendingBlockTxs[header.id] = txs
             let getBlockTxs = GetBlockTransactionsMessage(
-                blockHash: compactBlockMessage.header.id, txIndices: missingTxIndices)
+                blockHash: compactBlockMessage.header.id, indices: missingTxIndices)
             enqueue(.getblocktxn, payload: getBlockTxs.data, to: id)
         }
         updatePeer(id, with: headerProcessingResult)
@@ -1186,11 +1187,12 @@ public actor NodeService: Sendable {
         guard let block = await blockchain.block(for: getBlockTxsMessage.blockHash) else {
             throw .blockNotFound
         }
-        var txs = [Transaction]()
-        for i in getBlockTxsMessage.txIndices {
-            txs.append(block.txs[i])
+        // The indices ascend, so the last must be in the block for all of them to be.
+        guard getBlockTxsMessage.indices.last.map(block.txs.indices.contains) ?? true else {
+            throw .invalidPayload
         }
-        let blockTxs = BlockTransactionsMessage(blockHash: block.id, txs: txs)
+        let txs = getBlockTxsMessage.indices.map { block.txs[$0] }
+        let blockTxs = BlockTransactionsMessage(blockHash: block.id, transactions: txs)
         enqueue(.blocktxn, payload: blockTxs.data, to: id)
     }
 
@@ -1204,10 +1206,13 @@ public actor NodeService: Sendable {
         guard var pendingBlockTxs = pendingBlockTxs[blockTxsMessage.blockHash] else { return }
         self.pendingBlockTxs[blockTxsMessage.blockHash] = nil
 
+        guard blockTxsMessage.transactions.count == pendingBlockTxs.count(where: { $0 == nil }) else {
+            throw .invalidPayload
+        }
         var j = 0
         for i in pendingBlockTxs.indices {
             if pendingBlockTxs[i] == nil {
-                pendingBlockTxs[i] = blockTxsMessage.txs[j]
+                pendingBlockTxs[i] = blockTxsMessage.transactions[j]
                 j += 1
             }
         }

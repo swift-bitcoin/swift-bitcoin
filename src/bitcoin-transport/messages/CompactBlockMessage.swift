@@ -1,48 +1,85 @@
-import BitcoinBlockchain
-import Foundation
-
 package import struct BinaryParsing.ParserSpan
+import BitcoinBlockchain
 public import struct BitcoinBase.Block
+public import enum BitcoinBase.DeserializationError
 package import typealias BitcoinCrypto.BinaryCodable
 package import struct BitcoinCrypto.BinarySizeCounter
-package import struct BitcoinCrypto.VarInt // Internal
+package import struct BitcoinCrypto.VarInt
 
-/// A `HeaderAndShortIDs` (i.e. ``CompactBlockMessage``)  structure is used to relay a block header, the short transactions IDs used for matching already-available transactions, and a select few transactions which we expect a peer may be missing.
+/// A `cmpctblock` message: sends a block as its header and short IDs of its transactions ([BIP152]).
 ///
-/// The `cmpctblock` message is defined as a message containing a serialized `HeaderAndShortIDs` message and `pchCommand == "cmpctblock"`.
+/// Peers usually have most of a new block's transactions in their memory pools already, so a compact block names
+/// them with 6-byte short IDs rather than sending them. It sends whole only the coinbase transaction and others the
+/// receiver is unlikely to have, as ``prefilledTransactions``. The receiver asks for any it can't match with a
+/// ``GetBlockTransactionsMessage``.
 ///
-public struct CompactBlockMessage: Equatable {
-    public init(header: Block, nonce: UInt64, txIDs: [UInt64], txs: [PrefilledTransaction]) {
-        precondition(header.txs.isEmpty)
-        self.header = header
+/// A short ID is the SipHash-2-4 of a transaction's witness transaction ID, keyed with the SHA-256 of the header and
+/// ``nonce``, cut to its 6 low bytes.
+///
+/// [BIP152]: https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+public struct CompactBlockMessage: MessagePayload {
+    /// Creates a compact block from its parts.
+    ///
+    /// - Parameters:
+    ///   - header: The block's header. Its transactions, if any, are left out.
+    ///   - nonce: The nonce that keys the short IDs.
+    ///   - shortIDs: The short IDs of the transactions that aren't prefilled, in block order.
+    ///   - prefilledTransactions: The transactions sent whole, in block order.
+    ///
+    /// - Precondition: The short IDs fit in 6 bytes, and the prefilled transactions' indices ascend, without repeats,
+    ///   up to 65,535.
+    public init(header: Block, nonce: UInt64, shortIDs: [UInt64], prefilledTransactions: [PrefilledTransaction]) {
+        precondition(shortIDs.allSatisfy { $0 < 1 << 48 })
+        precondition(DifferentialIndex.isValid(prefilledTransactions.map(\.index)))
+        self.header = header.header
         self.nonce = nonce
-        self.txIDs = txIDs
-        self.txs = txs
+        self.shortIDs = shortIDs
+        self.prefilledTransactions = prefilledTransactions
     }
 
-    /// The header of the block being provided.
+    /// Creates a compact block for a block.
     ///
-    /// First 80 bytes of the block as defined by the encoding used by "block" messages.
+    /// - Parameters:
+    ///   - block: The block.
+    ///   - nonce: The nonce that keys the short IDs; a random one by default.
+    ///   - prefilledIndices: The positions of the transactions to send whole: the coinbase transaction's by default.
     ///
+    /// - Precondition: `prefilledIndices` ascend, without repeats, and are positions of transactions in the block.
+    public init(_ block: Block, nonce: UInt64 = .random(in: .min ... .max), prefilledIndices: [Int] = [0]) {
+        precondition(prefilledIndices.allSatisfy(block.txs.indices.contains))
+        self.init(
+            header: block, nonce: nonce,
+            shortIDs: block.shortTransactionIDs(nonce: nonce, dropIndices: prefilledIndices),
+            prefilledTransactions: prefilledIndices.map { .init(index: $0, transaction: block.txs[$0]) })
+    }
+
+    /// ``MessageCommand/cmpctblock``.
+    public static var command: MessageCommand { .cmpctblock }
+
+    /// The block's header, as a block without transactions.
     public let header: Block
 
-    /// A nonce for use in short transaction ID calculations.
-    ///
-    /// Little Endian. 8 bytes.
-    ///
+    /// The nonce that keys the short IDs.
     public let nonce: UInt64
 
-    /// The short transaction IDs calculated from the transactions which were not provided explicitly in `prefilledtxn`.
+    /// The short IDs of the transactions that aren't prefilled, in block order.
     ///
-    /// `shortids_length`: The number of short transaction IDs in shortids (i.e. `block tx count - prefilledtxn_length`)
-    ///
-    public let txIDs: [UInt64]
+    /// Each is 6 bytes, so fits in the low 48 bits.
+    public let shortIDs: [UInt64]
 
-    /// Used to provide the coinbase transaction and a select few which we expect a peer may be missing.
+    /// The transactions sent whole, in block order: at least the coinbase transaction.
+    public let prefilledTransactions: [PrefilledTransaction]
+
+    /// Creates a compact block from its serialization.
     ///
-    /// `prefilledtxn_length`: The number of prefilled transactions in `prefilledtxn` (i.e. `block tx count - shortids_length`).
-    ///
-    public let txs: [PrefilledTransaction]
+    /// - Throws: `DeserializationError` unless `bytes` hold one message and nothing more, with
+    ///   prefilled transaction indices up to 65,535.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The message's serialization.
+    public var serialized: [UInt8] { data }
 }
 
 extension CompactBlockMessage: BinaryCodable {
@@ -50,37 +87,36 @@ extension CompactBlockMessage: BinaryCodable {
         header = try Block(parsing: &input, format: .headerOnly)
         nonce = try UInt64(parsingLittleEndian: &input)
 
-        let txIDCount = try VarInt.count(parsing: &input)
-        var txIDs = [UInt64]()
-        for _ in 0..<txIDCount {
-            let part1 = try UInt32(parsingLittleEndian: &input)
-            let part2 = try UInt16(parsingLittleEndian: &input)
-            let identifier = (UInt64(part2) << 32) | UInt64(part1)
-            txIDs.append(identifier)
+        let shortIDCount = try VarInt.count(parsing: &input)
+        var shortIDs = [UInt64]()
+        for _ in 0..<shortIDCount {
+            let low = try UInt32(parsingLittleEndian: &input)
+            let high = try UInt16(parsingLittleEndian: &input)
+            shortIDs.append(UInt64(high) << 32 | UInt64(low))
         }
-        self.txIDs = txIDs
+        self.shortIDs = shortIDs
 
-        let txCount = try VarInt.count(parsing: &input)
-        var txs = [PrefilledTransaction]()
+        let prefilledCount = try VarInt.count(parsing: &input)
+        var prefilledTransactions = [PrefilledTransaction]()
         var previousIndex = -1
-        for _ in 0..<txCount {
-            let tx = try PrefilledTransaction(parsing: &input, format: .init(previousIndex: previousIndex))
-            previousIndex = tx.index
-            txs.append(tx)
+        for _ in 0..<prefilledCount {
+            let transaction = try PrefilledTransaction(parsing: &input, format: .init(previousIndex: previousIndex))
+            previousIndex = transaction.index
+            prefilledTransactions.append(transaction)
         }
-        self.txs = txs
+        self.prefilledTransactions = prefilledTransactions
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(header, format: .headerOnly)
         counter.count(UInt64.self)
-        counter.count(VarInt(txIDs.count))
-        counter.countSize((MemoryLayout<UInt32>.size + MemoryLayout<UInt16>.size) * txIDs.count)
-        counter.count(VarInt(txs.count))
-        var previousIndex = Int?.none
-        for tx in txs {
-            counter.count(tx, format: previousIndex == nil ? nil : .init(previousIndex: previousIndex!))
-            previousIndex = tx.index
+        counter.count(VarInt(shortIDs.count))
+        counter.countSize(6 * shortIDs.count)
+        counter.count(VarInt(prefilledTransactions.count))
+        var previousIndex = -1
+        for transaction in prefilledTransactions {
+            counter.count(transaction, format: .init(previousIndex: previousIndex))
+            previousIndex = transaction.index
         }
     }
 
@@ -88,19 +124,17 @@ extension CompactBlockMessage: BinaryCodable {
         try header.encode(into: &out, format: .headerOnly)
         out.append(nonce, as: UInt64.self, .littleEndian)
 
-        try VarInt(txIDs.count).encode(into: &out)
-        for identifier in txIDs {
-            let part1 = UInt32(truncatingIfNeeded: identifier & 0xFFFF_FFFF) // lower 4 bytes
-            let part2 = UInt16(truncatingIfNeeded: (identifier >> 32) & 0xFFFF) // next 2 bytes
-            out.append(part1, as: UInt32.self, .littleEndian)
-            out.append(part2, as: UInt16.self, .littleEndian)
+        try VarInt(shortIDs.count).encode(into: &out)
+        for shortID in shortIDs {
+            out.append(UInt32(truncatingIfNeeded: shortID), as: UInt32.self, .littleEndian)
+            out.append(UInt16(truncatingIfNeeded: shortID >> 32), as: UInt16.self, .littleEndian)
         }
 
-        try VarInt(txs.count).encode(into: &out)
-        var previousIndex = Int?.none
-        for tx in txs {
-            try tx.encode(into: &out, format: previousIndex == nil ? nil : .init(previousIndex: previousIndex!))
-            previousIndex = tx.index
+        try VarInt(prefilledTransactions.count).encode(into: &out)
+        var previousIndex = -1
+        for transaction in prefilledTransactions {
+            try transaction.encode(into: &out, format: .init(previousIndex: previousIndex))
+            previousIndex = transaction.index
         }
     }
 }

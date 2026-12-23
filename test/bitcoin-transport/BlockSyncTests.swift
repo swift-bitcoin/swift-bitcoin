@@ -187,7 +187,7 @@ struct BlockSyncTests {
         #expect(mAB6_getheaders.command == .getheaders)
 
         let aliceGetHeaders = try GetHeadersMessage(mAB6_getheaders.payload)
-        #expect(aliceGetHeaders.locatorHashes.count == 1)
+        #expect(aliceGetHeaders.locator.count == 1)
 
         let mAB7_feefilter = try #require(await alice.popMessage(peerB))
         #expect(mAB7_feefilter.command == .feefilter)
@@ -209,7 +209,7 @@ struct BlockSyncTests {
         #expect(mBA6_getheaders.command == .getheaders)
 
         let bobGetHeaders = try GetHeadersMessage(mBA6_getheaders.payload)
-        #expect(bobGetHeaders.locatorHashes.count == 4)
+        #expect(bobGetHeaders.locator.count == 4)
 
         let mBA7_feefilter = try #require(await bob.popMessage(peerA))
         #expect(mBA7_feefilter.command == .feefilter)
@@ -231,9 +231,9 @@ struct BlockSyncTests {
         #expect(mBA9_headers.command == .headers)
 
         let bobHeaders = try HeadersMessage(mBA9_headers.payload)
-        #expect(bobHeaders.items.count == 3)
-        await #expect(aliceChain.genesisBlock.id == bobHeaders.items[0].previous)
-        #expect(bobHeaders.items[0].id == bobHeaders.items[1].previous)
+        #expect(bobHeaders.headers.count == 3)
+        await #expect(aliceChain.genesisBlock.id == bobHeaders.headers[0].previous)
+        #expect(bobHeaders.headers[0].id == bobHeaders.headers[1].previous)
 
         // … --(feefilter)->> Bob
         try await bob.processMessage(mAB7_feefilter, from: peerA) // No response expected
@@ -255,7 +255,7 @@ struct BlockSyncTests {
         #expect(mAB9_headers.command == .headers)
 
         let aliceHeaders = try HeadersMessage(mAB9_headers.payload)
-        #expect(aliceHeaders.items.count == 0)
+        #expect(aliceHeaders.headers.count == 0)
 
         // … --(feefilter)->> Alice
         // … --(pong)->> Alice

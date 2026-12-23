@@ -249,7 +249,7 @@ struct NodeBootstrapTests {
         #expect(messageAB1_inv.command == .inv)
 
         let inv0 = try InventoryMessage(messageAB1_inv.payload)
-        #expect(inv0.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv0.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(inv)->> Bob
         try await bob.processMessage(messageAB1_inv, from: peerA)
@@ -259,7 +259,7 @@ struct NodeBootstrapTests {
         #expect(messageBA0_getdata.command == .getdata)
 
         let getData0 = try GetDataMessage(messageBA0_getdata.payload)
-        #expect(getData0.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(getData0.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(getdata)->> Alice
         try await alice.processMessage(messageBA0_getdata, from: peerB)
@@ -279,7 +279,7 @@ struct NodeBootstrapTests {
         #expect(messageBC1_inv.command == .inv)
 
         let inv1 = try InventoryMessage(messageBC1_inv.payload)
-        #expect(inv1.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv1.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(inv)->> Carol
         try await carol.processMessage(messageBC1_inv, from: carolPeerB)
@@ -289,7 +289,7 @@ struct NodeBootstrapTests {
         #expect(messageCB0_getdata.command == .getdata)
 
         let getData1 = try GetDataMessage(messageCB0_getdata.payload)
-        #expect(getData1.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(getData1.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(getdata)->> Bob
         try await bob.processMessage(messageCB0_getdata, from: peerC)
@@ -421,7 +421,7 @@ struct NodeBootstrapTests {
         #expect(messageAB2_inv.command == .inv)
 
         let inv0 = try InventoryMessage(messageAB2_inv.payload)
-        #expect(inv0.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv0.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(inv)->> Bob
         // try await bob.processMessage(messageAB2_inv, from: peerA)
@@ -432,13 +432,13 @@ struct NodeBootstrapTests {
         #expect(messageBA0_inv.command == .inv)
 
         let inv1 = try InventoryMessage(messageBA0_inv.payload)
-        #expect(inv1.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv1.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         let messageBC2_inv = try #require(await bobToCarol.next())
         #expect(messageBC2_inv.command == .inv)
 
         let inv2 = try InventoryMessage(messageBC2_inv.payload)
-        #expect(inv2.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv2.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(inv)->> Carol
         // Carol will not have a copy of the transaction therefore will have to request it
@@ -473,7 +473,7 @@ struct NodeBootstrapTests {
 
         let getblocktxn0 = try GetBlockTransactionsMessage(messageCB0_getblocktxn.payload)
         #expect(getblocktxn0.blockHash == aliceBlock2.id)
-        #expect(getblocktxn0.txIndices == [1])
+        #expect(getblocktxn0.indices == [1])
 
         // … --(getblocktxn)->> Bob
         try await bob.processMessage(messageCB0_getblocktxn, from: peerC)
@@ -483,7 +483,7 @@ struct NodeBootstrapTests {
         #expect(messageBC4_blocktxn.command == .blocktxn)
 
         let blocktxn0 = try BlockTransactionsMessage(messageBC4_blocktxn.payload)
-        #expect(blocktxn0.txs == [tx])
+        #expect(blocktxn0.transactions == [tx])
 
         // … --(blocktxn)->> Carol
         try await carol.processMessage(messageBC4_blocktxn, from: carolPeerB)
@@ -534,7 +534,7 @@ struct NodeBootstrapTests {
         #expect(messageAB0_headers.command == .headers)
 
         let headers0 = try HeadersMessage(messageAB0_headers.payload)
-        #expect(headers0.items == [block0.header])
+        #expect(headers0.headers == [block0.header])
 
         // … --(headers)->> Bob
         try await bob.processMessage(messageAB0_headers, from: peerA)
@@ -571,7 +571,7 @@ struct NodeBootstrapTests {
         #expect(messageBC0_headers.command == .headers)
 
         let headers1 = try HeadersMessage(messageBC0_headers.payload)
-        #expect(headers1.items == [block0.header])
+        #expect(headers1.headers == [block0.header])
 
         // … --(headers)->> Carol
         try await carol.processMessage(messageBC0_headers, from: carolPeerB)
@@ -618,7 +618,7 @@ struct NodeBootstrapTests {
         #expect(messageAB2_headers.command == .headers)
 
         let headers2 = try HeadersMessage(messageAB2_headers.payload)
-        #expect(headers2.items == [aliceBlock1.header])
+        #expect(headers2.headers == [aliceBlock1.header])
 
         // … --(headers)->> Bob
         try await bob.processMessage(messageAB2_headers, from: peerA)
@@ -656,7 +656,7 @@ struct NodeBootstrapTests {
         #expect(messageBC2_headers.command == .headers)
 
         let headers3 = try HeadersMessage(messageBC2_headers.payload)
-        #expect(headers3.items == [aliceBlock1.header])
+        #expect(headers3.headers == [aliceBlock1.header])
 
         // … --(headers)->> Carol
         try await carol.processMessage(messageBC2_headers, from: carolPeerB)
@@ -719,7 +719,7 @@ struct NodeBootstrapTests {
         #expect(messageAB4_inv.command == .inv)
 
         let inv4 = try InventoryMessage(messageAB4_inv.payload)
-        #expect(inv4.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv4.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(inv)->> Bob
         // try await bob.processMessage(messageAB4_inv, from: peerA)
@@ -730,13 +730,13 @@ struct NodeBootstrapTests {
         #expect(messageBA5_inv.command == .inv)
 
         let inv5 = try InventoryMessage(messageBA5_inv.payload)
-        #expect(inv5.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv5.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         let messageBC5_inv = try #require(await bobToCarol.next())
         #expect(messageBC5_inv.command == .inv)
 
         let inv6 = try InventoryMessage(messageBC5_inv.payload)
-        #expect(inv6.items == [.init(type: .witnessTx, hash: tx.id.hash)])
+        #expect(inv6.items == [.init(type: .witnessTransaction, hash: tx.id.hash)])
 
         // … --(inv)->> Carol
         // Carol will not have a copy of the transaction therefore will have to request it
@@ -752,7 +752,7 @@ struct NodeBootstrapTests {
         #expect(messageAB5_headers.command == .headers)
 
         let headers4 = try HeadersMessage(messageAB5_headers.payload)
-        #expect(headers4.items == [aliceBlock2.header])
+        #expect(headers4.headers == [aliceBlock2.header])
 
         // … --(header)->> Bob
         try await bob.processMessage(messageAB5_headers, from: peerA)
@@ -793,7 +793,7 @@ struct NodeBootstrapTests {
         #expect(messageBC6_headers.command == .headers)
 
         let headers5 = try HeadersMessage(messageBC6_headers.payload)
-        #expect(headers5.items == [aliceBlock2.header])
+        #expect(headers5.headers == [aliceBlock2.header])
 
         // … --(headers)->> Carol
         try await carol.processMessage(messageBC6_headers, from: carolPeerB)
@@ -831,7 +831,7 @@ struct NodeBootstrapTests {
 
         let getblocktxn1 = try GetBlockTransactionsMessage(messageCB8_getblocktxn.payload)
         #expect(getblocktxn1.blockHash == aliceBlock2.id)
-        #expect(getblocktxn1.txIndices == [1])
+        #expect(getblocktxn1.indices == [1])
 
         // … --(getblocktxn)->> Bob
         try await bob.processMessage(messageCB8_getblocktxn, from: peerC)
@@ -841,7 +841,7 @@ struct NodeBootstrapTests {
         #expect(messageBC8_blocktxn.command == .blocktxn)
 
         let blocktxn1 = try BlockTransactionsMessage(messageBC8_blocktxn.payload)
-        #expect(blocktxn1.txs == [tx])
+        #expect(blocktxn1.transactions == [tx])
 
         // … --(blocktxn)->> Carol
         try await carol.processMessage(messageBC8_blocktxn, from: carolPeerB)
@@ -866,8 +866,8 @@ private func cleanup(_ services: [NodeService]) async {
 }
 
 private func makePeerState(_ incoming: Bool = false, highBandwidth: Bool = true) -> PeerState {
-    var ps = PeerState(address: IPv6Address.unspecified, host: "", port: 0, incoming: incoming)
-    ps.version = .init()
+    var ps = PeerState(address: IPv6Address.any, host: "", port: 0, incoming: incoming)
+    ps.version = VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0)
     ps.witnessRelayPreferenceReceived = true
     ps.v2AddressPreferenceReceived = true
     ps.versionAckReceived = true

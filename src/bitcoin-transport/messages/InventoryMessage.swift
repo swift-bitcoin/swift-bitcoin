@@ -1,51 +1,52 @@
-import Foundation
-
 package import struct BinaryParsing.ParserSpan
-package import struct BinaryParsing.ParsingError // Internal
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt
+public import enum BitcoinBase.DeserializationError
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
-/// Allows a node to advertise its knowledge of one or more objects. It can be received unsolicited, or in reply to `getblocks`. Payload (maximum 50,000 entries, which is just over 1.8 megabytes).
-public struct InventoryMessage: Equatable {
+/// An `inv` message: announces transactions or blocks that the sender has.
+///
+/// A node announces new transactions to its peers this way, and new blocks to peers that didn't ask for
+/// `headers` announcements. A peer that wants an object answers with a ``GetDataMessage``.
+public struct InventoryMessage: MessagePayload {
+    /// Creates a message for some items.
+    ///
+    /// - Precondition: There are at most ``maxCount`` items.
     public init(items: [InventoryItem]) {
+        precondition(items.count <= Self.maxCount)
         self.items = items
     }
 
+    /// ``MessageCommand/inv``.
+    public static var command: MessageCommand { .inv }
+
+    /// The most items one message may hold: 50,000.
+    public static let maxCount = maxInventoryCount
+
+    /// The objects the message announces.
     public let items: [InventoryItem]
+
+    /// Creates a message from its serialization.
+    ///
+    /// - Throws: `DeserializationError` unless `bytes` hold one message and nothing more, with at most
+    ///   ``maxCount`` items.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The message's serialization.
+    public var serialized: [UInt8] { data }
 }
 
 extension InventoryMessage: BinaryCodable {
-    public enum ParseError: Error {
-        /// Maximum inventory items is 50,000.
-        case tooManyItems
-    }
-
     package init(parsing input: inout ParserSpan, format: Never?) throws {
-        let itemCount = try VarInt.count(parsing: &input)
-        guard itemCount <= 50_000 else {
-            throw ParsingError(userError: ParseError.tooManyItems)
-        }
-        var items = [InventoryItem]()
-        for _ in 0..<itemCount {
-            let item = try InventoryItem(parsing: &input)
-            items.append(item)
-        }
-        self.items = items
+        items = try [InventoryItem](parsingInventory: &input)
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-        counter.count(VarInt(items.count))
-        // TODO-016: Add fixed-size binary encoding protocol for size counting
-        for item in items {
-            counter.count(item)
-        }
+        items.countInventoryBytes(into: &counter)
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        try VarInt(items.count).encode(into: &out)
-        for item in items {
-            try item.encode(into: &out)
-        }
+        try items.encodeInventory(into: &out)
     }
 }

@@ -37,7 +37,7 @@ struct P2PClientTests {
         let node = try await Self.makeNode()
         let otherMagic = NodeNetwork.mainnet.magicBytes
         #expect(await node.config.network.magicBytes != otherMagic)
-        let message = NetworkMessage(.verack, magicBytes: otherMagic).data
+        let message = NetworkMessage(.verack, magicBytes: otherMagic).serialized
 
         let server = try await ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
             .childChannelInitializer { channel in

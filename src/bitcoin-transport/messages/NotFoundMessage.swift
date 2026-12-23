@@ -1,52 +1,51 @@
-import Foundation
-
 package import struct BinaryParsing.ParserSpan
-package import struct BinaryParsing.ParsingError // Internal
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+public import enum BitcoinBase.DeserializationError
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
-/// `notfound` is a response to a `getdata`, sent if any requested data items could not be relayed, for example, because the requested transaction was not in the memory pool or relay set.
-/// Payload (maximum 50,000 entries, which is just over 1.8 megabytes).
-public struct NotFoundMessage: Equatable {
+/// A `notfound` message: says that requested transactions or blocks aren't available.
+///
+/// A node sends it in answer to a ``GetDataMessage``, for the items it can't send.
+public struct NotFoundMessage: MessagePayload {
+    /// Creates a message for some items.
+    ///
+    /// - Precondition: There are at most ``maxCount`` items.
     public init(items: [InventoryItem]) {
+        precondition(items.count <= Self.maxCount)
         self.items = items
     }
 
+    /// ``MessageCommand/notfound``.
+    public static var command: MessageCommand { .notfound }
+
+    /// The most items one message may hold: 50,000.
+    public static let maxCount = maxInventoryCount
+
+    /// The objects the message says aren't available.
     public let items: [InventoryItem]
+
+    /// Creates a message from its serialization.
+    ///
+    /// - Throws: `DeserializationError` unless `bytes` hold one message and nothing more, with at most
+    ///   ``maxCount`` items.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The message's serialization.
+    public var serialized: [UInt8] { data }
 }
 
 extension NotFoundMessage: BinaryCodable {
-    public enum ParseError: Error {
-        /// Maximum inventory items is 50,000.
-        case tooManyItems
-    }
-
     package init(parsing input: inout ParserSpan, format: Never?) throws {
-        let itemCount = try VarInt.count(parsing: &input)
-        guard itemCount <= 50_000 else {
-            throw ParsingError(userError: ParseError.tooManyItems)
-        }
-        var items = [InventoryItem]()
-        for _ in 0..<itemCount {
-            let item = try InventoryItem(parsing: &input)
-            items.append(item)
-        }
-        self.items = items
+        items = try [InventoryItem](parsingInventory: &input)
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-        counter.count(VarInt(items.count))
-        // TODO-016: Add fixed-size binary encoding protocol for size counting
-        for item in items {
-            counter.count(item)
-        }
+        items.countInventoryBytes(into: &counter)
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        try VarInt(items.count).encode(into: &out)
-        for item in items {
-            try item.encode(into: &out)
-        }
+        try items.encodeInventory(into: &out)
     }
 }

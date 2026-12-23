@@ -38,24 +38,25 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
     }
 
     func decode(context: ChannelHandlerContext, buffer: inout ByteBuffer) throws -> DecodingState {
-        guard
-            let magic = buffer.getInteger(at: buffer.readerIndex, endianness: .little, as: UInt32.self),
-            let payloadLength = buffer.getInteger(
-                at: buffer.readerIndex + NetworkMessage.payloadSizeStartIndex, endianness: .little, as: UInt32.self)
-        else {
-            return .needMoreData
-        }
-
         // Check the header before waiting for, or allocating, the payload. As in Bitcoin Core, a peer on another
         // network is disconnected.
+        guard let magic = buffer.getInteger(at: buffer.readerIndex, endianness: .little, as: UInt32.self) else {
+            return .needMoreData
+        }
         guard magic == magicBytes else {
             throw Error.wrongMagicBytes
+        }
+        guard
+            let header = buffer.getBytes(at: buffer.readerIndex, length: NetworkMessage.headerSize),
+            let payloadLength = NetworkMessage.payloadSize(inHeader: header)
+        else {
+            return .needMoreData
         }
         guard payloadLength <= NetworkMessage.maxPayloadSize else {
             throw Error.payloadTooLarge
         }
 
-        let messageLength = NetworkMessage.baseSize + Int(payloadLength)
+        let messageLength = NetworkMessage.headerSize + payloadLength
         guard let messageData = buffer.readBytes(length: messageLength) else {
             return .needMoreData
         }
@@ -63,7 +64,7 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
         guard let message = try? NetworkMessage(messageData) else {
             throw Error.malformedMessage
         }
-        guard message.isChecksumOk else {
+        guard message.hasValidChecksum else {
             throw Error.invalidChecksum
         }
 
@@ -74,6 +75,6 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
 
     // outbound
     func encode(data message: OutboundIn, out: inout ByteBuffer) throws {
-        out.writeBytes(message.data)
+        out.writeBytes(message.serialized)
     }
 }

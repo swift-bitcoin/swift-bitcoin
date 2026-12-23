@@ -42,7 +42,7 @@ struct CompactSizeLimitTests {
             [1, 0, 0, 0] + VarInt(count).data + [UInt8](repeating: 0, count: 32 * (count + 1))
         }
         let message = try GetHeadersMessage(payload(GetHeadersMessage.maxLocatorCount))
-        #expect(message.locatorHashes.count == 101)
+        #expect(message.locator.count == 101)
         #expect(!Self.parses(GetHeadersMessage.self, payload(GetHeadersMessage.maxLocatorCount + 1)))
         #expect(!Self.parses(GetHeadersMessage.self, payload(2_000)))
     }
@@ -51,8 +51,8 @@ struct CompactSizeLimitTests {
     func differentialIndexes() throws {
         // Index differences: 0, 4 and 65,529 are indexes 0, 5 and 65,535.
         let indices = [0, 5, 65_535]
-        let request = GetBlockTransactionsMessage(blockHash: .init(.zero), txIndices: indices)
-        #expect(try GetBlockTransactionsMessage(request.data).txIndices == indices)
+        let request = GetBlockTransactionsMessage(blockHash: .init(.zero), indices: indices)
+        #expect(try GetBlockTransactionsMessage(request.data).indices == indices)
         #expect(request.data.suffix(6) == [3, 0, 4, 0xfd, 0xf9, 0xff])
 
         // A difference too large for an `Int`, one past 16 bits, and a sum past 16 bits.
@@ -70,10 +70,12 @@ struct CompactSizeLimitTests {
         let tx = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1)])
         let header = Block(previous: .zero, merkleRoot: .zero, time: .now, compactTarget: 0)!
         let block = CompactBlockMessage(
-            header: header, nonce: 7, txIDs: [1, 2],
-            txs: [.init(index: 0, tx: tx), .init(index: 3, tx: tx), .init(index: 65_535, tx: tx)])
+            header: header, nonce: 7, shortIDs: [1, 2],
+            prefilledTransactions: [
+                .init(index: 0, transaction: tx), .init(index: 3, transaction: tx), .init(index: 65_535, transaction: tx),
+            ])
         let parsed = try CompactBlockMessage(block.data)
-        #expect(parsed.txs.map(\.index) == [0, 3, 65_535])
-        #expect(parsed.txIDs == [1, 2])
+        #expect(parsed.prefilledTransactions.map(\.index) == [0, 3, 65_535])
+        #expect(parsed.shortIDs == [1, 2])
     }
 }

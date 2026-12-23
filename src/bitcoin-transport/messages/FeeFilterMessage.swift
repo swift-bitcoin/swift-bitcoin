@@ -1,22 +1,39 @@
-import Foundation
-
 package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Amount
+public import enum BitcoinBase.DeserializationError
 public import struct BitcoinBase.FeeRate
 package import typealias BitcoinCrypto.BinaryCodable
 package import struct BitcoinCrypto.BinarySizeCounter
 
 /// A `feefilter` message: asks the peer not to announce transactions below a fee rate ([BIP133]).
 ///
-/// A node sends it after the handshake, and can send it again when its minimum changes. ``NodeService`` sends its
-/// blockchain's `BlockchainService.Config.minRelayFeeRate`, and keeps the rate each peer sends in ``PeerState/feeFilterRate``.
+/// A node sends it after the handshake, and again when its minimum changes. ``NodeService`` sends its blockchain's
+/// `BlockchainService.Config.minRelayFeeRate`.
 ///
 /// [BIP133]: https://github.com/bitcoin/bips/blob/master/bip-0133.mediawiki
-public struct FeeFilterMessage: Equatable {
+public struct FeeFilterMessage: MessagePayload {
+    /// Creates a message that asks for transactions at or above a fee rate.
+    public init(feeRate: FeeRate) {
+        self.feeRate = feeRate
+    }
+
+    /// ``MessageCommand/feefilter``.
+    public static var command: MessageCommand { .feefilter }
+
     /// The lowest fee rate of transactions the sender wants announced to it.
     ///
-    /// Sent as satoshis per 1,000 virtual bytes (BIP133).
+    /// Sent as satoshis per 1,000 virtual bytes.
     public let feeRate: FeeRate
+
+    /// Creates a message from its serialization: the fee rate, as 8 bytes.
+    ///
+    /// - Throws: `DeserializationError` unless `bytes` hold one message and nothing more.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The message's serialization.
+    public var serialized: [UInt8] { data }
 }
 
 extension FeeFilterMessage: BinaryCodable {

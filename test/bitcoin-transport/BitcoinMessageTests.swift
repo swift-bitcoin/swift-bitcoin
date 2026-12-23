@@ -24,7 +24,7 @@ struct BitcoinMessageTests {
         let header = Block(previous: .zero, merkleRoot: .zero, time: .now, compactTarget: 0)!
         let header1 = Block(previous: .zero, merkleRoot: .zero, time: .now, compactTarget: 0, nonce: 1)!
         let header2 = Block(previous: .zero, merkleRoot: .zero, time: .now, compactTarget: 0, nonce: 2)!
-        let headers = HeadersMessage(items: [header, header1, header2])
+        let headers = HeadersMessage(headers: [header, header1, header2])
         let headersData = headers.data
         let headers2 = try HeadersMessage(headersData)
         #expect(headers == headers2)
@@ -42,7 +42,7 @@ struct BitcoinMessageTests {
 
         let tx = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 100)])
         let header = Block(previous: .zero, merkleRoot: .zero, compactTarget: 0)!
-        let message = CompactBlockMessage(header: header, nonce: 0, txIDs: [val], txs: [.init(index: 0, tx: tx)])
+        let message = CompactBlockMessage(header: header, nonce: 0, shortIDs: [val], prefilledTransactions: [.init(index: 0, transaction: tx)])
         let messageData = message.data
         let message2 = try CompactBlockMessage(messageData)
         #expect(message == message2)
