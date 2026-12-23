@@ -1,8 +1,10 @@
 import BitcoinCrypto
 import Testing
 
-/// Hashes as a client that imports only BitcoinCrypto, with `MemberImportVisibility`, calls them. This target depends
-/// on BitcoinCrypto alone, not on swift-crypto, so it stops compiling if the members are no longer visible.
+/// Hashes as a client that imports only BitcoinCrypto calls them.
+///
+/// `MemberImportVisibility` checks each file's own imports, so this file stops compiling if the hash API needs
+/// swift-crypto again. Don't import Crypto here.
 struct HashImportTests {
     let abc = Array("abc".utf8)
 
