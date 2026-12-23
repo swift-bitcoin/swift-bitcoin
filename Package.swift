@@ -362,6 +362,13 @@ let package = Package(
             path: "test/bitcoin-crypto",
             swiftSettings: swiftSettings
         ),
+        // A client of BitcoinCrypto alone: checks its hash API needs no `import Crypto`.
+        .testTarget(
+            name: "BitcoinCryptoClientTests",
+            dependencies: ["BitcoinCrypto"],
+            path: "test/bitcoin-crypto-client",
+            swiftSettings: swiftSettings
+        ),
         .testTarget(
             name: "BitcoinBaseTests",
             dependencies: [

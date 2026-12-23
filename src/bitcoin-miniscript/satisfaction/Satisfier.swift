@@ -12,16 +12,18 @@ public enum Availability<Value: Sendable>: Sendable {
 
 extension Availability: Equatable where Value: Equatable {}
 
-/// A hash function of the `sha256`, `hash256`, `ripemd160` and `hash160` fragments.
-public enum HashFunction: Sendable {
-    case sha256, hash256, ripemd160, hash160
+extension Miniscript {
+    /// A hash function of the `sha256`, `hash256`, `ripemd160` and `hash160` fragments.
+    public enum HashFunction: Sendable {
+        case sha256, hash256, ripemd160, hash160
 
-    public func hash(_ data: [UInt8]) -> [UInt8] {
-        switch self {
-        case .sha256: [UInt8](BitcoinCrypto::SHA256.hash(data: data))
-        case .hash256: [UInt8](BitcoinCrypto::SHA256d.hash(data: data))
-        case .ripemd160: [UInt8](BitcoinCrypto::RIPEMD160.hash(data: data))
-        case .hash160: [UInt8](BitcoinCrypto::Hash160.hash(data: data))
+        public func hash(_ data: [UInt8]) -> [UInt8] {
+            switch self {
+            case .sha256: [UInt8](BitcoinCrypto::SHA256.hash(data: data))
+            case .hash256: [UInt8](BitcoinCrypto::SHA256d.hash(data: data))
+            case .ripemd160: [UInt8](BitcoinCrypto::RIPEMD160.hash(data: data))
+            case .hash160: [UInt8](BitcoinCrypto::Hash160.hash(data: data))
+            }
         }
     }
 }
@@ -36,7 +38,7 @@ public protocol MiniscriptSatisfier {
     /// In Tapscript, keys are x-only: `key` is the key with that x coordinate and an even Y coordinate.
     func signature(for key: PublicKey, in context: Miniscript.Context) -> Availability<[UInt8]>
     /// A 32-byte preimage of `hash` under `function`.
-    func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]>
+    func preimage(for hash: [UInt8], _ function: Miniscript.HashFunction) -> Availability<[UInt8]>
     /// Whether the spending input's sequence satisfies `older(n)`.
     func checkOlder(_ n: Int) -> Bool
     /// Whether the spending transaction's lock time satisfies `after(n)`.
@@ -47,7 +49,7 @@ public protocol MiniscriptSatisfier {
 
 extension MiniscriptSatisfier {
     public func signature(for key: PublicKey, in context: Miniscript.Context) -> Availability<[UInt8]> { .unavailable }
-    public func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]> { .unavailable }
+    public func preimage(for hash: [UInt8], _ function: Miniscript.HashFunction) -> Availability<[UInt8]> { .unavailable }
     public func checkOlder(_ n: Int) -> Bool { false }
     public func checkAfter(_ n: Int) -> Bool { false }
     public func publicKey(forKeyHash hash: [UInt8], in context: Miniscript.Context) -> PublicKey? { nil }
@@ -91,7 +93,7 @@ public struct Satisfier: MiniscriptSatisfier, Sendable {
         signatures.keys.first { [UInt8](BitcoinCrypto::Hash160.hash(data: context.keyData($0))) == hash }
     }
 
-    public func preimage(for hash: [UInt8], _ function: HashFunction) -> Availability<[UInt8]> {
+    public func preimage(for hash: [UInt8], _ function: Miniscript.HashFunction) -> Availability<[UInt8]> {
         preimages.first { $0.count == 32 && function.hash($0) == hash }.map { .available($0) } ?? .unavailable
     }
 

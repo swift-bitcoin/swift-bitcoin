@@ -1,6 +1,10 @@
 public import struct Crypto.SHA256
 
 /// The SHA-256 hash function of swift-crypto, extended with the tagged hashes of BIP340 (`SHA256.Tag`).
+///
+/// Apart from `SHA256.Tag`, its API is swift-crypto's: to call `SHA256.hash(data:)` or hash in parts, import Crypto, or
+/// CryptoKit on Apple platforms. BitcoinCrypto's own hash functions, ``SHA256d``, ``Hash160`` and ``RIPEMD160``,
+/// need no other import.
 public typealias SHA256 = Crypto.SHA256
 
 extension SHA256 {
@@ -33,7 +37,7 @@ extension SHA256 {
         }
 
         /// A new hasher that has already absorbed the tag prefix, for hashing a message in parts.
-        public func makeHasher() -> SHA256 { midstate }
+        package func makeHasher() -> SHA256 { midstate }
 
         /// The tagged hash of `data`.
         public func hash(data: some Collection<UInt8>) -> SHA256.Digest {

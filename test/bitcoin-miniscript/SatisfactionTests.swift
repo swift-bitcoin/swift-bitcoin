@@ -16,7 +16,7 @@ struct SatisfactionTests {
         var source = template
         for i in (1...9).reversed() { source = source.replacing("K\(i)", with: secrets[i].publicKey.compressedData!.hex) }
         for (name, function) in [
-            ("sha256(H)", HashFunction.sha256), ("hash256(H)", .hash256), ("ripemd160(h)", .ripemd160),
+            ("sha256(H)", Miniscript.HashFunction.sha256), ("hash256(H)", .hash256), ("ripemd160(h)", .ripemd160),
             ("hash160(h)", .hash160),
         ] {
             source = source.replacing(name, with: "\(name.prefix { $0 != "(" })(\(function.hash(preimage).hex))")
