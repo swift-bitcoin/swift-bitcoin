@@ -8,7 +8,9 @@ public import BitcoinMiniscriptCore
 /// It is type-checked when parsed. Once each of its keys stands for a single public key (for a ranged key, after
 /// ``Descriptor/derived(at:)``), it compiles to ``miniscript``, with those keys in hex.
 public struct DescriptorMiniscript: Equatable, Sendable, CustomStringConvertible {
+    /// The script context: P2WSH under `wsh()`, Tapscript in a `tr()` leaf.
     public let context: Miniscript.Context
+    /// The expression's type and properties, checked when it was parsed.
     public let properties: MiniscriptProperties
     /// The key expressions, in the order they first appear.
     public let keys: [DescriptorKey]
@@ -17,6 +19,7 @@ public struct DescriptorMiniscript: Equatable, Sendable, CustomStringConvertible
     /// The expression with its keys in hex; `nil` while some key is ranged or multipath, or can't be derived.
     public let miniscript: Miniscript?
 
+    /// Whether two expressions are the same text in the same context.
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.context == rhs.context && lhs.description == rhs.description
     }

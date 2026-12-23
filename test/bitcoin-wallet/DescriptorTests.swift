@@ -72,9 +72,9 @@ struct DescriptorTests {
         #expect(descriptor.tapLeaves.map { "\($0.miniscript)" } == keys.map { "pk(\($0))" })
         // Depth 1, then 2 and 2: a 32-byte hash per level after the control byte and internal key.
         #expect(descriptor.tapLeaves.map(\.controlBlock.count) == [33 + 32, 33 + 64, 33 + 64])
-        #expect(descriptor.address(network: .regtest)?.hasPrefix("bcrt1p") == true)
+        #expect(descriptor.address(network: .regtest)?.description.hasPrefix("bcrt1p") == true)
         #expect(
-            try Descriptor(parsing: "wsh(pk(\(Self.bipKey)))").address()
+            try Descriptor(parsing: "wsh(pk(\(Self.bipKey)))").address()?.description
                 == SegwitAddress(Script([.pushBytes([UInt8](hex: Self.bipKey)!), .checkSig])).description)
     }
 

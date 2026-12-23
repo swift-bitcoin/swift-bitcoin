@@ -35,7 +35,7 @@ struct DocumentationExamples {
         // # We now need to sign the transaction using our secret key.
 
         var signer = TransactionSigner(tx: spendingTx, prevouts: [prevout])
-        let signedTx = signer.sign(input: 0, with: secretKey)
+        let signedTx = try signer.sign(input: 0, with: secretKey)
 
         // # We can verify that the transaction was signed correctly.
 

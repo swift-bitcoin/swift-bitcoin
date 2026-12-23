@@ -157,7 +157,6 @@ let package = Package(
                 "BitcoinCrypto",
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "CryptoExtras", package: "swift-crypto"),
             ],
             path: "src/bitcoin-wallet",
             swiftSettings: swiftSettings

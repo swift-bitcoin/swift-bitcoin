@@ -6,35 +6,47 @@ public import struct BitcoinCrypto.Hash160 // Internal
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.SecretKey
 
-/// Legacy – i.e. base signature version – Bitcoin address.
+/// A legacy Base58Check address: pay to public key hash (P2PKH, `1…`) or pay to script hash (P2SH, `3…`, BIP13).
+///
+/// Its version byte only tells mainnet from the test networks: testnet, signet and regtest addresses are the same,
+/// starting with `m` or `n` (P2PKH) and `2` (P2SH).
 public struct LegacyAddress: AddressProtocol {
+    /// Whether the address is for mainnet; otherwise it's for any of the test networks.
     public let isMainnet: Bool
+
+    /// Whether the address pays to a script hash (P2SH) rather than a public key hash (P2PKH).
     public let isScript: Bool
+
+    /// The 20-byte HASH160 of the public key or script.
     public let hash: [UInt8]
 
-    public init(_ secretKey: SecretKey, mainnet: Bool = true) {
-        self.init(secretKey.publicKey, mainnet: mainnet)
+    /// The network of the address: ``WalletNetwork/mainnet``, or ``WalletNetwork/testnet`` for any of the test
+    /// networks.
+    public var network: WalletNetwork { isMainnet ? .mainnet : .testnet }
+
+    /// The P2PKH address of a secret key's compressed public key.
+    public init(_ secretKey: SecretKey, network: WalletNetwork = .mainnet) {
+        self.init(secretKey.publicKey, network: network)
     }
 
-    public init(_ pubkey: PublicKey, mainnet: Bool = true) {
-        isMainnet = mainnet
-        isScript = false
-        hash = [UInt8](Hash160.hash(data: pubkey.data))
+    /// The P2PKH address of a public key, in the encoding it has (compressed or uncompressed).
+    public init(_ publicKey: PublicKey, network: WalletNetwork = .mainnet) {
+        self.init(hash: [UInt8](Hash160.hash(data: publicKey.data)), isScript: false, network: network)
     }
 
-    public init(_ script: Script, mainnet: Bool = true) {
-        isMainnet = mainnet
-        isScript = true
-        hash = [UInt8](Hash160.hash(data: script.data))
+    /// The P2SH address of a redeem script.
+    public init(_ script: Script, network: WalletNetwork = .mainnet) {
+        self.init(hash: [UInt8](Hash160.hash(data: script.data)), isScript: true, network: network)
     }
 
     /// Creates an address from its parts: the 20-byte hash it encodes and whether it represents a script hash (BIP13) or a public key hash.
-    public init(hash: [UInt8], isScript: Bool, mainnet: Bool = true) {
-        self.isMainnet = mainnet
+    public init(hash: [UInt8], isScript: Bool, network: WalletNetwork = .mainnet) {
+        self.isMainnet = network == .mainnet
         self.isScript = isScript
         self.hash = hash
     }
 
+    /// Decodes a P2PKH or P2SH address, for any network, or returns `nil` if the text isn't one.
     public init?(_ address: String) {
         // Decode P2PKH address
         guard let data = try? Base58.decode(address),
@@ -45,8 +57,10 @@ public struct LegacyAddress: AddressProtocol {
         isMainnet = versionByte == base58VersionMain || versionByte == base58VersionScriptMain
         isScript = versionByte == base58VersionScriptMain || versionByte == base58VersionScriptTest
         hash = Array(data.dropFirst())
+        guard hash.count == Hash160.Digest.byteCount else { return nil }
     }
 
+    /// The address text.
     public var description: String {
         var data = [UInt8]()
         if isScript {
@@ -60,6 +74,7 @@ public struct LegacyAddress: AddressProtocol {
         return encoded
     }
 
+    /// The output script: P2PKH or P2SH.
     public var script: Script {
         if isScript {
             .payToScriptHash(hash)

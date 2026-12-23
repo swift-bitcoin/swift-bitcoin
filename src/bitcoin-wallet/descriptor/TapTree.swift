@@ -1,7 +1,9 @@
 extension Descriptor {
     /// The script tree of a `tr()` descriptor: a Tapscript Miniscript expression in each leaf, `{A,B}` for a branch.
     public indirect enum TapTree: Equatable, Sendable, CustomStringConvertible {
+        /// A leaf, with its Tapscript Miniscript expression.
         case leaf(DescriptorMiniscript)
+        /// A branch, with its left and right subtrees.
         case branch(TapTree, TapTree)
 
         /// The leaves from left to right.
@@ -28,6 +30,7 @@ extension Descriptor {
             }
         }
 
+        /// The tree as a descriptor writes it: a leaf's expression, or `{left,right}`.
         public var description: String {
             switch self {
             case .leaf(let miniscript): "\(miniscript)"

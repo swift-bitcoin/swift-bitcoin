@@ -19,10 +19,10 @@ struct HDPublic: ParsableCommand {
         guard let extendedKey = try? ExtendedKey(extendedKeySerialized) else {
             throw ValidationError("Invalid extended private key format: extendedKey")
         }
-        guard !extendedKey.hasSecretKey else {
+        guard !extendedKey.isPrivate else {
             throw ValidationError("Invalid extended public key type: pubkey")
         }
-        let result = extendedKey.derive(child: index).serialized
+        let result = try extendedKey.derived(at: index).serialized
         print(result)
     }
 }

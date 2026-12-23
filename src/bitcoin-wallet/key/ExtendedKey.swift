@@ -9,200 +9,204 @@ public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.SHA512 // Internal
 public import struct BitcoinCrypto.SecretKey
 
-/// A BIP32 extended key whether it be a private master key, extended private key or an extended public key.
-public struct ExtendedKey: Equatable, Hashable, Sendable {
+/// Why an extended key couldn't be created, decoded or derived.
+public enum ExtendedKeyError: Error, Equatable, Sendable {
+    /// The text isn't valid Base58Check.
+    case invalidEncoding
+    /// The version bytes aren't those of a mainnet or testnet extended key.
+    case unknownNetwork
+    /// The private key data doesn't start with a zero byte.
+    case invalidPrivateKeyLength
+    /// The private key is zero or not below the curve order.
+    case invalidSecretKey
+    /// The public key data isn't a compressed public key.
+    case invalidPublicKeyEncoding
+    /// The public key isn't a point on the curve.
+    case invalidPublicKey
+    /// A master key (depth 0) with a parent fingerprint other than zero.
+    case zeroDepthNonZeroFingerprint
+    /// A master key (depth 0) with a child index other than zero.
+    case zeroDepthNonZeroIndex
+    /// The seed isn't 16 to 64 bytes long, or gives an invalid master key.
+    case invalidSeed
+    /// The data is too short or too long for an extended key.
+    case binaryDecodingError
+    /// Hardened derivation from an extended public key: it needs the private key.
+    case hardenedDerivationNeedsSecretKey
+    /// The child at this index is invalid, which happens with a probability below 1 in 2¹²⁷ (BIP32): use the next
+    /// index instead.
+    case invalidChild
+}
+
+/// A BIP32 extended key: a private or public key with the chain code needed to derive its children.
+///
+/// A master key comes from a seed, such as a ``MnemonicPhrase``'s. Its text form is the Base58Check `xprv…` or
+/// `xpub…` (`tprv…` and `tpub…` for testnet):
+///
+/// ```swift
+/// let master = try ExtendedKey(seed: try MnemonicPhrase(words).seed())
+/// let account = try master.derived(at: 84, hardened: true).derived(at: 0, hardened: true)
+/// let accountXpub = account.neutered.serialized
+/// ```
+public struct ExtendedKey: Hashable, Sendable {
+    /// Whether the key is for mainnet; otherwise it's for testnet, signet or regtest, which share their version
+    /// bytes.
     public let isMainnet: Bool
+
+    /// The private key, for an extended private key.
     public let secretKey: SecretKey?
-    public let pubkey: PublicKey?
-    public let chaincode: [UInt8]
+
+    /// The public key; for an extended private key, the private key's.
+    public let publicKey: PublicKey
+
+    /// The 32-byte chain code, which together with the key derives the children.
+    public let chainCode: [UInt8]
+
+    /// The fingerprint of the parent key; ``Fingerprint/zero`` for a master key.
     public let parentFingerprint: Fingerprint
+
+    /// The number of derivations from the master key: 0 for the master key itself.
     public let depth: Int
-    public let keyIndex: Int
 
-    public init(seed: [UInt8], mainnet: Bool = true, derivation: DerivationPath) throws {
-        let key = try Self(seed: seed, mainnet: mainnet)
-        self = key.derive(derivation)
-    }
+    /// The index this key was derived at from its parent, with the hardened bit (2³¹) set for a hardened child; 0
+    /// for a master key.
+    public let index: Int
 
-    public init(seed: [UInt8], mainnet: Bool = true) throws {
+    /// Whether this is an extended private key, which can sign and derive hardened children.
+    public var isPrivate: Bool { secretKey != nil }
+
+    /// Creates the master key of a seed (BIP32).
+    ///
+    /// - Parameters:
+    ///   - seed: The seed, 16 to 64 bytes long, such as a ``MnemonicPhrase``'s.
+    ///   - mainnet: Whether the key is for mainnet.
+    /// - Throws: ``ExtendedKeyError/invalidSeed`` for a seed of another length, or one that gives an invalid key.
+    public init(seed: [UInt8], mainnet: Bool = true) throws(ExtendedKeyError) {
         try self.init(seed: seed.span, mainnet: mainnet)
     }
 
-    public init(seed: Span<UInt8>, mainnet: Bool = true) throws {
+    package init(seed: Span<UInt8>, mainnet: Bool = true) throws(ExtendedKeyError) {
         guard seed.count >= 16, seed.count <= 64 else {
-            throw Error.invalidSeed
+            throw .invalidSeed
         }
         var hmac = HMAC<SHA512>(key: .init(data: Array("Bitcoin seed".utf8)))
         hmac.update(data: [UInt8](seed.bytes))
         let result = [UInt8](hmac.finalize())
         let secretKeyData = result.prefix(32)
-        let chaincode = Array(result.dropFirst(32))
+        let chainCode = Array(result.dropFirst(32))
         guard let secretKey = SecretKey(Array(secretKeyData)) else {
-            throw Error.invalidSeed
+            throw .invalidSeed
         }
-        try self.init(
-            secretKey: secretKey, chaincode: chaincode, parentFingerprint: .zero, depth: 0, keyIndex: 0,
-            mainnet: mainnet)
+        self.init(
+            secretKey: secretKey, publicKey: secretKey.publicKey, chainCode: chainCode, parentFingerprint: .zero,
+            depth: 0, index: 0, mainnet: mainnet)
     }
 
-    fileprivate init(
-        secretKey: SecretKey? = nil, pubkey: PublicKey? = nil, chaincode: [UInt8], parentFingerprint: Fingerprint,
-        depth: Int,
-        keyIndex: Int, mainnet: Bool
-    ) throws(Error) {
-        guard secretKey == nil && pubkey != nil || (secretKey != nil && pubkey == nil) else {
-            preconditionFailure()
-        }
-        guard depth != 0 || parentFingerprint == .zero else {
-            throw Error.zeroDepthNonZeroFingerprint
-        }
-        guard depth != 0 || keyIndex == 0 else {
-            throw Error.zeroDepthNonZeroIndex
-        }
+    private init(
+        secretKey: SecretKey?, publicKey: PublicKey, chainCode: [UInt8], parentFingerprint: Fingerprint, depth: Int,
+        index: Int, mainnet: Bool
+    ) {
         self.isMainnet = mainnet
         self.secretKey = secretKey
-        self.pubkey = pubkey
-        self.chaincode = chaincode
+        self.publicKey = publicKey
+        self.chainCode = chainCode
         self.parentFingerprint = parentFingerprint
         self.depth = depth
-        self.keyIndex = keyIndex
+        self.index = index
     }
 
-    public init(_ serialized: String) throws {
+    /// Decodes an extended key from its text form, such as `xprv…` or `tpub…`.
+    ///
+    /// - Throws: ``ExtendedKeyError``, for text that isn't Base58Check or doesn't hold a valid extended key.
+    public init(_ serialized: String) throws(ExtendedKeyError) {
         guard let data = try? Base58.decode(serialized) else {
-            throw Error.invalidEncoding
+            throw .invalidEncoding
         }
-        try self.init(data)
-    }
-
-    public var hasSecretKey: Bool {
-        if secretKey != nil && pubkey == nil {
-            true
-        } else if secretKey == nil && pubkey != nil {
-            false
-        } else {
-            fatalError()
+        do {
+            try self.init(data)
+        } catch let error as ExtendedKeyError {
+            throw error
+        } catch {
+            throw .binaryDecodingError
         }
     }
 
+    /// The key's text form: `xprv…` or `xpub…` for mainnet, `tprv…` or `tpub…` otherwise.
+    ///
+    /// For an extended private key, this is secret: share ``neutered``'s instead.
     public var serialized: String {
         Base58.encode(data)
     }
 
-    private func derive(_ keyIndex: Int) -> Self {
-        let depth = depth + 1
-        let pubkey =
-            if let secretKey {
-                PublicKey(secretKey)
-            } else if let pubkey {
-                pubkey
-            } else {
-                fatalError()
-            }
+    private static let hardenedBit = 1 << 31
 
-        // assert(IsValid());
-        // assert(IsCompressed());
-        var hmac = HMAC<SHA512>(key: .init(data: chaincode))
-        if keyIndex >> 31 == 0 {
-            // Unhardened derivation
-            hmac.update(data: pubkey.data)
+    /// The child at `index`, with the hardened bit set for a hardened child.
+    private func derived(_ index: Int) throws(ExtendedKeyError) -> Self {
+        var hmac = HMAC<SHA512>(key: .init(data: chainCode))
+        if index & Self.hardenedBit == 0 {
+            hmac.update(data: publicKey.data)
         } else if let secretKey {
-            // Hardened derivation
             hmac.update(data: [0x00])
             hmac.update(data: secretKey.data)
         } else {
-            preconditionFailure()
+            throw .hardenedDerivationNeedsSecretKey
         }
-        let keyIndexData = withUnsafeBytes(of: UInt32(keyIndex).bigEndian) { unsafe Array($0) }
-        hmac.update(data: keyIndexData)
+        let indexData = withUnsafeBytes(of: UInt32(index).bigEndian) { unsafe Array($0) }
+        hmac.update(data: indexData)
         let hmacResult = [UInt8](hmac.finalize())
-        let chaincode = Array(hmacResult.dropFirst(32))
+        let chainCode = Array(hmacResult.dropFirst(32))
         let tweak = Array(hmacResult.prefix(32))
         // BIP32: a tweak at or above the curve order, or one that gives the zero key or the point at infinity, makes
-        // the index invalid and derivation skips to the next one. The chance is below 1 in 2^127.
-        // TODO: Skip the index instead (wallet API pass).
-        let newSecretKey: SecretKey? =
-            if let secretKey {
-                secretKey.tweaked(by: tweak)
-            } else { nil }
-        if secretKey != nil && newSecretKey == nil {
-            preconditionFailure("BIP32 derivation produced an invalid key at index \(keyIndex)")
+        // the index invalid.
+        let childSecretKey: SecretKey?
+        let childPublicKey: PublicKey
+        if let secretKey {
+            guard let tweaked = secretKey.tweaked(by: tweak) else { throw .invalidChild }
+            childSecretKey = tweaked
+            childPublicKey = tweaked.publicKey
+        } else {
+            guard let tweaked = publicKey.tweaked(by: tweak) else { throw .invalidChild }
+            childSecretKey = nil
+            childPublicKey = tweaked
         }
-
-        let newPubkey: PublicKey? =
-            if let pubkey = self.pubkey {
-                pubkey.tweaked(by: tweak)
-            } else { nil }
-        if self.pubkey != nil && newPubkey == nil {
-            preconditionFailure("BIP32 derivation produced an invalid key at index \(keyIndex)")
-        }
-
-        guard
-            let ret = try? Self(
-                secretKey: newSecretKey, pubkey: newPubkey, chaincode: chaincode, parentFingerprint: pubkey.fingerprint,
-                depth: depth, keyIndex: keyIndex, mainnet: isMainnet)
-        else {
-            preconditionFailure()
-        }
-        return ret
+        return Self(
+            secretKey: childSecretKey, publicKey: childPublicKey, chainCode: chainCode,
+            parentFingerprint: fingerprint, depth: depth + 1, index: index, mainnet: isMainnet)
     }
 
-    /// Derives either a child private key from a parent private key, or a child public key form a parent public key.
-    ///
-    /// Part of  BIP32 implementation.
+    /// The child key at `index` (BIP32): a private key's child is a private key, a public key's a public key.
     ///
     /// - Parameters:
-    ///   - child: The child index.
-    ///   - harden: Whether to apply hardened derivation. Only applicable to private keys.
-    /// - Returns: The derived child key.
-    public func derive(child: Int, harden: Bool = false) -> Self {
-        precondition(!harden || hasSecretKey)
-        precondition(!harden || child < (1 << 31))
-        let keyIndex = harden ? (1 << 31) + child : child
-        return derive(keyIndex)
+    ///   - index: The child's index, below 2³¹.
+    ///   - hardened: Whether to derive the hardened child, which only a private key can.
+    /// - Throws: ``ExtendedKeyError/hardenedDerivationNeedsSecretKey`` for a hardened child of a public key, and
+    ///   ``ExtendedKeyError/invalidChild`` in the extremely unlikely case that the child at `index` is invalid.
+    /// - Precondition: `0 ≤ index < 2³¹`.
+    public func derived(at index: Int, hardened: Bool = false) throws(ExtendedKeyError) -> Self {
+        precondition(index >= 0 && index < Self.hardenedBit)
+        return try derived(hardened ? index | Self.hardenedBit : index)
     }
 
-    package func derive(_ derivation: DerivationPath) -> Self {
+    /// The key at the end of `path`'s indices, from this key; its fingerprint isn't checked.
+    package func derived(_ path: DerivationPath) throws(ExtendedKeyError) -> Self {
         var key = self
-        for i in derivation.indices {
-            key = key.derive(i)
+        for i in path.indices {
+            key = try key.derived(i)
         }
         return key
     }
 
-    /// Turns a private key into a public key removing its ability to produce signatures.
+    /// The extended public key of this key, which derives the same unhardened children but can't sign; the key
+    /// itself if it's already public.
     public var neutered: Self {
-        guard let secretKey else { preconditionFailure() }
-        let pubkey = PublicKey(secretKey)
-        guard
-            let ret = try? Self(
-                secretKey: nil, pubkey: pubkey, chaincode: chaincode, parentFingerprint: parentFingerprint,
-                depth: depth, keyIndex: keyIndex, mainnet: isMainnet)
-        else {
-            preconditionFailure()
-        }
-        return ret
+        guard secretKey != nil else { return self }
+        return Self(
+            secretKey: nil, publicKey: publicKey, chainCode: chainCode, parentFingerprint: parentFingerprint,
+            depth: depth, index: index, mainnet: isMainnet)
     }
 
-    /// The BIP32 fingerprint of this key — the first 32 bits of the hash of its public key.
-    public var fingerprint: Fingerprint {
-        if let secretKey {
-            PublicKey(secretKey).fingerprint
-        } else if let pubkey {
-            pubkey.fingerprint
-        } else {
-            preconditionFailure()
-        }
-    }
-}
-
-/// Error
-extension ExtendedKey {
-    public enum Error: Swift.Error, Equatable {
-        case invalidEncoding, wrongDataLength, unknownNetwork, invalidPrivateKeyLength, invalidSecretKey,
-            invalidPublicKeyEncoding, invalidPublicKey, zeroDepthNonZeroFingerprint, zeroDepthNonZeroIndex, invalidSeed,
-            binaryDecodingError
-    }
+    /// The BIP32 fingerprint of this key: the first 4 bytes of the HASH160 of its public key.
+    public var fingerprint: Fingerprint { publicKey.fingerprint }
 }
 
 extension ExtendedKey: BinaryCodable {
@@ -210,7 +214,7 @@ extension ExtendedKey: BinaryCodable {
         case versionOnly
     }
 
-    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws(Error) {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws(ExtendedKeyError) {
         guard format == nil else {
             preconditionFailure("Cannot decode an extended key from only a version.")
         }
@@ -226,26 +230,26 @@ extension ExtendedKey: BinaryCodable {
             version == mainHDKeyVersionPrivate || version == mainHDKeyVersionPublic
                 || version == testHDKeyVersionPrivate || version == testHDKeyVersionPublic
         else {
-            throw Error.unknownNetwork
+            throw .unknownNetwork
         }
         let isMainnet = version == mainHDKeyVersionPrivate || version == mainHDKeyVersionPublic
         let isPrivate = version == mainHDKeyVersionPrivate || version == testHDKeyVersionPrivate
 
         let depth: Int
         let parentFingerprint: Fingerprint
-        let keyIndex: Int
-        let chaincode: [UInt8]
+        let index: Int
+        let chainCode: [UInt8]
         do {
             depth = Int(try UInt8(parsing: &input))
             parentFingerprint = try Fingerprint(parsing: &input)
-            keyIndex = Int(try UInt32(parsingBigEndian: &input))
-            chaincode = try [UInt8](parsing: &input, byteCount: 32)
+            index = Int(try UInt32(parsingBigEndian: &input))
+            chainCode = try [UInt8](parsing: &input, byteCount: 32)
         } catch {
             throw .binaryDecodingError
         }
 
-        var secretKey = SecretKey?.none
-        var pubkey = PublicKey?.none
+        let secretKey: SecretKey?
+        let publicKey: PublicKey
         if isPrivate {
             let len: UInt8
             do {
@@ -254,7 +258,7 @@ extension ExtendedKey: BinaryCodable {
                 throw .binaryDecodingError
             }
             guard len == 0 else {
-                throw Error.invalidPrivateKeyLength
+                throw .invalidPrivateKeyLength
             }
 
             let secretKeyData: [UInt8]
@@ -264,9 +268,10 @@ extension ExtendedKey: BinaryCodable {
                 throw .binaryDecodingError
             }
             guard let parsedSecretKey = SecretKey(secretKeyData) else {
-                throw Error.invalidSecretKey
+                throw .invalidSecretKey
             }
             secretKey = parsedSecretKey
+            publicKey = parsedSecretKey.publicKey
         } else {
             let pubkeyData: [UInt8]
             do {
@@ -275,16 +280,23 @@ extension ExtendedKey: BinaryCodable {
                 throw .binaryDecodingError
             }
             guard let parsedPubkey = PublicKey(pubkeyData, skipCheck: true) else {
-                throw Error.invalidPublicKeyEncoding
+                throw .invalidPublicKeyEncoding
             }
             guard parsedPubkey.check() else {
-                throw Error.invalidPublicKey
+                throw .invalidPublicKey
             }
-            pubkey = parsedPubkey
+            secretKey = nil
+            publicKey = parsedPubkey
         }
-        try self.init(
-            secretKey: secretKey, pubkey: pubkey, chaincode: chaincode, parentFingerprint: parentFingerprint,
-            depth: depth, keyIndex: keyIndex, mainnet: isMainnet)
+        guard depth != 0 || parentFingerprint == .zero else {
+            throw .zeroDepthNonZeroFingerprint
+        }
+        guard depth != 0 || index == 0 else {
+            throw .zeroDepthNonZeroIndex
+        }
+        self.init(
+            secretKey: secretKey, publicKey: publicKey, chainCode: chainCode, parentFingerprint: parentFingerprint,
+            depth: depth, index: index, mainnet: isMainnet)
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
@@ -298,7 +310,7 @@ extension ExtendedKey: BinaryCodable {
 
     package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         let version =
-            if hasSecretKey {
+            if secretKey != nil {
                 isMainnet ? mainHDKeyVersionPrivate : testHDKeyVersionPrivate
             } else {
                 isMainnet ? mainHDKeyVersionPublic : testHDKeyVersionPublic
@@ -310,15 +322,13 @@ extension ExtendedKey: BinaryCodable {
 
         out.append(UInt8(depth))
         parentFingerprint.encode(into: &out)
-        out.append(UInt32(keyIndex), as: UInt32.self, .bigEndian)
-        out.append(contentsOf: chaincode)
+        out.append(UInt32(index), as: UInt32.self, .bigEndian)
+        out.append(contentsOf: chainCode)
         if let secretKey {
             out.append(0)
             out.append(contentsOf: secretKey.data)
-        } else if let pubkey {
-            out.append(contentsOf: pubkey.data)
         } else {
-            fatalError()
+            out.append(contentsOf: publicKey.data)
         }
     }
 }

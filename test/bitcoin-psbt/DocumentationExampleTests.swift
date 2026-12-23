@@ -206,7 +206,7 @@ struct DocumentationExampleTests {
     @Test("Descriptors: a taproot input, updated from its descriptor")
     func descriptorsTaproot() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let account = master.derive(child: 86, harden: true)
+        let account = try master.derived(at: 86, hardened: true)
         let descriptor = try Descriptor(parsing: "tr(\(account.neutered.serialized)/0/*)").derived(at: 0)
         let previousOutput = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [previousOutput])
@@ -229,8 +229,8 @@ struct DocumentationExampleTests {
     @Test("Descriptors: a Miniscript input, with a timelock")
     func descriptorsMiniscript() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let alice = master.derive(child: 1, harden: true)
-        let bob = master.derive(child: 2, harden: true)
+        let alice = try master.derived(at: 1, hardened: true)
+        let bob = try master.derived(at: 2, hardened: true)
         // Alice and Bob together, or Alice alone after 144 blocks.
         let (aliceXpub, bobXpub) = (alice.neutered.serialized, bob.neutered.serialized)
         let descriptor = try Descriptor(
@@ -260,7 +260,7 @@ struct DocumentationExampleTests {
     @Test("Descriptors: describing change")
     func descriptorsChange() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let account = master.derive(child: 84, harden: true).neutered.serialized
+        let account = try master.derived(at: 84, hardened: true).neutered.serialized
         let change = try Descriptor(parsing: "wpkh(\(account)/1/*)").derived(at: 12)
         let unsigned = Transaction(
             version: .v2,

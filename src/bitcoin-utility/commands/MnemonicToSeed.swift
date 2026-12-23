@@ -22,24 +22,13 @@ struct MnemonicToSeed: ParsableCommand {
     var mnemonic: String
 
     mutating func run() throws {
+        let language = try mnemonicLanguage(language)
         let mnemonicPhrase: MnemonicPhrase
         do {
-            mnemonicPhrase = try MnemonicPhrase(mnemonic, passphrase: passphrase, language: language)
-        } catch MnemonicPhrase.Error.languageNotSupported {
-            throw ValidationError("Invalid language value: language")
-        } catch MnemonicPhrase.Error.mnemonicWordNotOnList, MnemonicPhrase.Error.mnemonicInvalidLength, MnemonicPhrase
-            .Error.invalidMnemonicChecksum
-        {
+            mnemonicPhrase = try MnemonicPhrase(mnemonic, language: language)
+        } catch {
             throw ValidationError("Invalid mnemonic value: mnemonic")
-        } catch {
-            throw error
         }
-        let result: String
-        do {
-            result = try mnemonicPhrase.toSeed(passphrase: passphrase).hex
-        } catch {
-            throw ValidationError("Invalid UTF-8 passphrase encoding: passphrase")
-        }
-        print(result)
+        print(mnemonicPhrase.seed(passphrase: passphrase).hex)
     }
 }

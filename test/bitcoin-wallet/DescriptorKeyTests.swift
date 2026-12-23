@@ -117,36 +117,37 @@ struct DescriptorKeyTests {
     @Test func derivesStandardWallets() throws {
         let seed = try MnemonicPhrase(
             "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-        ).toSeed()
+        ).seed()
         let master = try ExtendedKey(seed: seed)
         let bip44 = try Descriptor(parsing: "pkh(\(master.serialized)/44h/0h/0h/0/*)")
         #expect(bip44.isRanged && bip44.outputScript == nil && bip44.address() == nil)
-        #expect(bip44.derived(at: 0).address() == "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA")
+        #expect(bip44.derived(at: 0).address()?.description == "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA")
 
         // A watch-only descriptor: the account's public key, with its origin.
-        let account = master.derive(child: 84, harden: true).derive(child: 0, harden: true).derive(
-            child: 0, harden: true)
+        let account = try master.derived(at: 84, hardened: true).derived(at: 0, hardened: true)
+            .derived(at: 0, hardened: true)
         let origin = "[\(master.fingerprint)/84h/0h/0h]"
         let bip84 = try Descriptor(parsing: "wpkh(\(origin)\(account.neutered.serialized)/<0;1>/*)")
         let (receive, change) = (bip84.singlePathDescriptors[0], bip84.singlePathDescriptors[1])
-        #expect(receive.derived(at: 0).address() == "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu")
-        #expect(receive.derived(at: 1).address() == "bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g")
-        #expect(change.derived(at: 0).address() == "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el")
+        #expect(receive.derived(at: 0).address()?.description == "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu")
+        #expect(receive.derived(at: 1).address()?.description == "bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g")
+        #expect(change.derived(at: 0).address()?.description == "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el")
         // PSBTs record the derivation from the master key.
         let derived = try #require(change.derived(at: 5).keys.first)
         #expect(derived.description == "\(origin)\(account.neutered.serialized)/1/5")
         #expect(
             derived.keySource
                 == DerivationPath(
-                    fingerprint: master.fingerprint, indices: [84, 0, 0, 1, 5],
-                    harden: [true, true, true, false, false]))
+                    fingerprint: master.fingerprint, steps: [.hardened(84), .hardened(0), .hardened(0), 1, 5]))
+        #expect(derived.keySource?.description == "\(master.fingerprint)/84h/0h/0h/1/5")
+        #expect(DerivationPath("\(master.fingerprint)/84'/0h/0'/1/5") == derived.keySource)
 
         let bip86 = try Descriptor(parsing: "tr(\(master.serialized)/86h/0h/0h/<0;1>/*)")
         #expect(
-            bip86.singlePathDescriptors[0].derived(at: 0).address()
+            bip86.singlePathDescriptors[0].derived(at: 0).address()?.description
                 == "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr")
         #expect(
-            bip86.singlePathDescriptors[1].derived(at: 0).address()
+            bip86.singlePathDescriptors[1].derived(at: 0).address()?.description
                 == "bc1p3qkhfews2uk44qtvauqyr2ttdsw7svhkl9nkm9s9c3x4ax5h60wqwruhk7")
     }
 
@@ -177,7 +178,7 @@ struct DescriptorKeyTests {
     @Test func miniscriptWithExtendedKeys() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
         let a = "[\(master.fingerprint)/48'/0'/0'/2']\(master.serialized)/48h/0h/0h/2h/<0;1>/*"
-        let b = "\(master.derive(child: 9, harden: true).serialized)/<0;1>/*"
+        let b = "\(try master.derived(at: 9, hardened: true).serialized)/<0;1>/*"
         let descriptor = try Descriptor(parsing: "wsh(and_v(v:pk(\(a)),or_d(pk(\(b)),older(144))))")
         #expect(descriptor.keys.count == 2)
         guard case .wsh(let template) = descriptor else {

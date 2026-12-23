@@ -14,20 +14,19 @@ struct BitcoinWalletTests {
                 0x45, 0x85, 0x1e, 0xe2, 0x66, 0x2f, 0x0c, 0x36, 0xf4, 0xfd, 0x2a, 0x7d, 0x53, 0xa0, 0x8f, 0x7b,
                 0x06, 0xc7, 0xab, 0xfd, 0x61, 0x95, 0x3c, 0x52, 0x16, 0xcc, 0x39, 0x7c, 0x4f, 0x2c, 0xae, 0x8c,
             ]))
-        let compressedPubkeys = true
-        let wif = secretKey.toWIF(compressedPubkeys: compressedPubkeys, mainnet: false)
+        let wif = SecretKey.WIF(secretKey, isCompressed: true, mainnet: false).serialized
         #expect(wif == "cPuqe8derNHnWuMtRfDUb8CGwuStiEeVAniZTHrmf9yTWyu7n481")
 
-        var metadataOptional = SecretKey.WIFMetadata?.none
-        let secretKey2 = try #require(SecretKey(wif: wif, metadata: &metadataOptional))
-        let metadata = try #require(metadataOptional)
+        let decoded = try #require(SecretKey.WIF(wif))
+        let secretKey2 = decoded.secretKey
         #expect(secretKey2 == secretKey)
-        #expect(!metadata.isMainnet)
-        #expect(metadata.compressedPubkeys == compressedPubkeys)
+        #expect(!decoded.isMainnet)
+        #expect(decoded.isCompressed)
+        #expect(SecretKey(wif: wif) == secretKey)
 
         let message = "Hello, Bitcoin!"
         let messageData = Array(message.utf8)
-        let sig = secretKey2.recoverableSignature(for: messageData, compressedPublicKey: metadata.compressedPubkeys)
+        let sig = secretKey2.recoverableSignature(for: messageData, compressedPublicKey: decoded.isCompressed)
 
         #expect(
             sig.base64EncodedString() == "IN97K44jABXPVVQ5dnPo0AcLpmG/Q0b73Yxr6JQvIFtPJJQhshb4NJ2nHjqtRhKIUNGnFGr+tlHxzoOw6xpmJ5I=")
@@ -50,7 +49,7 @@ struct BitcoinWalletTests {
         let pubkeyData = try #require(
             [UInt8](hex: "029a3865b2488e2fee75336d1048c1d0795a088368a0caa4adc076425c90227bc3"))
         let pubkey = try #require(PublicKey(pubkeyData))
-        let address1 = LegacyAddress(pubkey, mainnet: true)
+        let address1 = LegacyAddress(pubkey, network: .mainnet)
         let addressText1 = address1.description
         #expect(addressText1 == addressText)
         let address2 = try #require(LegacyAddress(addressText1))

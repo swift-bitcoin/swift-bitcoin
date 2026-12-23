@@ -23,7 +23,7 @@ extension GenerateToAddressRPC {
         }
 
         let chain = await blockchain.params.chain
-        guard address.isCompatibleWithChain(chain) else {
+        guard address.isCompatible(withChain: chain) else {
             throw .init(.invalidParams, "Address network incompatible with '\(chain)' chain.")
         }
         let blockIDs = await blockchain.generateToScript(
@@ -32,5 +32,20 @@ extension GenerateToAddressRPC {
                 ?? BlockchainService.Config.defaultMaxTries /*, blockTime: Date(timeIntervalSince1970: 1739295700) */)
 
         return blockIDs.map { $0.displayHex }
+    }
+}
+
+extension Address {
+    /// Whether the address is for a chain identifier of `ConsensusParams`, such as `mainnet` or `testnet4`.
+    fileprivate func isCompatible(withChain chain: String) -> Bool {
+        // TODO-043: Model signet explicitly in address/network handling
+        switch network {
+        case .mainnet: chain == "mainnet"
+        // Legacy addresses decode as testnet on every test network.
+        case .testnet:
+            if case .legacy = self { chain != "mainnet" } else { chain == "testnet" || chain == "testnet4" }
+        case .regtest: !["mainnet", "testnet", "testnet4"].contains(chain)
+        case .signet: false
+        }
     }
 }

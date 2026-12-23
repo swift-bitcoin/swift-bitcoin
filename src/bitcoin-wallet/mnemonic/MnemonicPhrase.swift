@@ -1,177 +1,176 @@
-import BinaryParsing
 import BitcoinCrypto
 import Crypto
-import CryptoExtras
 import Foundation
 
-private let bitsPerByte = UInt8.bitWidth
-private let bitsPerMnemonicWord = 11
-private let mnemonicEntropyMin = 16 // Bytes
-private let mnemonicEntropyMax = 32 // Bytes
-private let mnemonicEntropyMultiple = 4 // Bytes
-
-private let mnemonicSeparators = ["jp": "\u{3000}" /* "　" */]
-
-private let mnemonicWordLists = [
-    "cs": mnemonicWordList_cs, "fr": mnemonicWordList_fr, "it": mnemonicWordList_it, "ko": mnemonicWordList_ko,
-    "pt": mnemonicWordList_pt, "en": mnemonicWordList_en, "es": mnemonicWordList_es, "jp": mnemonicWordList_jp,
-    "zh": mnemonicWordList_zh, "zh-Hant": mnemonicWordList_zhHant,
-]
-
-/// BIP39
-public struct MnemonicPhrase {
-    public let mnemonic: String
-    public let language: String
-
-    public init(_ mnemonic: String, passphrase: String = "", language: String = "en") throws {
-        self.mnemonic = mnemonic
-        self.language = language
-        try check(passphrase: passphrase)
-    }
-
-    /// Creates a BIP39 mnemonic phrase. The generated sequence of words, each separated by a space character.
-    /// - Parameter entropy: The Base16 entropy from which the mnemonic is created. The length must be evenly divisible by 32 bits.
-    /// - Parameter language: Language ISO code (e.g. "en", "es", "jp")
-    public init(entropy: [UInt8], language: String = "en") throws {
-        try self.init(entropy: entropy.span, language: language)
-    }
-
-    /// Creates a BIP39 mnemonic phrase from raw entropy.
-    /// - Parameter entropy: The raw entropy from which the mnemonic is created. The length must be evenly divisible by 32 bits.
-    /// - Parameter language: Language ISO code (e.g. "en", "es", "jp")
-    public init(entropy: Span<UInt8>, language: String = "en") throws {
-        self.language = language
-        guard let wordlist = mnemonicWordLists[language] else {
-            throw Error.languageNotSupported
-        }
-        precondition(
-            entropy.count >= mnemonicEntropyMin && entropy.count <= mnemonicEntropyMax
-                && entropy.count % mnemonicEntropyMultiple == 0)
-        let checksumBitCount = entropy.count / mnemonicEntropyMultiple
-        let hashFirstByte = Array(SHA256.hash(bytes: entropy.bytes)).first!
-        let discardChecksumBits = bitsPerByte - checksumBitCount
-        let checksum = (hashFirstByte >> discardChecksumBits) << discardChecksumBits
-        var entropyChecksumed = [UInt8](entropy.bytes)
-        entropyChecksumed.append(checksum)
-        let wordCount = (entropy.count * bitsPerByte + checksumBitCount) / bitsPerMnemonicWord
-        var wordNumber = 0
-        var wordIndices = [Int]()
-        while wordNumber < wordCount {
-            let bitsConsumed = wordNumber * bitsPerMnemonicWord
-            let bitsInFirstByte = bitsPerByte - (bitsConsumed % bitsPerByte)
-            let bitsInSecondOrThirdByte = (bitsPerMnemonicWord - bitsInFirstByte) % bitsPerByte
-            let bitsInLastByte = bitsInSecondOrThirdByte == 0 ? bitsPerByte : bitsInSecondOrThirdByte
-            let bytes =
-                (bitsInFirstByte > 0 ? 1 : 0) + (bitsInSecondOrThirdByte > 0 ? 1 : 0)
-                + (bitsPerMnemonicWord - bitsInFirstByte) / bitsPerByte
-            let startIndex = entropyChecksumed.startIndex.advanced(by: bitsConsumed / bitsPerByte)
-            let endIndex = startIndex.advanced(by: bytes)
-            let paddingBytes = MemoryLayout<UInt32>.size - bytes
-            let paddedChunk = [UInt8](repeating: 0x00, count: paddingBytes) + entropyChecksumed[startIndex..<endIndex]
-
-            let wordWithGarbage = try paddedChunk.withParserSpan { input in
-                try UInt32(parsingBigEndian: &input)
-            }
-
-            let dropBitsBegin = (bitsPerByte - bitsInFirstByte) + paddingBytes * bitsPerByte
-            let dropBitsEnd = bitsPerByte - bitsInLastByte
-            let wordIndex = (wordWithGarbage << dropBitsBegin) >> (dropBitsBegin + dropBitsEnd)
-            wordIndices.append(Int(wordIndex))
-            wordNumber += 1
-        }
-        mnemonic = wordIndices.map { wordlist[$0] }.joined(separator: mnemonicSeparators[language] ?? " ")
-    }
-
-    public func toSeed(passphrase: String = "") throws -> [UInt8] {
-        let password = Array(mnemonic.decomposedStringWithCompatibilityMapping.utf8)
-        let salt = Array(("mnemonic" + passphrase).decomposedStringWithCompatibilityMapping.utf8)
-        do {
-            let key = try KDF.Insecure.PBKDF2.deriveKey(
-                from: password, salt: salt, using: .sha512, outputByteCount: 64, unsafeUncheckedRounds: 2048)
-            return key.withBytes { Array($0) }
-        } catch {
-            throw Error.invalidMnemonicOrPassphraseEncoding
-        }
-    }
-
-    private func check(passphrase: String = "") throws {
-        guard let wordlist = mnemonicWordLists[language] else {
-            throw Error.languageNotSupported
-        }
-        let mnemonicWords = mnemonic.split(separator: mnemonicSeparators[language] ?? " ")
-        let wordIndices: [Int] = mnemonicWords.compactMap {
-            wordlist.firstIndex(of: String($0))
-        }
-        guard mnemonicWords.count == wordIndices.count else {
-            throw Error.mnemonicWordNotOnList
-        }
-        let checksumedEntropyBitCount = mnemonicWords.count * bitsPerMnemonicWord
-        let bitsMultiple = mnemonicEntropyMultiple * bitsPerByte
-        let aux = checksumedEntropyBitCount * bitsMultiple
-        guard aux % (bitsMultiple + 1) == 0 else {
-            throw Error.mnemonicInvalidLength
-        }
-        let entropyBitCount = aux / (bitsMultiple + 1)
-
-        // Let's reconstruct the entropy.
-        // For convenience lets call the word indices (positions on the master wordlist) simply _words_.
-        let words = wordIndices.map { UInt16($0) }
-        var checksumedEntropy = [UInt8]()
-        var bits = 0
-        while bits < words.count * bitsPerMnemonicWord {
-            var wordIndex = bits / bitsPerMnemonicWord
-            var wordBitsIn = bits % bitsPerMnemonicWord
-            var buffer = UInt16(0)
-            var bufferLevel = 0
-            while bufferLevel < UInt16.bitWidth && wordIndex < words.count {
-                var word = words[wordIndex]
-                word = word << ((UInt16.bitWidth - bitsPerMnemonicWord) + wordBitsIn)
-                word = word >> bufferLevel
-                buffer |= word
-                // Update variables
-                let bitsAdded = min(UInt16.bitWidth - bufferLevel, bitsPerMnemonicWord - wordBitsIn)
-                bufferLevel += bitsAdded
-                wordBitsIn += bitsAdded
-                if wordBitsIn == bitsPerMnemonicWord {
-                    wordIndex += 1
-                    wordBitsIn = 0
-                }
-            }
-            checksumedEntropy.append(UInt8(truncatingIfNeeded: buffer >> 8))
-            checksumedEntropy.append(UInt8(truncatingIfNeeded: buffer))
-            bits += bufferLevel
-        }
-        let checksumedEntropyByteCount =
-            checksumedEntropyBitCount / bitsPerByte + (checksumedEntropyBitCount % bitsPerByte == 0 ? 0 : 1)
-        if checksumedEntropy.count > checksumedEntropyByteCount {
-            checksumedEntropy = Array(checksumedEntropy.dropLast(1))
-        }
-        let lastByte = checksumedEntropy.last!
-        let checksumBitCount = entropyBitCount / (mnemonicEntropyMultiple * bitsPerByte)
-        let checksum = lastByte >> (bitsPerByte - checksumBitCount)
-        let entropy = checksumedEntropy.dropLast(1)
-        let hashFirstByte = Array(SHA256.hash(bytes: Array(entropy).span.bytes)).first!
-        let checksumVerify = hashFirstByte >> (bitsPerByte - checksumBitCount)
-        guard checksumVerify == checksum else {
-            throw Error.invalidMnemonicChecksum
-        }
-    }
+/// Why a mnemonic phrase couldn't be created.
+public enum MnemonicError: Error, Equatable, Sendable {
+    /// A word that isn't in the language's word list.
+    case unknownWord
+    /// A number of words other than 12, 15, 18, 21 or 24.
+    case invalidWordCount
+    /// The checksum the last word carries doesn't match the others.
+    case invalidChecksum
+    /// Entropy that isn't 16, 20, 24, 28 or 32 bytes long.
+    case invalidEntropyLength
 }
 
-extension MnemonicPhrase {
-    public enum Error: Swift.Error {
-        /// Mnemonic word list language not supported.
-        case languageNotSupported
+/// A BIP39 mnemonic phrase: 12 to 24 words that encode a wallet's entropy, and give its seed.
+///
+/// Generate a new phrase, or check one the user enters, then use its seed to create the wallet's master key:
+///
+/// ```swift
+/// let phrase = MnemonicPhrase()  // 12 random English words
+/// let restored = try MnemonicPhrase("abandon abandon … about")
+/// let master = try ExtendedKey(seed: restored.seed(passphrase: "optional passphrase"))
+/// ```
+///
+/// The phrase is as secret as the keys it gives: it deliberately has no `description`, so that it isn't printed or
+/// logged by accident. Use ``phrase`` to show it.
+public struct MnemonicPhrase: Hashable, Sendable {
+    /// A language with a BIP39 word list.
+    public enum Language: String, CaseIterable, Hashable, Sendable {
+        /// English.
+        case english = "en"
+        /// Spanish.
+        case spanish = "es"
+        /// French.
+        case french = "fr"
+        /// Italian.
+        case italian = "it"
+        /// Portuguese.
+        case portuguese = "pt"
+        /// Czech.
+        case czech = "cs"
+        /// Japanese, whose words are separated by ideographic spaces.
+        case japanese = "ja"
+        /// Korean.
+        case korean = "ko"
+        /// Chinese, in simplified characters.
+        case chineseSimplified = "zh-Hans"
+        /// Chinese, in traditional characters.
+        case chineseTraditional = "zh-Hant"
 
-        case invalidMnemonicOrPassphraseEncoding
+        /// The language's 2048 words, in order.
+        var wordList: [String] {
+            switch self {
+            case .english: mnemonicWordList_en
+            case .spanish: mnemonicWordList_es
+            case .french: mnemonicWordList_fr
+            case .italian: mnemonicWordList_it
+            case .portuguese: mnemonicWordList_pt
+            case .czech: mnemonicWordList_cs
+            case .japanese: mnemonicWordList_jp
+            case .korean: mnemonicWordList_ko
+            case .chineseSimplified: mnemonicWordList_zh
+            case .chineseTraditional: mnemonicWordList_zhHant
+            }
+        }
 
-        /// Mnemonic contains an invalid word.
-        case mnemonicWordNotOnList
+        /// What separates the words of a phrase: an ideographic space in Japanese, a space otherwise.
+        var separator: String { self == .japanese ? "\u{3000}" : " " }
+    }
 
-        /// Mnemonic phrase needs to contain a valid number of words.
-        case mnemonicInvalidLength
+    /// The words, in order.
+    public let words: [String]
 
-        /// Checksum calculated for nmemonic phrase does not match.
-        case invalidMnemonicChecksum
+    /// The language of the words.
+    public let language: Language
+
+    /// The words separated by spaces (ideographic spaces in Japanese), as they're shown and written down.
+    public var phrase: String { words.joined(separator: language.separator) }
+
+    /// Checks a phrase, such as one a user enters to restore a wallet.
+    ///
+    /// - Parameters:
+    ///   - phrase: The words, separated by any whitespace.
+    ///   - language: The language of the words.
+    /// - Throws: ``MnemonicError``, when a word isn't in the word list, the number of words is wrong, or the
+    ///   checksum doesn't match.
+    public init(_ phrase: String, language: Language = .english) throws(MnemonicError) {
+        let words = phrase.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard [12, 15, 18, 21, 24].contains(words.count) else { throw .invalidWordCount }
+        let wordList = language.wordList
+        var bits = [Bool]()
+        for word in words {
+            guard let index = wordList.firstIndex(of: word) else { throw .unknownWord }
+            bits += (0..<Self.bitsPerWord).map { index >> (Self.bitsPerWord - 1 - $0) & 1 == 1 }
+        }
+        let checksumBitCount = words.count / 3
+        let entropy = Self.bytes(bits.dropLast(checksumBitCount))
+        guard Self.checksum(entropy, checksumBitCount) == Array(bits.suffix(checksumBitCount)) else {
+            throw .invalidChecksum
+        }
+        self.words = words
+        self.language = language
+    }
+
+    /// Creates the phrase that encodes `entropy`.
+    ///
+    /// - Parameters:
+    ///   - entropy: 16, 20, 24, 28 or 32 bytes of entropy, for 12, 15, 18, 21 or 24 words.
+    ///   - language: The language of the words.
+    /// - Throws: ``MnemonicError/invalidEntropyLength`` for entropy of another length.
+    public init(entropy: [UInt8], language: Language = .english) throws(MnemonicError) {
+        guard [16, 20, 24, 28, 32].contains(entropy.count) else { throw .invalidEntropyLength }
+        self.init(validEntropy: entropy, language: language)
+    }
+
+    /// The phrase of entropy of a valid length.
+    private init(validEntropy entropy: [UInt8], language: Language) {
+        let checksumBitCount = entropy.count / 4
+        let bits =
+            entropy.flatMap { byte in (0..<8).map { byte >> (7 - $0) & 1 == 1 } }
+            + Self.checksum(entropy, checksumBitCount)
+        let wordList = language.wordList
+        words = stride(from: 0, to: bits.count, by: Self.bitsPerWord).map { start in
+            wordList[bits[start..<start + Self.bitsPerWord].reduce(0) { $0 << 1 | ($1 ? 1 : 0) }]
+        }
+        self.language = language
+    }
+
+    /// Generates a phrase from new, cryptographically secure random entropy.
+    ///
+    /// - Parameters:
+    ///   - wordCount: The number of words: 12, 15, 18, 21 or 24, for 128 to 256 bits of entropy.
+    ///   - language: The language of the words.
+    /// - Precondition: `wordCount` is 12, 15, 18, 21 or 24.
+    public init(wordCount: Int = 12, language: Language = .english) {
+        precondition([12, 15, 18, 21, 24].contains(wordCount), "A mnemonic phrase has 12, 15, 18, 21 or 24 words")
+        var generator = SystemRandomNumberGenerator()
+        let entropy = (0..<wordCount * 4 / 3).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+        self.init(validEntropy: entropy, language: language)
+    }
+
+    /// The 64-byte BIP39 seed, from which ``ExtendedKey/init(seed:mainnet:)-([UInt8],_)`` creates the master key.
+    ///
+    /// - Parameter passphrase: An optional passphrase, which gives a different seed, and so a different wallet, for
+    ///   each value.
+    public func seed(passphrase: String = "") -> [UInt8] {
+        let password = Array(phrase.decomposedStringWithCompatibilityMapping.utf8)
+        let salt = Array(("mnemonic" + passphrase).decomposedStringWithCompatibilityMapping.utf8)
+        // PBKDF2-HMAC-SHA512 with 2048 rounds; the 64-byte output is a single block.
+        let key = SymmetricKey(data: password)
+        var block = Array(HMAC<SHA512>.authenticationCode(for: salt + [0, 0, 0, 1], using: key))
+        var seed = block
+        for _ in 1..<2048 {
+            block = Array(HMAC<SHA512>.authenticationCode(for: block, using: key))
+            for i in seed.indices { seed[i] ^= block[i] }
+        }
+        return seed
+    }
+
+    private static let bitsPerWord = 11
+
+    /// The first `count` bits of the SHA-256 of `entropy`.
+    private static func checksum(_ entropy: [UInt8], _ count: Int) -> [Bool] {
+        let hash = Array(Crypto::SHA256.hash(data: entropy))
+        return (0..<count).map { hash[$0 / 8] >> (7 - $0 % 8) & 1 == 1 }
+    }
+
+    /// Packs bits into bytes, most significant first.
+    private static func bytes(_ bits: ArraySlice<Bool>) -> [UInt8] {
+        stride(from: bits.startIndex, to: bits.endIndex, by: 8).map { start in
+            bits[start..<start + 8].reduce(0) { $0 << 1 | ($1 ? 1 : 0) }
+        }
     }
 }

@@ -12,12 +12,12 @@ struct FeeFilterRelayTests {
     let key = SecretKey()
 
     /// Spends `prevout` to a taproot key, paying `fee`.
-    func spend(_ outpoint: Outpoint, _ prevout: TransactionOutput, fee: Amount) -> Transaction {
+    func spend(_ outpoint: Outpoint, _ prevout: TransactionOutput, fee: Amount) throws -> Transaction {
         let tx = Transaction(
             ins: [.init(outpoint: outpoint)],
             outs: [.init(value: prevout.value - fee, script: .payToTaproot(internalKey: key.xOnlyPublicKey))])
         var signer = TransactionSigner(tx: tx, prevouts: [prevout], sighashType: nil)
-        return signer.sign(input: 0, with: key)
+        return try signer.sign(input: 0, with: key)
     }
 
     /// Adds a peer that has sent `version` and a `feefilter` with the given rate.
@@ -53,12 +53,12 @@ struct FeeFilterRelayTests {
 
         // About 10 sat/vB: passes the low peer's filter, not the high peer's.
         let coinbase = block.txs[0]
-        let cheap = spend(coinbase.outpoint(0), coinbase.outs[0], fee: 1_000)
+        let cheap = try spend(coinbase.outpoint(0), coinbase.outs[0], fee: 1_000)
         try await chain.addTransaction(cheap)
         #expect(try announcedWitnessID(await lowOut.next()) == cheap.witnessID)
 
         // About 1,000 sat/vB: passes both filters.
-        let generous = spend(cheap.outpoint(0), cheap.outs[0], fee: 100_000)
+        let generous = try spend(cheap.outpoint(0), cheap.outs[0], fee: 100_000)
         try await chain.addTransaction(generous)
         // The high peer's first announcement is the generous transaction: the cheap one was filtered out.
         #expect(try announcedWitnessID(await highOut.next()) == generous.witnessID)

@@ -38,7 +38,7 @@ struct WalletDocumentationExamples {
         var signer = TransactionSigner(
             tx: spendingTx, prevouts: prevouts, sighashType: .all
         )
-        let signedTx = signer.sign(input: 0, with: bobsSecretKey)
+        let signedTx = try signer.sign(input: 0, with: bobsSecretKey)
 
         // Verify transaction signatures.
         try signedTx.verifyScripts(prevouts: prevouts)
@@ -79,12 +79,12 @@ struct WalletDocumentationExamples {
         // Do the signing.
         let prevouts = [fund.outs[0], fund.outs[1], fund.outs[2], fund.outs[3], fund.outs[4]]
         var signer = TransactionSigner(tx: spend, prevouts: prevouts, sighashType: .all)
-        signer.sign(input: 0, with: sk)
-        signer.sign(input: 1, with: sk)
-        signer.sign(input: 2, with: sk) // P2SH-P2WPKH
-        signer.sign(input: 3, with: sk)
+        try signer.sign(input: 0, with: sk)
+        try signer.sign(input: 1, with: sk)
+        try signer.sign(input: 2, with: sk) // P2SH-P2WPKH
+        try signer.sign(input: 3, with: sk)
         signer.sighashType = nil
-        let signed = signer.sign(input: 4, with: sk)
+        let signed = try signer.sign(input: 4, with: sk)
 
         // Verify transaction signatures.
         try signed.verifyScripts(prevouts: prevouts)
@@ -124,10 +124,10 @@ struct WalletDocumentationExamples {
         // These outpoints and previous outputs all happen to come from the same transaction but they don't necessarilly have to.
         let prevouts = [fund.outs[0], fund.outs[1], fund.outs[2], fund.outs[3]]
         var signer = TransactionSigner(tx: spend, prevouts: prevouts, sighashType: .all)
-        signer.sign(input: 0, with: [sk1, sk2])
-        signer.sign(input: 1, redeemScript: multisigScript, with: [sk2, sk3])
-        signer.sign(input: 2, witnessScript: multisigScript, with: [sk1, sk3]) // p2sh-p2wsh
-        let signed = signer.sign(input: 3, witnessScript: multisigScript, with: [sk1, sk2])
+        try signer.sign(input: 0, with: [sk1, sk2])
+        try signer.sign(input: 1, redeemScript: multisigScript, with: [sk2, sk3])
+        try signer.sign(input: 2, witnessScript: multisigScript, with: [sk1, sk3]) // p2sh-p2wsh
+        let signed = try signer.sign(input: 3, witnessScript: multisigScript, with: [sk1, sk2])
 
         // Verify transaction signatures.
         try signed.verifyScripts(prevouts: prevouts)

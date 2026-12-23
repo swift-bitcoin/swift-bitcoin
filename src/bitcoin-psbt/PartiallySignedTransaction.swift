@@ -1061,7 +1061,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 }
                 tx = unsignedTransaction
             case PartiallySignedTransaction.KeyType.extendedPublicKey.rawValue:
-                guard let xpub = Self.decode(ExtendedKey.self, k.data), !xpub.hasSecretKey else {
+                guard let xpub = Self.decode(ExtendedKey.self, k.data), !xpub.isPrivate else {
                     throw .invalidKey(.global(.extendedPublicKey))
                 }
                 guard v.count == (xpub.depth + 1) * MemoryLayout<UInt32>.size, let path = try? DerivationPath(v) else {

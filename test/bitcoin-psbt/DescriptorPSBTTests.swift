@@ -9,7 +9,7 @@ import Testing
 /// finalizer builds witnesses that the script interpreter accepts.
 struct DescriptorPSBTTests {
     static let master = try! ExtendedKey(seed: [UInt8](repeating: 3, count: 32))
-    static func xprv(_ account: Int) -> String { master.derive(child: account, harden: true).serialized }
+    static func xprv(_ account: Int) -> String { try! master.derived(at: account, hardened: true).serialized }
 
     /// A PSBT spending an output of `descriptor`, updated from it.
     static func psbt(_ descriptor: Descriptor, sequence: Int = 0xffff_fffe, legacy: Bool = false) throws -> (
@@ -234,7 +234,8 @@ struct DescriptorPSBTTests {
 
     /// A watch-only account key of `master` with its origin, as a coordinator has it: `[fingerprint/84h]xpub/0/*`.
     static func account(_ master: ExtendedKey) -> String {
-        return "[\(master.fingerprint)/84h]\(master.derive(child: 84, harden: true).neutered.serialized)/0/*"
+        let xpub = try! master.derived(at: 84, hardened: true).neutered.serialized
+        return "[\(master.fingerprint)/84h]\(xpub)/0/*"
     }
 
     @Test("Each signer signs with its master key, by the key origins") func extendedKeys() throws {

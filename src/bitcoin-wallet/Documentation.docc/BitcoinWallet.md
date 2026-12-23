@@ -13,7 +13,16 @@ Generate and decode Bitcoin addresses. Manage mnemonic seeds and derive Hierarch
 
 Use BitcoinWallet to generate addresses from public keys or scripts and to decode either legacy, segregated witness or taproot addresses.
 
-Create private (_xpriv_) and public (_xpub_) master keys from BIP32 seeds and use them to derive output keys. Manage BIP39 mnemonic phrases in multiple languages.
+Create private (_xprv_) and public (_xpub_) master keys from BIP32 seeds and use them to derive output keys. Generate and check BIP39 mnemonic phrases in ten languages:
+
+```swift
+let phrase = MnemonicPhrase(wordCount: 24)
+let master = try ExtendedKey(seed: phrase.seed())
+let account = try master.derived(at: 84, hardened: true).derived(at: 0, hardened: true)
+    .derived(at: 0, hardened: true)
+let origin = DerivationPath(fingerprint: master.fingerprint, steps: [.hardened(84), .hardened(0), .hardened(0)])
+let descriptor = try Descriptor(parsing: "wpkh([\(origin)]\(account.neutered.serialized)/0/*)")
+```
 
 Sample code: _Bob sends 50 satoshis to Alice_.
 
@@ -43,10 +52,8 @@ let spendingTx = Transaction(ins: [
 
 // Sign the spending transaction.
 let prevouts = [fundingTx.outs[0]]
-let signer = TransactionSigner(
-    tx: spendingTx, prevouts: prevouts, sighashType: .all
-)
-let signedTx = signer.sign(input: 0, with: bobsSecretKey)
+var signer = TransactionSigner(tx: spendingTx, prevouts: prevouts)
+let signedTx = try signer.sign(input: 0, with: bobsSecretKey)
 
 // Verify transaction signatures.
 try signedTx.verifyScripts(prevouts: prevouts)
@@ -86,6 +93,12 @@ Miniscript under `wsh()` and in `tr()` leaves takes key expressions too (``Descr
 - ``SegwitAddress``
 - ``TaprootAddress``
 - ``AddressProtocol``
+- ``WalletNetwork``
+
+### Signing
+
+- ``TransactionSigner``
+- ``TransactionSignerError``
 
 ### Descriptors
 
@@ -99,10 +112,12 @@ Miniscript under `wsh()` and in `tr()` leaves takes key expressions too (``Descr
 - ``ExtendedKey``
 - ``DerivationPath``
 - ``Fingerprint``
+- ``ExtendedKeyError``
 
 ### Mnemonic
 
 - ``MnemonicPhrase``
+- ``MnemonicError``
 
 <!-- links -->
 

@@ -26,11 +26,21 @@ struct MnemonicNew: ParsableCommand {
         }
         let mnemonicPhrase: MnemonicPhrase
         do {
-            mnemonicPhrase = try MnemonicPhrase(entropy: entropy, language: language)
+            mnemonicPhrase = try MnemonicPhrase(entropy: entropy, language: mnemonicLanguage(language))
         } catch {
             throw ValidationError("Invalid value: entropy / language")
         }
-        let result = mnemonicPhrase.mnemonic
+        let result = mnemonicPhrase.phrase
         print(result)
     }
+}
+
+/// The word list language of a code: `en`, `es`, `fr`, `it`, `pt`, `cs`, `ja`, `ko`, `zh-Hans` or `zh-Hant` (also
+/// `jp` and `zh`).
+func mnemonicLanguage(_ code: String) throws -> MnemonicPhrase.Language {
+    let aliases = ["jp": "ja", "zh": "zh-Hans"]
+    guard let language = MnemonicPhrase.Language(rawValue: aliases[code] ?? code) else {
+        throw ValidationError("Invalid language value: language")
+    }
+    return language
 }

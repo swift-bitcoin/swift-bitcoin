@@ -47,9 +47,9 @@ public enum Descriptor: Equatable, Sendable {
         case .payToPubkey(let publicKey):
             self = .pk(key(publicKey))
         case .payToPubkeyHash(let hash):
-            self = .addr(LegacyAddress(hash: hash, isScript: false, mainnet: network == .mainnet).description)
+            self = .addr(LegacyAddress(hash: hash, isScript: false, network: network).description)
         case .payToScriptHash(let hash):
-            self = .addr(LegacyAddress(hash: hash, isScript: true, mainnet: network == .mainnet).description)
+            self = .addr(LegacyAddress(hash: hash, isScript: true, network: network).description)
         case .payToWitnessPubkeyHash(let hash):
             self = .addr(try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 0).encode(hash))
         case .payToTaproot(let outputKey):
@@ -132,13 +132,16 @@ public enum Descriptor: Equatable, Sendable {
 
     /// The descriptor string including its checksum, as Bitcoin Core renders it, i.e. `…#checksum`.
     public var description: String {
-        body + "#" + Self.checksum(body)
+        // Keys, hex and addresses only use characters of the descriptor character set.
+        body + "#" + (Self.checksum(body) ?? "")
     }
 
     /// The 8-character checksum Bitcoin Core appends to descriptor strings, see `DescriptorChecksum` in Bitcoin Core's `script/descriptor.cpp`.
     ///
     /// Protects against typos and copy-paste errors: up to 4 errors are always detected in descriptors of up to 501 characters.
-    public static func checksum(_ descriptor: String) -> String {
+    ///
+    /// - Returns: The checksum, or `nil` if `descriptor` has a character outside the descriptor character set.
+    public static func checksum(_ descriptor: String) -> String? {
         let inputCharset =
             "0123456789()[],'/*abcdefgh@:$%{}"
             + "IJKLMNOPQRSTUVWXYZ&+-.;<=>?!^_|~"
@@ -161,7 +164,7 @@ public enum Descriptor: Equatable, Sendable {
         var clscount = 0
         for ch in descriptor {
             guard let pos = inputCharset.firstIndex(of: ch)?.utf16Offset(in: inputCharset) else {
-                return ""
+                return nil
             }
             // Emit a symbol for the position inside the group, for every character.
             c = polyMod(c, pos & 31)

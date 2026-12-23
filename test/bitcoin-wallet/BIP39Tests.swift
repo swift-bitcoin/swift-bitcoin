@@ -4,21 +4,27 @@ import Foundation
 import Testing
 
 struct BIP39Tests {
-    @Test(
-        "Test vectors for all languages", arguments: ["cs", "fr", "it", "ko", "pt", "en", "es", "jp", "zh", "zh-Hant"])
-    func allLanguages(language: String) throws {
+    /// The test vectors of each language, by the vectors' language codes.
+    static let vectorKeys: [MnemonicPhrase.Language: String] = [
+        .czech: "cs", .french: "fr", .italian: "it", .korean: "ko", .portuguese: "pt", .english: "en",
+        .spanish: "es", .japanese: "jp", .chineseSimplified: "zh", .chineseTraditional: "zh-Hant",
+    ]
+
+    @Test("Test vectors for all languages", arguments: MnemonicPhrase.Language.allCases)
+    func allLanguages(language: MnemonicPhrase.Language) throws {
         let passphrase = "TREZOR"
-        for testCase in testVector[language]! {
+        for testCase in testVector[try #require(Self.vectorKeys[language])]! {
             let entropy = try #require([UInt8](hex: testCase[0]))
             let expectedMnemonic = testCase[1]
             let expectedSeed = testCase[2]
             let expectedXPriv = testCase[3]
 
             let mnemonicPhrase = try MnemonicPhrase(entropy: entropy, language: language)
-            #expect(mnemonicPhrase.mnemonic == expectedMnemonic)
+            #expect(mnemonicPhrase.phrase == expectedMnemonic)
+            #expect(try MnemonicPhrase(expectedMnemonic, language: language) == mnemonicPhrase)
 
             // TODO-020: Use byte-array seeds in BIP39 vectors
-            let seed = try mnemonicPhrase.toSeed(passphrase: passphrase).hex
+            let seed = mnemonicPhrase.seed(passphrase: passphrase).hex
 
             #expect(seed == expectedSeed)
             let seedData = try #require([UInt8](hex: seed))
@@ -28,12 +34,32 @@ struct BIP39Tests {
     }
 
     @Test func simple() throws {
-        #expect(throws: Never.self) {
+        let phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+        #expect(try MnemonicPhrase(phrase).words.count == 12)
+        #expect(try MnemonicPhrase("  abandon\tabandon abandon abandon abandon abandon abandon abandon abandon abandon abandon\nabout ").phrase == phrase)
+        #expect(throws: MnemonicError.invalidChecksum) {
+            _ = try MnemonicPhrase(
+                "about abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon")
+        }
+        #expect(throws: MnemonicError.invalidWordCount) {
             _ = try MnemonicPhrase("abandon abandon about")
         }
-        #expect(throws: MnemonicPhrase.Error.invalidMnemonicChecksum) {
-            _ = try MnemonicPhrase("about abandon abandon")
+        #expect(throws: MnemonicError.unknownWord) {
+            _ = try MnemonicPhrase(phrase.replacingOccurrences(of: "about", with: "bitcoin"))
         }
+        #expect(throws: MnemonicError.invalidEntropyLength) {
+            _ = try MnemonicPhrase(entropy: [UInt8](repeating: 0, count: 15))
+        }
+    }
+
+    @Test("Random phrases", arguments: [12, 15, 18, 21, 24])
+    func random(wordCount: Int) throws {
+        for language in MnemonicPhrase.Language.allCases {
+            let phrase = MnemonicPhrase(wordCount: wordCount, language: language)
+            #expect(phrase.words.count == wordCount)
+            #expect(try MnemonicPhrase(phrase.phrase, language: language) == phrase)
+        }
+        #expect(MnemonicPhrase(wordCount: wordCount) != MnemonicPhrase(wordCount: wordCount))
     }
 }
 

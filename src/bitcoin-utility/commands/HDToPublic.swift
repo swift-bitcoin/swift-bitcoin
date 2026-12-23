@@ -17,7 +17,7 @@ struct HDToPublic: ParsableCommand {
         guard let extendedKey = try? ExtendedKey(extendedKeySerialized) else {
             throw ValidationError("Invalid extended key format: extendedKey")
         }
-        let result = (extendedKey.hasSecretKey ? extendedKey.neutered : extendedKey).serialized
+        let result = extendedKey.neutered.serialized
         print(result)
     }
 }

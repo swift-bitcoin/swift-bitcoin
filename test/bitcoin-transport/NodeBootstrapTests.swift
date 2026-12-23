@@ -239,7 +239,7 @@ struct NodeBootstrapTests {
             ])
 
         var signer = TransactionSigner(tx: tx, prevouts: [coinbaseTx.outs[0]])
-        signer.sign(input: 0, with: secretKey)
+        try signer.sign(input: 0, with: secretKey)
         tx = signer.tx
 
         try await alice.blockchain.addTransaction(tx)
@@ -411,7 +411,7 @@ struct NodeBootstrapTests {
             ])
 
         var signer = TransactionSigner(tx: tx, prevouts: [coinbaseTx.outs[0]])
-        signer.sign(input: 0, with: secretKey)
+        try signer.sign(input: 0, with: secretKey)
         tx = signer.tx
 
         try await alice.blockchain.addTransaction(tx)
@@ -709,7 +709,7 @@ struct NodeBootstrapTests {
             ])
 
         var signer = TransactionSigner(tx: tx, prevouts: [coinbaseTx.outs[0]])
-        signer.sign(input: 0, with: secretKey)
+        try signer.sign(input: 0, with: secretKey)
         tx = signer.tx
 
         try await alice.blockchain.addTransaction(tx)

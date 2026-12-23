@@ -31,7 +31,7 @@ Let's start by generating a key pair and derive an address for our test.
 ```swift
 // Generate a secret key, corresponding public key, hash and address.
 let secretKey = SecretKey()
-let pubkey = secretKey.pubkey
+let pubkey = secretKey.publicKey
 let address = LegacyAddress(pubkey)
 ```
 
@@ -66,7 +66,7 @@ We now need to sign the transaction using our secret key.
 
 ```swift
 var signer = TransactionSigner(tx: spendingTx, prevouts: [prevout])
-let signedTx = signer.sign(input: 0, with: secretKey)
+let signedTx = try signer.sign(input: 0, with: secretKey)
 ```
 
 We can verify that the transaction was signed correctly.

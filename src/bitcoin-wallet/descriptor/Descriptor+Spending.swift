@@ -6,6 +6,7 @@ import Crypto
 extension Descriptor {
     /// A leaf of a `tr()` descriptor's script tree, with what spending through it needs.
     public struct TapLeaf: Sendable {
+        /// The leaf's Miniscript expression, with its keys in hex.
         public let miniscript: Miniscript
         /// The leaf's script.
         public let script: Script
@@ -82,7 +83,8 @@ extension Descriptor {
             return Address(address)?.script
         case .multisig(let required, let keys):
             let keys = keys.compactMap(Self.resolved)
-            guard keys.count == self.keys.count else { return nil }
+            guard keys.count == self.keys.count, (1...16).contains(keys.count), (1...keys.count).contains(required)
+            else { return nil }
             return Script(
                 [.constant(UInt8(required))] + keys.map { .pushBytes($0.data) }
                     + [.constant(UInt8(keys.count)), .checkMultisig])
@@ -99,17 +101,22 @@ extension Descriptor {
         }
     }
 
-    /// The address of a `pkh()`, `wpkh()`, `wsh()`, `tr()`, `rawtr()` or `addr()` descriptor.
-    public func address(network: WalletNetwork = .mainnet) -> String? {
+    /// The address of a `pkh()`, `wpkh()`, `wsh()`, `tr()`, `rawtr()` or `addr()` descriptor; `nil` for other
+    /// descriptors, and while some key doesn't stand for a single public key.
+    ///
+    /// An `addr()` descriptor gives its own address, whatever `network` is.
+    public func address(network: WalletNetwork = .mainnet) -> Address? {
         switch self {
-        case .addr(let address): return address
-        case .pkh(let key): return Self.resolved(key).map { LegacyAddress($0, mainnet: network == .mainnet).description }
-        case .wpkh(let key): return Self.resolved(key).map { SegwitAddress($0, network: network).description }
+        case .addr(let address): return Address(address)
+        case .pkh(let key): return Self.resolved(key).map { .legacy(LegacyAddress($0, network: network)) }
+        case .wpkh(let key): return Self.resolved(key).map { .segwit(SegwitAddress($0, network: network)) }
         case .wsh(let miniscript):
-            return miniscript.miniscript.map { SegwitAddress(Script($0.compiled), network: network).description }
+            return miniscript.miniscript.map { .segwit(SegwitAddress(Script($0.compiled), network: network)) }
         case .rawtr, .tr:
-            guard let script = outputScript, case .pushBytes(let program) = script.ops.last else { return nil }
-            return try? SegwitAddressEncoder(hrp: network.bech32HRP, version: 1).encode(program)
+            guard let script = outputScript, case .pushBytes(let program) = script.ops.last,
+                let outputKey = PublicKey(xOnly: program)
+            else { return nil }
+            return .taproot(TaprootAddress(outputKey: outputKey, network: network))
         default: return nil
         }
     }

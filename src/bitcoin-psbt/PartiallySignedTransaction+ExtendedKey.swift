@@ -33,7 +33,7 @@ extension PartiallySignedTransaction {
     public mutating func sign(using key: ExtendedKey, allowing allowedSighashTypes: [SighashType] = [.all])
         throws(PartiallySignedTransactionError) -> [Int]
     {
-        precondition(key.hasSecretKey, "Signing takes a private extended key.")
+        precondition(key.isPrivate, "Signing takes a private extended key.")
         var signed = self
         var indices = [Int]()
         for i in ins.indices {
@@ -56,11 +56,11 @@ extension PartiallySignedTransaction {
             keys.append(secretKey)
         }
         for (publicKey, path) in input.derivationPaths where path.fingerprint == fingerprint {
-            add(key.derive(path).secretKey) { PublicKey($0) == publicKey }
+            add((try? key.derived(path))?.secretKey) { PublicKey($0) == publicKey }
         }
         // Taproot keys are x-only.
         for (publicKey, source) in input.tapDerivationPaths where source.path.fingerprint == fingerprint {
-            add(key.derive(source.path).secretKey) { $0.xOnlyPublicKey == publicKey }
+            add((try? key.derived(source.path))?.secretKey) { $0.xOnlyPublicKey == publicKey }
         }
         return keys
     }

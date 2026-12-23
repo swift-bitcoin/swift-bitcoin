@@ -57,7 +57,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer = TransactionSigner(tx: t_a3, prevouts: [coinbaseTx.outs[0]])
-        signer.sign(input: 0, with: aliceKey)
+        try signer.sign(input: 0, with: aliceKey)
         t_a3 = signer.tx
 
         #expect(await alice.mempool.count == 0)
@@ -83,7 +83,7 @@ struct BlockchainIntegrationTests {
                 .init(value: 500, script: .payToPubkeyHash(errolPK)),
             ])
         signer = TransactionSigner(tx: tA1_b2, prevouts: [t_a3.outs[1]])
-        signer.sign(input: 0, with: carolKey)
+        try signer.sign(input: 0, with: carolKey)
         tA1_b2 = signer.tx
 
         var tA0_A2_c2 = Transaction(
@@ -96,8 +96,8 @@ struct BlockchainIntegrationTests {
                 .init(value: 1400, script: .payToPubkeyHash(gabrielPK)),
             ])
         signer = TransactionSigner(tx: tA0_A2_c2, prevouts: [t_a3.outs[0], t_a3.outs[2]])
-        signer.sign(input: 0, with: bobKey)
-        signer.sign(input: 1, with: derekKey)
+        try signer.sign(input: 0, with: bobKey)
+        try signer.sign(input: 1, with: derekKey)
         tA0_A2_c2 = signer.tx
 
         try await bob.addTransaction(tA1_b2)
@@ -148,7 +148,7 @@ struct BlockchainIntegrationTests {
             outs: outs1)
 
         var signer = TransactionSigner(tx: tx1, prevouts: [coinbaseTx1.outs[0]])
-        signer.sign(input: 0, with: aliceKey)
+        try signer.sign(input: 0, with: aliceKey)
         tx1 = signer.tx
 
         try await blockchain.addTransaction(tx1)
@@ -165,7 +165,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer2 = TransactionSigner(tx: tx2, prevouts: [tx1.outs[5]])
-        signer2.sign(input: 0, with: aliceKey)
+        try signer2.sign(input: 0, with: aliceKey)
         tx2 = signer2.tx
 
         try await blockchain.addTransaction(tx2)
@@ -227,7 +227,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer = TransactionSigner(tx: tx, prevouts: [coinbaseTx.outs[0]])
-        signer.sign(input: 0, with: aliceKey)
+        try signer.sign(input: 0, with: aliceKey)
         tx = signer.tx
 
         try await alice.addTransaction(tx)
@@ -327,7 +327,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer1 = TransactionSigner(tx: tx1, prevouts: [coinbaseTxA.outs[0]])
-        signer1.sign(input: 0, with: satoshiKey)
+        try signer1.sign(input: 0, with: satoshiKey)
         tx1 = signer1.tx
 
         try await satoshi.addTransaction(tx1)
@@ -354,7 +354,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer11 = TransactionSigner(tx: tx11, prevouts: [coinbaseTxA.outs[0]])
-        signer11.sign(input: 0, with: satoshiKey)
+        try signer11.sign(input: 0, with: satoshiKey)
         tx11 = signer11.tx
 
         try await bob.addTransaction(tx11)
@@ -377,7 +377,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer2 = TransactionSigner(tx: tx2, prevouts: [tx1.outs[0]])
-        signer2.sign(input: 0, with: aliceKey)
+        try signer2.sign(input: 0, with: aliceKey)
         tx2 = signer2.tx
 
         try await satoshi.addTransaction(tx2)
@@ -394,7 +394,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer22 = TransactionSigner(tx: tx22, prevouts: [tx11.outs[1]])
-        signer22.sign(input: 0, with: bobKey)
+        try signer22.sign(input: 0, with: bobKey)
         tx22 = signer22.tx
 
         // try await satoshi.addTransaction(tx22)

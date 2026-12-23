@@ -160,7 +160,7 @@ private func coreTypeName(_ template: OutputTemplate) -> String {
 private func coreAddress(_ template: OutputTemplate) -> String? {
     switch template {
     case .payToScriptHash(let hash):
-        LegacyAddress(hash: hash, isScript: true, mainnet: true).description
+        LegacyAddress(hash: hash, isScript: true).description
     case .payToWitnessPubkeyHash(let hash):
         try? SegwitAddressEncoder(hrp: "bc", version: 0).encode(hash)
     case .payToTaproot(let outputKey):
