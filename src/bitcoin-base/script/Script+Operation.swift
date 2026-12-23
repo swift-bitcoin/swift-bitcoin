@@ -1,8 +1,7 @@
-public import protocol BinaryParsing.ExpressibleByParsing
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.ECDSASignature
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.ECDSASignature
 
 extension Script {
     /// A script operation.
@@ -397,8 +396,8 @@ extension Script.Operation {
     }
 }
 
-extension Script.Operation: BinaryCodable, ExpressibleByParsing {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+extension Script.Operation: BinaryCodable {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         // decoder.setCheckpoint()
         let range = input.parserRange
 
@@ -562,7 +561,7 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         // decoder.clearCheckpoint()
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt8.self) // opCode
         switch self {
         case .pushData1(_):
@@ -580,7 +579,7 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(opCode)
         switch self {
         case .pushData1(let d):

@@ -171,7 +171,7 @@ struct ChainworkTests {
             #expect(encoded(.zero) == [UInt8](repeating: 0, count: 32))
             let max = Chainwork(low: .max, high: .max)
             #expect(encoded(max) == [UInt8](repeating: 0xFF, count: 32))
-            #expect(try Chainwork(parsing: encoded(max)) == max)
+            #expect(try parsed(encoded(max), Chainwork.init(parsing:)) == max)
             let boundary = Chainwork(low: 0, high: 1) // 2^128: byte 16 is the first byte of `high`
             #expect(encoded(boundary) == [UInt8](repeating: 0, count: 16) + [0x01] + [UInt8](repeating: 0, count: 15))
         }
@@ -182,8 +182,8 @@ struct ChainworkTests {
                 let work = t.work
                 let stored = difficultyTargetEncoding(work)
                 #expect(encoded(work) == stored)
-                #expect(try Chainwork(parsing: stored) == work)
-                #expect(try Chainwork(parsing: stored[...]) == work)
+                #expect(try parsed(stored, Chainwork.init(parsing:)) == work)
+                #expect(try parsed(stored[...], Chainwork.init(parsing:)) == work)
             }
         }
 
@@ -199,7 +199,7 @@ struct ChainworkTests {
 
         @Test(arguments: 0..<32)
         func throwsOnShortInput(count: Int) {
-            #expect(throws: ParsingError.self) { try Chainwork(parsing: [UInt8](repeating: 0, count: count)) }
+            #expect(throws: ParsingError.self) { try parsed([UInt8](repeating: 0, count: count), Chainwork.init(parsing:)) }
         }
 
         @Test func encodingTrapsWithoutRoom() async {

@@ -1,10 +1,9 @@
-public import protocol BinaryParsing.ExpressibleByParsing
 public import struct BinaryParsing.ParserSpan
 public import struct BinaryParsing.ParsingError
 
 /// A type whose identity is a `Hash256`: same 32 bytes, same layout, its own type so a
 /// transaction identifier can't be passed where a block hash is expected.
-public protocol Hash256Identifier: Hashable, Sendable, CustomStringConvertible, ExpressibleByParsing {
+public protocol Hash256Identifier: Hashable, Sendable, CustomStringConvertible {
     var hash: Hash256 { get }
     init(_ hash: Hash256)
 }
@@ -32,13 +31,13 @@ extension Hash256Identifier {
 
     /// Consumes 32 bytes in wire order, throwing if fewer remain.
     @inlinable
-    public init(parsing input: inout ParserSpan) throws(ParsingError) {
+    package init(parsing input: inout ParserSpan) throws(ParsingError) {
         self.init(try Hash256(parsing: &input))
     }
 
     /// Appends the 32 bytes in wire order. Traps if `output` has fewer than 32 bytes free.
     @inlinable
-    public func encode(into output: inout OutputRawSpan) {
+    package func encode(into output: inout OutputRawSpan) {
         hash.encode(into: &output)
     }
 }

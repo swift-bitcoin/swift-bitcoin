@@ -1,11 +1,11 @@
 import BitcoinBlockchain
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Block
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt // Internal
 
 /// A `HeaderAndShortIDs` (i.e. ``CompactBlockMessage``)  structure is used to relay a block header, the short transactions IDs used for matching already-available transactions, and a select few transactions which we expect a peer may be missing.
 ///
@@ -46,7 +46,7 @@ public struct CompactBlockMessage: Equatable {
 }
 
 extension CompactBlockMessage: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         header = try Block(parsing: &input, format: .headerOnly)
         nonce = try UInt64(parsingLittleEndian: &input)
 
@@ -71,7 +71,7 @@ extension CompactBlockMessage: BinaryCodable {
         self.txs = txs
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(header, format: .headerOnly)
         counter.count(UInt64.self)
         counter.count(VarInt(txIDs.count))
@@ -84,7 +84,7 @@ extension CompactBlockMessage: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try header.encode(into: &out, format: .headerOnly)
         out.append(nonce, as: UInt64.self, .littleEndian)
 

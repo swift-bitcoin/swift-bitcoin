@@ -1,10 +1,10 @@
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 
 /// A Bitcoin protocol variable integer – sometimes referred to as compact integer.
 ///
 /// The default behavior when working with `Array<BinaryCodable>` is to prefix all arrays with their count encoded a `VarInt`.
-public struct VarInt: Equatable, Sendable {
-    public init(_ value: Int) {
+package struct VarInt: Equatable, Sendable {
+    package init(_ value: Int) {
         rawValue = .init(value)
     }
 
@@ -19,7 +19,7 @@ public struct VarInt: Equatable, Sendable {
     /// A compact size can be as large as `UInt64.max`, more than `Int` holds, and on 32-bit platforms anything above
     /// `UInt32.max` doesn't fit. To read a count from untrusted data, use `count(parsing:)`, which also checks it
     /// against what's left of the input.
-    public var value: Int? { Int(exactly: rawValue) }
+    package var value: Int? { Int(exactly: rawValue) }
 }
 
 extension VarInt: BinaryCodable {
@@ -27,7 +27,7 @@ extension VarInt: BinaryCodable {
     ///
     /// Throws ``BinaryDecodingError/nonCanonicalCompactSize`` for a value written in more bytes than it needs,
     /// such as `0xfd 0x05 0x00` for 5.
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let firstByte = try UInt8(parsing: &input)
         if firstByte < 0xfd {
             rawValue = UInt64(firstByte)
@@ -46,7 +46,7 @@ extension VarInt: BinaryCodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt8.self)
         switch rawValue {
         case 0xfd...UInt64(UInt16.max):
@@ -59,7 +59,7 @@ extension VarInt: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         if rawValue < 0xfd {
             out.append(UInt8(rawValue))
         } else if rawValue <= UInt16.max {

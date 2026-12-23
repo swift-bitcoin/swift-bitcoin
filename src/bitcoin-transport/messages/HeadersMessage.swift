@@ -1,8 +1,8 @@
 import BitcoinBlockchain
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
-public import struct BinaryParsing.ParsingError // Internal
+package import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParsingError // Internal
 public import struct BitcoinBase.Block
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
@@ -37,7 +37,7 @@ extension HeadersMessage: BinaryCodable {
         case transactionInHeader
     }
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let itemCount = try VarInt.count(parsing: &input)
         guard itemCount <= 2_000 else {
             throw ParsingError(userError: ParseError.tooManyHeaders)
@@ -54,12 +54,12 @@ extension HeadersMessage: BinaryCodable {
         self.items = items
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(VarInt(items.count))
         counter.countSize(Block.minSize * items.count)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try VarInt(items.count).encode(into: &out)
         for header in items {
             precondition(header.txs.isEmpty)

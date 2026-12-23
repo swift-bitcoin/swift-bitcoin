@@ -44,7 +44,7 @@ struct VersionMessage: Equatable, Sendable {
 }
 
 extension VersionMessage: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         protocolVersion = try ProtocolVersion(parsing: &input)
         services = try ProtocolServices(parsing: &input)
         timestamp = Date(timeIntervalSince1970: TimeInterval(try Int64(parsingLittleEndian: &input)))
@@ -62,7 +62,7 @@ extension VersionMessage: BinaryCodable {
         relay = try UInt8(parsing: &input) != 0 ? true : false
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         protocolVersion.countBytes(into: &counter)
         counter.count(services)
         counter.count(Int64.self)
@@ -79,7 +79,7 @@ extension VersionMessage: BinaryCodable {
         counter.count(UInt8.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try protocolVersion.encode(into: &out)
         try services.encode(into: &out)
         out.append(Int64(timestamp.timeIntervalSince1970), as: Int64.self, .littleEndian)

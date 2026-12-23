@@ -1,10 +1,10 @@
 import BitcoinBlockchain
 import Crypto
 
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.SHA256d // Internal
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.SHA256d // Internal
 
 /// Any message sent or received by nodes on the peer-to-peer network.
 public struct NetworkMessage: Equatable, Sendable {
@@ -48,7 +48,7 @@ public struct NetworkMessage: Equatable, Sendable {
 }
 
 extension NetworkMessage: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         magicBytes = Int(try UInt32(parsingLittleEndian: &input))
         command = try MessageCommand(parsing: &input)
         let payloadSize = Int(try UInt32(parsingLittleEndian: &input))
@@ -56,7 +56,7 @@ extension NetworkMessage: BinaryCodable {
         payload = try [UInt8](parsing: &input, byteCount: payloadSize)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt32.self)
         counter.count(command)
         counter.count(UInt32.self)
@@ -64,7 +64,7 @@ extension NetworkMessage: BinaryCodable {
         counter.countSize(payload.count)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(UInt32(magicBytes), as: UInt32.self, .littleEndian)
         try command.encode(into: &out)
         out.append(UInt32(payload.count), as: UInt32.self, .littleEndian)

@@ -1,5 +1,5 @@
-public import protocol BitcoinCrypto.BinaryEncodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import protocol BitcoinCrypto.BinaryEncodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// BIP342: The TapRoot Script (Tapscript) Common Message Extension as defined in BIP342
 public struct TapscriptExtension: Equatable, Sendable {
@@ -25,13 +25,13 @@ public struct TapscriptExtension: Equatable, Sendable {
 
 extension TapscriptExtension: BinaryEncodable {
     /// Records the size which is always 37 bytes.
-    public func countBytes(into counter: inout BitcoinCrypto.BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BitcoinCrypto.BinarySizeCounter, format: Never?) {
         counter.countSize(tapLeafHash.count)
         counter.countSize(1)
         counter.count(UInt32.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(contentsOf: tapLeafHash)
         out.append(keyVersion)
         out.append(codesepPos, as: UInt32.self, .littleEndian)

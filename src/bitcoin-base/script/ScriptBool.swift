@@ -1,7 +1,7 @@
 import Foundation
 
-public import protocol BitcoinCrypto.BinaryEncodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import protocol BitcoinCrypto.BinaryEncodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// A boolean value in the context of SCRIPT execution.
 public struct ScriptBool: Equatable, Sendable {
@@ -53,13 +53,13 @@ extension ScriptBool: BinaryEncodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         if value {
             counter.countSize(1)
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         if value {
             out.append(1) // UInt8
         }

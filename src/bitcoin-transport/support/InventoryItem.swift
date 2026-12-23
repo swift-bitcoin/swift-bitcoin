@@ -1,9 +1,9 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Hash256
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// Inventory vectors are used for notifying other nodes about objects they have or data which is being requested.
 public struct InventoryItem: Equatable {
@@ -20,17 +20,17 @@ public struct InventoryItem: Equatable {
 }
 
 extension InventoryItem: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         type = try InventoryType(parsing: &input)
         hash = try Hash256(parsing: &input)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(type)
         counter.countSize(Hash256.byteCount)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try type.encode(into: &out)
         hash.encode(into: &out)
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
@@ -31,7 +31,7 @@ extension DerivationPath: BinaryCodable {
         case invalidFingerprint, invalidIndex
     }
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws(DecodingError) {
+    package init(parsing input: inout ParserSpan, format: Never?) throws(DecodingError) {
         guard let fingerprint = try? Fingerprint(parsing: &input) else {
             throw .invalidFingerprint
         }
@@ -49,12 +49,12 @@ extension DerivationPath: BinaryCodable {
         indices = indicesRaw.map { Int($0) }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt32.self)
         counter.countSize(MemoryLayout<UInt32>.size * indices.count)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         fingerprint.encode(into: &out)
         for i in indices.map(UInt32.init) {
             out.append(i, as: UInt32.self, .littleEndian)

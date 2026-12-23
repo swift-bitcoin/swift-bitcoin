@@ -288,12 +288,12 @@ struct Hash256Tests {
             let original = hash(pattern.bytes)
             let wire = encoded(byteCount: 32) { original.encode(into: &$0) }
             #expect(wire == pattern.bytes)
-            #expect(try Hash256(parsing: wire) == original)
+            #expect(try parsed(wire, Hash256.init(parsing:)) == original)
         }
 
         @Test(arguments: 0..<32)
         func throwsOnShortInput(count: Int) {
-            #expect(throws: ParsingError.self) { try Hash256(parsing: [UInt8](repeating: 0, count: count)) }
+            #expect(throws: ParsingError.self) { try parsed([UInt8](repeating: 0, count: count), Hash256.init(parsing:)) }
         }
 
         @Test func parsesConsecutivelyAndLeavesTheRest() throws {

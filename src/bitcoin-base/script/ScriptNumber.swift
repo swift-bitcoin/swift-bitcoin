@@ -117,7 +117,7 @@ extension ScriptNumber: BinaryEncodable {
         value = (negative ? -1 : 1) * Int(magnitude)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         guard value != 0 else { return }
         let magnitude = value.magnitude
         if magnitude < Int(pow(Double(2), 8 * 1 - 1)) {
@@ -147,7 +147,7 @@ extension ScriptNumber: BinaryEncodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         guard value != 0 else { return }
         let magnitude = value.magnitude
         let size =

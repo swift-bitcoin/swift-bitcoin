@@ -1,6 +1,6 @@
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// The message command represents the different kinds of message on the peer-to-peer network.
 public enum MessageCommand: String, RawRepresentable, Sendable {
@@ -103,18 +103,18 @@ public enum MessageCommand: String, RawRepresentable, Sendable {
 }
 
 extension MessageCommand: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let commandDataUntrimmed = try [UInt8](parsing: &input, byteCount: fullLength)
         let commandData = commandDataUntrimmed.reversed().trimmingPrefix(while: { $0 == 0x00 }).reversed()
         let commandRawValue = String(decoding: commandData, as: Unicode.ASCII.self)
         self.init(tentativeRawValue: commandRawValue)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.countSize(fullLength)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         let commandData = Array(rawValue.utf8)
         out.append(contentsOf: commandData)
         let commandPaddingData = [UInt8](repeating: 0, count: fullLength - commandData.count)

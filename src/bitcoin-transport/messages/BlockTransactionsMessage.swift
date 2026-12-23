@@ -1,12 +1,12 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Hash256 // Internal
 public import struct BitcoinBase.Transaction
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt // Internal
 
 /// BIP152: A `BlockTransactions` structure is used to provide some of the transactions in a block, as requested.
 ///
@@ -34,7 +34,7 @@ public struct BlockTransactionsMessage: Equatable {
 }
 
 extension BlockTransactionsMessage: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         blockHash = try BlockHash(parsing: &input)
         let txCount = try VarInt.count(parsing: &input)
         var txs = [Transaction]()
@@ -45,7 +45,7 @@ extension BlockTransactionsMessage: BinaryCodable {
         self.txs = txs
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.countSize(Hash256.byteCount)
         counter.count(VarInt(txs.count))
         for tx in txs {
@@ -53,7 +53,7 @@ extension BlockTransactionsMessage: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         blockHash.encode(into: &out)
         try VarInt(txs.count).encode(into: &out)
         for tx in txs {

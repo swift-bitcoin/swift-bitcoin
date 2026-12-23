@@ -562,6 +562,10 @@ extension BlockHash: LMDBCodable {
     public var encodedByteCount: Int {
         Hash256.byteCount
     }
+
+    public func encode(into out: inout OutputRawSpan) {
+        hash.encode(into: &out)
+    }
 }
 
 extension BlockRef: LMDBCodable {

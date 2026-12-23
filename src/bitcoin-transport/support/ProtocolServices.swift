@@ -1,6 +1,6 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
@@ -24,15 +24,15 @@ extension ProtocolServices: BinaryCodable {
         case invalidNetworkIdentified(Int)
     }
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         self.init(rawValue: try UInt64(parsingLittleEndian: &input))
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt64.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(rawValue, as: UInt64.self, .littleEndian)
     }
 }

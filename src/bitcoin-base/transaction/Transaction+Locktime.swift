@@ -1,8 +1,8 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 extension Transaction {
     /// Lock time value for a ``Transaction``. If less than 500,000,000 is interpreted as the minimum block height at which the transaction is unlocked. When equal or greater than 500,000,000 it represents the time (UNIX epoch) at which the transaction is unlocked. Use 0 to disable the time lock entirely.
@@ -38,16 +38,16 @@ extension Transaction {
 
 /// Binary data extensions.
 extension Transaction.Locktime: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let rawValue = try UInt32(parsingLittleEndian: &input)
         self.init(Int(rawValue))
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt32.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(UInt32(locktimeValue), as: UInt32.self, .littleEndian)
     }
 }

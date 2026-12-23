@@ -1,8 +1,8 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// A reference to a specific ``TransactionOutput`` of a particular ``Transaction`` which is stored in a ``Transaction/Input``.
 public struct Outpoint: Equatable, Hashable, Sendable {
@@ -30,18 +30,18 @@ public struct Outpoint: Equatable, Hashable, Sendable {
 
 /// Binary codable extensions.
 extension Outpoint: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let tx = try TransactionIdentifier(parsing: &input)
         let out = Int(try UInt32(parsingLittleEndian: &input))
         self.init(tx: tx, out: out)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.countSize(Hash256.byteCount)
         counter.count(UInt32.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         txID.encode(into: &out)
         out.append(UInt32(self.out), as: UInt32.self, .littleEndian)
     }

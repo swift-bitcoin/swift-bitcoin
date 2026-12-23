@@ -1,10 +1,10 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Amount
 public import struct BitcoinBase.FeeRate
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// A `feefilter` message: asks the peer not to announce transactions below a fee rate ([BIP133]).
 ///
@@ -20,17 +20,17 @@ public struct FeeFilterMessage: Equatable {
 }
 
 extension FeeFilterMessage: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         // A signed 64-bit amount, as in Bitcoin Core (`CAmount`). Read as unsigned and converted, a value above
         // `Int64.max` would trap.
         feeRate = FeeRate(satoshisPerKilovirtualByte: Amount(rawValue: try Int64(parsingLittleEndian: &input)))
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(Int64.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(feeRate.satoshisPerKilovirtualByte.rawValue, as: Int64.self, .littleEndian)
     }
 }

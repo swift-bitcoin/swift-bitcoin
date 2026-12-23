@@ -1,7 +1,7 @@
 import Crypto
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.SHA256d // Internal
@@ -161,13 +161,13 @@ extension Transaction {
 }
 
 extension Transaction: BinaryCodable {
-    public enum BinaryFormat: Equatable, Sendable {
+    package enum BinaryFormat: Equatable, Sendable {
         case noWitness
     }
 
     //public typealias DecodingError = BinaryDecodingError
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         version = try .init(parsing: &input)
 
         // BIP144 - Check for marker and segwit flag
@@ -200,7 +200,7 @@ extension Transaction: BinaryCodable {
         locktime = try .init(parsing: &input)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         counter.count(version)
         // BIP144
         if format != .noWitness, hasWitness {
@@ -218,7 +218,7 @@ extension Transaction: BinaryCodable {
         counter.count(locktime)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         try version.encode(into: &out)
         // BIP144
         if format != .noWitness, hasWitness {

@@ -1,6 +1,5 @@
 import BitcoinCrypto
 
-public import protocol BinaryParsing.ExpressibleByParsing
 public import struct BinaryParsing.ParserSpan
 public import struct BinaryParsing.ParsingError
 
@@ -63,7 +62,7 @@ public struct Chainwork: Hashable, Comparable, AdditiveArithmetic, Sendable, Cus
 
 // MARK: - Binary encoding
 
-extension Chainwork: ExpressibleByParsing {
+extension Chainwork {
     public static let encodedByteCount = Hash256.byteCount
 
     /// Consumes 32 bytes: the value little-endian, least significant byte first, throwing if
@@ -73,7 +72,7 @@ extension Chainwork: ExpressibleByParsing {
     /// `UInt32` limbs, least significant first), so block-index records stored with it decode
     /// unchanged.
     @inlinable
-    public init(parsing input: inout ParserSpan) throws(ParsingError) {
+    package init(parsing input: inout ParserSpan) throws(ParsingError) {
         let raw = try input.extract(byteCount: Self.encodedByteCount).bytes
         self.init(
             low: raw.load(fromByteOffset: 0, as: UInt128.self, .littleEndian),
@@ -82,7 +81,7 @@ extension Chainwork: ExpressibleByParsing {
 
     /// Appends the 32-byte little-endian encoding. Traps if `output` has fewer than 32 bytes free.
     @inlinable
-    public func encode(into output: inout OutputRawSpan) {
+    package func encode(into output: inout OutputRawSpan) {
         output.append(low, as: UInt128.self, .littleEndian)
         output.append(high, as: UInt128.self, .littleEndian)
     }

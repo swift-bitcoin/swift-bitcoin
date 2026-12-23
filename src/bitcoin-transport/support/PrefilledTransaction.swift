@@ -1,6 +1,6 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Transaction
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
@@ -27,16 +27,16 @@ public struct PrefilledTransaction: Equatable {
 }
 
 extension PrefilledTransaction: BinaryCodable {
-    public struct BinaryFormat {
+    package struct BinaryFormat {
         let previousIndex: Int
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         index = try DifferentialIndex.index(parsing: &input, after: format?.previousIndex ?? -1)
         tx = try Transaction(parsing: &input)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         let indexDiff =
             if let previousIndex = format?.previousIndex {
                 index - previousIndex - 1
@@ -47,7 +47,7 @@ extension PrefilledTransaction: BinaryCodable {
         counter.count(tx)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         let indexDiff =
             if let previousIndex = format?.previousIndex {
                 index - previousIndex - 1

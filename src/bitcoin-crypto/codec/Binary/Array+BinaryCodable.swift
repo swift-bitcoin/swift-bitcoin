@@ -1,13 +1,13 @@
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 
 extension Array: BinaryCodable where Element: BinaryCodable {
-    public enum ArrayBinaryFormat {
+    package enum ArrayBinaryFormat {
         case unprefixed
     }
 
-    public typealias BinaryFormat = (arrayBinaryFormat: ArrayBinaryFormat?, elementBinaryFormat: Element.BinaryFormat?)
+    package typealias BinaryFormat = (arrayBinaryFormat: ArrayBinaryFormat?, elementBinaryFormat: Element.BinaryFormat?)
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         guard format?.arrayBinaryFormat == nil else {
             preconditionFailure("Cannot decode an unprefixed array.")
         }
@@ -21,7 +21,7 @@ extension Array: BinaryCodable where Element: BinaryCodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         if format?.arrayBinaryFormat == nil {
             counter.count(VarInt(count))
         }
@@ -30,7 +30,7 @@ extension Array: BinaryCodable where Element: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         if format?.arrayBinaryFormat == nil {
             try VarInt(count).encode(into: &out)
         }

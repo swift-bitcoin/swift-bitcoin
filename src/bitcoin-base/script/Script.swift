@@ -1,7 +1,6 @@
 import Crypto
 
-public import protocol BinaryParsing.ExpressibleByParsing
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.Hash160 // Internal
@@ -336,12 +335,12 @@ extension Script: ExpressibleByArrayLiteral {
 }
 
 /// Binary codable extensions.
-extension Script: BinaryCodable, ExpressibleByParsing {
-    public enum BinaryFormat {
+extension Script: BinaryCodable {
+    package enum BinaryFormat {
         case prefixed
     }
 
-    public init(parsing input: inout ParserSpan) throws {
+    package init(parsing input: inout ParserSpan) throws {
         var ops = [Script.Operation]()
         // Any error from parsing the operation is suppressed and the bytes aren't read, this breaks the loop and saves the remaining bytes as unparsable data.
         while let op = try? Script.Operation(parsing: &input) {
@@ -351,7 +350,7 @@ extension Script: BinaryCodable, ExpressibleByParsing {
         unparsable = [UInt8](parsingRemainingBytes: &input)
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         let upperBound: Int?
         if format == .prefixed {
             let size = try VarInt.count(parsing: &input)
@@ -370,7 +369,7 @@ extension Script: BinaryCodable, ExpressibleByParsing {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         switch format {
         case .prefixed:
             counter.count(VarInt(binarySize))
@@ -383,7 +382,7 @@ extension Script: BinaryCodable, ExpressibleByParsing {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         switch format {
         case .prefixed:
             try VarInt(binarySize).encode(into: &out)

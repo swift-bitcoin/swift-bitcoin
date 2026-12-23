@@ -1,7 +1,7 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
-public import struct BinaryParsing.ParsingError // Internal
+package import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParsingError // Internal
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.VarInt // Internal
@@ -22,7 +22,7 @@ extension GetDataMessage: BinaryCodable {
         case tooManyItems
     }
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let itemCount = try VarInt.count(parsing: &input)
         guard itemCount <= 50_000 else {
             throw ParsingError(userError: ParseError.tooManyItems)
@@ -35,7 +35,7 @@ extension GetDataMessage: BinaryCodable {
         self.items = items
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(VarInt(items.count))
         // TODO-016: Add fixed-size binary encoding protocol for size counting
         for item in items {
@@ -43,7 +43,7 @@ extension GetDataMessage: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try VarInt(items.count).encode(into: &out)
         for item in items {
             try item.encode(into: &out)

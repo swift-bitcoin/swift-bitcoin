@@ -1,6 +1,6 @@
 import Crypto
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import enum BitcoinCrypto.BinaryDecodingError
 public import struct BitcoinCrypto.BinarySizeCounter
@@ -88,7 +88,7 @@ extension Block {
 }
 
 extension Block: BinaryCodable {
-    public enum BinaryFormat: Equatable, Sendable {
+    package enum BinaryFormat: Equatable, Sendable {
         case headerOnly
         case noWitness
 
@@ -101,7 +101,7 @@ extension Block: BinaryCodable {
         case file(magicBytes: Int)
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         switch format {
         case nil, .headerOnly, .noWitness:
             let version = Int(try Int32(parsingLittleEndian: &input))
@@ -133,7 +133,7 @@ extension Block: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         switch format {
         case nil, .headerOnly, .noWitness:
             out.append(Int32(version), as: Int32.self, .littleEndian)
@@ -161,7 +161,7 @@ extension Block: BinaryCodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         switch format {
         case nil, .headerOnly, .noWitness:
             counter.count(Int32.self)

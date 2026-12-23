@@ -1,4 +1,3 @@
-public import protocol BinaryParsing.ExpressibleByParsing
 public import struct BinaryParsing.ParserSpan
 public import struct BinaryParsing.ParsingError
 public import typealias BitcoinCrypto.SHA256
@@ -121,20 +120,20 @@ public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
 
 // MARK: - Binary encoding
 
-extension Hash256: ExpressibleByParsing {
+extension Hash256 {
     /// Consumes 32 bytes in wire order, throwing if fewer remain.
     ///
     /// One bounds-checked 32-byte load from the input (~1.9 ns); `InlineArray(parsing:)` copies
     /// byte by byte (~8.8 ns).
     @inlinable
-    public init(parsing input: inout ParserSpan) throws(ParsingError) {
+    package init(parsing input: inout ParserSpan) throws(ParsingError) {
         let slice = try input.extract(byteCount: Self.byteCount)
         self.init(slice.bytes.load(fromByteOffset: 0, as: InlineArray<32, UInt8>.self))
     }
 
     /// Appends the 32 bytes in wire order. Traps if `output` has fewer than 32 bytes free.
     @inlinable
-    public func encode(into output: inout OutputRawSpan) {
+    package func encode(into output: inout OutputRawSpan) {
         output.append(bytes, as: InlineArray<32, UInt8>.self)
     }
 

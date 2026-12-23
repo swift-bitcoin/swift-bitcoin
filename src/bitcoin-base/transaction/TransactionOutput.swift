@@ -1,6 +1,6 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
@@ -24,11 +24,11 @@ public struct TransactionOutput: Equatable, Sendable {
 
 /// Binary codable extensions.
 extension TransactionOutput: BinaryCodable {
-    public enum BinaryFormat {
+    package enum BinaryFormat {
         case valueOnly
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         value = Amount(rawValue: try Int64(parsingLittleEndian: &input))
         if format == .valueOnly {
             preconditionFailure("Cannot parse an amount into a transaction output without a script.")
@@ -37,14 +37,14 @@ extension TransactionOutput: BinaryCodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         counter.count(Int64.self)
         if format != .valueOnly {
             script.countBytes(into: &counter, format: .prefixed)
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         out.append(value.rawValue, as: Int64.self, .littleEndian)
         if format != .valueOnly {
             try script.encode(into: &out, format: .prefixed)

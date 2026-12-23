@@ -1,6 +1,6 @@
 import Crypto
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinCrypto.Base58Decoder // Internal
 public import struct BitcoinCrypto.Base58Encoder // Internal
 public import typealias BitcoinCrypto.BinaryCodable
@@ -198,11 +198,11 @@ extension ExtendedKey {
 }
 
 extension ExtendedKey: BinaryCodable {
-    public enum BinaryFormat {
+    package enum BinaryFormat {
         case versionOnly
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws(Error) {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws(Error) {
         guard format == nil else {
             preconditionFailure("Cannot decode an extended key from only a version.")
         }
@@ -279,7 +279,7 @@ extension ExtendedKey: BinaryCodable {
             depth: depth, keyIndex: keyIndex, mainnet: isMainnet)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         switch format {
         case nil:
             counter.countSize(78)
@@ -288,7 +288,7 @@ extension ExtendedKey: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         let version =
             if hasSecretKey {
                 isMainnet ? mainHDKeyVersionPrivate : testHDKeyVersionPrivate

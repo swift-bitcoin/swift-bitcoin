@@ -1,8 +1,8 @@
 import Crypto
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
-public import struct BinaryParsing.ParsingError // Internal
+package import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParsingError // Internal
 public import struct BitcoinBase.BlockHash
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
@@ -40,7 +40,7 @@ extension GetHeadersMessage: BinaryCodable {
     /// more is never legitimate, and each one costs the node a lookup.
     public static let maxLocatorCount = 101
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         protocolVersion = try ProtocolVersion(parsing: &input)
 
         // number of block locator hash entries
@@ -59,14 +59,14 @@ extension GetHeadersMessage: BinaryCodable {
         stopHash = try BlockHash(parsing: &input)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         protocolVersion.countBytes(into: &counter)
         counter.count(VarInt(locatorHashes.count))
         counter.countSize(hashLength * locatorHashes.count)
         counter.countSize(hashLength)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try protocolVersion.encode(into: &out)
         try VarInt(locatorHashes.count).encode(into: &out)
         for hash in locatorHashes {

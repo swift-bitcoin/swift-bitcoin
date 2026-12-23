@@ -1,7 +1,7 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
-public import struct BinaryParsing.ParsingError // Internal
+package import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParsingError // Internal
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
@@ -49,7 +49,7 @@ extension TransportNetwork: BinaryCodable {
         case invalidNetworkIdentified(Int)
     }
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let value = Int(try UInt8(parsing: &input))
         guard let network = TransportNetwork(rawValue: value) else {
             throw ParseError.invalidNetworkIdentified(value)
@@ -57,11 +57,11 @@ extension TransportNetwork: BinaryCodable {
         self = network
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt8.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(UInt8(rawValue))
     }
 }

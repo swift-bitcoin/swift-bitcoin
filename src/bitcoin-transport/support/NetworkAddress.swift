@@ -1,7 +1,7 @@
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt // Internal
 public import struct Foundation.Date
 public import typealias Foundation.TimeInterval
 
@@ -22,7 +22,7 @@ public struct NetworkAddress: Equatable {
 }
 
 extension NetworkAddress: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         time = Date(timeIntervalSince1970: TimeInterval(try Int64(parsingLittleEndian: &input)))
         services = ProtocolServices(rawValue: try VarInt(parsing: &input).rawValue)
         networkID = try TransportNetwork(parsing: &input)
@@ -30,7 +30,7 @@ extension NetworkAddress: BinaryCodable {
         port = Int(try UInt16(parsingLittleEndian: &input))
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt32.self)
         counter.count(VarInt(rawValue: services.rawValue))
         counter.count(networkID)
@@ -38,7 +38,7 @@ extension NetworkAddress: BinaryCodable {
         counter.count(UInt16.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(UInt32(time.timeIntervalSince1970), as: UInt32.self, .littleEndian)
         try VarInt(rawValue: services.rawValue).encode(into: &out)
         try networkID.encode(into: &out)

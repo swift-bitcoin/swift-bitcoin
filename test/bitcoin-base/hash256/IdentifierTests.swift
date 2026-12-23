@@ -76,11 +76,11 @@ struct IdentifierTests {
                 let id = ID(hash(pattern.bytes))
                 let wire = encoded(byteCount: 32) { id.encode(into: &$0) }
                 #expect(wire == pattern.bytes)
-                #expect(try ID(parsing: wire) == id)
-                #expect(try ID(parsing: wire[...]) == id)
+                #expect(try parsed(wire, ID.init(parsing:)) == id)
+                #expect(try parsed(wire[...], ID.init(parsing:)) == id)
             }
             for count in [0, 1, 31] {
-                #expect(throws: ParsingError.self) { try ID(parsing: [UInt8](repeating: 0, count: count)) }
+                #expect(throws: ParsingError.self) { try parsed([UInt8](repeating: 0, count: count), ID.init(parsing:)) }
             }
         }
         try check(type)

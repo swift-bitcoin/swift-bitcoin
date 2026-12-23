@@ -1,11 +1,11 @@
 import Crypto
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.BlockHash
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt // Internal
 
 /// BIP152: A `BlockTransactionsRequest` structure is used to list transaction indexes in a block being requested.
 ///
@@ -33,7 +33,7 @@ public struct GetBlockTransactionsMessage: Equatable {
 }
 
 extension GetBlockTransactionsMessage: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         blockHash = try BlockHash(parsing: &input)
         let txCount = try VarInt.count(parsing: &input)
 
@@ -47,7 +47,7 @@ extension GetBlockTransactionsMessage: BinaryCodable {
         self.txIndices = txIndices
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.countSize(hashLength)
         counter.count(VarInt(txIndices.count))
         var previousIndex = Int?.none
@@ -63,7 +63,7 @@ extension GetBlockTransactionsMessage: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         blockHash.encode(into: &out)
         try VarInt(txIndices.count).encode(into: &out)
         var previousIndex = Int?.none

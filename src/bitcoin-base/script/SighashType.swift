@@ -1,6 +1,6 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
@@ -66,7 +66,7 @@ public struct SighashType: Equatable, Sendable {
 }
 
 extension SighashType: BinaryCodable {
-    public enum BinaryFormat: Equatable, Sendable {
+    package enum BinaryFormat: Equatable, Sendable {
         case fullLength
     }
 
@@ -74,7 +74,7 @@ extension SighashType: BinaryCodable {
         case invalidData, undefinedSighashType
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws(DecodingError) {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws(DecodingError) {
         switch format {
         case nil:
             let value: UInt8
@@ -105,7 +105,7 @@ extension SighashType: BinaryCodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         switch format {
         case nil: counter.countSize(1)
         case .some(let format):
@@ -116,7 +116,7 @@ extension SighashType: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         switch format {
         case nil: out.append(value)
         case .some(let format):

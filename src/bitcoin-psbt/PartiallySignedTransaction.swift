@@ -1,6 +1,6 @@
 import Crypto
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Amount
 public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
@@ -1019,7 +1019,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     /// Parses a PSBT from the start of `input`, which it must take whole.
     ///
     /// Prefer ``init(_:)-([UInt8])``, which parses a PSBT from its bytes.
-    public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTransactionError) {
+    package init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTransactionError) {
         let magic: [UInt8]
         do {
             magic = try [UInt8](parsing: &input, byteCount: Self.magic.count)
@@ -1210,7 +1210,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     }
 
     /// Counts the bytes of the PSBT's serialization.
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(Self.magic)
         counter.count(globalMap)
         for input in ins {
@@ -1225,7 +1225,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     ///
     /// Prefer ``data`` or ``base64``. A PSBT always serializes the same: each map's fields in order of key type
     /// and key data.
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(contentsOf: Self.magic)
         try globalMap.encode(into: &out)
         for input in ins {

@@ -1,12 +1,12 @@
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Chainwork
 public import struct BitcoinBase.Hash256
 public import struct BitcoinBase.Target
-public import typealias BitcoinCrypto.BinaryCodable
-public import enum BitcoinCrypto.BinaryDecodingError
-public import struct BitcoinCrypto.BinarySizeCounter
+package import typealias BitcoinCrypto.BinaryCodable
+package import enum BitcoinCrypto.BinaryDecodingError
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// A block of transactions.
 public struct BlockRef: Equatable, Hashable, Sendable {
@@ -59,7 +59,7 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 }
 
 extension BlockRef: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         header = try Block(parsing: &input)
         guard header.txs.isEmpty else {
             throw BinaryDecodingError.invalidData("Block header cannot contain transactions")
@@ -76,7 +76,7 @@ extension BlockRef: BinaryCodable {
         self.locator = locator == .placeholder ? nil : locator
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(header)
         counter.count(UInt32.self)
         counter.countSize(Hash256.byteCount)
@@ -85,7 +85,7 @@ extension BlockRef: BinaryCodable {
         counter.count(BlockStorageLocator.placeholder)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try header.encode(into: &out)
         out.append(UInt32(height), as: UInt32.self, .littleEndian)
         chainwork.encode(into: &out)
@@ -124,18 +124,18 @@ public enum ValidationStatus: UInt8, CustomStringConvertible, Equatable, Hashabl
 }
 
 extension ValidationStatus: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         guard let maybeSelf = Self(rawValue: try .init(parsing: &input)) else {
             throw BinaryDecodingError.invalidEnumCase
         }
         self = maybeSelf
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt8.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(rawValue)
     }
 }
