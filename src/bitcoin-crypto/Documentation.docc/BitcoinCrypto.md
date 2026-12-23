@@ -26,6 +26,13 @@ let signature = secretKey.schnorrSignature(for: message)
 secretKey.publicKey.isValidSignature(signature, for: message)  // true
 ```
 
+### Use it with swift-crypto
+
+BitcoinCrypto complements swift-crypto, or CryptoKit on Apple platforms, rather than replacing it: it adds the
+cryptography Bitcoin needs that they lack, and builds on their types. Its hash functions are `HashFunction`s and
+hash with only `import BitcoinCrypto`. Its ``SHA256`` is swift-crypto's own, though, as are `HMAC` and the other
+hash functions, so import Crypto or CryptoKit alongside BitcoinCrypto to use them.
+
 ## Topics
 
 ### Keys
