@@ -7,15 +7,14 @@ public struct TapscriptExtension: Equatable, Sendable {
     /// Creates the extension for a signature in a tapscript.
     ///
     /// - Parameters:
-    ///   - tapLeafHash: The 32-byte hash of the leaf whose script holds the signature check.
+    ///   - tapLeafHash: The hash of the leaf whose script holds the signature check.
     ///   - codeSeparatorPosition: The position of the last `OP_CODESEPARATOR` run before the signature check,
     ///     counting every operation from 0, or `nil` if none ran.
-    /// - Returns: `nil` unless `tapLeafHash` has 32 bytes and `codeSeparatorPosition` fits 32 bits.
-    public init?(tapLeafHash: some Collection<UInt8>, codeSeparatorPosition: Int? = nil) {
-        guard tapLeafHash.count == 32 else { return nil }
+    /// - Returns: `nil` unless `codeSeparatorPosition` fits 32 bits.
+    public init?(tapLeafHash: TapLeafHash, codeSeparatorPosition: Int? = nil) {
         let position = codeSeparatorPosition ?? Int(UInt32.max)
         guard (0...Int(UInt32.max)).contains(position) else { return nil }
-        self.init(tapLeafHash: Array(tapLeafHash), keyVersion: 0, codesepPos: UInt32(position))
+        self.init(tapLeafHash: tapLeafHash.bytes, keyVersion: 0, codesepPos: UInt32(position))
     }
 
     package init(tapLeafHash: Span<UInt8>, keyVersion: UInt8 = 0, codesepPos: UInt32 = 0xffff_ffff) {

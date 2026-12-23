@@ -10,10 +10,10 @@ extension Descriptor {
         public let miniscript: Miniscript
         /// The leaf's script.
         public let script: Script
-        /// The BIP341 leaf hash, which Tapscript signatures commit to.
-        public let leafHash: [UInt8]
+        /// The BIP341 leaf hash, which tapscript signatures commit to.
+        public let leafHash: TapLeafHash
         /// The control block proving the leaf is part of the output key.
-        public let controlBlock: [UInt8]
+        public let controlBlock: ControlBlock
         /// The leaf's depth in the tree: 0 for a tree that is a single leaf.
         public let depth: Int
     }
@@ -35,8 +35,8 @@ extension Descriptor {
         }
         return leaves.enumerated().map { i, miniscript in
             TapLeaf(
-                miniscript: miniscript, script: Script(miniscript.compiled), leafHash: leafHashes[i],
-                controlBlock: controlBlocks[i], depth: depths[i])
+                miniscript: miniscript, script: Script(miniscript.compiled), leafHash: TapLeafHash(unchecked: leafHashes[i]),
+                controlBlock: ControlBlock(unchecked: controlBlocks[i]), depth: depths[i])
         }
     }
 
@@ -47,10 +47,10 @@ extension Descriptor {
     }
 
     /// The merkle root of a `tr()` descriptor's script tree; `nil` without a tree.
-    public var tapMerkleRoot: [UInt8]? {
-        guard case .tr(_, let tree?) = self, let internalKey = tapInternalKey, let scriptTree = Self.scriptTree(tree)
+    public var tapMerkleRoot: TapNodeHash? {
+        guard case .tr(_, let tree?) = self, tapInternalKey != nil, let scriptTree = Self.scriptTree(tree)
         else { return nil }
-        return internalKey.computeControlBlocks(scriptTree).merkleRoot
+        return scriptTree.merkleRoot
     }
 
     private static func scriptTree(_ tree: TapTree) -> TapscriptTree? {
@@ -148,7 +148,7 @@ extension Descriptor {
                 guard let satisfaction = leaf.miniscript.resources.satisfaction else { continue }
                 let size =
                     compactSize(satisfaction.elements + 2) + satisfaction.size + element(leaf.script.binarySize)
-                    + element(leaf.controlBlock.count)
+                    + element(leaf.controlBlock.serialized.count)
                 largest = max(largest, size)
             }
             return largest
@@ -202,7 +202,7 @@ extension Descriptor {
                 if failure == .malleable { error = .malleable }
                 continue
             }
-            let witness = satisfaction.witness + [leaf.script.data, leaf.controlBlock]
+            let witness = satisfaction.witness + [leaf.script.data, leaf.controlBlock.serialized]
             if best.map({ Self.size($0) > Self.size(witness) }) ?? true { best = witness }
         }
         guard let best else { throw error }

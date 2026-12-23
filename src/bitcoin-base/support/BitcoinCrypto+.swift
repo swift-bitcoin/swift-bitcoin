@@ -11,7 +11,7 @@ extension SecretKey {
     ///
     /// - Parameter scriptTree: The output's script tree, or `nil` for an output with none.
     public func taprootSecretKey(_ scriptTree: TapscriptTree? = nil) -> Self {
-        let merkleRoot = scriptTree?.merkleRoot ?? []
+        let merkleRoot = scriptTree?.merkleRoot.bytes ?? []
         let tweak = xOnlyPublicKey.tapTweak(merkleRoot: merkleRoot)
         guard let tweaked = xOnlyTweaked(by: tweak) else {
             preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
@@ -41,7 +41,7 @@ extension PublicKey {
 
     /// Used in BitcoinWallet/TaprootAddress.
     package func taprootOutputKey(_ scriptTree: TapscriptTree? = nil) -> PublicKey {
-        let merkleRoot = scriptTree?.merkleRoot ?? []
+        let merkleRoot = scriptTree?.merkleRoot.bytes ?? []
         return taprootOutputKey(merkleRoot: merkleRoot)
     }
 
@@ -61,7 +61,7 @@ extension PublicKey {
         guard let givenScriptTree else { return ([], [], []) }
         let (leaves, merkleRoot) = givenScriptTree.leavesWithPaths()
         return (
-            merkleRoot, leaves.map(\.leaf.hash),
+            merkleRoot, leaves.map(\.leaf.hash.bytes),
             leaves.map { controlBlock(merkleRoot: merkleRoot, leaf: $0.leaf, path: $0.path) }
         )
     }

@@ -7,11 +7,11 @@ extension PartiallySignedTransaction {
         /// The key type.
         public let type: Int
         /// The key data, which can be empty.
-        public let data: [UInt8]
+        public let keyData: [UInt8]
 
         init(_ key: PSBTMap.Key) {
             type = key.type
-            data = key.data
+            keyData = key.data
         }
     }
 

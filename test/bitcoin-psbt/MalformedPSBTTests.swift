@@ -85,7 +85,7 @@ struct MalformedPSBTTests {
         // Identifier "ab", subtype 5, key data 0xcc.
         let data = try Self.psbt(input: Self.record(0xfc, [0x02, 0x61, 0x62, 0x05, 0xcc], value: [0x42]))
         let psbt = try PartiallySignedTransaction(data)
-        #expect(psbt.ins[0].proprietaryFields == [.init(identifier: [0x61, 0x62], subtype: 5, data: [0xcc]): [0x42]])
+        #expect(psbt.ins[0].proprietaryFields == [.init(identifier: [0x61, 0x62], subtype: 5, keyData: [0xcc]): [0x42]])
         #expect(psbt.data == data)
     }
 
@@ -127,7 +127,8 @@ struct MalformedPSBTTests {
         // Each leaf is OP_TRUE, with leaf version 0xc0.
         let data = try Self.psbt(output: Self.record(0x06, value: depths.flatMap { [$0, 0xc0, 0x01, 0x51] }))
         if isTree {
-            #expect(try PartiallySignedTransaction(data).outs[0].tapTree?.map(\.depth) == depths.map(Int.init))
+            let tree = try #require(try PartiallySignedTransaction(data).outs[0].tapTree)
+            #expect(PartiallySignedTransaction.leavesWithDepths(tree).map(\.depth) == depths.map(Int.init))
         } else {
             #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
         }

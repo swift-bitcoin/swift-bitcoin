@@ -332,7 +332,7 @@ struct BaseDocumentationExamples {
             [],
             sigExt1.serialized,
             tapscript.serialized,
-            controlBlock,
+            controlBlock.serialized,
         ])
 
         try spend.verifyScripts(prevouts: prevouts)

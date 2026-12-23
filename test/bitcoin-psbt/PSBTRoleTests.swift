@@ -222,7 +222,7 @@ struct PSBTRoleTests {
         let secretKey = SecretKey()
         let (updated, _) = try Self.psbt(.p2wpkh, secretKey.publicKey)
         let proprietary: [PartiallySignedTransaction.ProprietaryKey: [UInt8]] = [
-            .init(identifier: [0x61], subtype: 1, data: [0x02]): [0x03]
+            .init(identifier: [0x61], subtype: 1, keyData: [0x02]): [0x03]
         ]
         // An unknown input type, 0x30, before the input map's end (the output map is empty).
         var created = try PartiallySignedTransaction(updated.unsignedTransaction)

@@ -38,7 +38,7 @@ struct PartiallySignedTransactionTests {
         }
         // The errors are typed, so they can be matched without a cast.
         do {
-            _ = try PartiallySignedTransaction(Array(psbt.data.dropFirst()))
+            _ = try PartiallySignedTransaction(psbt.serialized.dropFirst())
             Issue.record("A PSBT without its magic bytes was parsed.")
         } catch .invalidPrefix {
         } catch {
@@ -143,10 +143,10 @@ struct PartiallySignedTransactionTests {
         typealias Key = PartiallySignedTransaction.ProprietaryKey
         let (satoshi, hal) = (Array("satoshi".utf8), Array("hal".utf8))
         let proprietaryFields: [Key: [UInt8]] = [
-            Key(identifier: satoshi, subtype: 0, data: [0]): [0, 0, 0],
-            Key(identifier: satoshi, subtype: .max, data: [1, 2, 3]): [1, 2, 3, 4, 5, 6],
-            Key(identifier: hal, subtype: 101, data: [0, 0, 0]): [1, 0, 1],
-            Key(identifier: hal, subtype: 1, data: [1, 1, 1, 1]): [2, 3, 4, 5, 6],
+            Key(identifier: satoshi, subtype: 0, keyData: [0]): [0, 0, 0],
+            Key(identifier: satoshi, subtype: .max, keyData: [1, 2, 3]): [1, 2, 3, 4, 5, 6],
+            Key(identifier: hal, subtype: 101, keyData: [0, 0, 0]): [1, 0, 1],
+            Key(identifier: hal, subtype: 1, keyData: [1, 1, 1, 1]): [2, 3, 4, 5, 6],
             Key(identifier: [], subtype: 7): [8],
         ]
         let fund0 = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 3)])

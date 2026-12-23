@@ -17,13 +17,13 @@ extension PartiallySignedTransaction {
         /// - Parameters:
         ///   - identifier: Whose field it is, as a company's name; can be empty.
         ///   - subtype: The field's subtype, which the identifier's owner defines.
-        ///   - data: The subtype's key data, which can be empty.
+        ///   - keyData: The subtype's key data, which can be empty.
         /// - Precondition: `subtype` isn't negative.
-        public init(identifier: [UInt8], subtype: Int, data: [UInt8] = []) {
+        public init(identifier: [UInt8], subtype: Int, keyData: [UInt8] = []) {
             precondition(subtype >= 0, "A proprietary subtype is a compact size, which isn't negative.")
             self.identifier = identifier
             self.subtype = subtype
-            self.data = data
+            self.keyData = keyData
         }
 
         /// Whose field it is, as a company's name; can be empty.
@@ -31,6 +31,6 @@ extension PartiallySignedTransaction {
         /// The field's subtype, which the identifier's owner defines.
         public let subtype: Int
         /// The subtype's key data, which can be empty.
-        public let data: [UInt8]
+        public let keyData: [UInt8]
     }
 }

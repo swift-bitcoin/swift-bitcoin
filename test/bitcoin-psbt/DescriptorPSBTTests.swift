@@ -72,17 +72,15 @@ struct DescriptorPSBTTests {
         let secrets = descriptor.keys.compactMap(\.secretKey)
         var (psbt, prevout) = try Self.psbt(descriptor)
         #expect(psbt.ins[0].tapInternalKey == descriptor.tapInternalKey)
-        #expect(psbt.ins[0].tapMerkleRoot?.data == descriptor.tapMerkleRoot)
+        #expect(psbt.ins[0].tapMerkleRoot == descriptor.tapMerkleRoot)
         #expect(psbt.ins[0].tapLeafScripts.count == 2)
         // Each leaf of a tree of two is one node away from the root: the other leaf.
-        let leafHashes = psbt.ins[0].tapLeafScripts.values.map {
-            PartiallySignedTransaction.TapLeafHash(script: $0.script)
-        }
+        let leafHashes = psbt.ins[0].tapLeafScripts.values.map(\.hash)
         for (controlBlock, leaf) in psbt.ins[0].tapLeafScripts {
             #expect(controlBlock.internalKey == descriptor.tapInternalKey)
-            #expect(controlBlock.leafVersion == leaf.leafVersion)
-            #expect(PartiallySignedTransaction.ControlBlock(controlBlock.data) == controlBlock)
-            let other = try #require(leafHashes.first { $0 != .init(script: leaf.script) })
+            #expect(controlBlock.leafVersion == leaf.version)
+            #expect(ControlBlock(controlBlock.serialized) == controlBlock)
+            let other = try #require(leafHashes.first { $0 != leaf.hash })
             #expect(controlBlock.path == [.init(other)])
         }
         // The internal key is in no leaf; each leaf key is in one.
@@ -144,7 +142,9 @@ struct DescriptorPSBTTests {
         try psbt.update(output: 0, with: change)
         try psbt.update(output: 1, with: wsh)
         #expect(psbt.outs[0].tapInternalKey == change.tapInternalKey)
-        #expect(psbt.outs[0].tapTree?.map(\.depth) == [1, 2, 2])
+        let tree = try #require(psbt.outs[0].tapTree)
+        #expect(PartiallySignedTransaction.leavesWithDepths(tree).map(\.depth) == [1, 2, 2])
+        #expect(tree.leaves.map(\.script) == change.tapLeaves.map(\.script))
         #expect(psbt.outs[0].tapDerivationPaths.count == 4)
         #expect(psbt.outs[1].witnessScript != nil && psbt.outs[1].derivationPaths.count == 1)
         #expect(try PartiallySignedTransaction(psbt.data) == psbt)
@@ -220,10 +220,10 @@ struct DescriptorPSBTTests {
                 + entry(0x18, [], hash))
         let parsed = try PartiallySignedTransaction(valid)
         #expect(parsed.ins[0].tapLeafScripts.first?.value.script == [.constant(1)])
-        #expect(parsed.ins[0].tapDerivationPaths.first?.value.leafHashes.map(\.data) == [hash])
+        #expect(parsed.ins[0].tapDerivationPaths.first?.value.leafHashes.map(\.bytes) == [hash])
         #expect(parsed.ins[0].tapKeySignature?.sighashType == nil)
         #expect(parsed.ins[0].tapScriptSignatures.first?.value.sighashType == .allAnyCanPay)
-        #expect(parsed.ins[0].tapMerkleRoot?.data == hash)
+        #expect(parsed.ins[0].tapMerkleRoot?.bytes == hash)
         #expect(try PartiallySignedTransaction(parsed.data) == parsed)
     }
 

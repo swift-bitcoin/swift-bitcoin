@@ -42,7 +42,7 @@ Before it signs, the signer checks that the witness script is the one the output
 
 ## Sign separately
 
-Each signer signs its copy, which the coordinator sends to it as ``PartiallySignedTransaction/base64`` or ``PartiallySignedTransaction/data``:
+Each signer signs its copy, which the coordinator sends to it as ``PartiallySignedTransaction/base64`` or ``PartiallySignedTransaction/serialized``:
 
 ```swift
 var signedByAlice = psbt

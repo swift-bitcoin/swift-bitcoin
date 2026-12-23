@@ -41,8 +41,10 @@ extension PartiallySignedTransaction.Input {
             }
         }
 
+        /// Whether two sighash types have the same field value, so that `.unknown(1)` equals `.sighash(.all)`.
         public static func == (lhs: Self, rhs: Self) -> Bool { lhs.rawValue == rhs.rawValue }
 
+        /// Hashes the field value, the one ``==(_:_:)`` compares.
         public func hash(into hasher: inout Hasher) { hasher.combine(rawValue) }
     }
 }

@@ -45,7 +45,7 @@ public indirect enum TapscriptTree: Hashable, Sendable {
         public let version: Int
 
         /// The leaf's hash, the BIP341 `TapLeaf` tagged hash of its version and script.
-        public var hash: [UInt8] { tapLeafHash(version: UInt8(version), script: script.data.span) }
+        public var hash: TapLeafHash { TapLeafHash(unchecked: tapLeafHash(version: UInt8(version), script: script.data.span)) }
     }
 
     /// Creates a tree with `scripts` as tapscript leaves, in order.
@@ -82,8 +82,8 @@ public indirect enum TapscriptTree: Hashable, Sendable {
         }
     }
 
-    /// The tree's 32-byte merkle root, which the taproot output key commits to.
-    public var merkleRoot: [UInt8] { leavesWithPaths().merkleRoot }
+    /// The tree's merkle root, which the taproot output key commits to.
+    public var merkleRoot: TapNodeHash { TapNodeHash(unchecked: leavesWithPaths().merkleRoot) }
 
     /// The control block that proves the leaf at `index`, among ``leaves``, is in the tree that `internalKey`
     /// commits to: the witness element after the leaf's script when it spends.
@@ -91,17 +91,18 @@ public indirect enum TapscriptTree: Hashable, Sendable {
     /// Only the internal key's X coordinate counts.
     ///
     /// - Returns: `nil` unless there's a leaf at `index`.
-    public func controlBlock(forLeafAt index: Int, internalKey: PublicKey) -> [UInt8]? {
+    public func controlBlock(forLeafAt index: Int, internalKey: PublicKey) -> ControlBlock? {
         let (leaves, merkleRoot) = leavesWithPaths()
         guard leaves.indices.contains(index) else { return nil }
-        return internalKey.controlBlock(merkleRoot: merkleRoot, leaf: leaves[index].leaf, path: leaves[index].path)
+        return ControlBlock(
+            unchecked: internalKey.controlBlock(merkleRoot: merkleRoot, leaf: leaves[index].leaf, path: leaves[index].path))
     }
 
     /// Every leaf, from left to right, with its merkle path: the hashes of its siblings, from the leaf up.
     package func leavesWithPaths() -> (leaves: [(leaf: Leaf, path: [UInt8])], merkleRoot: [UInt8]) {
         switch self {
         case .leaf(let leaf):
-            return ([(leaf, [])], leaf.hash)
+            return ([(leaf, [])], leaf.hash.bytes)
         case .branch(let left, let right):
             let (leftLeaves, leftHash) = left.leavesWithPaths()
             let (rightLeaves, rightHash) = right.leavesWithPaths()

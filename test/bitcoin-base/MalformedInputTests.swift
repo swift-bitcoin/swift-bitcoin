@@ -158,7 +158,7 @@ struct MalformedInputTests {
         for (i, script) in scripts.enumerated() {
             let controlBlock = try #require(tree.controlBlock(forLeafAt: i, internalKey: internalKey))
             let tx = Transaction(
-                version: .v2, ins: [.init(outpoint: .coinbase, witness: .init([script.serialized, controlBlock]))],
+                version: .v2, ins: [.init(outpoint: .coinbase, witness: .init([script.serialized, controlBlock.serialized]))],
                 outs: [])
             #expect(throws: Never.self) { try tx.verifyScripts(prevouts: [prevout]) }
         }
@@ -204,13 +204,30 @@ struct MalformedInputTests {
         #expect(try Self.tx.taprootSignatureHash(input: 0, sighashType: .single, prevouts: prevouts).count == 32)
     }
 
-    @Test("A tapscript extension takes a 32-byte leaf hash and a 32-bit code separator position")
-    func tapscriptExtension() {
-        let leafHash = [UInt8](repeating: 1, count: 32)
-        #expect(TapscriptExtension(tapLeafHash: leafHash[...]) != nil)
-        #expect(TapscriptExtension(tapLeafHash: leafHash.dropLast()) == nil)
-        #expect(TapscriptExtension(tapLeafHash: leafHash[...], codeSeparatorPosition: -1) == nil)
-        #expect(TapscriptExtension(tapLeafHash: leafHash[...], codeSeparatorPosition: Int(UInt32.max) + 1) == nil)
+    @Test("A leaf hash has 32 bytes; a tapscript extension takes a 32-bit code separator position")
+    func tapscriptExtension() throws {
+        let bytes = [UInt8](repeating: 1, count: 32)
+        #expect(TapLeafHash(bytes.dropLast()) == nil)
+        #expect(TapNodeHash(bytes + [1]) == nil)
+        let leafHash = try #require(TapLeafHash(bytes[...]))
+        #expect(leafHash.bytes == bytes)
+        #expect(TapscriptExtension(tapLeafHash: leafHash) != nil)
+        #expect(TapscriptExtension(tapLeafHash: leafHash, codeSeparatorPosition: -1) == nil)
+        #expect(TapscriptExtension(tapLeafHash: leafHash, codeSeparatorPosition: Int(UInt32.max) + 1) == nil)
+    }
+
+    @Test("A control block is a valid x-only key and up to 128 path hashes after its first byte")
+    func controlBlockParts() throws {
+        let tree = try #require(TapscriptTree([Script([.constant(1)]), Script([.constant(2)])]))
+        let secretKey = SecretKey()
+        let controlBlock = try #require(tree.controlBlock(forLeafAt: 0, internalKey: secretKey.publicKey))
+        #expect(controlBlock.leafVersion == TapscriptTree.Leaf.tapscriptVersion)
+        #expect(controlBlock.internalKey == secretKey.xOnlyPublicKey)
+        #expect(controlBlock.path == [TapNodeHash(tree.leaves[1].hash)])
+        #expect(ControlBlock(controlBlock.serialized) == controlBlock)
+        #expect(ControlBlock(controlBlock.serialized.dropLast()) == nil)
+        #expect(ControlBlock([0xc0] + [UInt8](repeating: 0, count: 32)) == nil)  // Not a point on the curve.
+        #expect(ControlBlock(controlBlock.serialized + [UInt8](repeating: 1, count: 32 * 128)) == nil)
     }
 
     @Test("Verifying scripts with one previous output too few or too many fails")

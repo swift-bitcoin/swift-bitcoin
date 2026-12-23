@@ -70,6 +70,9 @@ let sighash = try unsignedTx.legacySignatureHash(input: 0, sighashType: .all, sc
 ### Taproot
 
 - ``TapscriptTree``
+- ``TapLeafHash``
+- ``TapNodeHash``
+- ``ControlBlock``
 - ``TapscriptExtension``
 
 ### Signing

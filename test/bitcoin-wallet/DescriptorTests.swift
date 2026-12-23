@@ -71,7 +71,7 @@ struct DescriptorTests {
             parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0])),{pk(\(keys[1])),pk(\(keys[2]))}})")
         #expect(descriptor.tapLeaves.map { "\($0.miniscript)" } == keys.map { "pk(\($0))" })
         // Depth 1, then 2 and 2: a 32-byte hash per level after the control byte and internal key.
-        #expect(descriptor.tapLeaves.map(\.controlBlock.count) == [33 + 32, 33 + 64, 33 + 64])
+        #expect(descriptor.tapLeaves.map(\.controlBlock.serialized.count) == [33 + 32, 33 + 64, 33 + 64])
         #expect(descriptor.address(network: .regtest)?.description.hasPrefix("bcrt1p") == true)
         #expect(
             try Descriptor(parsing: "wsh(pk(\(Self.bipKey)))").address()?.description
@@ -195,6 +195,6 @@ struct DescriptorTests {
         let descriptor = try Descriptor(
             parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0].xOnlyData.hex)),pk(\(keys[1].xOnlyData.hex))})")
         let witness = try descriptor.witness(using: Satisfier(signatures: [keys[1]: [1]]))
-        #expect(witness == [[1], descriptor.tapLeaves[1].script.data, descriptor.tapLeaves[1].controlBlock])
+        #expect(witness == [[1], descriptor.tapLeaves[1].script.data, descriptor.tapLeaves[1].controlBlock.serialized])
     }
 }
