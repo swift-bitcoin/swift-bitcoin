@@ -60,7 +60,7 @@ extension PartiallySignedTransaction {
         }
         // Taproot keys are x-only.
         for (publicKey, source) in input.tapDerivationPaths where source.path.fingerprint == fingerprint {
-            add(key.derive(source.path).secretKey) { $0.taprootInternalKey == publicKey }
+            add(key.derive(source.path).secretKey) { $0.xOnlyPublicKey == publicKey }
         }
         return keys
     }

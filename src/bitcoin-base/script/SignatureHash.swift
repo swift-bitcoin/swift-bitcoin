@@ -17,6 +17,11 @@ public struct SignatureHash: Equatable, Sendable {
 
     /// The legacy signature hash of an input.
     ///
+    /// - Parameters:
+    ///   - tx: The transaction to sign.
+    ///   - input: The index of the input to sign.
+    ///   - sighashType: Which parts of the transaction the signature commits to.
+    ///   - scriptCode: The serialized script being run: the previous output's script, or for P2SH the redeem script.
     /// - Throws: ``Error/inputOutOfRange`` unless the transaction has an input at `input`.
     public init(tx: Transaction, input: Int, sighashType: SighashType, scriptCode: [UInt8]) throws(Error) {
         guard tx.ins.indices.contains(input) else { throw .inputOutOfRange }

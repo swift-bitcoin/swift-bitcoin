@@ -158,7 +158,7 @@ struct DescriptorTests {
         let keys = (0..<2).map { _ in SecretKey().publicKey }
         for script in [
             Script.payToPubkey(keys[0]), .payToMultisig(1, of: keys[0], keys[1])!, .payToPubkeyHash(keys[0]),
-            .payToTaproot(internalKey: SecretKey().taprootInternalKey), .dataCarrier("hello"),
+            .payToTaproot(internalKey: SecretKey().xOnlyPublicKey), .dataCarrier("hello"),
         ] {
             let inferred = Descriptor(script)
             let parsed = try Descriptor(parsing: inferred.description)

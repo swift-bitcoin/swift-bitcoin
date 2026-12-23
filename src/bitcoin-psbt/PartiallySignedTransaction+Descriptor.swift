@@ -423,7 +423,7 @@ extension PartiallySignedTransaction {
         for j in ins.indices { prevouts.append(try prevout(j)) }
         let sighashType = try taprootSighashType(input: i)
         let unsignedTransaction = try unsignedTransaction
-        let key = secretKey.taprootInternalKey
+        let key = secretKey.xOnlyPublicKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
             guard let tweaked = secretKey.xOnlyTweaked(by: key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? [])) else {
                 preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")

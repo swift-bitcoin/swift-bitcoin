@@ -13,7 +13,14 @@ extension SignatureHash {
 extension SignatureHash.Taproot {
     /// The BIP341 signature hash of a taproot input, by key path or, with `tapscriptExtension`, by script path.
     ///
-    /// - Parameter sighashType: The signature hash type, or `nil` for `SIGHASH_DEFAULT`.
+    /// - Parameters:
+    ///   - tx: The transaction to sign.
+    ///   - input: The index of the input to sign.
+    ///   - sighashType: Which parts of the transaction the signature commits to, or `nil` for `SIGHASH_DEFAULT`.
+    ///   - prevouts: The outputs the transaction spends, one per input, whose amounts and scripts the signature
+    ///     commits to.
+    ///   - tapscriptExtension: For a script path spend, the leaf and code separator position the signature commits
+    ///     to; `nil` for a key path spend.
     /// - Throws: ``SignatureHash/Error/inputOutOfRange`` unless the transaction has an input at `input`,
     ///   ``SignatureHash/Error/prevoutsMismatch`` unless there's one previous output per input, and
     ///   ``SignatureHash/Error/noOutputForSingle`` for `SIGHASH_SINGLE` without an output at `input`.

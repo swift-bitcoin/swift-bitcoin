@@ -33,7 +33,7 @@ public struct TaprootAddress: AddressProtocol {
     }
 
     public init(_ secretKey: SecretKey, scripts: [Script] = [], network: WalletNetwork = .mainnet) {
-        self.init(secretKey.taprootInternalKey, scripts: scripts, network: network)
+        self.init(secretKey.xOnlyPublicKey, scripts: scripts, network: network)
     }
 
     public init(_ internalKey: PublicKey, scripts: [Script] = [], network: WalletNetwork = .mainnet) {

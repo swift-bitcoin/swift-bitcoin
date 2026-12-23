@@ -14,7 +14,7 @@ struct MempoolFeeTests {
     ) {
         let blockchain = try await BlockchainService(
             params: .swiftTesting, config: .init(minRelayFeeRate: minRelayFeeRate))
-        let block = try #require(await blockchain.generateTo(Script.payToTaproot(internalKey: key.taprootInternalKey)))
+        let block = try #require(await blockchain.generateTo(Script.payToTaproot(internalKey: key.xOnlyPublicKey)))
         return (blockchain, block.txs[0])
     }
 
@@ -23,7 +23,7 @@ struct MempoolFeeTests {
         let prevout = coinbase.outs[0]
         let tx = Transaction(
             ins: [.init(outpoint: coinbase.outpoint(0))],
-            outs: [.init(value: prevout.value - fee, script: .payToTaproot(internalKey: key.taprootInternalKey))])
+            outs: [.init(value: prevout.value - fee, script: .payToTaproot(internalKey: key.xOnlyPublicKey))])
         var signer = TransactionSigner(tx: tx, prevouts: [prevout], sighashType: nil)
         return signer.sign(input: 0, with: key)
     }

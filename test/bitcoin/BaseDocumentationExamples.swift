@@ -18,7 +18,7 @@ struct BaseDocumentationExamples {
                 .init(value: 100, script: .payToPubkeyHash(sk.publicKey)),
                 .init(value: 100, script: .payToWitnessPubkeyHash(sk.publicKey)),
                 // Pay-to-taproot requires an internal key instead of the regular public key.
-                .init(value: 100, script: .payToTaproot(internalKey: sk.taprootInternalKey)),
+                .init(value: 100, script: .payToTaproot(internalKey: sk.xOnlyPublicKey)),
                 .init(value: 0, script: .dataCarrier("Hello, Bitcoin!")),
             ])
         #expect(fund.isCoinbase)
@@ -285,7 +285,7 @@ struct BaseDocumentationExamples {
         let sk1 = SecretKey()
         let sk2 = SecretKey()
         let sk3 = SecretKey()
-        let internalKey = sk.taprootInternalKey
+        let internalKey = sk.xOnlyPublicKey
         let pubkey1 = sk1.xOnlyPublicKey
         let pubkey2 = sk2.xOnlyPublicKey
         let pubkey3 = sk3.xOnlyPublicKey

@@ -154,7 +154,7 @@ struct SignetTests {
                 0x91, 0xff, 0x89, 0x55, 0x3e, 0x9a, 0x76, 0x33, 0x22, 0x19, 0x36, 0xe0, 0x58, 0x4e, 0x9a,
             ]))
         let pubkey = secretKey.publicKey // For receiving reward
-        let internalKey = secretKey.taprootInternalKey // For the signet challenge
+        let internalKey = secretKey.xOnlyPublicKey // For the signet challenge
         let challenge = Script.payToTaproot(internalKey: internalKey)
         let blockchain = try await BlockchainService(params: .signet(options: .init(challenge: challenge)))
         let block1 = try #require(

@@ -65,7 +65,7 @@ public struct Block: Equatable, Sendable {
         BlockHash(Hash256(SHA256d.hash(data: data(binaryFormat: .headerOnly))))
     }
 
-    public var idHex: String { id.displayHex }
+    package var idHex: String { id.displayHex }
 
     /// Returns a copy of self without the transactions – i.e. header only.
     public var header: Self {

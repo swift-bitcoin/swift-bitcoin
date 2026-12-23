@@ -144,7 +144,8 @@ public struct Script: Equatable, Sendable {
     /// - Throws: ``ScriptError`` if the script fails, and ``ScriptError/prevoutsMismatch`` unless `tx` has an input
     ///   at `input` and `prevouts` is empty or holds one output per input.
     public func run(
-        _ config: ScriptConfig = .standard, tx: Transaction = .dummy, input: Int = 0,
+        _ config: ScriptConfig = .standard, tx: Transaction = .init(ins: [.init(outpoint: .coinbase)], outs: []),
+        input: Int = 0,
         prevouts: [TransactionOutput] = [], stack: [[UInt8]] = [], sigVersion: SigVersion = .base
     ) throws(ScriptError) -> [[UInt8]] {
         guard tx.ins.indices.contains(input), prevouts.isEmpty || prevouts.count == tx.ins.count else {

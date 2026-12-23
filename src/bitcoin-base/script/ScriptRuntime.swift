@@ -6,8 +6,8 @@ import struct BinaryParsing.ParserSpan
 /// Bitcoin SCRIPT execution runtime.
 ///
 /// Use a single `ScriptRuntime` instance to run multiple scripts sequentially.
-public struct ScriptRuntime {
-    public init(
+package struct ScriptRuntime {
+    package init(
         _ config: ScriptConfig = .standard, tx: Transaction = .dummy, input: Int = 0, prevouts: [TransactionOutput] = []
     ) {
         self.config = config
@@ -17,13 +17,13 @@ public struct ScriptRuntime {
         self.sigVersion = .base
     }
 
-    public let config: ScriptConfig
-    public let tx: Transaction
-    public let prevouts: [TransactionOutput]
-    public private(set) var sigVersion: SigVersion
+    package let config: ScriptConfig
+    package let tx: Transaction
+    package let prevouts: [TransactionOutput]
+    package private(set) var sigVersion: SigVersion
 
     // Internal state
-    public internal(set) var input: Int {
+    package internal(set) var input: Int {
         didSet {
             reset()
         }
@@ -39,12 +39,12 @@ public struct ScriptRuntime {
 
     let keyVersion: UInt8? = 0
 
-    public private(set) var script: Script = .empty
-    public internal(set) var stack: [[UInt8]] = []
+    package private(set) var script: Script = .empty
+    package internal(set) var stack: [[UInt8]] = []
 
-    public private(set) var programCounter = 0
-    public private(set) var opIndex = 0
-    public internal(set) var nonPushOps = 0
+    package private(set) var programCounter = 0
+    package private(set) var opIndex = 0
+    package internal(set) var nonPushOps = 0
 
     /// BIP342: Tapscript signature operations budget.
     /// Sigops limit The sigops in tapscripts do not count towards the block-wide limit of 80000 (weighted). Instead, there is a per-script sigops budget. The budget equals 50 + the total serialized size in bytes of the transaction input's witness (including the CompactSize prefix). Executing a signature opcode (OP_CHECKSIG, OP_CHECKSIGVERIFY, or OP_CHECKSIGADD) with a non-empty signature decrements the budget by 50. If that brings the budget below zero, the script fails immediately. Signature opcodes with unknown public key type and non-empty signature are also counted.
@@ -99,7 +99,7 @@ public struct ScriptRuntime {
     }
 
     /// Evaluates the script with a new stack. All previous mutable state is reset.
-    public mutating func run(
+    package mutating func run(
         _ newScript: Script, stack newStack: [[UInt8]] = [], sigVersion newSigVersion: SigVersion? = nil,
         leafVersion: UInt8? = nil, tapLeafHash: [UInt8]? = nil
     ) throws(ScriptError) {

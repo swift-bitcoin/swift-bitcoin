@@ -4,17 +4,17 @@ package import protocol BitcoinCrypto.BinaryEncodable
 package import struct BitcoinCrypto.BinarySizeCounter
 
 /// A boolean value in the context of SCRIPT execution.
-public struct ScriptBool: Equatable, Sendable {
-    public static let `false` = Self(false)
-    public static let `true` = Self(true)
+package struct ScriptBool: Equatable, Sendable {
+    package static let `false` = Self(false)
+    package static let `true` = Self(true)
 
-    public let value: Bool
+    package let value: Bool
 
-    public init(_ value: Bool) {
+    package init(_ value: Bool) {
         self.value = value
     }
 
-    public func and(_ b: ScriptBool) -> ScriptBool {
+    package func and(_ b: ScriptBool) -> ScriptBool {
         Self(value && b.value)
     }
 }

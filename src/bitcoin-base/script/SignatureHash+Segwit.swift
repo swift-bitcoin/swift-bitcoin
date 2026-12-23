@@ -13,7 +13,13 @@ extension SignatureHash {
 extension SignatureHash.Segwit {
     /// The BIP143 signature hash of a segwit version 0 input.
     ///
-    /// - Parameter scriptCode: The script code, or `nil` for a P2WPKH previous output, whose script code is implied.
+    /// - Parameters:
+    ///   - tx: The transaction to sign.
+    ///   - input: The index of the input to sign.
+    ///   - sighashType: Which parts of the transaction the signature commits to.
+    ///   - scriptCode: The serialized witness script, or `nil` for a P2WPKH previous output, whose script code is
+    ///     implied.
+    ///   - prevout: The output the input spends, whose amount the signature commits to.
     /// - Throws: ``SignatureHash/Error/inputOutOfRange`` unless the transaction has an input at `input`, and
     ///   ``SignatureHash/Error/missingScriptCode`` for a `nil` script code when `prevout` isn't P2WPKH.
     public init(

@@ -7,13 +7,9 @@ public import struct BitcoinCrypto.SecretKey
 
 /// Extensions for BIP341 taproot.
 extension SecretKey {
-    public var taprootInternalKey: PublicKey {
-        PublicKey(self, requireEvenY: true)
-    }
-
     public func taprootSecretKey(_ scriptTree: TapscriptTree? = nil) -> Self {
         let merkleRoot: [UInt8] = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { [] }
-        let tweak = taprootInternalKey.tapTweak(merkleRoot: merkleRoot)
+        let tweak = xOnlyPublicKey.tapTweak(merkleRoot: merkleRoot)
         guard let tweaked = xOnlyTweaked(by: tweak) else {
             preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
         }
@@ -56,7 +52,7 @@ extension PublicKey {
 
     /// The merkle root, leaf hashes and control blocks of a script tree for this internal key; only the key's X
     /// coordinate counts.
-    public func computeControlBlocks(_ givenScriptTree: TapscriptTree?) -> (
+    package func computeControlBlocks(_ givenScriptTree: TapscriptTree?) -> (
         merkleRoot: [UInt8], leafHashes: [[UInt8]], controlBlocks: [[UInt8]]
     ) {
         guard let givenScriptTree else {
@@ -92,5 +88,5 @@ extension PublicKey {
 
 extension ECDSASignature {
     /// Standard Schnorr signature extended with the sighash type byte.
-    public static let schnorrSignatureExtendedLength = 65
+    package static let schnorrSignatureExtendedLength = 65
 }

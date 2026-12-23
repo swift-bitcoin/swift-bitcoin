@@ -54,7 +54,7 @@ public struct Transaction: Equatable, Sendable {
         TransactionIdentifier(Hash256(SHA256d.hash(data: data(binaryFormat: .noWitness))))
     }
 
-    public var idHex: String { id.displayHex }
+    package var idHex: String { id.displayHex }
 
     /// BIP141
     /// The transaction's witness identifier as defined in BIP141. More [here](https://river.com/learn/terms/w/wtxid/). Serialized as big-endian.
@@ -68,7 +68,7 @@ public struct Transaction: Equatable, Sendable {
         return WitnessTransactionIdentifier(Hash256(SHA256d.hash(data: data)))
     }
 
-    public var witnessIDHex: String { witnessID.displayHex }
+    package var witnessIDHex: String { witnessID.displayHex }
 
     /// BIP141: Transaction weight is defined as Base transaction size * 3 + Total transaction size (ie. the same method as calculating Block weight from Base size and Total size).
     public var weight: Int { binarySize(format: .noWitness) * 3 + binarySize }
@@ -101,25 +101,6 @@ public struct Transaction: Equatable, Sendable {
 
     // MARK: - Type Methods
 
-    public static func genesis(_ params: GenesisParams) -> Self {
-        let genesisTx = Transaction(
-            version: .v1,
-            ins: [
-                .init(
-                    outpoint: .coinbase,
-                    sequence: .final,
-                    script: .init([
-                        .pushBytes([0xff, 0xff, 0x00, 0x1d]),
-                        .pushBytes([0x04]),
-                        .encodeMinimally(Array(params.timestampMessage.utf8)),
-                    ]))
-            ],
-            outs: [
-                .init(value: params.reward, script: params.outputScript)
-            ])
-        return genesisTx
-    }
-
     public static func coinbase(
         version: Version? = nil, blockHeight: Int, out: TransactionOutput, witnessMerkleRoot: WitnessMerkleRoot,
         tag: String? = nil
@@ -146,7 +127,7 @@ public struct Transaction: Equatable, Sendable {
         return coinbaseTx
     }
 
-    public static let dummy = Self(ins: [.init(outpoint: .coinbase)], outs: [])
+    package static let dummy = Self(ins: [.init(outpoint: .coinbase)], outs: [])
 }
 
 extension Transaction {
