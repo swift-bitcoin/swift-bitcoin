@@ -2,7 +2,7 @@
 
 @Metadata {
     @DisplayName("Swift Bitcoin")
-    @TitleHeading("Swift Bitcoin Module")
+    @TitleHeading("Guides and Tutorials")
     @CallToAction(url: "https://github.com/swift-bitcoin/swift-bitcoin/archive/refs/heads/develop.zip", purpose: download)
 }
 
