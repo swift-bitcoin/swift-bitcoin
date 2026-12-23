@@ -174,7 +174,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     ///
     /// - Parameter useXOnly: Uses the x-only version of the internal parser.
     /// - Returns: Whether the key is valid after running the check.
-    public func check(useXOnly: Bool = false) -> Bool {
+    package func check(useXOnly: Bool = false) -> Bool {
         // Alternatively `pubkeyData.withContiguousStorageIfAvailable { … }` can be used.
         if useXOnly {
             return withXOnlySpan { input32 in
@@ -209,11 +209,11 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     public var xOnlyData: ArraySlice<UInt8> { data[1...Self.xOnlyLength] }
 
     /// Passes the x-coordinate bytes as a span without copying them.
-    public func withXOnlySpan<R>(_ body: (Span<UInt8>) -> R) -> R {
+    package func withXOnlySpan<R>(_ body: (Span<UInt8>) -> R) -> R {
         body(data.span.extracting(1..<(1 + Self.xOnlyLength)))
     }
 
-    public var xOnlyDataWithParity: (x: [UInt8], parity: Bool) {
+    package var xOnlyDataWithParity: (x: [UInt8], parity: Bool) {
         var pubkey = CollectionOfOne(Pubkey())
         var pubkeySpan = pubkey.mutableSpan
         guard SECP256K1Context.shared.ecPubkeyParse(&pubkeySpan, from: data.span) != 0 else {
@@ -245,10 +245,6 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         )
     }
 
-    public func matches(_ secretKey: SecretKey) -> Bool {
-        self == PublicKey(secretKey)
-    }
-
     public func verify(_ sig: ECDSASignature, for message: String) -> Bool {
         sig.verify(message: message, pubkey: self)
     }
@@ -266,14 +262,6 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
             data.first! == Self.pubkeySerializationTagEven
         } else {
             data.last! & 1 == 0 // we look at the least significant bit of the y coordinate
-        }
-    }
-
-    public var hasOddY: Bool {
-        if data.count == PublicKey.compressedLength {
-            data.first! == Self.pubkeySerializationTagOdd
-        } else {
-            data.last! & 1 == 1
         }
     }
 
@@ -356,7 +344,7 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     package func checkTweak(_ tweakData: [UInt8], outputKey: PublicKey) -> Bool {
         guard tweakData.count == 32, let xonlyPubkey = parsedXOnly else { return false }
 
-        let parity = Int32(outputKey.hasOddY ? 1 : 0)
+        let parity = Int32(outputKey.hasEvenY ? 0 : 1)
         return outputKey.withXOnlySpan { tweakedPubkey32 in
             SECP256K1Context.shared.xonlyPubkeyTweakAddCheck(
                 tweakedPubkey32: tweakedPubkey32, tweakedPkParity: parity,
@@ -368,16 +356,10 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     public static let compressedLength = 33
     public static let xOnlyLength = 32
 
-    public static let pubkeySerializationTagEven = UInt8(SECP256K1_TAG_PUBKEY_EVEN)
-    public static let pubkeySerializationTagOdd = UInt8(SECP256K1_TAG_PUBKEY_ODD)
-    public static let pubkeySerializationTagUncompressed = UInt8(SECP256K1_TAG_PUBKEY_UNCOMPRESSED)
+    private static let pubkeySerializationTagEven = UInt8(SECP256K1_TAG_PUBKEY_EVEN)
+    private static let pubkeySerializationTagOdd = UInt8(SECP256K1_TAG_PUBKEY_ODD)
+    private static let pubkeySerializationTagUncompressed = UInt8(SECP256K1_TAG_PUBKEY_UNCOMPRESSED)
 
-    public static let satoshi = PublicKey(uncompressed: [
-        0x04, 0x67, 0x8a, 0xfd, 0xb0, 0xfe, 0x55, 0x48, 0x27, 0x19, 0x67, 0xf1, 0xa6, 0x71, 0x30, 0xb7, 0x10, 0x5c,
-        0xd6, 0xa8, 0x28, 0xe0, 0x39, 0x09, 0xa6, 0x79, 0x62, 0xe0, 0xea, 0x1f, 0x61, 0xde, 0xb6, 0x49, 0xf6, 0xbc,
-        0x3f, 0x4c, 0xef, 0x38, 0xc4, 0xf3, 0x55, 0x04, 0xe5, 0x1e, 0xc1, 0x12, 0xde, 0x5c, 0x38, 0x4d, 0xf7, 0xba,
-        0x0b, 0x8d, 0x57, 0x8a, 0x4c, 0x70, 0x2b, 0x6b, 0xf1, 0x1d, 0x5f,
-    ])!
 }
 
 private func compressedToUncompressed(_ pubkeyData: [UInt8]) -> [UInt8]? {

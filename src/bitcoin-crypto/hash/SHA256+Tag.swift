@@ -1,5 +1,8 @@
 public import struct Crypto.SHA256
 
+/// Includes support for tagged hashes as introduced by BIP340.
+public typealias SHA256 = Crypto.SHA256
+
 extension SHA256 {
     /// A BIP340 tag: `SHA256(tag) || SHA256(tag)` already absorbed into a hasher.
     ///

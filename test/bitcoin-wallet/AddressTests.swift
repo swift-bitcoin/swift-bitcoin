@@ -36,7 +36,7 @@ struct AddressTests {
 
         let internalKey = secretKey.xOnlyPubkey
         // The resulting output key will have odd-y parity in this case, but TaprootAddress will store it with even-y because it only will encode its x-only representation.
-        #expect(internalKey.taprootOutputKey().hasOddY)
+        #expect(!internalKey.taprootOutputKey().hasEvenY)
         let taprootAddress = TaprootAddress(internalKey)
 
         let taprootAddressText = taprootAddress.description

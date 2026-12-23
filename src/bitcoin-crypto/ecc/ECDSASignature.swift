@@ -81,7 +81,7 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
         data.hex
     }
 
-    public var base64: String {
+    package var base64: String {
         Base64.encode(data)
     }
 

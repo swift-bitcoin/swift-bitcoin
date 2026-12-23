@@ -34,10 +34,7 @@ Encode and decode binary data into and from strings using Base58 or Bech32 encod
 - ``SipHash``
 - ``SHA256d``
 - ``Hash160``
-- ``SHA1``
 - ``SHA256``
-- ``SHA512``
-- ``HMAC``
 - ``CryptoKit/SHA256/Tag``
 
 ### Data/string coders
@@ -46,8 +43,6 @@ Encode and decode binary data into and from strings using Base58 or Bech32 encod
 - ``Base58Decoder``
 - ``Bech32Encoder``
 - ``Bech32Decoder``
-- ``Base16Encoder``
-- ``Base16Decoder``
 
 <!-- links -->
 

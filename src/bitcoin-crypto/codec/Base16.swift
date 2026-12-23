@@ -4,10 +4,10 @@
 // `[UInt8](hex:)` and `.hex`. Same output for every valid input, and no unsafe code.
 
 /// Encodes bytes into hexadecimal strings.
-public struct Base16Encoder: Sendable {
-    public init() {}
+package struct Base16Encoder: Sendable {
+    package init() {}
 
-    public func encode(_ bytes: Span<UInt8>) -> String {
+    package func encode(_ bytes: Span<UInt8>) -> String {
         var digits = [UInt8]()
         digits.reserveCapacity(bytes.count * 2)
         for byte in bytes {
@@ -18,7 +18,7 @@ public struct Base16Encoder: Sendable {
         return String(decoding: digits, as: UTF8.self)
     }
 
-    public func encode(_ bytes: some Sequence<UInt8>) -> String {
+    package func encode(_ bytes: some Sequence<UInt8>) -> String {
         var digits = [UInt8]()
         if let c = (bytes as? any Collection<UInt8>)?.count {
             digits.reserveCapacity(c * 2)
@@ -33,14 +33,14 @@ public struct Base16Encoder: Sendable {
 }
 
 /// Decodes raw data from hexadecimal strings.
-public struct Base16Decoder: Sendable {
-    public enum Error: Swift.Error, Sendable {
+package struct Base16Decoder: Sendable {
+    package enum Error: Swift.Error, Sendable {
         case invalidHexValue, invalidString
     }
 
-    public init() {}
+    package init() {}
 
-    public func decode(_ hexString: String) throws(Error) -> [UInt8] {
+    package func decode(_ hexString: String) throws(Error) -> [UInt8] {
         let utf8 = hexString.utf8
         guard utf8.count.isMultiple(of: 2) else {
             throw .invalidString

@@ -5,7 +5,7 @@
 /// - Parameter byteCount: The number of random bytes to generate.
 /// - Returns: The generated random sequence of bytes.
 ///
-public func getRandomBytes(_ byteCount: Int) -> [UInt8] {
+package func getRandomBytes(_ byteCount: Int) -> [UInt8] {
     var bytes = [UInt8](repeating: 0, count: byteCount)
     for i in bytes.indices {
         bytes[i] = .random(in: UInt8.min...UInt8.max)

@@ -31,10 +31,10 @@ public struct SipHash: HashFunction, Sendable {
     public static let blockByteCount = 8
 
     /// Number of compression rounds per message word (the `c` in SipHash-c-d).
-    public static let c = 2
+    private static let c = 2
 
     /// Number of finalization rounds (the `d` in SipHash-c-d).
-    public static let d = 4
+    private static let d = 4
 
     // Internal state, initialised from the key and the constant "somepseudorandomlygeneratedbytes".
     private var v0: UInt64

@@ -260,8 +260,6 @@ struct SipHashDigestTests {
     func sizes() {
         #expect(SipHash.Digest.byteCount == 8)
         #expect(SipHash.blockByteCount == 8)
-        #expect(SipHash.c == 2)
-        #expect(SipHash.d == 4)
     }
 
     @Test("Bytes are little-endian")

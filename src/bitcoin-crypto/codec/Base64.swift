@@ -1,14 +1,14 @@
 /// Minimal Base64 encoder/decoder for byte arrays.
-public enum Base64 {
+package enum Base64 {
     private static let encodeTable: [UInt8] = Array(
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".utf8)
     private static let padding: UInt8 = UInt8(ascii: "=")
 
-    public static func encode(_ bytes: [UInt8]) -> String {
+    package static func encode(_ bytes: [UInt8]) -> String {
         encodeSpan(bytes.span)
     }
 
-    public static func encode(_ bytes: Span<UInt8>) -> String {
+    package static func encode(_ bytes: Span<UInt8>) -> String {
         encodeSpan(bytes)
     }
 
@@ -35,7 +35,7 @@ public enum Base64 {
         return String(decoding: out, as: UTF8.self)
     }
 
-    public static func decode(_ string: String) -> [UInt8]? {
+    package static func decode(_ string: String) -> [UInt8]? {
         let bytes = Array(string.utf8)
         guard !bytes.isEmpty else { return [] }
         guard bytes.count % 4 == 0 else { return nil }

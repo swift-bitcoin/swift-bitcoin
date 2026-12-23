@@ -7,7 +7,7 @@ struct BitcoinCryptoTests {
         let secretKey = SecretKey()
 
         let pubkey = secretKey.pubkey
-        #expect(pubkey.matches(secretKey))
+        #expect(pubkey == secretKey.pubkey)
 
         let pubkeyCopy = PublicKey(secretKey)
         #expect(pubkey == pubkeyCopy)
@@ -52,7 +52,7 @@ struct BitcoinCryptoTests {
                 0x02, 0xc8, 0xd2, 0x1f, 0x79, 0x52, 0x9d, 0xee, 0xaa, 0x27, 0x69, 0x19, 0x8d, 0x3d, 0xf6, 0x20, 0x9a,
                 0x06, 0x4c, 0x99, 0x15, 0xae, 0x55, 0x7f, 0x7a, 0x9d, 0x01, 0xd7, 0x24, 0x59, 0x0d, 0x63, 0x34,
             ]))
-        #expect(pubkey.matches(secretKey))
+        #expect(pubkey == secretKey.pubkey)
 
         let pubkeyCopy = PublicKey(secretKey)
         #expect(pubkey == pubkeyCopy)
@@ -99,7 +99,7 @@ struct BitcoinCryptoTests {
         let sig = try #require(secretKey.signSchnorr(message))
 
         let pubkey = secretKey.pubkey
-        #expect(pubkey.matches(secretKey))
+        #expect(pubkey == secretKey.pubkey)
         let valid = pubkey.verify(sig, for: message)
         #expect(valid)
 
@@ -150,7 +150,7 @@ struct BitcoinCryptoTests {
         let sig = try #require(secretKey.signRecoverable(message))
 
         let recovered = try #require(sig.recoverPubkey(from: message))
-        #expect(recovered.matches(secretKey))
+        #expect(recovered == secretKey.pubkey)
 
         let valid = recovered.verify(sig, for: message)
         #expect(valid)
