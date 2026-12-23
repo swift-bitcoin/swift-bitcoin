@@ -34,7 +34,7 @@ extension RIPEMD160 {
         }
 
         /// The digest as a lowercase hexadecimal string (40 characters).
-        public var hexString: String {
+        package var hexString: String {
             let alphabet = Array("0123456789abcdef")
             var result = ""
             result.reserveCapacity(Self.byteCount * 2)

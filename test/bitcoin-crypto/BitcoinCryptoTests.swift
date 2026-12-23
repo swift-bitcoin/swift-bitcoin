@@ -57,7 +57,10 @@ struct BitcoinCryptoTests {
         let message = "Hello, Bitcoin!".utf8
         let sig = try #require(
             SchnorrSignature(
-                hex: "c211fc6a0d3b89170af26e1bfcc511de813a01e855b862788e1fa576280a7abc202f1bc1535dc51c54ecbae48dcc9b5752ffa4a8852f7d81aafb695f5efd8876"
+                [UInt8](
+                    hex:
+                        "c211fc6a0d3b89170af26e1bfcc511de813a01e855b862788e1fa576280a7abc202f1bc1535dc51c54ecbae48dcc9b5752ffa4a8852f7d81aafb695f5efd8876"
+                )!
             ))
 
         #expect(pubkey.isValidSignature(sig, for: message))
@@ -69,7 +72,8 @@ struct BitcoinCryptoTests {
         let sigECDSA = try #require(
             ECDSASignature(
                 rawRepresentation: [UInt8](
-                    hex: "151756497fb7ad7b910341814aed135e5835b8fa3c6b63132cb36f4b453bdc3c61defc72d99ef44170bd130ef66a9ef4122c96e623d20bff79d0b740c29af2af"
+                    hex:
+                        "151756497fb7ad7b910341814aed135e5835b8fa3c6b63132cb36f4b453bdc3c61defc72d99ef44170bd130ef66a9ef4122c96e623d20bff79d0b740c29af2af"
                 )!))
         #expect(pubkey.isValidSignature(sigECDSA, for: message))
 
@@ -80,25 +84,28 @@ struct BitcoinCryptoTests {
 
     @Test func serializationRoundTrips() async throws {
         let secretKey = SecretKey()
-        let secretKey2 = try #require(SecretKey(hex: secretKey.rawRepresentation.hex))
+        let secretKey2 = try #require(SecretKey([UInt8](hex: secretKey.rawRepresentation.hex)!))
         #expect(secretKey == secretKey2)
         let secretKey3 = try #require(SecretKey(rawRepresentation: secretKey.rawRepresentation))
         #expect(secretKey == secretKey3)
         #expect(secretKey.description == "SecretKey(redacted)")
 
         let pubkey = secretKey.publicKey
-        let pubkey2 = try #require(PublicKey(hex: pubkey.description))
+        let pubkey2 = try #require(PublicKey([UInt8](hex: pubkey.description)!))
         #expect(pubkey == pubkey2)
 
         let ecdsa = secretKey.ecdsaSignature(forHash: [UInt8](repeating: 1, count: 32))
-        #expect(ECDSASignature(hex: ecdsa.description)?.derRepresentation == ecdsa.derRepresentation)
-        #expect(ECDSASignature(derRepresentation: ecdsa.derRepresentation)?.rawRepresentation == ecdsa.rawRepresentation)
+        #expect(
+            ECDSASignature(derRepresentation: [UInt8](hex: ecdsa.description)!)?.derRepresentation
+                == ecdsa.derRepresentation)
+        #expect(
+            ECDSASignature(derRepresentation: ecdsa.derRepresentation)?.rawRepresentation == ecdsa.rawRepresentation)
 
         let schnorr = secretKey.schnorrSignature(forHash: [UInt8](repeating: 1, count: 32))
-        #expect(SchnorrSignature(hex: schnorr.description) == schnorr)
+        #expect(SchnorrSignature([UInt8](hex: schnorr.description)!) == schnorr)
 
         let recoverable = secretKey.recoverableSignature(for: "Hello".utf8)
-        #expect(RecoverableSignature(hex: recoverable.description) == recoverable)
+        #expect(RecoverableSignature([UInt8](hex: recoverable.description)!) == recoverable)
         #expect(RecoverableSignature(base64Encoded: recoverable.base64EncodedString()) == recoverable)
     }
 
@@ -172,12 +179,12 @@ struct BitcoinCryptoTests {
 
     @Test func secretKeyDeserialization() async throws {
         let hex = "49c3a44bf0e2b81e4a741102b408e311702c7e3be0215ca2c466b3b54d9c5463"
-        let secretKey = try #require(SecretKey(hex: hex))
+        let secretKey = try #require(SecretKey([UInt8](hex: hex)!))
 
         let hex2 = secretKey.rawRepresentation.hex
         #expect(hex2 == hex)
 
-        let secretKey2 = try #require(SecretKey(hex: hex))
+        let secretKey2 = try #require(SecretKey([UInt8](hex: hex)!))
         #expect(secretKey == secretKey2)
     }
 }

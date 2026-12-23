@@ -19,16 +19,6 @@ public struct SchnorrSignature: Equatable, Sendable, CustomStringConvertible {
         self.init(Array(rawRepresentation).span)
     }
 
-    /// Creates a signature from the 128 hexadecimal digits of its ``rawRepresentation``, in either case.
-    ///
-    /// - Returns: `nil` unless `hex` is 64 bytes in hexadecimal.
-    public init?(hex: String) {
-        guard let data = [UInt8](hex: hex) else {
-            return nil
-        }
-        self.init(data.span)
-    }
-
     package init?(_ data: [UInt8]) {
         self.init(data.span)
     }

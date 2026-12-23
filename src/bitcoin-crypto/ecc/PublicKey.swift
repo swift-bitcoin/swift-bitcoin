@@ -96,17 +96,6 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
         self.init(xOnly: Array(xOnlyRepresentation).span, hasEvenY: hasEvenY)
     }
 
-    /// Creates a public key from the hexadecimal digits of its compressed or uncompressed encoding, in either case.
-    ///
-    /// - Returns: `nil` unless `hex` is hexadecimal for bytes that ``init(compressedRepresentation:)`` or
-    ///   ``init(x963Representation:)`` accepts.
-    public init?(hex: String) {
-        guard let data = [UInt8](hex: hex) else {
-            return nil
-        }
-        self.init(data)
-    }
-
     package init?(xOnly data: [UInt8], hasEvenY: Bool = true) {
         self.init(xOnly: data.span, hasEvenY: hasEvenY)
     }
@@ -484,7 +473,6 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     private static let pubkeySerializationTagEven = UInt8(SECP256K1_TAG_PUBKEY_EVEN)
     private static let pubkeySerializationTagOdd = UInt8(SECP256K1_TAG_PUBKEY_ODD)
     private static let pubkeySerializationTagUncompressed = UInt8(SECP256K1_TAG_PUBKEY_UNCOMPRESSED)
-
 }
 
 private func compressedToUncompressed(_ pubkeyData: [UInt8]) -> [UInt8]? {

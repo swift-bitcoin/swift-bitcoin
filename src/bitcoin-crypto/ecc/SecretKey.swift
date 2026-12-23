@@ -1,10 +1,11 @@
 import CSECP256K1
+
 import protocol Crypto.HashFunction
 
 /// A secp256k1 secret key: the private half of a key pair, used to sign.
 ///
-/// Create a random key with ``init()``, or restore one from its 32 bytes with ``init(rawRepresentation:)-(Collection<UInt8>)`` or
-/// ``init(hex:)``. Share its ``publicKey``, and sign with ``ecdsaSignature(for:)``,
+/// Create a random key with ``init()``, or restore one from its 32 bytes with ``init(rawRepresentation:)-(Collection<UInt8>)``,
+/// for example `try SecretKey(rawRepresentation: Base16.decode(hex))`. Share its ``publicKey``, and sign with ``ecdsaSignature(for:)``,
 /// ``schnorrSignature(for:auxiliaryRandomness:)`` or ``recoverableSignature(for:compressedPublicKey:)``.
 ///
 /// ```swift
@@ -33,17 +34,6 @@ public struct SecretKey: Hashable, Sendable, CustomStringConvertible {
     /// - Returns: `nil` unless `rawRepresentation` is 32 bytes and, as a number, from 1 to the curve order minus 1.
     public init?(rawRepresentation: some Collection<UInt8>) {
         self.init(Array(rawRepresentation).span)
-    }
-
-    /// Creates a secret key from the 64 hexadecimal digits of its ``rawRepresentation``, in either case.
-    ///
-    /// - Returns: `nil` unless `hex` is hexadecimal and its bytes are a valid key, as for
-    ///   ``init(rawRepresentation:)-(Collection<UInt8>)``.
-    public init?(hex: String) {
-        guard let data = [UInt8](hex: hex) else {
-            return nil
-        }
-        self.init(data.span)
     }
 
     package init?(_ data: [UInt8]) {
@@ -169,7 +159,9 @@ public struct SecretKey: Hashable, Sendable, CustomStringConvertible {
         recoverableSignature(forHash: Array(hash).span, compressedPublicKey: compressedPublicKey)
     }
 
-    package func recoverableSignature(forHash hash: Span<UInt8>, compressedPublicKey: Bool = true) -> RecoverableSignature {
+    package func recoverableSignature(forHash hash: Span<UInt8>, compressedPublicKey: Bool = true)
+        -> RecoverableSignature
+    {
         RecoverableSignature(hash: hash, secretKey: self, compressedPublicKey: compressedPublicKey)
     }
 

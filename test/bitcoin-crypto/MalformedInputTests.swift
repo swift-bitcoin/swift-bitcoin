@@ -130,7 +130,7 @@ struct MalformedInputTests {
         let publicKey = secretKey.publicKey
         #expect(publicKey.isCompressed)
         #expect(PublicKey(compressedRepresentation: publicKey.compressedRepresentation) == publicKey)
-        #expect(PublicKey(hex: publicKey.description) == publicKey)
+        #expect(PublicKey([UInt8](hex: publicKey.description)!) == publicKey)
         #expect(PublicKey(compressedRepresentation: publicKey.x963Representation) == nil)
         #expect(PublicKey(x963Representation: publicKey.compressedRepresentation) == nil)
         let xOnly = try #require(PublicKey(xOnlyRepresentation: publicKey.xOnlyRepresentation))
@@ -154,7 +154,9 @@ struct MalformedInputTests {
         var random = SplitMix64(seed: 0x5eed)
         let publicKey = secretKey.publicKey
         for _ in 0..<3_000 {
-            let bytes = (0..<Int.random(in: 0...80, using: &random)).map { _ in UInt8.random(in: 0...255, using: &random) }
+            let bytes = (0..<Int.random(in: 0...80, using: &random)).map { _ in
+                UInt8.random(in: 0...255, using: &random)
+            }
             let derLike = [0x30] + bytes
 
             for candidate in [bytes, derLike] {

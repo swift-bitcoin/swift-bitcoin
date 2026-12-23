@@ -202,7 +202,7 @@ struct BlockchainServiceTests {
         let genesisBlock = await blockchain.genesisBlock
 
         #expect(consensusParams.powLimit.compact == 0x207f_ffff)
-        #expect(consensusParams.powLimit == Target(hex: "7f" + String(repeating: "ff", count: 31)))
+        #expect(consensusParams.powLimit == Target(displayHex: "7f" + String(repeating: "ff", count: 31)))
 
         #expect(genesisBlock.compactTarget == 0x207f_ffff)
         let genesisDate = genesisBlock.time

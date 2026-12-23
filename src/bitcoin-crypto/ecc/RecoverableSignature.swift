@@ -37,16 +37,6 @@ public struct RecoverableSignature: Equatable, Sendable, CustomStringConvertible
         self.init(data.span)
     }
 
-    /// Creates a signature from the 130 hexadecimal digits of its ``rawRepresentation``, in either case.
-    ///
-    /// - Returns: `nil` unless `hex` is hexadecimal for bytes that ``init(rawRepresentation:)`` accepts.
-    public init?(hex: String) {
-        guard let data = [UInt8](hex: hex) else {
-            return nil
-        }
-        self.init(data.span)
-    }
-
     package init?(_ data: [UInt8]) {
         self.init(data.span)
     }

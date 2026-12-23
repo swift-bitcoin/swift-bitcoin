@@ -10,8 +10,8 @@ struct TargetTests {
     @Suite struct Construction {
         @Test func zeroIsNeverATarget() {
             #expect(Target(hash([UInt8](repeating: 0, count: 32))) == nil)
-            #expect(Target(hex: "0") == nil)
-            #expect(Target(hex: "0x" + zeros(64)) == nil)
+            #expect(Target(displayHex: "0") == nil)
+            #expect(Target(displayHex: "0x" + zeros(64)) == nil)
             #expect(Target(compact: 0) == nil)
             #expect(Target(bits: "00000000") == nil)
             #expect(Target(difficulty: .greatestFiniteMagnitude) == nil)
@@ -24,7 +24,7 @@ struct TargetTests {
         }
 
         @Test func difficultyOne() {
-            #expect(Target.difficultyOne.hex == "0x00000000ffff" + zeros(52))
+            #expect(Target.difficultyOne.displayHex == "00000000ffff" + zeros(52))
             #expect(Target.difficultyOne.compact == 0x1D00_FFFF)
             #expect(Target.difficultyOne.difficulty == 1)
             #expect(Target.difficultyOne <= Fixtures.mainnetPowLimit)
@@ -56,10 +56,10 @@ struct TargetTests {
         }
 
         @Test func extremesAndWordBoundary() {
-            let one = Target(hex: "1")!
-            let max = Target(hex: maxHex)!
-            let below = Target(hex: String(repeating: "f", count: 32))!
-            let boundary = Target(hex: "1" + zeros(32))!
+            let one = Target(displayHex: "1")!
+            let max = Target(displayHex: maxHex)!
+            let below = Target(displayHex: String(repeating: "f", count: 32))!
+            let boundary = Target(displayHex: "1" + zeros(32))!
             #expect(one < below && below < boundary && boundary < max)
             for t in randomTargets(200, seed: 33) {
                 #expect(one <= t && t <= max)
@@ -83,7 +83,7 @@ struct TargetTests {
 
         @Test func equalTargetsHashEqually() {
             for t in randomTargets(100, seed: 112) {
-                #expect(Target(hex: t.hex)!.hashValue == t.hashValue)
+                #expect(Target(displayHex: t.displayHex)!.hashValue == t.hashValue)
             }
         }
     }
@@ -107,7 +107,7 @@ struct TargetTests {
             ] as [(Int, String)])
         func decodes(bits: Int, expectedHex: String) throws {
             let target = try #require(Target(compact: bits))
-            #expect(target == Target(hex: expectedHex))
+            #expect(target == Target(displayHex: expectedHex))
         }
 
         @Test(arguments: [
@@ -159,7 +159,7 @@ struct TargetTests {
                     #expect(target.compact < 0x2300_0000)
                 }
             }
-            #expect(Target(hex: String(repeating: "f", count: 64))!.compact == 0x2100_FFFF)
+            #expect(Target(displayHex: String(repeating: "f", count: 64))!.compact == 0x2100_FFFF)
         }
 
         @Test func bitsStringStaysEightDigits() {
@@ -209,7 +209,7 @@ struct TargetTests {
         }
 
         @Test func maximumTarget() {
-            let max = Target(hex: maxHex)!
+            let max = Target(displayHex: maxHex)!
             #expect(max.compact == 0x2100_FFFF)
             #expect(Target(compact: max.compact)! < max)
         }
@@ -246,7 +246,7 @@ struct TargetTests {
 
         @Test func formatsAsEightLowercaseDigits() {
             #expect(Target.difficultyOne.bits == "1d00ffff")
-            #expect(Target(hex: "1")!.bits == "01010000")
+            #expect(Target(displayHex: "1")!.bits == "01010000")
             #expect(Target(compact: 0x0200_8000)!.bits == "02008000")
             for t in randomTargets(500, seed: 35) {
                 #expect(t.bits.count == 8)
@@ -260,28 +260,27 @@ struct TargetTests {
         @Test(arguments: BytePattern.nonZero)
         func roundTrips(_ pattern: BytePattern) throws {
             let target = try #require(Target(hash(pattern.bytes)))
-            #expect(target.hex.count == 66)
-            #expect(target.hex.hasPrefix("0x"))
-            #expect(target.hex == target.hex.lowercased())
-            #expect(target.description == target.hex)
-            #expect(target.hex == "0x" + target.value.displayHex)
-            #expect(Target(hex: target.hex) == target)
-            #expect(Target(hex: String(target.hex.dropFirst(2))) == target)
-            #expect(Target(hex: target.hex.uppercased().replacingOccurrences(of: "0X", with: "0x")) == target)
+            #expect(target.displayHex.count == 64)
+            #expect(target.displayHex == target.displayHex.lowercased())
+            #expect(target.description == target.displayHex)
+            #expect(target.displayHex == target.value.displayHex)
+            #expect(Target(displayHex: target.displayHex) == target)
+            #expect(Target(displayHex: "0x" + target.displayHex) == target)
+            #expect(Target(displayHex: target.displayHex.uppercased()) == target)
         }
 
         @Test func randomRoundTrips() {
             for t in randomTargets(1_000, seed: 36) {
-                #expect(Target(hex: t.hex) == t)
+                #expect(Target(displayHex: t.displayHex) == t)
             }
         }
 
         /// Short strings are zero-extended on the left; leading zeros don't change the value.
         @Test func zeroExtends() {
-            #expect(Target(hex: "1")!.hex == "0x" + zeros(63) + "1")
-            #expect(Target(hex: "0x1") == Target(hex: zeros(63) + "1"))
-            #expect(Target(hex: "ffff" + zeros(52)) == .difficultyOne)
-            #expect(Target(hex: "1" + zeros(32))!.hex == "0x" + zeros(31) + "1" + zeros(32))
+            #expect(Target(displayHex: "1")!.displayHex == zeros(63) + "1")
+            #expect(Target(displayHex: "0x1") == Target(displayHex: zeros(63) + "1"))
+            #expect(Target(displayHex: "ffff" + zeros(52)) == .difficultyOne)
+            #expect(Target(displayHex: "1" + zeros(32))!.displayHex == zeros(31) + "1" + zeros(32))
         }
 
         @Test(arguments: [
@@ -290,7 +289,7 @@ struct TargetTests {
             "-1", "+1", " 1", "1 ", "0xg", "12 34", "0x0x1", "\u{FF11}",
         ])
         func rejects(text: String) {
-            #expect(Target(hex: text) == nil)
+            #expect(Target(displayHex: text) == nil)
         }
     }
 
@@ -303,14 +302,14 @@ struct TargetTests {
             #expect(Target(bigEndianBytes: mainnet) == Fixtures.mainnetPowLimit)
             #expect(Target(bigEndianBytes: mainnet[...]) == Fixtures.mainnetPowLimit)
             #expect(Target(bigEndianBytes: regtest) == Fixtures.regtestPowLimit)
-            #expect(Target(bigEndianBytes: signet) == Target(hex: "00000377ae" + zeros(54)))
+            #expect(Target(bigEndianBytes: signet) == Target(displayHex: "00000377ae" + zeros(54)))
             #expect(Target(bigEndianBytes: signet)?.compact == 0x1E03_77AE)
         }
 
         /// Big-endian bytes are the hex digits read as bytes: the reverse of the stored order.
         @Test func matchesHexForRandomTargets() {
             for t in randomTargets(500, seed: 130) {
-                let bigEndian = bytes(fromHex: String(t.hex.dropFirst(2)))
+                let bigEndian = bytes(fromHex: t.displayHex)
                 #expect(Target(bigEndianBytes: bigEndian) == t)
                 #expect(bigEndian == Array(bytes(of: t.value).reversed()))
             }
@@ -348,7 +347,7 @@ struct TargetTests {
 
         @Test func inlineArrayMatchesCollection() {
             for t in randomTargets(500, seed: 134) {
-                let bigEndian = bytes(fromHex: String(t.hex.dropFirst(2)))
+                let bigEndian = bytes(fromHex: t.displayHex)
                 #expect(Target(bigEndianBytes: InlineArray<32, UInt8> { bigEndian[$0] }) == t)
             }
             var single = [UInt8](repeating: 0, count: 32)
@@ -388,10 +387,10 @@ struct TargetTests {
 
         /// The maximum target's difficulty maps back to 2²⁵⁶ in a Double, which is clamped to the maximum.
         @Test func maximumTarget() {
-            let max = Target(hex: maxHex)!
+            let max = Target(displayHex: maxHex)!
             #expect(abs(max.difficulty - 2.3282709094019083e-10) <= 1e-15 * 2.3282709094019083e-10)
             #expect(Target(difficulty: max.difficulty) == max)
-            #expect(Target(difficulty: 0x1p-32) == Target(hex: "ffff" + zeros(60)))
+            #expect(Target(difficulty: 0x1p-32) == Target(displayHex: "ffff" + zeros(60)))
             #expect(Target(difficulty: max.difficulty.nextDown) == nil)
         }
 
@@ -460,9 +459,9 @@ struct TargetTests {
 
         /// The range of valid difficulties: from a target just under 2²⁵⁶ down to a target of 1.
         @Test func limits() {
-            #expect(Target(difficulty: 0x1p-31) == Target(hex: "7fff80" + zeros(58))) // 0xffff << 239
+            #expect(Target(difficulty: 0x1p-31) == Target(displayHex: "7fff80" + zeros(58))) // 0xffff << 239
             #expect(Target(difficulty: 0x1p-33) == nil)
-            #expect(Target(difficulty: 0xFFFF * 0x1p208) == Target(hex: "1"))
+            #expect(Target(difficulty: 0xFFFF * 0x1p208) == Target(displayHex: "1"))
             #expect(Target(difficulty: 0xFFFF * 0x1p209) == nil)
         }
 
@@ -596,23 +595,23 @@ struct TargetTests {
             // Regtest's limit × 4 days wraps; the quotient is far below the limit, not capped to it.
             #expect(
                 limit.retargeted(actualTimespan: 4 * 86_400, targetTimespan: 86_400, powLimit: limit)
-                    == Target(hex: "0000c22e450672894ab6cd8efb11d33f5617839a5bc7dea00c22e450672894a7"))
+                    == Target(displayHex: "0000c22e450672894ab6cd8efb11d33f5617839a5bc7dea00c22e450672894a7"))
             // 0x207fffff × 960 s ÷ 600 s.
             #expect(
                 Target(compact: 0x207F_FFFF)!.retargeted(actualTimespan: 960, targetTimespan: 600, powLimit: limit)
-                    == Target(hex: "006d386d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3"))
+                    == Target(displayHex: "006d386d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3a06d3"))
         }
 
         /// A product that wraps to exactly 0 mod 2²⁵⁶ gives no target, which Core encodes as compact 0.
         @Test func productWrappingToZeroIsNil() {
-            let maximum = Target(hex: String(repeating: "f", count: 64))!
+            let maximum = Target(displayHex: String(repeating: "f", count: 64))!
             // 2²⁵⁰ × 2²² = 2²⁷² and 2²⁵⁴ × 2²² = 2²⁷⁶ are both 0 mod 2²⁵⁶.
             #expect(
-                Target(hex: "4" + zeros(62))!.retargeted(
+                Target(displayHex: "4" + zeros(62))!.retargeted(
                     actualTimespan: 4 * 1_048_576, targetTimespan: 1_048_576,
                     powLimit: Fixtures.regtestPowLimit) == nil)
             #expect(
-                Target(hex: "4" + zeros(63))!.retargeted(
+                Target(displayHex: "4" + zeros(63))!.retargeted(
                     actualTimespan: 4 * 1_048_576, targetTimespan: 1_048_576,
                     powLimit: maximum) == nil)
         }
@@ -637,10 +636,11 @@ struct TargetTests {
             let limit = Fixtures.mainnetPowLimit
             let span = Self.twoWeeks
             #expect(
-                Target(hex: "3")!.retargeted(actualTimespan: span / 4, targetTimespan: span, powLimit: limit) == nil)
+                Target(displayHex: "3")!.retargeted(actualTimespan: span / 4, targetTimespan: span, powLimit: limit)
+                    == nil)
             #expect(
-                Target(hex: "4")!.retargeted(actualTimespan: span / 4, targetTimespan: span, powLimit: limit)
-                    == Target(hex: "1"))
+                Target(displayHex: "4")!.retargeted(actualTimespan: span / 4, targetTimespan: span, powLimit: limit)
+                    == Target(displayHex: "1"))
         }
 
         /// Against a reference built from the test suite's own 64-bit limb arithmetic. Random
@@ -687,10 +687,10 @@ struct TargetTests {
 
         @Test(arguments: samples)
         func agree(_ hex: String) throws {
-            let target = try #require(Target(hex: hex))
+            let target = try #require(Target(displayHex: hex))
             let compactTarget = try #require(Target(compact: target.compact))
 
-            #expect(Target(hex: target.hex) == target)
+            #expect(Target(displayHex: target.displayHex) == target)
             #expect(Target(target.value) == target)
             #expect(Target(bits: target.bits) == compactTarget)
             #expect(bytes(of: compactTarget.value) == referenceCompactTruncation(bytes(of: target.value)))
@@ -698,7 +698,7 @@ struct TargetTests {
             #expect(target.work == Chainwork(target: target))
 
             // Difficulty → target rounds down to an integer, so only large targets keep full precision.
-            if target > Target(hex: "1" + String(repeating: "0", count: 16))! {
+            if target > Target(displayHex: "1" + String(repeating: "0", count: 16))! {
                 let viaDifficulty = try #require(Target(difficulty: target.difficulty))
                 #expect(abs(viaDifficulty.difficulty - target.difficulty) <= 1e-12 * target.difficulty)
             }

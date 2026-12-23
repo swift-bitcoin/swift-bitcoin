@@ -1,51 +1,65 @@
-// Base16 (hex) encoding/decoding for byte sequences.
-//
-// Same API: `Base16Encoder.encode(_:)`, `Base16Decoder.decode(_:)` with the same error cases,
-// `[UInt8](hex:)` and `.hex`. Same output for every valid input, and no unsafe code.
+/// The hexadecimal encoding of bytes: two digits per byte, most significant first.
+///
+/// Encoding writes lowercase digits; decoding accepts either case.
+///
+/// ```swift
+/// let string = Base16.encode([0xde, 0xad, 0xbe, 0xef])  // "deadbeef"
+/// let bytes = try Base16.decode("DEADBEEF")            // [0xde, 0xad, 0xbe, 0xef]
+/// ```
+///
+/// Hashes, transaction identifiers and other 256-bit values have their own `displayHex`, because Bitcoin shows them
+/// with their bytes reversed.
+public enum Base16 {
+    /// An error that occurs when decoding a hexadecimal string.
+    public enum Error: Swift.Error, Equatable, Sendable, CustomStringConvertible {
+        /// The string has an odd number of digits, so it doesn't spell whole bytes.
+        case oddLength
+        /// The string has a character other than `0`–`9`, `a`–`f` and `A`–`F`.
+        case invalidCharacter
 
-/// Encodes bytes into hexadecimal strings.
-package struct Base16Encoder: Sendable {
-    package init() {}
+        /// A short explanation of the error.
+        public var description: String {
+            switch self {
+            case .oddLength: "The hexadecimal string has an odd number of digits"
+            case .invalidCharacter: "The string has a character that isn't a hexadecimal digit"
+            }
+        }
+    }
 
-    package func encode(_ bytes: Span<UInt8>) -> String {
+    /// Encodes bytes as lowercase hexadecimal digits.
+    public static func encode(_ bytes: some Sequence<UInt8>) -> String {
+        var digits = [UInt8]()
+        digits.reserveCapacity(bytes.underestimatedCount * 2)
+        for byte in bytes {
+            digits.append(hexDigit(byte >> 4))
+            digits.append(hexDigit(byte & 0xF))
+        }
+        // Every element is an ASCII digit or lowercase letter, so nothing needs repairing.
+        return String(decoding: digits, as: UTF8.self)
+    }
+
+    /// Encodes a fixed number of bytes, such as a hash's, as lowercase hexadecimal digits.
+    public static func encode<let count: Int>(_ bytes: InlineArray<count, UInt8>) -> String {
+        encode(bytes.span)
+    }
+
+    /// Encodes bytes as lowercase hexadecimal digits.
+    package static func encode(_ bytes: Span<UInt8>) -> String {
         var digits = [UInt8]()
         digits.reserveCapacity(bytes.count * 2)
-        for byte in bytes {
-            digits.append(hexDigit(byte >> 4))
-            digits.append(hexDigit(byte & 0xF))
+        for index in bytes.indices {
+            digits.append(hexDigit(bytes[index] >> 4))
+            digits.append(hexDigit(bytes[index] & 0xF))
         }
-        // Every element is an ASCII digit or lowercase letter, so nothing needs repairing.
         return String(decoding: digits, as: UTF8.self)
     }
 
-    package func encode(_ bytes: some Sequence<UInt8>) -> String {
-        var digits = [UInt8]()
-        if let c = (bytes as? any Collection<UInt8>)?.count {
-            digits.reserveCapacity(c * 2)
-        }
-        for byte in bytes {
-            digits.append(hexDigit(byte >> 4))
-            digits.append(hexDigit(byte & 0xF))
-        }
-        // Every element is an ASCII digit or lowercase letter, so nothing needs repairing.
-        return String(decoding: digits, as: UTF8.self)
-    }
-}
-
-/// Decodes raw data from hexadecimal strings.
-package struct Base16Decoder: Sendable {
-    package enum Error: Swift.Error, Sendable {
-        case invalidHexValue, invalidString
-    }
-
-    package init() {}
-
-    package func decode(_ hexString: String) throws(Error) -> [UInt8] {
-        let utf8 = hexString.utf8
-        guard utf8.count.isMultiple(of: 2) else {
-            throw .invalidString
-        }
-
+    /// Decodes hexadecimal digits, in either case, into bytes.
+    ///
+    /// - Throws: ``Error`` unless the string is an even number of hexadecimal digits, with nothing else.
+    public static func decode(_ string: some StringProtocol) throws(Error) -> [UInt8] {
+        let utf8 = string.utf8
+        guard utf8.count.isMultiple(of: 2) else { throw .oddLength }
         var bytes = [UInt8]()
         bytes.reserveCapacity(utf8.count / 2)
         var digits = utf8.makeIterator()
@@ -62,32 +76,26 @@ private func hexDigit(_ value: UInt8) -> UInt8 {
 }
 
 /// The value of an ASCII hex digit, in either case.
-private func nibble(_ digit: UInt8) throws(Base16Decoder.Error) -> UInt8 {
+private func nibble(_ digit: UInt8) throws(Base16.Error) -> UInt8 {
     switch digit {
-    case UInt8(ascii: "0")...UInt8(ascii: "9"):
-        digit - UInt8(ascii: "0")
-    case UInt8(ascii: "a")...UInt8(ascii: "f"):
-        digit - UInt8(ascii: "a") + 10
-    case UInt8(ascii: "A")...UInt8(ascii: "F"):
-        digit - UInt8(ascii: "A") + 10
-    default:
-        throw .invalidHexValue
+    case UInt8(ascii: "0")...UInt8(ascii: "9"): digit - UInt8(ascii: "0")
+    case UInt8(ascii: "a")...UInt8(ascii: "f"): digit - UInt8(ascii: "a") + 10
+    case UInt8(ascii: "A")...UInt8(ascii: "F"): digit - UInt8(ascii: "A") + 10
+    default: throw .invalidCharacter
     }
 }
 
-// MARK: - Convenience Extensions
+// MARK: - Package conveniences
 
 extension Array where Element == UInt8 {
-    /// Create instance from string containing hex digits.
+    /// Creates bytes from hexadecimal digits, or `nil` if they aren't valid. See ``Base16/decode(_:)``.
     package init?(hex: String) {
-        guard let decoded = try? Base16Decoder().decode(hex) else {
-            return nil
-        }
-        self = decoded
+        guard let bytes = try? Base16.decode(hex) else { return nil }
+        self = bytes
     }
 }
 
 extension Sequence where Element == UInt8 {
-    /// Hexadecimal (Base-16) string representation of bytes.
-    package var hex: String { Base16Encoder().encode(self) }
+    /// The bytes as lowercase hexadecimal digits. See ``Base16/encode(_:)-(Sequence<UInt8>)``.
+    package var hex: String { Base16.encode(self) }
 }

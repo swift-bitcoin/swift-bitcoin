@@ -61,10 +61,13 @@ public struct Chainwork: Hashable, Comparable, AdditiveArithmetic, Sendable, Cus
         (lhs.high, lhs.low) < (rhs.high, rhs.low)
     }
 
-    /// 64 lowercase hex digits, most significant first, as Bitcoin Core prints `chainwork`.
-    public var description: String {
+    /// The work as 64 lowercase hex digits, most significant first, as Bitcoin Core prints `chainwork`.
+    public var displayHex: String {
         (bigEndianBytes(high) + bigEndianBytes(low)).hex
     }
+
+    /// The work as Bitcoin Core prints it: ``displayHex``.
+    public var description: String { displayHex }
 }
 
 // MARK: - Binary encoding
@@ -97,13 +100,13 @@ extension Chainwork {
 // MARK: - Hex and big-endian bytes
 
 extension Chainwork {
-    /// Parses big-endian hex, most significant digit first: the form Bitcoin Core prints
+    /// Parses big-endian hex, most significant digit first, as ``displayHex`` writes it: the form Bitcoin Core prints
     /// `chainwork` in and writes `nMinimumChainWork` constants in. The `0x` prefix is optional and
     /// 1 to 64 digits are accepted, zero-extended on the left. Unlike a target, zero is valid
     /// (regtest's minimum chain work is zero), but it has to be written: `""` and `"0x"` are `nil`.
-    public init?(hex: String) {
-        guard hex != "", hex != "0x", hex != "0X",
-            let bytes = hexBytes(hex, byteCount: Hash256.byteCount, zeroExtend: true)
+    public init?(displayHex: String) {
+        guard displayHex != "", displayHex != "0x", displayHex != "0X",
+            let bytes = hexBytes(displayHex, byteCount: Hash256.byteCount, zeroExtend: true)
         else { return nil }
         self.init(bigEndianBytes: bytes)
     }

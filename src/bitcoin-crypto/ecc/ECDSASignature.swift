@@ -62,16 +62,6 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
         self.encoding = .raw
     }
 
-    /// Creates a signature from the hexadecimal digits of its ``derRepresentation``, in either case.
-    ///
-    /// - Returns: `nil` unless `hex` is hexadecimal and its bytes parse, as for ``init(derRepresentation:)-(Collection<UInt8>)``.
-    public init?(hex: String) {
-        guard let data = [UInt8](hex: hex) else {
-            return nil
-        }
-        self.init(derRepresentation: data.span)
-    }
-
     /// Signs `hash`, which must be 32 bytes.
     package init(hash: Span<UInt8>, secretKey: SecretKey) {
         precondition(hash.count == Self.hashLength, "An ECDSA signature hash must be 32 bytes")
@@ -155,7 +145,8 @@ public struct ECDSASignature: Equatable, Sendable, CustomStringConvertible {
         }
         var normalized = CollectionOfOne(CSECP256K1::ECDSASignature())
         var normalizedSpan: MutableSpan<CSECP256K1::ECDSASignature>? = normalized.mutableSpan
-        _ = SECP256K1Context.shared.ecdsaSignatureNormalize(sigout: &normalizedSpan, sigin: CollectionOfOne(parsed).span)
+        _ = SECP256K1Context.shared.ecdsaSignatureNormalize(
+            sigout: &normalizedSpan, sigin: CollectionOfOne(parsed).span)
         return SECP256K1Context.shared.ecdsaVerify(
             normalized.span, messageHash: hash, publicKey: parsedPublicKey.span) != 0
     }

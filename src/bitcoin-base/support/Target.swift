@@ -9,7 +9,7 @@ import BitcoinCrypto
 /// | compact    | `0x1d00ffff` (header `nBits`)    | `init?(compact:)`, `compact`     |
 /// | bits       | `"1d00ffff"` (RPC `bits`)        | `init?(bits:)`, `bits`           |
 /// | difficulty | `1.0`                            | `init?(difficulty:)`, `difficulty` |
-/// | hex        | `"0x00000000ffff0000…"`          | `init?(hex:)`, `hex`             |
+/// | hex        | `"00000000ffff0000…"`            | `init?(displayHex:)`, `displayHex` |
 /// | work       | `0x100010001` hashes             | `work`                           |
 ///
 /// Compact and difficulty are lossy: compact keeps only the 3 most significant bytes, difficulty
@@ -53,8 +53,8 @@ public struct Target: Hashable, Comparable, Sendable, CustomStringConvertible {
         hasher.combine(words.high)
     }
 
-    /// The target as 64 hex digits, most significant first.
-    public var description: String { hex }
+    /// The target as 64 hex digits, most significant first: ``displayHex``.
+    public var description: String { displayHex }
 
     /// The expected number of hashes needed to meet this target.
     public var work: Chainwork { Chainwork(target: self) }
@@ -199,17 +199,19 @@ extension Target {
 // MARK: - Hex
 
 extension Target {
-    /// Parses big-endian hex, most significant digit first: `"0x00000000ffff0000…"`.
+    /// Parses big-endian hex, most significant digit first, as ``displayHex`` writes it: `"00000000ffff0000…"`.
     /// The `0x` prefix is optional and up to 64 digits are accepted, zero-extended on the left.
     /// Returns `nil` for zero.
-    public init?(hex: String) {
-        guard let displayOrder = hexBytes(hex, byteCount: Hash256.byteCount, zeroExtend: true) else { return nil }
+    public init?(displayHex: String) {
+        guard let displayOrder = hexBytes(displayHex, byteCount: Hash256.byteCount, zeroExtend: true) else {
+            return nil
+        }
         self.init(Hash256(displayOrder: displayOrder))
     }
 
-    /// `"0x"` followed by 64 lowercase hex digits, most significant first.
-    public var hex: String {
-        "0x" + value.displayHex
+    /// The target as 64 lowercase hex digits, most significant first, as Bitcoin Core writes targets.
+    public var displayHex: String {
+        value.displayHex
     }
 }
 

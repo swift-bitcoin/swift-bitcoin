@@ -1,6 +1,6 @@
+import BinaryParsing
 import BitcoinCrypto
 import Crypto
-import BinaryParsing
 import Testing
 
 @testable import BitcoinBase
@@ -229,8 +229,8 @@ func compareToTwoTo256(_ a: [UInt64]) -> Int {
 // MARK: - Fixtures
 
 enum Fixtures {
-    static let mainnetPowLimit = Target(hex: "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
-    static let regtestPowLimit = Target(hex: "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
+    static let mainnetPowLimit = Target(displayHex: "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
+    static let regtestPowLimit = Target(displayHex: "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
 
     static let genesisHeader = bytes(
         fromHex:
