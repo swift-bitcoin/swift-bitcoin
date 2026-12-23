@@ -19,7 +19,7 @@ struct ChainTips: AsyncParsableCommand {
     mutating func run() async throws {
         let network = try parent.resolvedNetwork
         let blockchain = try await BlockchainService(
-            params: network.params, config: .init(dataLocation: .defaultPath), logger: .init(label: "tips"))
+            params: network.consensusParams, config: .init(dataLocation: .defaultPath), logger: .init(label: "tips"))
         let tips = await blockchain.chainTips
 
         let printableTips = tips.map {

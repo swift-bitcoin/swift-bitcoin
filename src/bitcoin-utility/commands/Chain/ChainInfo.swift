@@ -17,7 +17,7 @@ struct ChainInfo: AsyncParsableCommand {
     mutating func run() async throws {
         let network = try parent.resolvedNetwork
         let blockchain = try await BlockchainService(
-            params: network.params, config: .init(dataLocation: .defaultPath), logger: .init(label: ""))
+            params: network.consensusParams, config: .init(dataLocation: .defaultPath), logger: .init(label: ""))
         print(
             """
             Headers: \(await blockchain.headerHeight)

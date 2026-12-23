@@ -184,7 +184,7 @@ struct WireProtocolTests {
         let chain = try await BlockchainService(params: .swiftTesting)
         let node = await NodeService(blockchain: chain, config: .init(network: .regtest, keepAliveFrequency: nil))
         let id = await node.addPeer()
-        await #expect(throws: NodeService.Error.invalidPayload) {
+        await #expect(throws: NodeError.invalidPayload) {
             try await node.processMessage(
                 NetworkMessage(.version, payload: [1, 2, 3], magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         }
@@ -195,7 +195,7 @@ struct WireProtocolTests {
         let (node, id) = try await nodeWithPeer()
         let genesis = await node.blockchain.genesisBlock
         let request = GetBlockTransactionsMessage(blockHash: genesis.id, indices: [0, 1])
-        await #expect(throws: NodeService.Error.invalidPayload) {
+        await #expect(throws: NodeError.invalidPayload) {
             try await node.processMessage(NetworkMessage(request, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         }
     }
@@ -206,7 +206,7 @@ struct WireProtocolTests {
         let compactBlock = CompactBlockMessage(
             header: Self.header, nonce: 0, shortIDs: [],
             prefilledTransactions: [.init(index: 1, transaction: Self.transaction)])
-        await #expect(throws: NodeService.Error.invalidPayload) {
+        await #expect(throws: NodeError.invalidPayload) {
             try await node.processMessage(
                 NetworkMessage(compactBlock, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         }

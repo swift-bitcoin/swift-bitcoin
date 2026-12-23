@@ -1,21 +1,21 @@
-public import struct BitcoinBase.Amount
-public import struct BitcoinBase.BlockHash
-public import struct BitcoinBase.FeeRate
-public import struct BitcoinBase.TransactionIdentifier
-public import struct BitcoinBlockchain.BlockRef // Internal
+package import struct BitcoinBase.Amount
+package import struct BitcoinBase.BlockHash
+package import struct BitcoinBase.FeeRate
+package import struct BitcoinBase.TransactionIdentifier
+package import struct BitcoinBlockchain.BlockRef
 
 /// Information about a node's remote peer.
-public struct PeerState: Sendable {
+package struct PeerState: Sendable {
     /// For incoming peers, the local IP address. For outgoing peers, the remote IP address.
-    public let address: IPv6Address
+    package let address: IPv6Address
 
-    public let host: String
+    package let host: String
 
     /// For incoming peers, the local TCP port. For outgoing peers, the remote TCP port.
-    public let port: Int
+    package let port: Int
 
     /// Whether this peer has initiated the connection to us.
-    public let incoming: Bool
+    package let incoming: Bool
 
     var outbox = [NetworkMessage]()
 
@@ -68,10 +68,10 @@ public struct PeerState: Sendable {
 
     package internal(set) var bestKnownHeader = BlockRef?.none
     package internal(set) var lastCommonBlock = BlockRef?.none
-    public internal(set) var reportedHeight = 0
-    public internal(set) var lastPingNonce = UInt64?.none
-    public private(set) var knownBlocks = [BlockHash]()
-    public private(set) var knownTxs = [TransactionIdentifier]()
+    package internal(set) var reportedHeight = 0
+    package internal(set) var lastPingNonce = UInt64?.none
+    package private(set) var knownBlocks = [BlockHash]()
+    package private(set) var knownTxs = [TransactionIdentifier]()
 
     var nextPingTask: Task<(), Never>?
     var checkPongTask: Task<(), Never>?
@@ -79,12 +79,12 @@ public struct PeerState: Sendable {
     /// The fee rate the peer asked for in its last BIP133 `feefilter` message, if it sent one.
     ///
     /// ``NodeService`` doesn't announce transactions paying less to the peer. See ``passesFeeFilter(fee:virtualSize:)``.
-    public internal(set) var feeFilterRate = FeeRate?.none
+    package internal(set) var feeFilterRate = FeeRate?.none
 
     /// The fee rate of the last BIP133 `feefilter` message sent to the peer, if one was sent.
     ///
     /// Bitcoin Core's `Peer::m_fee_filter_sent`.
-    public internal(set) var sentFeeFilterRate = FeeRate?.none
+    package internal(set) var sentFeeFilterRate = FeeRate?.none
 
     /// Whether a transaction pays at least the peer's ``feeFilterRate``, so it may be announced to the peer.
     ///
@@ -95,7 +95,7 @@ public struct PeerState: Sendable {
     ///   - fee: The transaction's fee.
     ///   - virtualSize: The transaction's policy virtual size, sigops counted.
     /// - Returns: `true` if the transaction may be announced to the peer.
-    public func passesFeeFilter(fee: Amount, virtualSize: Int) -> Bool {
+    package func passesFeeFilter(fee: Amount, virtualSize: Int) -> Bool {
         guard let feeFilterRate else { return true }
         return fee >= feeFilterRate.fee(forVirtualSize: virtualSize)
     }
@@ -103,7 +103,7 @@ public struct PeerState: Sendable {
     var outgoing: Bool { !incoming }
 
     /// The connection has been established.
-    public var handshakeComplete: Bool {
+    package var handshakeComplete: Bool {
         version != nil && witnessRelayPreferenceReceived && v2AddressPreferenceReceived && versionAckReceived
     }
 

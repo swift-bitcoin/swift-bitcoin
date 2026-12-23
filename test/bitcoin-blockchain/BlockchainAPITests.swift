@@ -37,13 +37,12 @@ struct BlockchainAPITests {
 
     @Test func generatedBlocksAreReportedToSubscribers() async throws {
         let blockchain = try await BlockchainService()
-        let updates = await blockchain.subscribeToBlocks()
+        let updates = await blockchain.blockUpdates()
         let block = try await blockchain.generateBlock(to: .payToPubkeyHash(SecretKey().publicKey))
         var iterator = updates.makeAsyncIterator()
         let update = try #require(await iterator.next())
         #expect(update.block.id == block.id)
         #expect(update.height == 1)
-        await blockchain.unsubscribe(updates)
     }
 
     @Test func undoLastBlockRestoresTheUnspentOutputs() async throws {

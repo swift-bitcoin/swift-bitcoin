@@ -2,7 +2,7 @@ import Atomics
 import Metrics
 import Tracing
 
-public import class AsyncAlgorithms.AsyncChannel
+package import class AsyncAlgorithms.AsyncChannel
 public import struct BitcoinBase.Amount // Internal
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash
@@ -487,26 +487,48 @@ public actor BlockchainService: Sendable {
         )
     }
 
-    /// Subscribe to block updates from the perspective of the blockchain.
-    public func subscribeToBlocks() -> AsyncChannel<BlockUpdate> {
+    /// Updates about blocks, from now on: each block the blockchain accepts, with its status.
+    ///
+    /// The stream ends when the caller stops iterating it, or when the blockchain service stops.
+    ///
+    /// ```swift
+    /// for await update in await blockchain.blockUpdates() {
+    ///     print(update.height, update.block.id)
+    /// }
+    /// ```
+    public func blockUpdates() -> AsyncStream<BlockUpdate> {
+        let channel = subscribeToBlocks()
+        return channel.stream { [weak self] in await self?.unsubscribe(channel) }
+    }
+
+    /// The transactions the memory pool accepts, from now on.
+    ///
+    /// The stream ends when the caller stops iterating it, or when the blockchain service stops.
+    public func transactionUpdates() -> AsyncStream<Transaction> {
+        let channel = subscribeToTransactions()
+        return channel.stream { [weak self] in await self?.unsubscribe(channel) }
+    }
+
+    /// Subscribes to block updates, with backpressure: each send waits for the subscriber.
+    package func subscribeToBlocks() -> AsyncChannel<BlockUpdate> {
         blockChannels.append(.init())
         return blockChannels.last!
     }
 
-    /// Subscribe to mempool transaction updates.
-    public func subscribeToTransactions() -> AsyncChannel<Transaction> {
+    /// Subscribes to memory pool transactions, with backpressure: each send waits for the subscriber.
+    package func subscribeToTransactions() -> AsyncChannel<Transaction> {
         txChannels.append(.init())
         return txChannels.last!
     }
 
-    /// Remove a susbcription to block updates.
-    public func unsubscribe(_ channel: AsyncChannel<BlockUpdate>) {
+    /// Removes a subscription to block updates.
+    package func unsubscribe(_ channel: AsyncChannel<BlockUpdate>) {
         channel.finish()
         blockChannels.removeAll(where: { $0 === channel })
     }
 
-    /// Remove a susbcription to transaction updates.
-    public func unsubscribe(_ channel: AsyncChannel<Transaction>) {
+    /// Removes a subscription to memory pool transactions.
+    package func unsubscribe(_ channel: AsyncChannel<Transaction>) {
         channel.finish()
         txChannels.removeAll(where: { $0 === channel })
     }

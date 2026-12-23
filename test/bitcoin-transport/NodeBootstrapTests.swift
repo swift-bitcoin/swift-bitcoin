@@ -60,7 +60,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageAB0_ping, from: peerA)
 
         // Bob --(pong)->> …
-        let messageBA0_pong = try #require(await bob.popMessage(peerA))
+        let messageBA0_pong = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA0_pong.command == .pong)
 
         let pong0 = try PongMessage(messageBA0_pong.payload)
@@ -255,7 +255,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageAB1_inv, from: peerA)
 
         // Bob --(getdata)->> …
-        let messageBA0_getdata = try #require(await bob.popMessage(peerA))
+        let messageBA0_getdata = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA0_getdata.command == .getdata)
 
         let getData0 = try GetDataMessage(messageBA0_getdata.payload)
@@ -265,7 +265,7 @@ struct NodeBootstrapTests {
         try await alice.processMessage(messageBA0_getdata, from: peerB)
 
         // Alice --(tx)->> …
-        let messageAB2_tx = try #require(await alice.popMessage(peerB))
+        let messageAB2_tx = try #require(await alice.popMessage(for: peerB))
         #expect(messageAB2_tx.command == .tx)
 
         let tx0 = try Transaction(messageAB2_tx.payload)
@@ -285,7 +285,7 @@ struct NodeBootstrapTests {
         try await carol.processMessage(messageBC1_inv, from: carolPeerB)
 
         // Carol --(getdata)->> …
-        let messageCB0_getdata = try #require(await carol.popMessage(carolPeerB))
+        let messageCB0_getdata = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB0_getdata.command == .getdata)
 
         let getData1 = try GetDataMessage(messageCB0_getdata.payload)
@@ -295,7 +295,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageCB0_getdata, from: peerC)
 
         // Bob --(tx)->> …
-        let messageBC2_tx = try #require(await bob.popMessage(peerC))
+        let messageBC2_tx = try #require(await bob.popMessage(for: peerC))
         #expect(messageBC2_tx.command == .tx)
 
         let tx1 = try Transaction(messageBC2_tx.payload)
@@ -304,7 +304,7 @@ struct NodeBootstrapTests {
         // … --(tx)->> Carol
         try await carol.processMessage(messageBC2_tx, from: carolPeerB)
 
-        #expect(await carol.popMessage(carolPeerB) == nil)
+        #expect(await carol.popMessage(for: carolPeerB) == nil)
 
         let bobsMempool = await bob.blockchain.mempool
         #expect(await alice.blockchain.mempool == bobsMempool)
@@ -468,7 +468,7 @@ struct NodeBootstrapTests {
         try await carol.processMessage(messageBC3_cmpctblock, from: carolPeerB)
 
         // Carol --(getblocktxn)->> …
-        let messageCB0_getblocktxn = try #require(await carol.popMessage(carolPeerB))
+        let messageCB0_getblocktxn = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB0_getblocktxn.command == .getblocktxn)
 
         let getblocktxn0 = try GetBlockTransactionsMessage(messageCB0_getblocktxn.payload)
@@ -479,7 +479,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageCB0_getblocktxn, from: peerC)
 
         // Bob --(blocktxn)->> …
-        let messageBC4_blocktxn = try #require(await bob.popMessage(peerC))
+        let messageBC4_blocktxn = try #require(await bob.popMessage(for: peerC))
         #expect(messageBC4_blocktxn.command == .blocktxn)
 
         let blocktxn0 = try BlockTransactionsMessage(messageBC4_blocktxn.payload)
@@ -488,7 +488,7 @@ struct NodeBootstrapTests {
         // … --(blocktxn)->> Carol
         try await carol.processMessage(messageBC4_blocktxn, from: carolPeerB)
 
-        #expect(await carol.popMessage(carolPeerB) == nil)
+        #expect(await carol.popMessage(for: carolPeerB) == nil)
 
         let bobsHeight = await bob.blockchain.headerHeight
         #expect(await alice.blockchain.headerHeight == bobsHeight)
@@ -540,14 +540,14 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageAB0_headers, from: peerA)
 
         // Bob --(sendheaders)->> …
-        let messageBA0_sendheaders = try #require(await bob.popMessage(peerA))
+        let messageBA0_sendheaders = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA0_sendheaders.command == .sendheaders)
 
         // … --(sendheaders)->> Alice
         try await alice.processMessage(messageBA0_sendheaders, from: peerB)
 
         // Bob --(getdata)->> …
-        let messageBA1_getdata = try #require(await bob.popMessage(peerA))
+        let messageBA1_getdata = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA1_getdata.command == .getdata)
 
         let getData0 = try GetDataMessage(messageBA1_getdata.payload)
@@ -556,7 +556,7 @@ struct NodeBootstrapTests {
         // … --(getdata)->> Alice
         try await alice.processMessage(messageBA1_getdata, from: peerB)
         // Alice --(block)->> …
-        let messageAB1_block = try #require(await alice.popMessage(peerB))
+        let messageAB1_block = try #require(await alice.popMessage(for: peerB))
 
         #expect(messageAB1_block.command == .block)
 
@@ -577,14 +577,14 @@ struct NodeBootstrapTests {
         try await carol.processMessage(messageBC0_headers, from: carolPeerB)
 
         // Carol --(sendheaders)->> …
-        let messageCB0_sendheaders = try #require(await carol.popMessage(carolPeerB))
+        let messageCB0_sendheaders = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB0_sendheaders.command == .sendheaders)
 
         // … --(sendheaders)->> Bob
         try await bob.processMessage(messageCB0_sendheaders, from: peerC)
 
         // Carol --(getdata)->> …
-        let messageCB1_getdata = try #require(await carol.popMessage(carolPeerB))
+        let messageCB1_getdata = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB1_getdata.command == .getdata)
 
         let getData1 = try GetDataMessage(messageCB1_getdata.payload)
@@ -594,7 +594,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageCB1_getdata, from: peerC)
 
         // Bob --(block)->> …
-        let messageBC1_block = try #require(await bob.popMessage(peerC))
+        let messageBC1_block = try #require(await bob.popMessage(for: peerC))
         #expect(messageBC1_block.command == .block)
 
         let block1 = try Block(messageBC1_block.payload)
@@ -624,14 +624,14 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageAB2_headers, from: peerA)
 
         // Bob --(sendheaders)->> …
-        let messageBA2_sendheaders = try #require(await bob.popMessage(peerA))
+        let messageBA2_sendheaders = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA2_sendheaders.command == .sendheaders)
 
         // … --(sendheaders)->> Alice
         try await alice.processMessage(messageBA2_sendheaders, from: peerB)
 
         // Bob --(getdata)->> …
-        let messageBA3_getdata = try #require(await bob.popMessage(peerA))
+        let messageBA3_getdata = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA3_getdata.command == .getdata)
 
         let getData2 = try GetDataMessage(messageBA3_getdata.payload)
@@ -641,7 +641,7 @@ struct NodeBootstrapTests {
         try await alice.processMessage(messageBA3_getdata, from: peerB)
 
         // Alice --(block)->> …
-        let messageAB3_cmpctblock = try #require(await alice.popMessage(peerB))
+        let messageAB3_cmpctblock = try #require(await alice.popMessage(for: peerB))
 
         #expect(messageAB3_cmpctblock.command == .cmpctblock)
 
@@ -662,14 +662,14 @@ struct NodeBootstrapTests {
         try await carol.processMessage(messageBC2_headers, from: carolPeerB)
 
         // Carol --(sendheaders)->> …
-        let messageCB2_sendheaders = try #require(await carol.popMessage(carolPeerB))
+        let messageCB2_sendheaders = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB2_sendheaders.command == .sendheaders)
 
         // … --(sendheaders)->> Bob
         try await bob.processMessage(messageCB2_sendheaders, from: peerC)
 
         // Carol --(getdata)->> …
-        let messageCB3_getdata = try #require(await carol.popMessage(carolPeerB))
+        let messageCB3_getdata = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB3_getdata.command == .getdata)
 
         let getData3 = try GetDataMessage(messageCB3_getdata.payload)
@@ -679,7 +679,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageCB3_getdata, from: peerC)
 
         // Bob --(cmpctblock)->> …
-        let messageBC3_cmpctblock = try #require(await bob.popMessage(peerC))
+        let messageBC3_cmpctblock = try #require(await bob.popMessage(for: peerC))
         #expect(messageBC3_cmpctblock.command == .cmpctblock)
 
         let cmpctblock1 = try CompactBlockMessage(messageBC3_cmpctblock.payload)
@@ -760,14 +760,14 @@ struct NodeBootstrapTests {
         #expect(await bob.blockchain.height == 2)
 
         // Bob --(sendheaders)->> …
-        let messageBA6_sendheaders = try #require(await bob.popMessage(peerA))
+        let messageBA6_sendheaders = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA6_sendheaders.command == .sendheaders)
 
         // … --(sendheaders)->> Alice
         try await alice.processMessage(messageBA6_sendheaders, from: peerB)
 
         // Bob --(getdata)->> …
-        let messageBA7_getdata = try #require(await bob.popMessage(peerA))
+        let messageBA7_getdata = try #require(await bob.popMessage(for: peerA))
         #expect(messageBA7_getdata.command == .getdata)
 
         let getData4 = try GetDataMessage(messageBA7_getdata.payload)
@@ -777,7 +777,7 @@ struct NodeBootstrapTests {
         try await alice.processMessage(messageBA7_getdata, from: peerB)
 
         // Alice --(cmpctblock)->> …
-        let messageAB6_cmpctblock = try #require(await alice.popMessage(peerB))
+        let messageAB6_cmpctblock = try #require(await alice.popMessage(for: peerB))
         #expect(messageAB6_cmpctblock.command == .cmpctblock)
 
         let cmpctblock6 = try CompactBlockMessage(messageAB6_cmpctblock.payload)
@@ -799,14 +799,14 @@ struct NodeBootstrapTests {
         try await carol.processMessage(messageBC6_headers, from: carolPeerB)
 
         // Carol --(sendheaders)->> …
-        let messageCB6_sendheaders = try #require(await carol.popMessage(carolPeerB))
+        let messageCB6_sendheaders = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB6_sendheaders.command == .sendheaders)
 
         // … --(sendheaders)->> Bob
         try await bob.processMessage(messageCB6_sendheaders, from: peerC)
 
         // Carol --(getdata)->> …
-        let messageCB7_getdata = try #require(await carol.popMessage(carolPeerB))
+        let messageCB7_getdata = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB7_getdata.command == .getdata)
 
         let getData5 = try GetDataMessage(messageCB7_getdata.payload)
@@ -816,7 +816,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageCB7_getdata, from: peerC)
 
         // Bob --(cmpctblock)->> …
-        let messageBC7_cmpctblock = try #require(await bob.popMessage(peerC))
+        let messageBC7_cmpctblock = try #require(await bob.popMessage(for: peerC))
         #expect(messageBC7_cmpctblock.command == .cmpctblock)
 
         let cmpctblock7 = try CompactBlockMessage(messageBC7_cmpctblock.payload)
@@ -826,7 +826,7 @@ struct NodeBootstrapTests {
         try await carol.processMessage(messageBC7_cmpctblock, from: carolPeerB)
 
         // Carol --(getblocktxn)->> …
-        let messageCB8_getblocktxn = try #require(await carol.popMessage(carolPeerB))
+        let messageCB8_getblocktxn = try #require(await carol.popMessage(for: carolPeerB))
         #expect(messageCB8_getblocktxn.command == .getblocktxn)
 
         let getblocktxn1 = try GetBlockTransactionsMessage(messageCB8_getblocktxn.payload)
@@ -837,7 +837,7 @@ struct NodeBootstrapTests {
         try await bob.processMessage(messageCB8_getblocktxn, from: peerC)
 
         // Bob --(blocktxn)->> …
-        let messageBC8_blocktxn = try #require(await bob.popMessage(peerC))
+        let messageBC8_blocktxn = try #require(await bob.popMessage(for: peerC))
         #expect(messageBC8_blocktxn.command == .blocktxn)
 
         let blocktxn1 = try BlockTransactionsMessage(messageBC8_blocktxn.payload)
@@ -846,7 +846,7 @@ struct NodeBootstrapTests {
         // … --(blocktxn)->> Carol
         try await carol.processMessage(messageBC8_blocktxn, from: carolPeerB)
 
-        #expect(await carol.popMessage(carolPeerB) == nil)
+        #expect(await carol.popMessage(for: carolPeerB) == nil)
 
         let bobsHeight = await bob.blockchain.headerHeight
         #expect(await alice.blockchain.headerHeight == bobsHeight)

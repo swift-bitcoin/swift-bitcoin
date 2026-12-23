@@ -1,7 +1,7 @@
 public import struct BitcoinBase.Transaction
 
 /// Why the blockchain service couldn't start, or couldn't accept or generate a block.
-public enum BlockchainError: Error, Sendable {
+public enum BlockchainError: Error, Equatable, Sendable {
     // MARK: Storage
 
     /// The data directory couldn't be created or read.

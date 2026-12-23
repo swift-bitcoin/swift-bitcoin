@@ -128,13 +128,13 @@ struct BlockSyncTests {
         // Alice --(version)->> …
         // Alice --(wtxidrelay)->> …
         // Alice --(sendaddrv2)->> …
-        let mAB0_version = try #require(await alice.popMessage(peerB))
+        let mAB0_version = try #require(await alice.popMessage(for: peerB))
         #expect(mAB0_version.command == .version)
 
-        let mAB1_wtxidrelay = try #require(await alice.popMessage(peerB))
+        let mAB1_wtxidrelay = try #require(await alice.popMessage(for: peerB))
         #expect(mAB1_wtxidrelay.command == .wtxidrelay)
 
-        let mAB2_sendaddrv2 = try #require(await alice.popMessage(peerB))
+        let mAB2_sendaddrv2 = try #require(await alice.popMessage(for: peerB))
         #expect(mAB2_sendaddrv2.command == .sendaddrv2)
 
         // … --(version)->> Bob
@@ -148,16 +148,16 @@ struct BlockSyncTests {
         // Bob --(wtxidrelay)->> …
         // Bob --(sendaddrv2)->> …
         // Bob --(verack)->> …
-        let mBA0_version = try #require(await bob.popMessage(peerA))
+        let mBA0_version = try #require(await bob.popMessage(for: peerA))
         #expect(mBA0_version.command == .version)
 
-        let mBA1_wtxidrelay = try #require(await bob.popMessage(peerA))
+        let mBA1_wtxidrelay = try #require(await bob.popMessage(for: peerA))
         #expect(mBA1_wtxidrelay.command == .wtxidrelay)
 
-        let mBA2_sendaddrv2 = try #require(await bob.popMessage(peerA))
+        let mBA2_sendaddrv2 = try #require(await bob.popMessage(for: peerA))
         #expect(mBA2_sendaddrv2.command == .sendaddrv2)
 
-        let mBA3_verack = try #require(await bob.popMessage(peerA))
+        let mBA3_verack = try #require(await bob.popMessage(for: peerA))
         #expect(mBA3_verack.command == .verack)
 
         // … --(version)->> Alice
@@ -174,22 +174,22 @@ struct BlockSyncTests {
         // Alice --(ping)->> …
         // Alice --(getheaders)->> …
         // Alice --(feefilter)->> …
-        let mAB3_verack = try #require(await alice.popMessage(peerB))
+        let mAB3_verack = try #require(await alice.popMessage(for: peerB))
         #expect(mAB3_verack.command == .verack)
 
-        let mAB4_sendcmpct = try #require(await alice.popMessage(peerB))
+        let mAB4_sendcmpct = try #require(await alice.popMessage(for: peerB))
         #expect(mAB4_sendcmpct.command == .sendcmpct)
 
-        let mAB5_ping = try #require(await alice.popMessage(peerB))
+        let mAB5_ping = try #require(await alice.popMessage(for: peerB))
         #expect(mAB5_ping.command == .ping)
 
-        let mAB6_getheaders = try #require(await alice.popMessage(peerB))
+        let mAB6_getheaders = try #require(await alice.popMessage(for: peerB))
         #expect(mAB6_getheaders.command == .getheaders)
 
         let aliceGetHeaders = try GetHeadersMessage(mAB6_getheaders.payload)
         #expect(aliceGetHeaders.locator.count == 1)
 
-        let mAB7_feefilter = try #require(await alice.popMessage(peerB))
+        let mAB7_feefilter = try #require(await alice.popMessage(for: peerB))
         #expect(mAB7_feefilter.command == .feefilter)
 
         // … --(verack)->> Bob
@@ -199,19 +199,19 @@ struct BlockSyncTests {
         // Bob --(ping)->> …
         // Bob --(getheaders)->> …
         // Bob --(feefilter)->> …
-        let mBA4_sendcmpct = try #require(await bob.popMessage(peerA))
+        let mBA4_sendcmpct = try #require(await bob.popMessage(for: peerA))
         #expect(mBA4_sendcmpct.command == .sendcmpct)
 
-        let mBA5_ping = try #require(await bob.popMessage(peerA))
+        let mBA5_ping = try #require(await bob.popMessage(for: peerA))
         #expect(mBA5_ping.command == .ping)
 
-        let mBA6_getheaders = try #require(await bob.popMessage(peerA))
+        let mBA6_getheaders = try #require(await bob.popMessage(for: peerA))
         #expect(mBA6_getheaders.command == .getheaders)
 
         let bobGetHeaders = try GetHeadersMessage(mBA6_getheaders.payload)
         #expect(bobGetHeaders.locator.count == 4)
 
-        let mBA7_feefilter = try #require(await bob.popMessage(peerA))
+        let mBA7_feefilter = try #require(await bob.popMessage(for: peerA))
         #expect(mBA7_feefilter.command == .feefilter)
 
         // … --(sendcmpct)->> Bob
@@ -220,14 +220,14 @@ struct BlockSyncTests {
         try await bob.processMessage(mAB5_ping, from: peerA)
 
         // Bob --(pong)->> …
-        let mBA8_pong = try #require(await bob.popMessage(peerA))
+        let mBA8_pong = try #require(await bob.popMessage(for: peerA))
         #expect(mBA8_pong.command == .pong)
 
         // … --(getheaders)->> Bob
         try await bob.processMessage(mAB6_getheaders, from: peerA)
 
         // Bob --(headers)->> …
-        let mBA9_headers = try #require(await bob.popMessage(peerA))
+        let mBA9_headers = try #require(await bob.popMessage(for: peerA))
         #expect(mBA9_headers.command == .headers)
 
         let bobHeaders = try HeadersMessage(mBA9_headers.payload)
@@ -244,14 +244,14 @@ struct BlockSyncTests {
         try await alice.processMessage(mBA5_ping, from: peerB)
 
         // Alice --(pong)->> …
-        let mAB8_pong = try #require(await alice.popMessage(peerB))
+        let mAB8_pong = try #require(await alice.popMessage(for: peerB))
         #expect(mAB8_pong.command == .pong)
 
         // … --(getheaders)->> Alice
         try await alice.processMessage(mBA6_getheaders, from: peerB)
 
         // Alice --(headers)->> …
-        let mAB9_headers = try #require(await alice.popMessage(peerB))
+        let mAB9_headers = try #require(await alice.popMessage(for: peerB))
         #expect(mAB9_headers.command == .headers)
 
         let aliceHeaders = try HeadersMessage(mAB9_headers.payload)
@@ -267,11 +267,11 @@ struct BlockSyncTests {
         try await #require(aliceChain.headerHeight == 3)
 
         // Alice --(sendheaders)->> …
-        let mAB10_sendheaders = try #require(await alice.popMessage(peerB))
+        let mAB10_sendheaders = try #require(await alice.popMessage(for: peerB))
         #expect(mAB10_sendheaders.command == .sendheaders)
 
         // Alice --(getdata)->> …
-        let mAB11_getdata = try #require(await alice.popMessage(peerB))
+        let mAB11_getdata = try #require(await alice.popMessage(for: peerB))
         #expect(mAB11_getdata.command == .getdata)
 
         let aliceGetData = try GetDataMessage(mAB11_getdata.payload)
@@ -281,7 +281,7 @@ struct BlockSyncTests {
         try await bob.processMessage(mAB8_pong, from: peerA)
 
         // No Response
-        #expect(await bob.popMessage(peerA) == nil)
+        #expect(await bob.popMessage(for: peerA) == nil)
 
         let bobHeadersBefore = await bobChain.headerHeight + 1
 
@@ -292,11 +292,11 @@ struct BlockSyncTests {
         #expect(bobHeadersAfter == bobHeadersBefore)
 
         // Bob --(sendheaders)->> …
-        let mBA10_sendheaders = try #require(await bob.popMessage(peerA))
+        let mBA10_sendheaders = try #require(await bob.popMessage(for: peerA))
         #expect(mBA10_sendheaders.command == .sendheaders)
 
         // No Response
-        #expect(await bob.popMessage(peerA) == nil)
+        #expect(await bob.popMessage(for: peerA) == nil)
 
         // … --(sendheaders)->> Bob
         try await bob.processMessage(mAB10_sendheaders, from: peerA)
@@ -305,21 +305,21 @@ struct BlockSyncTests {
         try await bob.processMessage(mAB11_getdata, from: peerA)
 
         // Bob --(block)->> …
-        let mBA11_block = try #require(await bob.popMessage(peerA))
+        let mBA11_block = try #require(await bob.popMessage(for: peerA))
         #expect(mBA11_block.command == .block)
 
         let bobBlock1 = try Block(mBA11_block.payload)
         #expect(bobBlock1.txs.count == 1)
 
         // Bob --(block)->> …
-        let mBA12_block = try #require(await bob.popMessage(peerA))
+        let mBA12_block = try #require(await bob.popMessage(for: peerA))
         #expect(mBA12_block.command == .block)
 
         let bobBlock2 = try Block(mBA12_block.payload)
         #expect(bobBlock2.txs.count == 1)
 
         // No Response
-        #expect(await bob.popMessage(peerA) == nil)
+        #expect(await bob.popMessage(for: peerA) == nil)
 
         await #expect(aliceChain.height == 0)
 
@@ -348,7 +348,7 @@ struct BlockSyncTests {
         #expect(await aliceChain.height == 2)
 
         // Alice --(getdata)->> …
-        let mAB12_getdata = try #require(await alice.popMessage(peerB))
+        let mAB12_getdata = try #require(await alice.popMessage(for: peerB))
         #expect(mAB12_getdata.command == .getdata)
 
         let aliceGetData1 = try GetDataMessage(mAB12_getdata.payload)
@@ -358,7 +358,7 @@ struct BlockSyncTests {
         try await bob.processMessage(mAB12_getdata, from: peerA)
 
         // Bob --(block)->> …
-        let mBA13_block = try #require(await bob.popMessage(peerA))
+        let mBA13_block = try #require(await bob.popMessage(for: peerA))
         #expect(mBA13_block.command == .block)
 
         let bobBlock3 = try Block(mBA13_block.payload)
@@ -376,11 +376,11 @@ struct BlockSyncTests {
         // Alice --(feefilter)->> …
         // Out of initial block download, Alice advertises its minimum relay fee rate instead of the maximum.
         #expect(await !aliceChain.isInitialBlockDownload)
-        let mAB14_feefilter = try #require(await alice.popMessage(peerB))
+        let mAB14_feefilter = try #require(await alice.popMessage(for: peerB))
         #expect(mAB14_feefilter.command == .feefilter)
         #expect(try FeeFilterMessage(mAB14_feefilter.payload).feeRate == Transaction.defaultMinRelayFee)
 
-        #expect(await alice.popMessage(peerB) == nil)
+        #expect(await alice.popMessage(for: peerB) == nil)
     }
 
     /// Extended handshake.

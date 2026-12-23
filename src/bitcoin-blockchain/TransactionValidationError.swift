@@ -1,7 +1,7 @@
 public import struct BitcoinBase.Transaction
 
 /// Issue checking transaction in the context of the blockchain or verifying its scripts.
-public enum TransactionValidationError: Error {
+public enum TransactionValidationError: Error, Equatable {
     /// Attempt to add a coinbase transaction to the mempool
     case coinbaseTransaction
 

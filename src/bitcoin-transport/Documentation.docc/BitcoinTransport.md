@@ -57,8 +57,8 @@ default:
 relaying transactions and blocks to and from its `BlockchainService`. It does no I/O itself, so it runs over any
 transport, from SwiftNIO, as `bcnode` does, to an in-memory pair of nodes in a test. For each connection, add a peer,
 pass the node the messages the peer sends, and send the peer the messages the node has for it. The node queues
-its answers to a message, which you take with ``NodeService/popMessage(_:)``, and sends the messages it starts on its
-own, such as block announcements, through ``NodeService/channel(for:)``:
+its answers to a message, which you take with ``NodeService/popMessage(for:)``, and sends the messages it starts on
+its own, such as block announcements, through ``NodeService/outgoingMessages(for:)``:
 
 ```swift
 let node = await NodeService(blockchain: blockchain, config: .init(network: .mainnet))
@@ -66,36 +66,41 @@ let peer = await node.addPeer(host: host, port: port, incoming: false)
 
 // Messages the node sends on its own.
 Task {
-    for await message in await node.channel(for: peer) {
+    for await message in await node.outgoingMessages(for: peer) {
         connection.send(message.serialized)
     }
+    connection.close()
 }
 
 // The handshake, and the answers to each message from the peer.
 await node.connect(peer)
-while let message = await node.popMessage(peer) {
+while let message = await node.popMessage(for: peer) {
     connection.send(message.serialized)
 }
-for try await message in connection.messages {
-    try await node.processMessage(message, from: peer)
-    while let answer = await node.popMessage(peer) {
-        connection.send(answer.serialized)
+do {
+    for try await message in connection.messages {
+        try await node.processMessage(message, from: peer)
+        while let answer = await node.popMessage(for: peer) {
+            connection.send(answer.serialized)
+        }
     }
+} catch {
+    connection.close()
 }
 await node.removePeer(peer)
 ```
 
-A message that breaks the protocol makes ``NodeService/processMessage(_:from:)`` throw: disconnect the peer.
+A message that breaks the protocol makes ``NodeService/processMessage(_:from:)`` throw a ``NodeError``: disconnect
+the peer. The outgoing messages end when the peer stops answering pings, which also means the connection should end.
 
 ## Topics
 
 ### Node
 
 - ``NodeService``
-- ``NodeParams``
 - ``NodeNetwork``
-- ``NodeState``
-- ``PeerState``
+- ``NodeError``
+- ``PeerID``
 - <doc:Design>
 
 ### Messages

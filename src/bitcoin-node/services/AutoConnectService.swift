@@ -26,8 +26,8 @@ actor AutoConnectService: Service {
     static let maxConnections = 3
 
     func run() async throws {
-        let connectionUpdates = await node.subscribeToConnections()
-        let disconnectionUpdates = await node.subscribeToDisconnections()
+        let connectionUpdates = await node.connections()
+        let disconnectionUpdates = await node.disconnections()
         await withDiscardingTaskGroup { g in
             g.addTask {
                 await self.connectNext()

@@ -77,13 +77,13 @@ actor P2PClient: Service {
                 group.addTask { [peerID] in
                     await self.node.connect(peerID)
                     logger.info("Connected \(peerID)")
-                    while let message = await self.node.popMessage(peerID) {
+                    while let message = await self.node.popMessage(for: peerID) {
                         try await outbound.write(message)
                     }
                     logger.debug("Initial response messages sent for \(peerID)")
                 }
                 group.addTask { [peerID] in
-                    for await message in await self.node.channel(for: peerID).cancelOnGracefulShutdown() {
+                    for await message in await self.node.outgoingMessages(for: peerID).cancelOnGracefulShutdown() {
                         try await outbound.write(message)
                     }
                     try? await clientChannel.channel.close()
@@ -94,7 +94,7 @@ actor P2PClient: Service {
                         for try await message in inbound.cancelOnGracefulShutdown() {
                             do {
                                 try await self.node.processMessage(message, from: peerID)
-                            } catch let error as NodeService.Error {
+                            } catch {
                                 logger.error("An error has occurred while processing message:\n\(error)")
                                 try await clientChannel.channel.close()
 
@@ -102,7 +102,7 @@ actor P2PClient: Service {
                                 break
                             }
                             // Send all queued responses
-                            while let message = await self.node.popMessage(peerID) {
+                            while let message = await self.node.popMessage(for: peerID) {
                                 guard clientChannel.channel.isActive else {
                                     logger.warning("Client channel became inactive")
                                     break // Break the loop manually as no `cancelOnGracefulShutdown()` on `while`.

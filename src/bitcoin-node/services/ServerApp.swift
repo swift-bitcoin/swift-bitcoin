@@ -235,7 +235,7 @@ actor ServerApp {
         let blockchain: BlockchainService
         do {
             blockchain = try await BlockchainService(
-                params: network.params,
+                params: network.consensusParams,
                 config: .init(dataLocation: dataLocation, minRelayFeeRate: minRelayFeeRate),
                 logger: logger
             )
@@ -347,7 +347,7 @@ actor ServerApp {
 
         let status = await rpcService.status
 
-        let p2pClientStatus = await node.outgoingPeers.map {
+        let p2pClientStatus = await node.peers.filter { !$0.isIncoming }.map {
             StatusRPC.Result.P2PClient(
                 peerID: $0.id, connected: true, remoteHost: $0.host, remotePort: $0.port, localPort: -1)
         }

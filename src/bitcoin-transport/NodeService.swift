@@ -3,7 +3,7 @@ import Foundation
 import Metrics
 import Tracing
 
-public import class AsyncAlgorithms.AsyncChannel
+package import class AsyncAlgorithms.AsyncChannel
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash // Internal
 public import struct BitcoinBase.FeeRate // Internal
@@ -17,43 +17,43 @@ public import struct BitcoinBlockchain.SingleHeaderProcessingResult // Internal
 public import enum BitcoinBlockchain.ValidationStatus // Internal
 public import struct Logging.Logger
 
-/// A peer's unique identifier.
+/// A peer of a ``NodeService``, as ``NodeService/addPeer(host:port:incoming:)`` returns it.
 public typealias PeerID = Int
 
-/// Manages connection with state.peers, process incoming messages and sends responses.
-public actor NodeService: Sendable {
-    public struct Stats: Sendable {
-        public let peers: Int
-    }
-
-    public struct PeerSummary: Sendable {
-        init(_ peer: PeerState, id: PeerID) {
-            self.id = id
-            host = peer.host
-            port = peer.port
-        }
-
-        public var id: PeerID
-        public var host: String
-        public var port: Int
-    }
-
+/// A Bitcoin node's side of the peer-to-peer protocol, over whatever I/O the application provides.
+///
+/// A node service speaks the protocol with its peers for a `BlockchainService`: it performs the
+/// handshake, keeps connections alive, syncs headers and blocks, and relays the blockchain's new blocks and
+/// transactions. It does no I/O itself. For each connection, the application adds a peer with
+/// ``addPeer(host:port:incoming:)``, passes the node each message from the peer with ``processMessage(_:from:)``, and
+/// sends the peer the messages the node has for it:
+///
+/// - The node's answers to a message, and the handshake after ``connect(_:)``, wait in a queue for
+///   ``popMessage(for:)``.
+/// - The messages it sends on its own, such as announcements of new blocks, come through
+///   ``outgoingMessages(for:)``.
+///
+/// When the connection ends, remove the peer with ``removePeer(_:)``.
+public actor NodeService {
     private struct Metrics {
         let messagesReceived = Counter(label: "messages_received")
         let messagesSent = Counter(label: "messages_sent")
     }
 
-    /// Creates a bitcoin node service.
+    /// Creates a node service.
     ///
     /// - Parameters:
-    ///   - blockchain: The blockchain service backing this node.
-    ///   - config: The node's parameters, such as its network, protocol version and minimum relay fee rate.
+    ///   - blockchain: The blockchain the node syncs and relays for.
+    ///   - config: How the node takes part in the network.
     ///   - logger: The logger for the node's events.
-    ///   - state: The node's initial state, such as peers already connected, mostly for tests.
-    public init(
-        blockchain: BlockchainService, config: NodeParams, logger: Logger = .init(label: "node"),
-        state: NodeState = .initial
-    ) async {
+    public init(blockchain: BlockchainService, config: Config, logger: Logger = .init(label: "node")) async {
+        await self.init(blockchain: blockchain, config: config, logger: logger, state: .initial)
+    }
+
+    /// Creates a node service with peers already known, for tests.
+    package init(blockchain: BlockchainService, config: Config, logger: Logger = .init(label: "node"), state: NodeState)
+        async
+    {
         self.blockchain = blockchain
         self.config = config
         self.logger = logger
@@ -67,8 +67,8 @@ public actor NodeService: Sendable {
         // deinitialize while subscriptions are pending — the deinit finishes the channels which ends the loops below.
         let blocks = await blockchain.subscribeToBlocks()
         let txs = await blockchain.subscribeToTransactions()
-        self.blocks = blocks
-        self.txs = txs
+        self.blockchainBlocks = blocks
+        self.blockchainTransactions = txs
         Task { [blocks, txs, weak self, blockchain] in
             await withDiscardingTaskGroup { group in
                 group.addTask {
@@ -91,64 +91,70 @@ public actor NodeService: Sendable {
         }
     }
 
-    private var continuations: [AsyncStream<Stats>.Continuation] = []
-
-    public func statsStream() -> AsyncStream<Stats> {
-        AsyncStream { continuation in
-            continuations.append(continuation)
-            continuation.yield(stats) // Optionally send current value
-            continuation.onTermination = { [weak self] _ in
-                Task { await self?.removeContinuation(continuation) }
-            }
-        }
-    }
-
-    /// The service instance's stats.
-    public var stats: Stats {
-        .init(peers: state.peers.count)
-    }
-
-    /// The bitcoin service actor instance backing this node.
+    /// The blockchain the node syncs and relays for.
     public let blockchain: BlockchainService
 
-    /// Node configurations parameters.
-    public let config: NodeParams
+    /// How the node takes part in the network.
+    public let config: Config
 
     package let logger: Logger
 
-    public private(set) var state: NodeState {
-        didSet {
-            for continuation in continuations {
-                continuation.yield(stats)
-            }
-        }
+    package private(set) var state: NodeState
+
+    /// The node's peers, in the order they were added.
+    public var peers: [Peer] {
+        state.peers.map { Peer(id: $0.key, $0.value) }.sorted { $0.id < $1.id }
+    }
+
+    /// What the node knows about a peer, or `nil` if it has no such peer.
+    public func peer(_ id: PeerID) -> Peer? {
+        state.peers[id].map { Peer(id: id, $0) }
     }
 
     private lazy var metrics = Metrics()
     private var connectionChannels: [AsyncChannel<PeerID>] = []
     private var disconnectionChannels: [AsyncChannel<PeerID>] = []
 
-    public func subscribeToConnections() -> AsyncChannel<PeerID> {
+    /// The peers whose handshake completes, from now on.
+    ///
+    /// The stream ends when the caller stops iterating it, or when the node service goes away.
+    public func connections() -> AsyncStream<PeerID> {
+        let channel = subscribeToConnections()
+        return channel.stream { [weak self] in await self?.unsubscribe(channel) }
+    }
+
+    /// The peers removed, from now on.
+    ///
+    /// The stream ends when the caller stops iterating it, or when the node service goes away.
+    public func disconnections() -> AsyncStream<PeerID> {
+        let channel = subscribeToDisconnections()
+        return channel.stream { [weak self] in await self?.unsubscribe(channel) }
+    }
+
+    /// Subscribes to completed handshakes, with backpressure: each send waits for the subscriber.
+    package func subscribeToConnections() -> AsyncChannel<PeerID> {
         connectionChannels.append(.init())
         return connectionChannels.last!
     }
 
-    public func subscribeToDisconnections() -> AsyncChannel<PeerID> {
+    /// Subscribes to removed peers, with backpressure: each send waits for the subscriber.
+    package func subscribeToDisconnections() -> AsyncChannel<PeerID> {
         disconnectionChannels.append(.init())
         return disconnectionChannels.last!
     }
 
-    public func unsubscribe(_ channel: AsyncChannel<PeerID>) {
+    /// Removes a subscription to completed handshakes or removed peers.
+    package func unsubscribe(_ channel: AsyncChannel<PeerID>) {
         channel.finish()
         connectionChannels.removeAll(where: { $0 === channel })
         disconnectionChannels.removeAll(where: { $0 === channel })
     }
 
     /// Subscription to the bitcoin service's blocks channel.
-    private var blocks: AsyncChannel<BlockUpdate>
+    private var blockchainBlocks: AsyncChannel<BlockUpdate>
 
     /// Subscription to the bitcoin service's transactions channel.
-    private var txs: AsyncChannel<Transaction>
+    private var blockchainTransactions: AsyncChannel<Transaction>
 
     //private var subscriptionsTask = Task<Void, Never>?.none
 
@@ -181,8 +187,8 @@ public actor NodeService: Sendable {
     /// Finishes the channels others subscribe to so that all concurrent iteration ends.
     isolated deinit {
         // Channels we are subscribed to
-        blocks.finish()
-        txs.finish()
+        blockchainBlocks.finish()
+        blockchainTransactions.finish()
 
         // Our channels others are subscribed to
         for blockChannel in blockChannels {
@@ -194,25 +200,28 @@ public actor NodeService: Sendable {
         for channel in disconnectionChannels {
             channel.finish()
         }
-        for continuation in continuations {
-            continuation.finish()
-        }
     }
 
-    /// Called when the peer-to-peer service stops listening for incoming connections.
+    /// Forgets the address the node listens on, when it stops listening for incoming connections.
+    ///
+    /// The node then tells peers it has no address.
     public func resetAddress() {
         address = nil
         port = nil
     }
 
-    /// Receive address information from the peer-to-peer service whenever it's actively listening.
-    public func setAddress(_ host: String, _ port: Int) {
+    /// Sets the address the node listens on for incoming connections, which it tells peers in its `version`.
+    ///
+    /// - Parameters:
+    ///   - host: An IPv4 or IPv6 address. Anything else, such as a host name, is sent as the unspecified address.
+    ///   - port: The port.
+    public func setAddress(host: String, port: Int) {
         self.address = IPv6Address.fromHost(host)
         self.port = port
     }
 
-    /// Send a ping to each of our state.peers. Calling this function will create child tasks.
-    public func pingAll() async {
+    /// Sends a ping to each peer.
+    package func pingAll() async {
         await withDiscardingTaskGroup {
             for id in state.peers.keys {
                 $0.addTask {
@@ -235,7 +244,16 @@ public actor NodeService: Sendable {
     }
      */
 
-    /// Registers a peer with the node. Incoming means we are the listener. Otherwise we are the node initiating the connection.
+    /// Adds a peer for a new connection.
+    ///
+    /// For a connection this node started, call ``connect(_:)`` next to start the handshake. On a connection the peer
+    /// started, the peer sends its `version` first.
+    ///
+    /// - Parameters:
+    ///   - host: The peer's host, such as an IPv4 or IPv6 address.
+    ///   - port: The peer's port.
+    ///   - incoming: Whether the peer started the connection.
+    /// - Returns: The peer's identifier, for the node's other methods.
     public func addPeer(host: String = "0.0.0.0", port: Int = 0, incoming: Bool = true) -> PeerID {
         let id = maxPeerID
         maxPeerID += 1
@@ -244,7 +262,7 @@ public actor NodeService: Sendable {
         return id
     }
 
-    /// Deregisters all peers.
+    /// Removes all peers, or only those that started their connections.
     public func removeAllPeers(incomingOnly: Bool = false) async {
         for id in state.peers.keys {
             if incomingOnly, !state.peers[id]!.incoming {
@@ -254,19 +272,11 @@ public actor NodeService: Sendable {
         }
     }
 
-    public var outgoingPeers: [PeerSummary] {
-        state.peers.filter(\.value.outgoing).map {
-            .init($0.value, id: $0.key)
-        }.sorted {
-            $0.id < $1.id
-        }
-    }
-
-    /// Deregisters a peer and cleans up outbound channels.
-    /// Removes a peer and notifies disconnection subscribers.
+    /// Removes a peer, when its connection ends, and ends its ``outgoingMessages(for:)``.
     ///
-    /// Removing a peer that's already gone does nothing and notifies no one, so every path that ends a connection can
-    /// call this.
+    /// Removing a peer that's already gone does nothing, so every path that ends a connection can call this.
+    ///
+    /// - Returns: Whether the node had the peer.
     @discardableResult public func removePeer(_ id: PeerID) async -> Bool {
         guard state.peers[id] != nil else { return false }
 
@@ -290,25 +300,45 @@ public actor NodeService: Sendable {
         return true
     }
 
-    /// Returns a channel for a given peer's outbox. The caller can be notified of new messages generated for this peer.
-    public func channel(for id: PeerID) -> AsyncChannel<NetworkMessage> {
+    /// The messages the node sends a peer on its own, such as announcements of new blocks and transactions.
+    ///
+    /// Send each to the peer as it comes. Iterate the stream once per peer: messages go to one iterator. The stream
+    /// ends when the peer is removed, or when it stops answering pings, which means the connection should end.
+    public func outgoingMessages(for id: PeerID) -> AsyncStream<NetworkMessage> {
+        guard let channel = peerOuts[id] else { return AsyncStream { $0.finish() } }
+        return channel.stream {}
+    }
+
+    /// The channel of a peer's spontaneous messages, with backpressure: each send waits for the subscriber.
+    package func channel(for id: PeerID) -> AsyncChannel<NetworkMessage> {
         precondition(state.peers[id] != nil)
         return peerOuts[id]!
     }
 
-    /// Subscribe to new blocks from the perspective of this node instance.
-    public func subscribeToBlocks() -> AsyncChannel<Block> {
+    /// The blocks the node relays, from now on: each new tip of the blockchain's best chain.
+    ///
+    /// The stream ends when the caller stops iterating it, or when the node service goes away.
+    public func blocks() -> AsyncStream<Block> {
+        let channel = subscribeToBlocks()
+        return channel.stream { [weak self] in await self?.unsubscribe(channel) }
+    }
+
+    /// Subscribes to relayed blocks, with backpressure: each send waits for the subscriber.
+    package func subscribeToBlocks() -> AsyncChannel<Block> {
         blockChannels.append(.init())
         return blockChannels.last!
     }
 
-    /// Unsubscribe from new block updates.
-    public func unsubscribe(_ channel: AsyncChannel<Block>) {
+    /// Removes a subscription to relayed blocks.
+    package func unsubscribe(_ channel: AsyncChannel<Block>) {
         channel.finish()
         blockChannels.removeAll(where: { $0 === channel })
     }
 
-    /// Starts the handshake process but only if its an outgoing peer – i.e. we initiated the connection. Generates a child task for delivering the initial version message.
+    /// Starts the handshake with a peer on a connection this node started: queues its `version`, `wtxidrelay` and
+    /// `sendaddrv2` for ``popMessage(for:)``.
+    ///
+    /// Does nothing for a peer that started the connection.
     public func connect(_ id: PeerID) async {
         guard let peer = state.peers[id], peer.outgoing else { return }
 
@@ -319,14 +349,17 @@ public actor NodeService: Sendable {
         enqueue(.sendaddrv2, to: id)
     }
 
-    /// Consume the next message from the outgoing queue.
-    public func popMessage(_ id: PeerID) -> NetworkMessage? {
+    /// Takes the next message the node has queued for a peer: its answers to the peer's messages, in order.
+    ///
+    /// After ``connect(_:)`` and after each ``processMessage(_:from:)``, send the peer every queued message, until
+    /// this returns `nil`.
+    public func popMessage(for id: PeerID) -> NetworkMessage? {
         guard let peer = state.peers[id], !peer.outbox.isEmpty else { return nil }
         return state.peers[id]!.outbox.removeFirst()
     }
 
-    // Sends a ping message to a peer. Creates a new child task.
-    public func sendPingTo(_ id: PeerID, useQueue: Bool = false) async {
+    /// Sends a ping to a peer, and disconnects it if no pong comes in time.
+    package func sendPingTo(_ id: PeerID, useQueue: Bool = false) async {
         guard let peer = state.peers[id], peer.lastPingNonce == nil else { return }
 
         // Prepare pong check
@@ -350,22 +383,31 @@ public actor NodeService: Sendable {
         }
     }
 
-    /// Process an incoming message from a peer. This will sometimes result in sending out one or more messages back to the peer. The function will ultimately create a child task per message sent.
-    public func processMessage(_ message: NetworkMessage, from id: PeerID) async throws {
-        // Explicitly start a new root trace per network message
-        try await withSpan(
-            "p2p.\(message.command)",
-            context: .topLevel,
-            ofKind: .server
-        ) { span in
+    /// Processes a message from a peer.
+    ///
+    /// The node may answer: send the peer what ``popMessage(for:)`` then returns.
+    ///
+    /// - Throws: ``NodeError`` when the peer broke the protocol, or sent a block the blockchain couldn't accept.
+    ///   Disconnect the peer.
+    public func processMessage(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        // Explicitly start a new root trace per network message. The span's closure throws untyped errors, so the
+        // node's error comes back as a result.
+        let result = await withSpan("p2p.\(message.command)", context: .topLevel, ofKind: .server) { span in
             span.attributes["p2p.peer.id"] = id
             span.attributes["p2p.command"] = message.command.rawValue
-            try await processMessagePrivate(message, from: id)
+            do throws(NodeError) {
+                try await processMessagePrivate(message, from: id)
+                return Result<Void, NodeError>.success(())
+            } catch {
+                span.recordError(error)
+                return .failure(error)
+            }
         }
+        try result.get()
     }
 
     /// Process an incoming message from a peer. This will sometimes result in sending out one or more messages back to the peer. The function will ultimately create a child task per message sent.
-    private func processMessagePrivate(_ message: NetworkMessage, from id: PeerID) async throws {
+    private func processMessagePrivate(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
         logger.info("Received \(message.command) (\(message.binarySize)) from \(id)")
         metrics.messagesReceived.increment()
         // Postpone the next ping
@@ -384,7 +426,7 @@ public actor NodeService: Sendable {
 
         // First message must always be `version`.
         if peer.version == nil, message.command != .version {
-            throw Error.versionMissing
+            throw NodeError.versionMissing
         }
 
         switch message.command {
@@ -447,7 +489,7 @@ public actor NodeService: Sendable {
 
     /// Request headers from a specific peer.
     private func requestHeaders(_ id: PeerID) async {
-        guard state.peers[id] != nil else { preconditionFailure() }
+        guard state.peers[id] != nil else { return }
         let locatorHashes = await blockchain.blockLocator()
         let getHeaders = GetHeadersMessage(locator: locatorHashes)
         enqueue(.getheaders, payload: getHeaders.data, to: id)
@@ -636,7 +678,7 @@ public actor NodeService: Sendable {
     }
 
     /// Processes an incoming version message as part of the handshake.
-    private func processVersion(_ message: NetworkMessage, from id: PeerID) async throws(Error) {
+    private func processVersion(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
         guard let peer = state.peers[id], peer.version == nil else {
             // Ignore redundant version message.
             return
@@ -701,13 +743,13 @@ public actor NodeService: Sendable {
     }
 
     /// BIP339
-    private func processWTXIDRelay(from id: PeerID) throws {
+    private func processWTXIDRelay(from id: PeerID) throws(NodeError) {
         guard let peer = state.peers[id] else { return }
 
         // Disconnect state.peers that send a WTXIDRELAY message after VERACK.
         if peer.versionAckReceived {
             // Because we disconnect nodes that don't signal for WTXID relay, this code will never be reached.
-            throw Error.requestedWTXIDRelayAfterVerack
+            throw NodeError.requestedWTXIDRelayAfterVerack
         }
 
         state.peers[id]!.witnessRelayPreferenceReceived = true
@@ -719,13 +761,13 @@ public actor NodeService: Sendable {
     }
 
     /// BIP155
-    private func processSendAddrV2(from id: PeerID) throws {
+    private func processSendAddrV2(from id: PeerID) throws(NodeError) {
         guard let peer = state.peers[id] else { return }
 
         // Disconnect state.peers that send a SENDADDRV2 message after VERACK.
         if peer.versionAckReceived {
             // Because we disconnect nodes that don't ask for v2, this code will never be reached.
-            throw Error.requestedV2AddrAfterVerack
+            throw NodeError.requestedV2AddrAfterVerack
         }
 
         state.peers[id]!.v2AddressPreferenceReceived = true
@@ -736,7 +778,7 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processVerack(from id: PeerID) async throws {
+    private func processVerack(from id: PeerID) async throws(NodeError) {
         guard let peer = state.peers[id] else { return }
 
         if peer.versionAckReceived {
@@ -746,12 +788,12 @@ public actor NodeService: Sendable {
 
         // BIP339
         if !peer.witnessRelayPreferenceReceived {
-            throw Error.missingWTXIDRelayPreference
+            throw NodeError.missingWTXIDRelayPreference
         }
 
         // BIP155
         if !peer.v2AddressPreferenceReceived {
-            throw Error.missingV2AddrPreference
+            throw NodeError.missingV2AddrPreference
         }
 
         var sendPong = PongMessage?.none
@@ -793,11 +835,11 @@ public actor NodeService: Sendable {
         await sendFeeFilterIfChanged(to: id)
     }
 
-    private func processPing(_ message: NetworkMessage, from id: PeerID) async throws {
+    private func processPing(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
         guard let peer = state.peers[id] else { return }
 
         guard let ping = try? PingMessage(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         let pong = PongMessage(nonce: ping.nonce)
@@ -810,15 +852,15 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processPong(_ message: NetworkMessage, from id: PeerID) throws {
+    private func processPong(_ message: NetworkMessage, from id: PeerID) throws(NodeError) {
         guard let peer = state.peers[id] else { return }
 
         guard let pong = try? PongMessage(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         guard let nonce = peer.lastPingNonce, pong.nonce == nonce else {
-            throw Error.pingPongMismatch
+            throw NodeError.pingPongMismatch
         }
 
         state.peers[id]?.lastPingNonce = nil
@@ -830,17 +872,17 @@ public actor NodeService: Sendable {
 
         guard let compactBlocksVersion = peer.compactBlocksVersion, compactBlocksVersion >= Self.minCompactBlocksVersion
         else {
-            throw Error.unsupportedCompactBlocksVersion
+            throw NodeError.unsupportedCompactBlocksVersion
         }
         state.peers[id]?.compactBlocksVersionLocked = true
     }
 
     /// BIP152
-    private func processSendCompact(_ message: NetworkMessage, from id: PeerID) throws {
+    private func processSendCompact(_ message: NetworkMessage, from id: PeerID) throws(NodeError) {
         guard let peer = state.peers[id] else { return }
 
         guard let sendCompact = try? SendCompactMessage(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         // We let the negotiation play out for versions lower than our max supported. When version is finally locked we will enforce our minimum supported version as well.
@@ -851,21 +893,21 @@ public actor NodeService: Sendable {
     }
 
     /// BIP133
-    private func processFeeFilter(_ message: NetworkMessage, from id: PeerID) throws {
+    private func processFeeFilter(_ message: NetworkMessage, from id: PeerID) throws(NodeError) {
         guard let feeFilter = try? FeeFilterMessage(message.payload) else {
             logger.error("Could not parse fee filter message")
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         state.peers[id]?.feeFilterRate = feeFilter.feeRate
     }
 
-    private func processGetHeaders(_ message: NetworkMessage, from id: PeerID) async throws {
+    private func processGetHeaders(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
         guard state.peers[id] != nil else { return }
 
         guard let getHeaders = try? GetHeadersMessage(message.payload) else {
             logger.error("Could not parse get headers message")
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         logger.info("getheaders: \(getHeaders.locator.first?.displayHex ?? "-")")
@@ -874,11 +916,11 @@ public actor NodeService: Sendable {
         enqueue(.headers, payload: headersMessage.data, to: id)
     }
 
-    private func processHeaders(_ message: NetworkMessage, from id: PeerID) async throws {
+    private func processHeaders(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
         guard state.peers[id] != nil else { return }
 
         guard let headersMessage = try? HeadersMessage(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         state.peers[id]!.registerKnownBlocks(headersMessage.headers.map(\.id))
@@ -977,16 +1019,16 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processSendHeaders(from id: PeerID) async throws {
+    private func processSendHeaders(from id: PeerID) async throws(NodeError) {
         guard state.peers[id] != nil else { return }
         state.peers[id]!.prefersHeaders = true
     }
 
-    private func processBlock(_ message: NetworkMessage, from id: PeerID) async throws {
-        guard state.peers[id] != nil else { preconditionFailure() }
+    private func processBlock(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        guard state.peers[id] != nil else { return }
 
         guard let block = try? Block(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         logger.debug("Received block \(block.idHex)")
@@ -995,8 +1037,14 @@ public actor NodeService: Sendable {
         let removed = state.peers[id]?.inTransitBlocks.remove(block.id)
 
         processingBlocks.insert(block.id)
-        let headerProcessingResult = try await blockchain.processBlock(
-            block, isRequested: removed != nil, immediate: false)
+        let headerProcessingResult: SingleHeaderProcessingResult
+        do {
+            headerProcessingResult = try await blockchain.processBlock(
+                block, isRequested: removed != nil, immediate: false)
+        } catch {
+            processingBlocks.remove(block.id)
+            throw .blockchain(error)
+        }
 
         updatePeer(id, with: headerProcessingResult)
 
@@ -1032,11 +1080,11 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processGetData(_ message: NetworkMessage, from id: PeerID) async throws {
-        guard state.peers[id] != nil else { preconditionFailure() }
+    private func processGetData(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        guard state.peers[id] != nil else { return }
 
         guard let getDataMessage = try? GetDataMessage(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         if await blockchain.isInitialBlockDownload {
@@ -1069,11 +1117,11 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processInventory(_ message: NetworkMessage, from id: PeerID) async throws {
-        guard state.peers[id] != nil else { preconditionFailure() }
+    private func processInventory(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        guard state.peers[id] != nil else { return }
 
         guard let inventoryMessage = try? InventoryMessage(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         var blockIDs = [BlockHash]()
@@ -1102,14 +1150,14 @@ public actor NodeService: Sendable {
         enqueue(.getdata, payload: getData.data, to: id)
     }
 
-    private func processTx(_ message: NetworkMessage, from id: PeerID) async throws {
-        guard state.peers[id] != nil else { preconditionFailure() }
+    private func processTx(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        guard state.peers[id] != nil else { return }
 
         let tx: Transaction
         do {
             tx = try Transaction(message.payload)
         } catch {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
         if await blockchain.isInitialBlockDownload {
             return
@@ -1122,11 +1170,11 @@ public actor NodeService: Sendable {
         }
     }
 
-    private func processCompactBlock(_ message: NetworkMessage, from id: PeerID) async throws {
-        guard state.peers[id] != nil else { preconditionFailure() }
+    private func processCompactBlock(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        guard state.peers[id] != nil else { return }
 
         guard let compactBlockMessage = try? CompactBlockMessage(message.payload) else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
 
         let header = compactBlockMessage.header
@@ -1135,7 +1183,7 @@ public actor NodeService: Sendable {
         let txCount = compactBlockMessage.shortIDs.count + compactBlockMessage.prefilledTransactions.count
         // The indices ascend, so the last must be in the block for all of them to be.
         guard compactBlockMessage.prefilledTransactions.last.map({ $0.index < txCount }) ?? true else {
-            throw Error.invalidPayload
+            throw NodeError.invalidPayload
         }
         var txs: [Transaction?] = .init(repeating: nil, count: txCount)
 
@@ -1167,9 +1215,17 @@ public actor NodeService: Sendable {
             precondition(block.txs.count == txs.count)
 
             // TODO-005: Make handshake sends non-blocking
-            headerProcessingResult = try await blockchain.processBlock(block, isRequested: true, immediate: true)
+            do {
+                headerProcessingResult = try await blockchain.processBlock(block, isRequested: true, immediate: true)
+            } catch {
+                throw .blockchain(error)
+            }
         } else {
-            headerProcessingResult = try await blockchain.processHeader(header)
+            do {
+                headerProcessingResult = try await blockchain.processHeader(header)
+            } catch {
+                throw .blockchain(error)
+            }
 
             pendingBlockTxs[header.id] = txs
             let getBlockTxs = GetBlockTransactionsMessage(
@@ -1179,8 +1235,8 @@ public actor NodeService: Sendable {
         updatePeer(id, with: headerProcessingResult)
     }
 
-    private func processGetBlockTxs(_ message: NetworkMessage, from id: PeerID) async throws(Error) {
-        guard state.peers[id] != nil else { preconditionFailure() }
+    private func processGetBlockTxs(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        guard state.peers[id] != nil else { return }
         guard let getBlockTxsMessage = try? GetBlockTransactionsMessage(message.payload) else {
             throw .invalidPayload
         }
@@ -1196,8 +1252,8 @@ public actor NodeService: Sendable {
         enqueue(.blocktxn, payload: blockTxs.data, to: id)
     }
 
-    private func processBlockTxs(_ message: NetworkMessage, from id: PeerID) async throws(Error) {
-        guard state.peers[id] != nil else { preconditionFailure() }
+    private func processBlockTxs(_ message: NetworkMessage, from id: PeerID) async throws(NodeError) {
+        guard state.peers[id] != nil else { return }
 
         guard let blockTxsMessage = try? BlockTransactionsMessage(message.payload) else {
             throw .invalidPayload
@@ -1226,7 +1282,7 @@ public actor NodeService: Sendable {
             // TODO-005: Make handshake sends non-blocking
             headerProcessingResult = try await blockchain.processBlock(block, isRequested: true, immediate: true)
         } catch {
-            throw .invalidBlock
+            throw .blockchain(error)
         }
         updatePeer(id, with: headerProcessingResult)
     }
@@ -1234,7 +1290,4 @@ public actor NodeService: Sendable {
     static let minCompactBlocksVersion = 2
     static let maxCompactBlocksVersion = 2
 
-    private func removeContinuation(_ continuation: AsyncStream<Stats>.Continuation) {
-        continuations.removeAll { $0 == continuation }
-    }
 }

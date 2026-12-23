@@ -6,7 +6,7 @@ import Foundation
 /// Transaction checking.
 extension Transaction {
     /// An error while checking a bitcoin transaction.
-    public enum ValidationError: Error {
+    public enum ValidationError: Error, Equatable {
         /// The transaction has no inputs.
         case missingInputs
 
@@ -534,7 +534,7 @@ extension Transaction {
 
 /// A relay policy rule that a valid transaction breaks, so the mempool doesn't accept it (Bitcoin Core's standardness
 /// rules).
-public enum PolicyViolation: Swift.Error {
+public enum PolicyViolation: Swift.Error, Equatable {
     // Transaction.isStandard
 
     /// The transaction's version isn't a standard one.
