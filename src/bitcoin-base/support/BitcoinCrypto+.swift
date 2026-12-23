@@ -8,7 +8,7 @@ public import struct BitcoinCrypto.SecretKey
 /// Extensions for BIP341 taproot.
 extension SecretKey {
     public func taprootSecretKey(_ scriptTree: TapscriptTree? = nil) -> Self {
-        let merkleRoot: [UInt8] = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { [] }
+        let merkleRoot = scriptTree?.merkleRoot ?? []
         let tweak = xOnlyPublicKey.tapTweak(merkleRoot: merkleRoot)
         guard let tweaked = xOnlyTweaked(by: tweak) else {
             preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
@@ -38,7 +38,7 @@ extension PublicKey {
 
     /// Used in BitcoinWallet/TaprootAddress.
     package func taprootOutputKey(_ scriptTree: TapscriptTree? = nil) -> PublicKey {
-        let merkleRoot: [UInt8] = if let scriptTree { scriptTree.calcMerkleRoot().1 } else { [] }
+        let merkleRoot = scriptTree?.merkleRoot ?? []
         return taprootOutputKey(merkleRoot: merkleRoot)
     }
 
@@ -55,34 +55,20 @@ extension PublicKey {
     package func computeControlBlocks(_ givenScriptTree: TapscriptTree?) -> (
         merkleRoot: [UInt8], leafHashes: [[UInt8]], controlBlocks: [[UInt8]]
     ) {
-        guard let givenScriptTree else {
-            return ([], [], [])
-        }
-        let (treeInfo, merkleRoot) = givenScriptTree.calcMerkleRoot()
-        let leafHashes = treeInfo.map {
-            let (leaf, _) = $0
-            return leaf.leafHash
-        }
-        let controlBlocks = treeInfo.map { leafInfo in
-            let (scriptLeaf, path) = leafInfo
-            guard case .leaf(let leafVersion, _) = scriptLeaf else { fatalError() }
-            return computeControlBlock(merkleRoot: merkleRoot, leafVersion: leafVersion, path: path)
-        }
-        return (merkleRoot, leafHashes, controlBlocks)
+        guard let givenScriptTree else { return ([], [], []) }
+        let (leaves, merkleRoot) = givenScriptTree.leavesWithPaths()
+        return (
+            merkleRoot, leaves.map(\.leaf.hash),
+            leaves.map { controlBlock(merkleRoot: merkleRoot, leaf: $0.leaf, path: $0.path) }
+        )
     }
 
-    /// Self is an x-only public key.
-    private func computeControlBlock(merkleRoot: [UInt8], leafVersion: Int, path: [UInt8]) -> [UInt8] {
+    /// The control block for a leaf with merkle path `path` in the tree with `merkleRoot`, with this as the
+    /// internal key; only its X coordinate counts.
+    package func controlBlock(merkleRoot: [UInt8], leaf: TapscriptTree.Leaf, path: [UInt8]) -> [UInt8] {
         let outputKey = taprootOutputKey(merkleRoot: merkleRoot)
-        let outputKeyYParityBit = UInt8(outputKey.hasEvenY ? 0 : 1)
-        let controlByte = [UInt8(leafVersion) + outputKeyYParityBit]
-
-        var controlBlock = [UInt8]()
-        controlBlock.reserveCapacity(controlByte.count + xOnlyData.count + path.count)
-        controlBlock.append(contentsOf: controlByte)
-        controlBlock.append(contentsOf: xOnlyData)
-        controlBlock.append(contentsOf: path)
-        return controlBlock
+        let controlByte = UInt8(leaf.version) | (outputKey.hasEvenY ? 0 : 1)
+        return [controlByte] + Array(xOnlyData) + path
     }
 }
 

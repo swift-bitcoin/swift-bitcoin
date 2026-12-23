@@ -55,14 +55,11 @@ extension Descriptor {
     private static func scriptTree(_ tree: TapTree) -> TapscriptTree? {
         switch tree {
         case .leaf(let leaf):
-            leaf.miniscript.map { .leaf(Int(tapscriptLeafVersion), Script($0.evaluated).data) }
+            leaf.miniscript.map { .leaf(.init(Script($0.evaluated))) }
         case .branch(let left, let right):
             scriptTree(left).flatMap { left in scriptTree(right).map { .branch(left, $0) } }
         }
     }
-
-    /// BIP342's leaf version.
-    private static let tapscriptLeafVersion: UInt8 = 0xc0
 
     /// The key a key expression stands for.
     private static func resolved(_ key: DescriptorKey) -> PublicKey? { (try? key.resolved()) ?? nil }

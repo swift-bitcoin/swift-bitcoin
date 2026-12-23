@@ -1242,3 +1242,10 @@ struct BIP341Tests {
             ]))
     }
 }
+
+extension TapscriptTree {
+    /// A leaf from its version and serialized script, the form of the BIP341 test vectors.
+    fileprivate static func leaf(_ version: Int, _ script: [UInt8]) -> Self {
+        .leaf(Leaf(Script(script[...]), version: version)!)
+    }
+}

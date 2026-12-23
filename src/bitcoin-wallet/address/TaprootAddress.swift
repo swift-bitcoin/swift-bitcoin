@@ -37,15 +37,9 @@ public struct TaprootAddress: AddressProtocol {
     }
 
     public init(_ internalKey: PublicKey, scripts: [Script] = [], network: WalletNetwork = .mainnet) {
-        precondition(scripts.count <= 8)
-        precondition(internalKey.hasEvenY)
+        // Only the internal key's X coordinate counts, and a tree takes any number of scripts.
         self.network = network
-        if scripts.isEmpty {
-            outputKey = internalKey.taprootOutputKey().xOnlyNormalized!
-            return
-        }
-        let scriptTree = TapscriptTree(scripts.map(\.data), leafVersion: 192)
-        outputKey = internalKey.taprootOutputKey(scriptTree).xOnlyNormalized!
+        outputKey = internalKey.taprootOutputKey(TapscriptTree(scripts)).xOnlyNormalized!
     }
 
     public let network: WalletNetwork

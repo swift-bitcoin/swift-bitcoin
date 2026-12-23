@@ -5,7 +5,7 @@ package import struct BitcoinCrypto.ECDSASignature
 
 extension Script {
     /// A script operation.
-    public enum Operation: Equatable, Sendable {
+    public enum Operation: Hashable, Sendable {
         case zero
         case pushBytes([UInt8])
         case pushData1([UInt8])

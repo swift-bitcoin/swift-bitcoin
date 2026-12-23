@@ -147,11 +147,22 @@ struct MalformedInputTests {
 
     @Test("A tapscript tree takes any number of leaves", arguments: [1, 2, 3, 8, 9, 17])
     func tapscriptTreeLeaves(count: Int) throws {
-        let scripts = (0..<count).map { [UInt8(truncatingIfNeeded: $0), 0x51] }
-        let tree = try #require(TapscriptTree(scripts, leafVersion: 0xc0))
-        let (leaves, _) = tree.calcMerkleRoot()
-        #expect(leaves.count == count)
-        #expect(TapscriptTree([], leafVersion: 0xc0) == nil)
+        let scripts = (0..<count).map { Script([.encodeMinimally($0), .drop, .constant(1)]) }
+        let tree = try #require(TapscriptTree(scripts))
+        #expect(tree.leaves.map(\.script) == scripts)
+        #expect(TapscriptTree([Script]()) == nil)
+
+        // Every leaf spends with its control block.
+        let internalKey = SecretKey().publicKey
+        let prevout = TransactionOutput(value: 1, script: .payToTaproot(internalKey: internalKey, script: tree))
+        for (i, script) in scripts.enumerated() {
+            let controlBlock = try #require(tree.controlBlock(forLeafAt: i, internalKey: internalKey))
+            let tx = Transaction(
+                version: .v2, ins: [.init(outpoint: .coinbase, witness: .init([script.serialized, controlBlock]))],
+                outs: [])
+            #expect(throws: Never.self) { try tx.verifyScripts(prevouts: [prevout]) }
+        }
+        #expect(tree.controlBlock(forLeafAt: count, internalKey: internalKey) == nil)
     }
 
     // MARK: - Signature hashes and verification

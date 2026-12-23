@@ -288,16 +288,17 @@ struct BaseDocumentationExamples {
         let pubkey3 = sk3.xOnlyPublicKey
 
         let tapscript = Script([
-            .encodeMinimally(pubkey1.xOnlyData.span),
+            .pushBytes(pubkey1.xOnlyRepresentation),
             .checkSig,
-            .encodeMinimally(pubkey2.xOnlyData.span),
+            .pushBytes(pubkey2.xOnlyRepresentation),
             .checkSigAdd,
-            .encodeMinimally(pubkey3.xOnlyData.span),
+            .pushBytes(pubkey3.xOnlyRepresentation),
             .checkSigAdd,
             .constant(2),
             .equal,
-        ]).data
-        let scriptTree = TapscriptTree.leaf(0xc0, tapscript)
+        ])
+        let leaf = TapscriptTree.Leaf(tapscript)
+        let scriptTree = TapscriptTree.leaf(leaf)
 
         let fund = Transaction(
             ins: [.init(outpoint: .coinbase)],
@@ -314,14 +315,13 @@ struct BaseDocumentationExamples {
 
         // Same sighash for all signatures
         let input = 0
-        let leafIndex = 0 // The leaf index in the script tree.
+        let controlBlock = try #require(scriptTree.controlBlock(forLeafAt: 0, internalKey: internalKey))
 
-        let (_, leafHashes, controlBlocks) = internalKey.computeControlBlocks(scriptTree)
-
+        // Signatures in a tapscript commit to the leaf.
         let sighashType = SighashType?.none
         let sighash = try spend.taprootSignatureHash(
-            input: input, sighashType: sighashType, prevouts: prevouts, tapscriptExtension: .init(tapLeafHash: leafHashes[leafIndex])
-        )
+            input: input, sighashType: sighashType, prevouts: prevouts,
+            tapscriptExtension: TapscriptExtension(tapLeafHash: leaf.hash))
         let sig1 = sk1.schnorrSignature(forHash: sighash)
         let sigExt1 = SchnorrSignature.Extended(sig1, sighashType: sighashType)
         let sig3 = sk3.schnorrSignature(forHash: sighash)
@@ -331,8 +331,8 @@ struct BaseDocumentationExamples {
             sigExt3.data,
             [],
             sigExt1.data,
-            tapscript,
-            controlBlocks[0],
+            tapscript.serialized,
+            controlBlock,
         ])
 
         try spend.verifyScripts(prevouts: prevouts)

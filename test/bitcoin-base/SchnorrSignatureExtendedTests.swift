@@ -58,7 +58,7 @@ struct SchnorrSignatureExtendedTests {
     /// Two P2TR inputs locked to `secretKey` (by key path, or by a `<key> OP_CHECKSIG` leaf) and `outputs` outputs.
     private func spending(leaf: Bool, outputs: Int) -> (Transaction, [TransactionOutput], TapscriptTree) {
         let internalKey = secretKey.xOnlyPublicKey
-        let tree = TapscriptTree([Script([.pushBytes([UInt8](internalKey.xOnlyData)), .checkSig]).data], leafVersion: 0xc0)!
+        let tree = TapscriptTree([Script([.pushBytes([UInt8](internalKey.xOnlyData)), .checkSig])])!
         let prevout = TransactionOutput(
             value: 100_000, script: .payToTaproot(internalKey: internalKey, script: leaf ? tree : nil))
         let funding = Transaction(ins: [], outs: [prevout, prevout])
@@ -79,8 +79,8 @@ struct SchnorrSignatureExtendedTests {
             tapscriptExtension: leaf ? .init(tapLeafHash: leafHashes[0]) : nil)
         let signingKey = leaf ? secretKey : secretKey.taprootSecretKey()
         let sig = signingKey.schnorrSignature(forHash: sighash.data).data + suffix
-        guard case .leaf(_, let script) = tree else { fatalError() }
-        tx.ins[input].witness = .init(leaf ? [sig, script, controlBlocks[0]] : [sig])
+        guard case .leaf(let tapLeaf) = tree else { fatalError() }
+        tx.ins[input].witness = .init(leaf ? [sig, tapLeaf.script.serialized, controlBlocks[0]] : [sig])
         var runtime = ScriptRuntime(.standard, tx: tx, input: input, prevouts: prevouts)
         try tx.verifyScript(&runtime)
     }
@@ -129,7 +129,7 @@ struct SchnorrSignatureExtendedTests {
         #expect(throws: ScriptError.invalidSchnorrSignature) { try tx.verifyScript(&runtime) }
 
         // Script path: a valid internal key and leaf can never commit to it.
-        let tree = TapscriptTree([[0x51]], leafVersion: 0xc0)  // OP_TRUE
+        let tree = TapscriptTree([Script([.constant(1)])])
         let (_, _, controlBlocks) = secretKey.xOnlyPublicKey.computeControlBlocks(tree)
         tx.ins[0].witness = .init([[0x51], controlBlocks[0]])
         runtime = ScriptRuntime(.standard, tx: tx, input: 0, prevouts: [prevout])
@@ -144,8 +144,8 @@ struct SchnorrSignatureExtendedTests {
         // A 32-byte key is a BIP340 key whatever its value. Were it taken as an unknown key type once the
         // initializer rejects it, its signature would be considered valid, which Bitcoin Core never does.
         let internalKey = secretKey.xOnlyPublicKey
-        let script = Script([.pushBytes(key), .checkSig]).data
-        let tree = TapscriptTree([script], leafVersion: 0xc0)
+        let script = Script([.pushBytes(key), .checkSig]).serialized
+        let tree = TapscriptTree([Script(script[...])])
         let prevout = TransactionOutput(value: 100_000, script: .payToTaproot(internalKey: internalKey, script: tree))
         let funding = Transaction(ins: [], outs: [prevout])
         var tx = Transaction(ins: [.init(outpoint: .init(tx: funding.id, out: 0)!)], outs: [.init(value: 90_000)])

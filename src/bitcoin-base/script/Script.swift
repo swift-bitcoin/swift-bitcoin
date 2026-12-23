@@ -13,7 +13,7 @@ public import struct BitcoinCrypto.VarInt // Internal
 /// A fully decoded Bitcoin script and its associated signature version.
 ///
 /// If there is a portion of the data that cannot be parsed it will be stored in ``Script/unparsable``.
-public struct Script: Equatable, Sendable {
+public struct Script: Hashable, Sendable {
     // MARK: - Initializers
 
     /// Creates a script from a list of operations.
