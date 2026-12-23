@@ -29,10 +29,10 @@ struct TxTests {
             #expect(tx.data == expectedTransactionData)
 
             let expectedVersion = txInfo.version
-            #expect(tx.version.versionValue == expectedVersion)
+            #expect(tx.version.rawValue == expectedVersion)
 
             let expectedLocktime = txInfo.locktime
-            #expect(tx.locktime.locktimeValue == expectedLocktime)
+            #expect(tx.locktime.rawValue == expectedLocktime)
 
             guard let expectedID = TransactionIdentifier(displayHex: txInfo.txid) /* [UInt8](hex: txInfo.txid) */,
                 let expectedWitnessID = WitnessTransactionIdentifier(
@@ -64,7 +64,7 @@ struct TxTests {
                 let input = tx.ins[i]
 
                 let expectedSequence = vinData.sequence
-                #expect(input.sequence.sequenceValue == expectedSequence)
+                #expect(input.sequence.rawValue == expectedSequence)
 
                 if let coinbase = vinData.coinbase {
                     guard let expectedCoinbase = [UInt8](hex: coinbase) else {

@@ -8,24 +8,26 @@ extension Transaction.Input {
     /// The sequence value of a ``Transaction/Input``.
     ///
     /// On version 2 transactions this field is used to indicate a lock time relative to the output being spent. Until the coin is as old as the indicated number of blocks or time interval the transaction will not be validated or mined.
-    public struct Sequence: Equatable, Sendable {
-        /// Creates a sequence with a specific value. Use only in verion 1 transactions.
-        /// - Parameter sequenceValue: The number value of this sequence field.
+    public struct Sequence: RawRepresentable, Hashable, Sendable {
+        /// Creates a sequence from its numeric value.
         ///
-        /// - Returns: `nil` unless `sequenceValue` fits the field's 32 bits: `0...UInt32.max`.
-        public init?(_ sequenceValue: Int) {
-            guard (0...Int(UInt32.max)).contains(sequenceValue) else { return nil }
-            self.init(unchecked: sequenceValue)
+        /// In a version 2 transaction, a value without the BIP68 disable flag is a relative lock time: prefer
+        /// ``init(locktimeBlocks:)`` and ``init(locktimeSeconds:)`` for those.
+        ///
+        /// - Returns: `nil` unless `rawValue` fits the field's 32 bits: `0...UInt32.max`.
+        public init?(rawValue: Int) {
+            guard (0...Int(UInt32.max)).contains(rawValue) else { return nil }
+            self.init(unchecked: rawValue)
         }
 
-        package init(unchecked sequenceValue: Int) {
-            self.sequenceValue = sequenceValue
+        package init(unchecked rawValue: Int) {
+            self.rawValue = rawValue
         }
 
         /// Creates a sequence from a relative lock time specified in blocks (version 2 transactions only).
         /// - Parameter blocks: How many blocks need to be mined from the creation of the previous output.
         public init?(locktimeBlocks blocks: Int) {
-            guard blocks >= Self.zeroLocktimeBlocks.sequenceValue && blocks <= Self.locktimeMask else {
+            guard blocks >= Self.zeroLocktimeBlocks.rawValue && blocks <= Self.locktimeMask else {
                 return nil
             }
             self.init(unchecked: blocks)
@@ -34,38 +36,38 @@ extension Transaction.Input {
         /// Creates a sequence from a relative locktime specified as a seconds interval (coin age). Use only with version 2 transactions.
         /// - Parameter seconds: How many seconds need to pass from the creation of the previous output.
         public init?(locktimeSeconds seconds: Int) {
-            guard seconds >= Self.initial.sequenceValue && seconds <= Self.maxSeconds else {
+            guard seconds >= Self.initial.rawValue && seconds <= Self.maxSeconds else {
                 return nil
             }
             self.init(unchecked: Self.locktimeClockFlag | (seconds >> Self.granularity))
         }
 
         /// The numeric sequence value.
-        public let sequenceValue: Int
+        public let rawValue: Int
     }
 }
 
 extension Transaction.Input.Sequence {
     public var isLocktimeDisabled: Bool {
-        sequenceValue & Self.locktimeDisableFlag != 0
+        rawValue & Self.locktimeDisableFlag != 0
     }
 
     public var isLocktimeBlocks: Bool {
-        sequenceValue & Self.locktimeClockFlag == 0
+        rawValue & Self.locktimeClockFlag == 0
     }
 
     public var locktimeBlocks: Int? {
         guard !isLocktimeDisabled && isLocktimeBlocks else {
             return nil
         }
-        return sequenceValue & Self.locktimeMask
+        return rawValue & Self.locktimeMask
     }
 
     public var locktimeSeconds: Int? {
         guard !isLocktimeDisabled && !isLocktimeBlocks else {
             return nil
         }
-        return (sequenceValue & Self.locktimeMask) << Self.granularity
+        return (rawValue & Self.locktimeMask) << Self.granularity
     }
 
     public static let initial = Self(unchecked: 0)
@@ -99,6 +101,6 @@ extension Transaction.Input.Sequence: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt32(sequenceValue), as: UInt32.self, .littleEndian)
+        out.append(UInt32(rawValue), as: UInt32.self, .littleEndian)
     }
 }

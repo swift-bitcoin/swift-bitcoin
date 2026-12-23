@@ -330,12 +330,12 @@ extension PartiallySignedTransaction {
         let preimages = input.sha256Preimages.union(input.hash256Preimages).union(input.ripemd160Preimages)
             .union(input.hash160Preimages)
         guard let tx else { return Satisfier(signatures: signatures, preimages: Array(preimages)) }
-        let sequence = tx.ins[i].sequence.sequenceValue
+        let sequence = tx.ins[i].sequence.rawValue
         return Satisfier(
             signatures: signatures, preimages: Array(preimages),
             // Relative timelocks need version 2; absolute ones an input that isn't final.
             sequence: tx.version >= .v2 ? sequence : nil,
-            lockTime: sequence != 0xffff_ffff ? tx.locktime.locktimeValue : nil)
+            lockTime: sequence != 0xffff_ffff ? tx.locktime.rawValue : nil)
     }
 
     /// The signature of the key with HASH160 `hash`.

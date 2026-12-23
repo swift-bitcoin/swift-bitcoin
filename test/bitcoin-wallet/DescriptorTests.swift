@@ -89,7 +89,7 @@ struct DescriptorTests {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
-            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(sequence)!)],
+            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: sequence)!)],
             outs: [.init(value: 90_000, script: prevout.script)])
         let witness: [[UInt8]]
         if case .wsh(let miniscript) = descriptor {

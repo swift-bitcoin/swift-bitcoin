@@ -11,29 +11,29 @@ struct MalformedInputTests {
 
     @Test("A locktime outside 32 bits is rejected")
     func locktimeRange() {
-        #expect(Transaction.Locktime(-1) == nil)
-        #expect(Transaction.Locktime(Int(UInt32.max) + 1) == nil)
-        #expect(Transaction.Locktime(0) == .disabled)
-        #expect(Transaction.Locktime(Int(UInt32.max)) == .maxClock)
+        #expect(Transaction.Locktime(rawValue: -1) == nil)
+        #expect(Transaction.Locktime(rawValue: Int(UInt32.max) + 1) == nil)
+        #expect(Transaction.Locktime(rawValue: 0) == .disabled)
+        #expect(Transaction.Locktime(rawValue: Int(UInt32.max)) == .maxClock)
     }
 
     @Test("The latest clock locktime is the largest 32-bit value")
     func maxClock() {
-        #expect(Transaction.Locktime.maxClock.locktimeValue == 0xffff_ffff)
+        #expect(Transaction.Locktime.maxClock.rawValue == 0xffff_ffff)
         #expect(Transaction.Locktime.maxClock.secondsSince1970 == 0xffff_ffff)
     }
 
     @Test("A sequence outside 32 bits is rejected")
     func sequenceRange() {
-        #expect(Transaction.Input.Sequence(-1) == nil)
-        #expect(Transaction.Input.Sequence(Int(UInt32.max) + 1) == nil)
-        #expect(Transaction.Input.Sequence(Int(UInt32.max)) == .final)
+        #expect(Transaction.Input.Sequence(rawValue: -1) == nil)
+        #expect(Transaction.Input.Sequence(rawValue: Int(UInt32.max) + 1) == nil)
+        #expect(Transaction.Input.Sequence(rawValue: Int(UInt32.max)) == .final)
     }
 
     @Test("A relative locktime in seconds sets the BIP68 time flag")
     func sequenceSeconds() throws {
         let sequence = try #require(Transaction.Input.Sequence(locktimeSeconds: 512 * 10))
-        #expect(sequence.sequenceValue == 1 << 22 | 10)
+        #expect(sequence.rawValue == 1 << 22 | 10)
         #expect(!sequence.isLocktimeBlocks)
         #expect(sequence.locktimeSeconds == 512 * 10)
         #expect(Transaction.Input.Sequence(locktimeSeconds: 0) == .zeroLocktimeSeconds)

@@ -4,12 +4,12 @@ public import struct BitcoinCrypto.SchnorrSignature
 extension SchnorrSignature {
     /// A signature with sighash type extension.
     public struct Extended: Equatable, Sendable {
-        public init(_ sig: SchnorrSignature, sighashType: SighashType? = nil) {
-            self.sig = sig
+        public init(_ signature: SchnorrSignature, sighashType: SighashType? = nil) {
+            self.signature = signature
             self.sighashType = sighashType
         }
 
-        public let sig: SchnorrSignature
+        public let signature: SchnorrSignature
         public let sighashType: SighashType?
     }
 }
@@ -52,12 +52,12 @@ extension SchnorrSignature.Extended {
         guard let sig = SchnorrSignature(sigSpan) else {
             throw ScriptError.invalidSchnorrSignature
         }
-        self.sig = sig
+        self.signature = sig
         self.sighashType = sighashType
     }
 
     /// The signature as it appears in a witness: 64 bytes for `SIGHASH_DEFAULT` (a `nil` sighash type), 65 bytes otherwise.
     public var data: [UInt8] {
-        sig.data + (sighashType.map { [$0.value] } ?? [])
+        signature.data + (sighashType.map { [$0.value] } ?? [])
     }
 }

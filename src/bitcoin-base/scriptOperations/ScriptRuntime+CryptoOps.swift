@@ -186,7 +186,7 @@ extension ScriptRuntime {
         guard let extendedSig = ECDSASignature.Extended(sig, skipCheck: true) else {
             return false
         }
-        if config.contains(.lowS) && !extendedSig.sig.isLowS {
+        if config.contains(.lowS) && !extendedSig.signature.isLowS {
             throw ScriptError.nonLowSSignature
         }
 
@@ -207,7 +207,7 @@ extension ScriptRuntime {
                 ).data
             }
         if let pubkeyObj = PublicKey(pubkeyData) {
-            return pubkeyObj.isValidSignature(extendedSig.sig, forHash: sighash)
+            return pubkeyObj.isValidSignature(extendedSig.signature, forHash: sighash)
         }
         return false
     }
@@ -240,7 +240,7 @@ extension ScriptRuntime {
 
             // Validation failure in this case immediately terminates script execution with failure.
             // As in Bitcoin Core, a key that isn't on the curve is checked last, and fails like a bad signature.
-            guard let pubkeyObj = PublicKey(xOnly: pubkey), pubkeyObj.isValidSignature(extendedSig.sig, forHash: sighash)
+            guard let pubkeyObj = PublicKey(xOnly: pubkey), pubkeyObj.isValidSignature(extendedSig.signature, forHash: sighash)
             else {
                 throw ScriptError.invalidSchnorrSignature
             }

@@ -8,15 +8,24 @@ extension Transaction {
     /// The version of a ``Transaction``.
     ///
     /// Version 2 transactions enable use of relative lock times.
-    public struct Version: Equatable, Comparable, Sendable {
-        private init(_ versionValue: Int) {
-            self.versionValue = versionValue
+    public struct Version: RawRepresentable, Hashable, Comparable, Sendable {
+        /// Creates a version from its numeric value.
+        ///
+        /// - Returns: `nil` unless `rawValue` fits the field's 32 bits: `0...UInt32.max`.
+        public init?(rawValue: Int) {
+            guard (0...Int(UInt32.max)).contains(rawValue) else { return nil }
+            self.init(rawValue)
         }
 
-        public let versionValue: Int
+        private init(_ rawValue: Int) {
+            self.rawValue = rawValue
+        }
+
+        /// The numeric version.
+        public let rawValue: Int
 
         public static func < (lhs: Transaction.Version, rhs: Transaction.Version) -> Bool {
-            lhs.versionValue < rhs.versionValue
+            lhs.rawValue < rhs.rawValue
         }
 
         /// Transaction version 0.
@@ -51,6 +60,6 @@ extension Transaction.Version: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt32(versionValue), as: UInt32.self, .littleEndian)
+        out.append(UInt32(rawValue), as: UInt32.self, .littleEndian)
     }
 }

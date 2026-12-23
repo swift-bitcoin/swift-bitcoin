@@ -60,19 +60,19 @@ struct PSBTv2RoleTests {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var psbt = try PartiallySignedTransaction(
-            fallbackLocktime: .init(50),
+            fallbackLocktime: .init(rawValue: 50),
             ins: [
                 .init(
-                    outpoint: funding.outpoint(0), sequence: .secondFinal, requiredHeightLocktime: .init(100),
+                    outpoint: funding.outpoint(0), sequence: .secondFinal, requiredHeightLocktime: .init(rawValue: 100),
                     witnessPreviousOutput: prevout)
             ],
             outs: [.init(value: 90_000, script: prevout.script)])
         try psbt.update(input: 0, with: descriptor)
-        #expect(try psbt.locktime == .init(100)!)
+        #expect(try psbt.locktime == .init(rawValue: 100)!)
         try psbt.sign(input: 0, using: secretKey)
         #expect(psbt.finalize().isEmpty)
         let tx = try psbt.extractTransaction()
-        #expect(tx.locktime == .init(100)!)
+        #expect(tx.locktime == .init(rawValue: 100)!)
         try tx.verifyScripts(prevouts: [prevout])
     }
 
@@ -98,14 +98,14 @@ struct PSBTv2RoleTests {
     func creatorRequiredLocktimes() throws {
         #expect(throws: PartiallySignedTransactionError.indeterminateLocktime) {
             try PartiallySignedTransaction(ins: [
-                .init(outpoint: .coinbase, requiredTimeLocktime: .init(500_000_000)),
-                .init(outpoint: .coinbase, requiredHeightLocktime: .init(1)),
+                .init(outpoint: .coinbase, requiredTimeLocktime: .init(rawValue: 500_000_000)),
+                .init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 1)),
             ])
         }
         for input: PartiallySignedTransaction.Input in [
-            .init(outpoint: .coinbase, requiredTimeLocktime: .init(499_999_999)),
-            .init(outpoint: .coinbase, requiredHeightLocktime: .init(0)),
-            .init(outpoint: .coinbase, requiredHeightLocktime: .init(500_000_000)),
+            .init(outpoint: .coinbase, requiredTimeLocktime: .init(rawValue: 499_999_999)),
+            .init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 0)),
+            .init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 500_000_000)),
         ] {
             #expect(throws: PartiallySignedTransactionError.invalidRequiredLocktime) {
                 try PartiallySignedTransaction(ins: [input])
@@ -208,18 +208,18 @@ struct PSBTv2RoleTests {
     @Test("An input whose required lock time isn't compatible isn't added (BIP370)")
     func constructorIncompatibleLocktime() throws {
         var psbt = try PartiallySignedTransaction(
-            modifiable: [.inputs], ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(100))])
+            modifiable: [.inputs], ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 100))])
         #expect(throws: PartiallySignedTransactionError.indeterminateLocktime) {
-            try psbt.appendInput(.init(outpoint: .coinbase, requiredTimeLocktime: .init(600_000_000)))
+            try psbt.appendInput(.init(outpoint: .coinbase, requiredTimeLocktime: .init(rawValue: 600_000_000)))
         }
         #expect(throws: PartiallySignedTransactionError.invalidRequiredLocktime) {
-            try psbt.appendInput(.init(outpoint: .coinbase, requiredHeightLocktime: .init(0)))
+            try psbt.appendInput(.init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 0)))
         }
         try psbt.appendInput(
             .init(
-                outpoint: .coinbase, requiredTimeLocktime: .init(600_000_000), requiredHeightLocktime: .init(200)))
+                outpoint: .coinbase, requiredTimeLocktime: .init(rawValue: 600_000_000), requiredHeightLocktime: .init(rawValue: 200)))
         #expect(psbt.ins.count == 2)
-        #expect(try psbt.locktime == .init(200)!)
+        #expect(try psbt.locktime == .init(rawValue: 200)!)
     }
 
     @Test("Inputs that would change the lock time of signed inputs aren't added or removed (BIP370)")
@@ -231,7 +231,7 @@ struct PSBTv2RoleTests {
         #expect(psbt.modifiable == [.inputs])
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1)])
         #expect(throws: PartiallySignedTransactionError.locktimeChangesSignedInputs) {
-            try psbt.appendInput(.init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(100)))
+            try psbt.appendInput(.init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(rawValue: 100)))
         }
         try psbt.appendInput(.init(outpoint: funding.outpoint(0)))
         #expect(psbt.ins.count == 2)
@@ -240,7 +240,7 @@ struct PSBTv2RoleTests {
         // The lock time is the first input's: removing it would make it the fallback.
         var locked = try PartiallySignedTransaction(
             modifiable: [.inputs, .outputs],
-            ins: [.init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(100))] + psbt.ins, outs: psbt.outs)
+            ins: [.init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(rawValue: 100))] + psbt.ins, outs: psbt.outs)
         #expect(throws: PartiallySignedTransactionError.locktimeChangesSignedInputs) { try locked.removeInput(at: 0) }
     }
 
@@ -393,7 +393,7 @@ struct PSBTv2RoleTests {
         let xpub = DescriptorPSBTTests.master.neutered
         psbt.extendedPublicKeys[xpub] = DerivationPath(fingerprint: Fingerprint("00000001")!, indices: [])
         psbt[input: 0].redeemScript = [.constant(1)]
-        try psbt.setSequence(Transaction.Input.Sequence(0xffff_fffe)!, ofInput: 0)
+        try psbt.setSequence(Transaction.Input.Sequence(rawValue: 0xffff_fffe)!, ofInput: 0)
         // The same values, and modifiable flags that differ, don't conflict.
         var same = psbt
         try same.disallowModifying(.inputs)
@@ -460,7 +460,7 @@ struct PSBTv2RoleTests {
             modifiable: psbt.modifiable,
             ins: [
                 .init(
-                    outpoint: psbt.ins[0].outpoint, requiredHeightLocktime: .init(100),
+                    outpoint: psbt.ins[0].outpoint, requiredHeightLocktime: .init(rawValue: 100),
                     witnessPreviousOutput: psbt.ins[0].witnessPreviousOutput)
             ], outs: psbt.outs)
         #expect(throws: PartiallySignedTransactionError.combiningDifferentTransactions) {
@@ -487,12 +487,12 @@ struct PSBTv2RoleTests {
         try back.convert(to: .v0)
         #expect(back.data == v0.data)
 
-        var locked = try PartiallySignedTransaction(ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(1))])
+        var locked = try PartiallySignedTransaction(ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 1))])
         #expect(throws: PartiallySignedTransactionError.requiredLocktimesInV0) { try locked.convert(to: .v0) }
-        var unsequenced = try PartiallySignedTransaction(fallbackLocktime: .init(7), ins: [.init(outpoint: .coinbase)])
+        var unsequenced = try PartiallySignedTransaction(fallbackLocktime: .init(rawValue: 7), ins: [.init(outpoint: .coinbase)])
         try unsequenced.convert(to: .v0)
         #expect(try unsequenced.unsignedTransaction.ins[0].sequence == .final)
-        #expect(try unsequenced.unsignedTransaction.locktime == .init(7)!)
+        #expect(try unsequenced.unsignedTransaction.locktime == .init(rawValue: 7)!)
         #expect(try PartiallySignedTransaction(unsequenced.data) == unsequenced)
     }
 }

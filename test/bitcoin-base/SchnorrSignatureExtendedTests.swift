@@ -14,7 +14,7 @@ struct SchnorrSignatureExtendedTests {
         let sig = SchnorrSignature(signatureBytes)!
         let extended = try SchnorrSignature.Extended(signatureBytes)
 
-        #expect(extended.sig == sig)
+        #expect(extended.signature == sig)
         #expect(extended.sighashType == nil)
         #expect(extended.data == signatureBytes)
         #expect(SchnorrSignature.Extended(sig).data.count == 64)
@@ -39,7 +39,7 @@ struct SchnorrSignatureExtendedTests {
         let sig = SchnorrSignature(signatureBytes)!
         let extended = try SchnorrSignature.Extended(sig.data + [byte])
 
-        #expect(extended.sig == sig)
+        #expect(extended.signature == sig)
         #expect(extended.sighashType?.value == byte)
         #expect(extended.data == sig.data + [byte])
     }

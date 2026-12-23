@@ -520,11 +520,11 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
 
         static func isTimeLocktime(_ locktime: Transaction.Locktime) -> Bool {
-            locktime.locktimeValue >= Transaction.Locktime.minClock.locktimeValue
+            locktime.rawValue >= Transaction.Locktime.minClock.rawValue
         }
 
         static func isHeightLocktime(_ locktime: Transaction.Locktime) -> Bool {
-            locktime.locktimeValue > 0 && locktime.locktimeValue < Transaction.Locktime.minClock.locktimeValue
+            locktime.rawValue > 0 && locktime.rawValue < Transaction.Locktime.minClock.rawValue
         }
 
         mutating func combine(with other: PartiallySignedTransaction.Input) {

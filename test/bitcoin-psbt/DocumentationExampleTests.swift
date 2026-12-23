@@ -192,7 +192,7 @@ struct DocumentationExampleTests {
             ins: [.init(outpoint: funding.outpoint(0), witnessPreviousOutput: funding.outs[0])],
             outs: [.init(value: 49_000, script: .payToWitnessPubkeyHash(key.publicKey))])
         let id = try psbt.uniqueID
-        try psbt.setSequence(Transaction.Input.Sequence(0xffff_fffd)!, ofInput: 0)
+        try psbt.setSequence(Transaction.Input.Sequence(rawValue: 0xffff_fffd)!, ofInput: 0)
         #expect(try psbt.uniqueID == id)
 
         // A wallet that only reads version 0 PSBTs.
@@ -240,7 +240,7 @@ struct DocumentationExampleTests {
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [previousOutput])
         let unsigned = Transaction(
             version: .v2,
-            ins: [.init(outpoint: funding.outpoint(0), sequence: .init(0xffff_fffe)!)],
+            ins: [.init(outpoint: funding.outpoint(0), sequence: .init(rawValue: 0xffff_fffe)!)],
             outs: [.init(value: 99_000, script: previousOutput.script)])
 
         var psbt = try PartiallySignedTransaction(unsigned)

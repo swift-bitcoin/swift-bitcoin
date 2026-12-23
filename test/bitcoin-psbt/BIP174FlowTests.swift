@@ -324,8 +324,8 @@ struct BIP174FlowTests {
         let signatureA = try #require(psbt.ins[0].partialSignatures[secretKey0.publicKey])
         let signatureA_ = try #require(expectedPSBT.ins[0].partialSignatures[secretKey0.publicKey])
 
-        #expect(secretKey0.publicKey.isValidSignature(signatureA.sig, forHash: sighash))
-        #expect(secretKey0.publicKey.isValidSignature(signatureA_.sig, forHash: sighash))
+        #expect(secretKey0.publicKey.isValidSignature(signatureA.signature, forHash: sighash))
+        #expect(secretKey0.publicKey.isValidSignature(signatureA_.signature, forHash: sighash))
 
         let sighashB = try SignatureHash.Segwit(
             tx: try psbt.unsignedTransaction, input: 1, sighashType: sighashType1,
@@ -335,8 +335,8 @@ struct BIP174FlowTests {
         let signatureB = try #require(psbt.ins[1].partialSignatures[secretKey1.publicKey])
         let signatureB_ = try #require(expectedPSBT.ins[1].partialSignatures[secretKey1.publicKey])
 
-        #expect(secretKey1.publicKey.isValidSignature(signatureB.sig, forHash: sighashB))
-        #expect(secretKey1.publicKey.isValidSignature(signatureB_.sig, forHash: sighashB))
+        #expect(secretKey1.publicKey.isValidSignature(signatureB.signature, forHash: sighashB))
+        #expect(secretKey1.publicKey.isValidSignature(signatureB_.signature, forHash: sighashB))
     }
 
     @Test func combiner() throws {

@@ -3,12 +3,12 @@ public import struct BitcoinCrypto.ECDSASignature
 extension ECDSASignature {
     /// A signature with sighash type extension.
     public struct Extended: Equatable, Sendable {
-        public init(_ sig: ECDSASignature, sighashType: SighashType) {
-            self.sig = sig
+        public init(_ signature: ECDSASignature, sighashType: SighashType) {
+            self.signature = signature
             self.sighashType = sighashType
         }
 
-        public let sig: ECDSASignature
+        public let signature: ECDSASignature
         public let sighashType: SighashType
     }
 }
@@ -24,7 +24,7 @@ extension ECDSASignature.Extended {
         guard let sig = ECDSASignature(derRepresentation: data.extracting(0..<(data.count - 1))) else {
             return nil
         }
-        self.sig = sig
+        self.signature = sig
         let sighashType = SighashType(unchecked: last)
         if !skipCheck && !sighashType.isDefined {
             return nil
@@ -33,6 +33,6 @@ extension ECDSASignature.Extended {
     }
 
     public var data: [UInt8] {
-        sig.derRepresentation + sighashType.data
+        signature.derRepresentation + sighashType.data
     }
 }
