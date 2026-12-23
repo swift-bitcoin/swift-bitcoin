@@ -26,12 +26,14 @@ extension GenerateToAddressRPC {
         guard address.isCompatible(withChain: chain) else {
             throw .init(.invalidParams, "Address network incompatible with '\(chain)' chain.")
         }
-        let blockIDs = await blockchain.generateToScript(
-            address.script, blocks: params.blocks,
-            maxTries: params.maxTries
-                ?? BlockchainService.Config.defaultMaxTries /*, blockTime: Date(timeIntervalSince1970: 1739295700) */)
-
-        return blockIDs.map { $0.displayHex }
+        do {
+            let blockIDs = try await blockchain.generateBlocks(
+                params.blocks, to: address.script,
+                maxTries: params.maxTries ?? BlockchainService.Config.defaultMaxTries)
+            return blockIDs.map { $0.displayHex }
+        } catch {
+            throw .init(.other, "Block generation failed: \(error).")
+        }
     }
 }
 

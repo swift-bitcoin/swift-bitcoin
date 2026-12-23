@@ -3,11 +3,11 @@ import BitcoinCrypto
 import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Outpoint
 import func Foundation.getpagesize
-public import struct LMDB.Cursor // Internal
-public import struct LMDB.Database // Internal
-public import struct LMDB.Environment // Internal
-public import typealias LMDB.LMDBCodable
-public import struct LMDB.LMDBDecodingError
+package import struct LMDB.Cursor
+package import struct LMDB.Database
+package import struct LMDB.Environment
+package import typealias LMDB.LMDBCodable
+package import struct LMDB.LMDBDecodingError
 import struct Logging.Logger
 package import struct _NIOFileSystem.FilePath
 
@@ -122,7 +122,7 @@ package func initCoinIndexEnv(path: FilePath) throws -> Environment {
 }
 
 extension Outpoint: LMDBCodable {
-    public init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
+    package init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
         var input = ParserSpan.init(bytes)
         do {
             try self.init(parsing: &input)
@@ -131,17 +131,17 @@ extension Outpoint: LMDBCodable {
         }
     }
 
-    public var encodedByteCount: Int {
+    package var encodedByteCount: Int {
         binarySize
     }
 
-    public func encode(into out: inout OutputRawSpan) {
+    package func encode(into out: inout OutputRawSpan) {
         try! self.encode(into: &out, format: nil)
     }
 }
 
 extension UnspentOutput: LMDBCodable {
-    public init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
+    package init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
         var input = ParserSpan.init(bytes)
         do {
             try self.init(parsing: &input)
@@ -150,11 +150,11 @@ extension UnspentOutput: LMDBCodable {
         }
     }
 
-    public var encodedByteCount: Int {
+    package var encodedByteCount: Int {
         binarySize
     }
 
-    public func encode(into out: inout OutputRawSpan) {
+    package func encode(into out: inout OutputRawSpan) {
         try! self.encode(into: &out, format: nil)
     }
 }

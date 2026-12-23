@@ -9,8 +9,8 @@ extension GetBlockchainInfoRPC {
     public func run(blockchain: BlockchainService) async -> Result {
         let chain = await blockchain.params.chain
         let blocks = await blockchain.height
-        let headerHeight = await blockchain.headers
-        let bestBlockHash = await blockchain.chainTip
+        let headerHeight = await blockchain.headerHeight
+        let bestBlockHash = await blockchain.tip
 
         // Fixed locale: Bitcoin Core always writes a decimal point, whatever the system locale.
         let formatter = FloatingPointFormatStyle<Double>(locale: Locale(identifier: "en_US_POSIX"))
@@ -22,7 +22,7 @@ extension GetBlockchainInfoRPC {
         let medianTime = await blockchain.medianTime
         let verificationProgress = await blockchain.verificationProgress
         let initialBlockDownload = await blockchain.isInitialBlockDownload
-        let chainwork = await blockchain.currentChainwork
+        let chainwork = await blockchain.chainwork
         let sizeOnDisk = await blockchain.sizeOnDisk
 
         return .init(

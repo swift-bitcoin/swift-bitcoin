@@ -2,7 +2,7 @@ public import struct BitcoinBase.Amount
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.FeeRate
 public import struct BitcoinBase.TransactionIdentifier
-public import struct BitcoinBlockchain.BlockRef
+public import struct BitcoinBlockchain.BlockRef // Internal
 
 /// Information about a node's remote peer.
 public struct PeerState: Sendable {
@@ -66,8 +66,8 @@ public struct PeerState: Sendable {
 
     // MARK: - Status
 
-    public internal(set) var bestKnownHeader = BlockRef?.none
-    public internal(set) var lastCommonBlock = BlockRef?.none
+    package internal(set) var bestKnownHeader = BlockRef?.none
+    package internal(set) var lastCommonBlock = BlockRef?.none
     public internal(set) var reportedHeight = 0
     public internal(set) var lastPingNonce = UInt64?.none
     public private(set) var knownBlocks = [BlockHash]()

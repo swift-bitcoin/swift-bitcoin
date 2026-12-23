@@ -10,7 +10,7 @@ public import struct BitcoinBase.FeeRate // Internal
 public import struct BitcoinBase.Transaction // Internal
 public import struct BitcoinBase.TransactionIdentifier // Internal
 public import struct BitcoinBlockchain.BlockRef // Internal
-public import typealias BitcoinBlockchain.BlockUpdate // Internal
+public import struct BitcoinBlockchain.BlockUpdate // Internal
 public import class BitcoinBlockchain.BlockchainService
 public import struct BitcoinBlockchain.MultipleHeadersProcessingResult // Internal
 public import struct BitcoinBlockchain.SingleHeaderProcessingResult // Internal
@@ -72,9 +72,9 @@ public actor NodeService: Sendable {
         Task { [blocks, txs, weak self, blockchain] in
             await withDiscardingTaskGroup { group in
                 group.addTask {
-                    for await (block, status, _) in blocks {
+                    for await update in blocks {
                         guard let self else { return }
-                        await self.handleBlockUpdate(block, status: status)
+                        await self.handleBlockUpdate(update.block, status: update.status)
                     }
                 }
                 group.addTask {
@@ -226,7 +226,7 @@ public actor NodeService: Sendable {
     /// Request headers from peers.
     public func requestHeaders() async {
         let maxHeight = state.peers.values.reduce(-1) { max($0, $1.height) }
-        let ourHeight = await blockchain.headers
+        let ourHeight = await blockchain.headerHeight
         guard maxHeight > ourHeight,
               let (id, _) = state.peers.filter({ $0.value.height == maxHeight }).randomElement() else {
             return
@@ -909,7 +909,7 @@ public actor NodeService: Sendable {
             }
             await requestHeaders(id)
         } else {
-            let headers = await blockchain.headers // Just the total
+            let headers = await blockchain.headerHeight // Just the total
             logger.info("All headers downloaded from peer \(id): \(headers).")
 
             // BIP130 delaying `sendheaders` until we don't need more headers. Do this for this particular peer.
@@ -1012,7 +1012,7 @@ public actor NodeService: Sendable {
          */
 
         // Code for requesting blocks from multiple peers
-        let currentChainwork = await blockchain.currentChainwork
+        let currentChainwork = await blockchain.chainwork
         var lowestInTransitBlocks = config.maxInTransitBlocks
         var selectedPeerID = PeerID?.none
         // Looking for the peer which has the least amount of in transit blocks

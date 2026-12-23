@@ -34,7 +34,7 @@ extension GetHeaderRPC {
             nonce: block.nonce,
             bits: blockTargetData.hex, // block.compactTarget as hex
             difficulty: info.difficulty, // block.difficulty as double
-            chainwork: info.chainwork,
+            chainwork: info.chainwork.description,
             previous: block.previous.displayHex,
             nextBlock: info.next?.displayHex
         )

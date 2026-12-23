@@ -104,7 +104,7 @@ struct NodeBootstrapTests {
 
         // Begin testing
 
-        let block0 = try #require(await alice.blockchain.generateTo(pubkey))
+        let block0 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(cmpctblock)->> …
         let messageAB0_cmpctblock = try #require(await aliceToBob.next())
@@ -126,12 +126,12 @@ struct NodeBootstrapTests {
         // … --(cmpctblock)->> Carol
         try await carol.processMessage(messageBC0_cmpctblock, from: carolPeerB)
 
-        let bobsHeight0 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight0)
-        #expect(await carol.blockchain.headers == bobsHeight0)
+        let bobsHeight0 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight0)
+        #expect(await carol.blockchain.headerHeight == bobsHeight0)
 
         // Generate another block
-        let block1 = try #require(await alice.blockchain.generateTo(pubkey))
+        let block1 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(cmpctblock)->> …
         let messageAB1_cmpctblock = try #require(await aliceToBob.next())
@@ -156,9 +156,9 @@ struct NodeBootstrapTests {
         // … --(cmpctblock)->> Carol
         try await carol.processMessage(messageBC1_cmpctblock, from: carolPeerB)
 
-        let bobsHeight1 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight1)
-        #expect(await carol.blockchain.headers == bobsHeight1)
+        let bobsHeight1 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight1)
+        #expect(await carol.blockchain.headerHeight == bobsHeight1)
 
         await cleanup([alice, bob, carol])
     }
@@ -193,7 +193,7 @@ struct NodeBootstrapTests {
         // Begin testing
 
         // Setup blockchains
-        let aliceBlock1 = try #require(await alice.blockchain.generateTo(pubkey))
+        let aliceBlock1 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(cmpctblock)->> …
         let messageAB0_cmpctblock = try #require(await aliceToBob.next())
@@ -215,9 +215,9 @@ struct NodeBootstrapTests {
         // … --(cmpctblock)->> Carol
         try await carol.processMessage(messageBC0_cmpctblock, from: carolPeerB)
 
-        let bobsHeight0 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight0)
-        #expect(await carol.blockchain.headers == bobsHeight0)
+        let bobsHeight0 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight0)
+        #expect(await carol.blockchain.headerHeight == bobsHeight0)
 
         let aliceTip = await alice.blockchain.height
         #expect(aliceTip == 1)
@@ -342,7 +342,7 @@ struct NodeBootstrapTests {
         var bobToCarol = await bob.channel(for: peerC).makeAsyncIterator()
 
         // Begin testing
-        let block0 = try #require(await alice.blockchain.generateTo(pubkey))
+        let block0 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(cmpctblock)->> …
         let messageAB0_cmpctblock = try #require(await aliceToBob.next())
@@ -364,15 +364,15 @@ struct NodeBootstrapTests {
         // … --(cmpctblock)->> Carol
         try await carol.processMessage(messageBC0_cmpctblock, from: carolPeerB)
 
-        let bobsHeight0 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight0)
-        #expect(await carol.blockchain.headers == bobsHeight0)
+        let bobsHeight0 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight0)
+        #expect(await carol.blockchain.headerHeight == bobsHeight0)
 
         let aliceTip = await alice.blockchain.height
         #expect(aliceTip == 1)
 
         // Setup blockchains
-        let aliceBlock1 = try #require(await alice.blockchain.generateTo(pubkey))
+        let aliceBlock1 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(cmpctblock)->> …
         let messageAB1_cmpctblock = try #require(await aliceToBob.next())
@@ -394,9 +394,9 @@ struct NodeBootstrapTests {
         // … --(cmpctblock)->> Carol
         try await carol.processMessage(messageBC1_cmpctblock, from: carolPeerB)
 
-        let bobsHeight1 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight1)
-        #expect(await carol.blockchain.headers == bobsHeight1)
+        let bobsHeight1 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight1)
+        #expect(await carol.blockchain.headerHeight == bobsHeight1)
 
         let aliceTip2 = await alice.blockchain.height
         #expect(aliceTip2 == 2)
@@ -445,7 +445,7 @@ struct NodeBootstrapTests {
         // try await bob.processMessage(messageAB2_inv, from: peerA)
         // try await carol.blockchain.addTransaction(tx)
 
-        let aliceBlock2 = try #require(await alice.blockchain.generateTo(pubkey))
+        let aliceBlock2 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(cmpctblock)->> …
         let messageAB3_cmpctblock = try #require(await aliceToBob.next())
@@ -490,9 +490,9 @@ struct NodeBootstrapTests {
 
         #expect(await carol.popMessage(carolPeerB) == nil)
 
-        let bobsHeight = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight)
-        #expect(await carol.blockchain.headers == bobsHeight)
+        let bobsHeight = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight)
+        #expect(await carol.blockchain.headerHeight == bobsHeight)
 
         await cleanup([alice, bob, carol])
     }
@@ -527,7 +527,7 @@ struct NodeBootstrapTests {
         // Begin testing
 
         // Setup blockchains
-        let block0 = try #require(await alice.blockchain.generateTo(pubkey))
+        let block0 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(headers)->> …
         let messageAB0_headers = try #require(await aliceToBob.next())
@@ -603,15 +603,15 @@ struct NodeBootstrapTests {
         // … --(block)->> Carol
         try await carol.processMessage(messageBC1_block, from: carolPeerB)
 
-        let bobsHeight0 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight0)
-        #expect(await carol.blockchain.headers == bobsHeight0)
+        let bobsHeight0 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight0)
+        #expect(await carol.blockchain.headerHeight == bobsHeight0)
 
         let aliceTip = await alice.blockchain.height
         #expect(aliceTip == 1)
 
         // Setup blockchains
-        let aliceBlock1 = try #require(await alice.blockchain.generateTo(pubkey))
+        let aliceBlock1 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // Alice --(headers)->> …
         let messageAB2_headers = try #require(await aliceToBob.next())
@@ -688,16 +688,16 @@ struct NodeBootstrapTests {
         // … --(cmpctblock)->> Carol
         try await carol.processMessage(messageBC3_cmpctblock, from: carolPeerB)
 
-        let bobsHeight1 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight1)
-        #expect(await carol.blockchain.headers == bobsHeight1)
+        let bobsHeight1 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight1)
+        #expect(await carol.blockchain.headerHeight == bobsHeight1)
 
         let aliceTip2 = await alice.blockchain.height
         #expect(aliceTip2 == 2)
 
-        let bobsHeight2 = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight2)
-        #expect(await carol.blockchain.headers == bobsHeight2)
+        let bobsHeight2 = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight2)
+        #expect(await carol.blockchain.headerHeight == bobsHeight2)
 
         // Grab block 1's coinbase transaction and output.
         let coinbaseTx = aliceBlock1.txs[0]
@@ -742,9 +742,9 @@ struct NodeBootstrapTests {
         // Carol will not have a copy of the transaction therefore will have to request it
         // try await bob.processMessage(messageBC5_inv, from: peerA)
 
-        let aliceBlock2 = try #require(await alice.blockchain.generateTo(pubkey))
+        let aliceBlock2 = try await alice.blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
 
-        #expect(await alice.blockchain.headers == 3)
+        #expect(await alice.blockchain.headerHeight == 3)
         #expect(await alice.blockchain.height == 3)
 
         // Alice --(headers)->> …
@@ -756,7 +756,7 @@ struct NodeBootstrapTests {
 
         // … --(header)->> Bob
         try await bob.processMessage(messageAB5_headers, from: peerA)
-        #expect(await bob.blockchain.headers == 3)
+        #expect(await bob.blockchain.headerHeight == 3)
         #expect(await bob.blockchain.height == 2)
 
         // Bob --(sendheaders)->> …
@@ -785,7 +785,7 @@ struct NodeBootstrapTests {
 
         // … --(cmpctblock)->> Bob
         try await bob.processMessage(messageAB6_cmpctblock, from: peerA)
-        #expect(await bob.blockchain.headers == 3)
+        #expect(await bob.blockchain.headerHeight == 3)
         #expect(await bob.blockchain.height == 3)
 
         // Bob --(headers)->> …
@@ -848,9 +848,9 @@ struct NodeBootstrapTests {
 
         #expect(await carol.popMessage(carolPeerB) == nil)
 
-        let bobsHeight = await bob.blockchain.headers
-        #expect(await alice.blockchain.headers == bobsHeight)
-        #expect(await carol.blockchain.headers == bobsHeight)
+        let bobsHeight = await bob.blockchain.headerHeight
+        #expect(await alice.blockchain.headerHeight == bobsHeight)
+        #expect(await carol.blockchain.headerHeight == bobsHeight)
 
         await cleanup([alice, bob, carol])
     }

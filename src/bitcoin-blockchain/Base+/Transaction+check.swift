@@ -7,20 +7,47 @@ import Foundation
 extension Transaction {
     /// An error while checking a bitcoin transaction.
     public enum ValidationError: Error {
-        case missingInputs,
-            missingOutputs,
-            oversized,
-            negativeOutput,
-            outputTooLarge,
-            totalOutputsTooLarge,
-            duplicateInput,
-            coinbaseLengthOutOfRange,
-            missingOutpoint,
-            inputMissingOrSpent,
-            prematureCoinbaseSpend,
-            inputValueOutOfRange,
-            inputsValueBelowOutput,
-            feeOutOfRange
+        /// The transaction has no inputs.
+        case missingInputs
+
+        /// The transaction has no outputs.
+        case missingOutputs
+
+        /// The transaction, without its witnesses, weighs more than a block may.
+        case oversized
+
+        /// An output's amount is negative.
+        case negativeOutput
+
+        /// An output's amount is more than all the bitcoin there will ever be.
+        case outputTooLarge
+
+        /// The outputs' total amount is more than all the bitcoin there will ever be.
+        case totalOutputsTooLarge
+
+        /// Two inputs spend the same outpoint.
+        case duplicateInput
+
+        /// A coinbase input's script isn't between 2 and 100 bytes long.
+        case coinbaseLengthOutOfRange
+
+        /// An input of a transaction that isn't a coinbase spends the coinbase outpoint.
+        case missingOutpoint
+
+        /// An input's previous output isn't in the UTXO set.
+        case inputMissingOrSpent
+
+        /// An input spends a coinbase output before ``ConsensusParams/coinbaseMaturity`` confirmations.
+        case prematureCoinbaseSpend
+
+        /// An input's amount, or the inputs' running total, is out of the money range.
+        case inputValueOutOfRange
+
+        /// The inputs' total amount is less than the outputs'.
+        case inputsValueBelowOutput
+
+        /// The fee is out of the money range.
+        case feeOutOfRange
     }
 
     /// Runs basic checks that don't depend on any context.
@@ -505,40 +532,96 @@ extension Transaction {
     }
 }
 
+/// A relay policy rule that a valid transaction breaks, so the mempool doesn't accept it (Bitcoin Core's standardness
+/// rules).
 public enum PolicyViolation: Swift.Error {
     // Transaction.isStandard
 
+    /// The transaction's version isn't a standard one.
     case transactionVersion
+
+    /// The transaction weighs more than ``BitcoinBase/Transaction/maxStandardWeight``.
     case transactionSize
+
+    /// An input script is longer than ``BitcoinBase/Script/maxStandardInputScriptSize``.
     case inputScriptSize
+
+    /// An input script does more than push data.
     case inputScriptNotPushOnly
+
+    /// An output script doesn't match a standard template.
     case outputScriptNotStandard
+
+    /// The `OP_RETURN` outputs' scripts take more than ``BitcoinBase/Script/maxOpReturnRelay`` bytes.
     case dataCarrierSize
+
+    /// An output is a bare multisig, which isn't relayed.
     case bareMultisig
+
+    /// More than ``BitcoinBase/Transaction/maxDustOutputs`` outputs are dust.
     case tooManyDustOutputs
 
     // Transaction.isWitnessStandard
 
+    /// An input that spends a pay-to-anchor output has a witness.
     case witnessStuffing
+
+    /// A pay-to-script-hash input's script fails to run.
     case p2shScriptFailure
+
+    /// A pay-to-script-hash input's script leaves no redeem script.
     case missingRedeemScript
+
+    /// A pay-to-script-hash input's redeem script doesn't parse.
     case invalidRedeemScript
+
+    /// An input has a witness but its previous output isn't a witness program.
     case nonWitnessProgram
+
+    /// A pay-to-witness-script-hash witness script is longer than ``BitcoinBase/Transaction/Witness/maxP2WSHScriptSize``.
     case scriptSizeTooLarge
+
+    /// A pay-to-witness-script-hash witness has more than ``BitcoinBase/Transaction/Witness/maxP2WSHStackItems`` items.
     case tooManyWitnessStackItems
+
+    /// A pay-to-witness-script-hash witness item is longer than ``BitcoinBase/Transaction/Witness/maxP2WSHStackItemSize``.
     case witnessStackItemTooLarge
+
+    /// A taproot witness has an annex, which isn't relayed yet.
     case nonStandardTaprootAnnex
+
+    /// A taproot script path witness has an empty control block.
     case emptyTaprootControlBlock
+
+    /// A tapscript witness item is longer than ``BitcoinBase/Transaction/Witness/maxTapscriptStackItemSize``.
     case tapscriptStackItemTooLarge
+
+    /// A taproot input's witness is empty.
     case emptyWitnessStack
 
     // validateInputsStandardness
+
+    /// The inputs' legacy signature operations, the spent output scripts' included, exceed BIP54's limit of
+    /// ``BitcoinBase/Transaction/maxLegacySigops``.
     case sigopsLimitExceeded
+
+    /// A previous output's script doesn't match a standard template.
     case prevoutNonStandardOutputScript
+
+    /// A previous output is a witness program of an undefined version.
     case prevoutWitnessProgramUndefined
+
+    /// The input script that spends a pay-to-script-hash previous output fails to run.
     case prevoutP2SHScriptFailure
+
+    /// The input script that spends a pay-to-script-hash previous output leaves no redeem script.
     case prevoutMissingRedeemScript
+
+    /// The redeem script that spends a pay-to-script-hash previous output doesn't parse.
     case prevoutInvalidRedeemScript
+
+    /// The redeem script that spends a pay-to-script-hash previous output has more than
+    /// ``BitcoinBase/Script/maxP2SHSigops`` signature operations.
     case prevoutRedeemScriptSigopsExceeded
 }
 

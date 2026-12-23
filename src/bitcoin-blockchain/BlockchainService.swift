@@ -31,8 +31,16 @@ public import struct Logging.Logger
 import struct _NIOFileSystem.FilePath
 import struct _NIOFileSystem.FileSystem
 
-/// Notification type for block updates with height and validation status.
-public typealias BlockUpdate = (Block, ValidationStatus, Int /* Height */)
+/// A block whose validation status changed, as ``BlockchainService/subscribeToBlocks()`` reports it.
+public struct BlockUpdate: Sendable {
+    /// The block.
+    public let block: Block
+    /// The block's new validation status: ``ValidationStatus/merkle`` once its transactions are known,
+    /// ``ValidationStatus/active`` once it's connected to the best chain.
+    public let status: ValidationStatus
+    /// The block's height.
+    public let height: Int
+}
 
 /// The blockchain service handles blocks and transactions. It will check transactions before being accepted into the ``mempool`` and it will validate blocks before updating the active chain.
 ///
@@ -47,9 +55,19 @@ public actor BlockchainService: Sendable {
         let blockValidationTimer = Timer(label: "block_validation_time", preferredDisplayUnit: .seconds)
     }
 
+    /// Starts a blockchain, opening its indexes and block files or, for a new data directory or in memory, seeding
+    /// the genesis block.
+    ///
+    /// - Parameters:
+    ///   - params: The network's consensus parameters.
+    ///   - config: Where to keep the data, and the mempool's policy.
+    ///   - logger: The logger for the service's messages.
+    /// - Throws: ``BlockchainError/dataDirIssue`` when the data directory can't be created or isn't an absolute path,
+    ///   ``BlockchainError/storageFailure`` when an index can't be opened, and ``BlockchainError/blockFileIssue``
+    ///   when the block files can't.
     public init(
         params: ConsensusParams = .regtest, config: Config = .init(), logger: Logger = .init(label: "blockchain")
-    ) async throws(InitError) {
+    ) async throws(BlockchainError) {
         self.params = params
         self.config = config
         switch config.dataLocation {
@@ -59,7 +77,10 @@ public actor BlockchainService: Sendable {
             dataDir = FilePath(URL.homeDirectory.relativePath).appending(".swift-bitcoin/data")
         case .custom(path: let customDataDir):
             let customDataDirPath = FilePath(customDataDir)
-            precondition(customDataDirPath.isAbsolute)
+            guard customDataDirPath.isAbsolute else {
+                logger.error("The data directory must be an absolute path.")
+                throw .dataDirIssue
+            }
             dataDir = customDataDirPath
         default:
             dataDir = nil
@@ -76,10 +97,15 @@ public actor BlockchainService: Sendable {
             }
         }
 
-        blockIndex =
-            if let dataDir { try! PersistentBlockIndex(path: dataDir, logger: logger) } else { TransientBlockIndex() }
-        coinIndex =
-            if let dataDir { try! PersistentCoinIndex(path: dataDir, logger: logger) } else { TransientCoinIndex() }
+        do {
+            blockIndex =
+                if let dataDir { try PersistentBlockIndex(path: dataDir, logger: logger) } else { TransientBlockIndex() }
+            coinIndex =
+                if let dataDir { try PersistentCoinIndex(path: dataDir, logger: logger) } else { TransientCoinIndex() }
+        } catch {
+            logger.error("Could not open the indexes: \(error)")
+            throw .storageFailure
+        }
 
         let config = BlockStorageConfig(path: dataDir, magic: params.magicBytes, maxBlock: Block.maxSerializedSize)
         do {
@@ -90,8 +116,8 @@ public actor BlockchainService: Sendable {
                     try await PersistentBlockStorage(config: config, logger: logger)
                 }
         } catch {
-            logger.error("Could not start block storage.")
-            fatalError("Could not start block storage.")
+            logger.error("Could not start block storage: \(error)")
+            throw .blockFileIssue
         }
         logger.debug("Indexes and storage initialized.")
 
@@ -110,17 +136,23 @@ public actor BlockchainService: Sendable {
                 let bestAncestor = await blockIndex.bestAncestor(of: bestHeader)
                 if bestAncestor.header.id != bestBlock.header.id { … }
                 */
-                validationTask = Task {
-                    try await validateBlocks()
-                }
+                startValidation()
             }
         } else {
             logger.debug("No good header, seeding genesis block")
             let genesisBlock = Block.genesis(params)
 
-            // TODO-051: Throw instead of preconditioning
-            let locator = try! await blockStorage.storeGenesisBlock(genesisBlock, undo: BlockUndo(spentCoins: []))
-            activeTip = try! await blockIndex.addGenesisBlock(genesisBlock, locator: locator)
+            let locator: BlockStorageLocator
+            do {
+                locator = try await blockStorage.storeGenesisBlock(genesisBlock, undo: BlockUndo(spentCoins: []))
+            } catch {
+                throw .blockFileIssue
+            }
+            do {
+                activeTip = try await blockIndex.addGenesisBlock(genesisBlock, locator: locator)
+            } catch {
+                throw .storageFailure
+            }
             bestHeader = activeTip
         }
         logger.debug("Best block (tip): \(activeTip.header.idHex)")
@@ -136,7 +168,7 @@ public actor BlockchainService: Sendable {
     public let config: Config
 
     /// The logger instance for blockchain events.
-    public let logger: Logger
+    package let logger: Logger
 
     private lazy var metrics = Metrics()
 
@@ -191,8 +223,20 @@ public actor BlockchainService: Sendable {
 
     private var currentlyValidating: BlockHash?
 
-    // TODO-052: Replace force casts with typed throws when available
-    private var validationTask: Task<(), any Swift.Error>? = nil
+    /// The background validation of the blocks whose transactions are known, and its outcome.
+    private var validationTask: Task<Result<Void, BlockchainError>, Never>? = nil
+
+    /// Starts validating, in the background, the blocks whose transactions are known.
+    private func startValidation() {
+        validationTask = Task {
+            do throws(BlockchainError) {
+                try await validateBlocks()
+                return .success(())
+            } catch {
+                return .failure(error)
+            }
+        }
+    }
 
     private var reindexing = false
     private var reindexTask: Task<(), Never>? = nil
@@ -204,13 +248,13 @@ public actor BlockchainService: Sendable {
 
     /// The height of the best header – i.e. the header with the most accumulated proof-of-work or _chainwork_.
     ///
-    /// Note that this is not a header count as there may be orphaned or stale headers. More over an empty blockchain with just the genesis block would imply a `headers` value of 0.
-    public var headers: Int {
+    /// Note that this is not a header count as there may be orphaned or stale headers. More over an empty blockchain with just the genesis block would imply a `headerHeight` value of 0.
+    public var headerHeight: Int {
         bestHeader.height
     }
 
     /// The identifier (hash) of the best known block. Also referred to as the tip of the blockchain.
-    public var chainTip: BlockHash {
+    public var tip: BlockHash {
         activeTip.header.id
     }
 
@@ -232,13 +276,9 @@ public actor BlockchainService: Sendable {
         }
     }
 
-    /// The genesis block as it is stored on disk.
+    /// The network's genesis block, the first block of the chain.
     public var genesisBlock: Block {
-        get async {
-            let locator = await blockIndex.get(at: 0).locator!
-            let (block, _) = try! await blockStorage.retrieve(locator)
-            return block
-        }
+        Block.genesis(params)
     }
 
     /// Whether the blockchain is synchronized with the best header.
@@ -249,7 +289,7 @@ public actor BlockchainService: Sendable {
     }
 
     /// Whether the best header is younger than 24 hours.
-    public var hasRecentHeader: Bool {
+    package var hasRecentHeader: Bool {
         bestHeader.header.time > .now.addingTimeInterval(-60 * 60 * 24)
     }
 
@@ -283,7 +323,7 @@ public actor BlockchainService: Sendable {
     }
 
     /// Accumulated proof-of-work by the block which has the most.
-    public var currentChainwork: Chainwork {
+    public var chainwork: Chainwork {
         activeTip.chainwork
     }
 
@@ -296,11 +336,19 @@ public actor BlockchainService: Sendable {
         }
     }
 
-    /// Returns the current UTXO set or _coins_.
-    public var unspentOutputs: [Outpoint: UnspentOutput] {
+    /// The whole UTXO set, for tests.
+    package var unspentOutputs: [Outpoint: UnspentOutput] {
         get async {
             await coinIndex.coins
         }
+    }
+
+    /// The unspent output at `outpoint` in the UTXO set of the best chain, or `nil` if it's spent or never existed;
+    /// mempool transactions' outputs aren't included.
+    ///
+    /// - Throws: ``BlockchainError/storageFailure`` when the coin index can't be read.
+    public func unspentOutput(for outpoint: Outpoint) async throws(BlockchainError) -> UnspentOutput? {
+        try await coin(outpoint)
     }
 
     /// Use ``shutdown()`` to free blockchain resources asynchronously.
@@ -318,7 +366,7 @@ public actor BlockchainService: Sendable {
 
         // Cancel validation task and wait for it to fishish
         validationTask?.cancel()
-        _ = try? await validationTask?.value
+        _ = await validationTask?.value
 
         await blockStorage.flush() // Flush blocks and undo to disk
 
@@ -434,7 +482,7 @@ public actor BlockchainService: Sendable {
             confirmations: activeTip.height - ref.height + 1,
             status: ref.status,
             difficulty: ref.difficulty,
-            chainwork: ref.chainwork.description,
+            chainwork: ref.chainwork,
             medianTime: medianTime
         )
     }
@@ -464,12 +512,12 @@ public actor BlockchainService: Sendable {
     }
 
     /// Produces a discontinuous list of block hashes in descending height order that may be used to request missing headers from a peer.
-    public func blockLocator() async -> [BlockHash] {
+    package func blockLocator() async -> [BlockHash] {
         await blockIndex.makeBlockLocator(from: bestHeader)
     }
 
     /// Finds headers using a discontinuous list of block hashes ordered by descending height.
-    public func headers(matching locator: [BlockHash]) async -> [Block] {
+    package func headers(matching locator: [BlockHash]) async -> [Block] {
         // TODO-056: Traverse via block.previous for reorg robustness
         var hitHeight = Int?.none
         for blockID in locator {
@@ -495,13 +543,13 @@ public actor BlockchainService: Sendable {
     }
 
     /// Returns the IDs of the headers missing transactions up to a maximum defined by the function argument.
-    public func nextMissingBlocks(max numberOfBlocks: Int, exclude: Set<BlockHash> = []) async -> [BlockHash] {
+    package func nextMissingBlocks(max numberOfBlocks: Int, exclude: Set<BlockHash> = []) async -> [BlockHash] {
         precondition(numberOfBlocks > 0 && numberOfBlocks <= Self.blockDownloadWindow)
         return await blockIndex.missingBlocks(tip: bestHeader, stop: activeTip, max: numberOfBlocks, exclude: exclude)
     }
 
     /// Returns multiple fully validated blocks matching the provided IDs.
-    public func blocks(matching blockIDs: [BlockHash]) async -> [Block] {
+    package func blocks(matching blockIDs: [BlockHash]) async -> [Block] {
         var ret = [Block]()
         for blockID in blockIDs {
             guard let blockRef = await blockIndex.get(blockID), let locator = blockRef.locator,
@@ -517,8 +565,12 @@ public actor BlockchainService: Sendable {
         return ret
     }
 
-    /// Reverts the last block and its effects on the UTXO set.
-    public func undoLastBlock() async throws {
+    /// Reverts the last block and its effects on the UTXO set; does nothing while blocks are still being
+    /// validated.
+    ///
+    /// - Throws: ``BlockchainError/blockFileIssue`` or ``BlockchainError/storageFailure`` when the block's undo data
+    ///   or the UTXO set can't be read or written.
+    public func undoLastBlock() async throws(BlockchainError) {
         guard isSynchronized else {
             return
         }
@@ -527,14 +579,19 @@ public actor BlockchainService: Sendable {
         bestHeader = activeTip
     }
 
-    private func undoCoins(_ ref: BlockRef) async throws {
+    private func undoCoins(_ ref: BlockRef) async throws(BlockchainError) {
         // TODO-057: Let callers supply block and undo data
 
         guard let locator = ref.locator else {
             preconditionFailure("The chain tip block must have a disk locator")
         }
-        let (block, undo) = try await blockStorage.retrieve(locator)
-        guard let undo else { preconditionFailure("Missing block undo data") }
+        let (block, maybeUndo): (Block, BlockUndo?)
+        do {
+            (block, maybeUndo) = try await blockStorage.retrieve(locator)
+        } catch {
+            throw .blockFileIssue
+        }
+        guard let undo = maybeUndo else { throw .blockFileIssue }
         var outpointsToRemove = [Outpoint]()
         var newCoins = [Outpoint: UnspentOutput]()
         var undoIndex = 0
@@ -549,16 +606,54 @@ public actor BlockchainService: Sendable {
                 outpointsToRemove.append(Outpoint(unchecked: tx.id, out: i))
             }
         }
-        try await coinIndex.update(remove: outpointsToRemove, add: newCoins)
+        try await updateCoins(remove: outpointsToRemove, add: newCoins)
     }
 
-    private func redoCoins(_ ref: BlockRef) async throws {
+    /// Updates the UTXO set, throwing ``BlockchainError/storageFailure`` when the coin index fails.
+    @discardableResult
+    private func updateCoins(remove: [Outpoint], add: [Outpoint: UnspentOutput]) async throws(BlockchainError)
+        -> [UnspentOutput?]
+    {
+        do {
+            return try await coinIndex.update(remove: remove, add: add)
+        } catch {
+            logger.error("Coin index update failed: \(error)")
+            throw .storageFailure
+        }
+    }
+
+    /// The unspent output at `outpoint` in the UTXO set, for the mempool.
+    private func mempoolCoin(_ outpoint: Outpoint) async throws(TransactionValidationError) -> UnspentOutput? {
+        do throws(BlockchainError) {
+            return try await coin(outpoint)
+        } catch {
+            throw .storageFailure
+        }
+    }
+
+    /// The unspent output at `outpoint` in the UTXO set, throwing ``BlockchainError/storageFailure`` when the coin
+    /// index fails.
+    private func coin(_ outpoint: Outpoint) async throws(BlockchainError) -> UnspentOutput? {
+        do {
+            return try await coinIndex.get(outpoint)
+        } catch {
+            logger.error("Coin index read failed: \(error)")
+            throw .storageFailure
+        }
+    }
+
+    private func redoCoins(_ ref: BlockRef) async throws(BlockchainError) {
         // TODO-057: Let callers supply block and undo data
 
         guard let locator = ref.locator else {
             preconditionFailure("The chain tip block must have a disk locator")
         }
-        let (block, _) = try await blockStorage.retrieve(locator)
+        let block: Block
+        do {
+            (block, _) = try await blockStorage.retrieve(locator)
+        } catch {
+            throw .blockFileIssue
+        }
 
         let newBlockHeight = ref.height
 
@@ -578,9 +673,11 @@ public actor BlockchainService: Sendable {
                 newCoins[outpoint] = .init(out, height: newBlockHeight, isCoinbase: tx.isCoinbase)
             }
         }
-        try! await coinIndex.update(remove: outpointsToRemove, add: newCoins)
+        try await updateCoins(remove: outpointsToRemove, add: newCoins)
     }
 
+    /// Starts rebuilding the block index and the UTXO set from the stored blocks, in the background; see
+    /// ``reindex(decodeOnly:headersOnly:)``.
     public func startReindex() async {
         guard !reindexing else {
             precondition(reindexTask != nil)
@@ -590,14 +687,20 @@ public actor BlockchainService: Sendable {
         logger.info("Starting re-indexation…")
         precondition(reindexTask == nil)
         reindexTask = Task {
-            await reindex()
+            do throws(BlockchainError) {
+                try await reindex()
+            } catch {
+                logger.error("Re-indexation failed: \(error)")
+            }
         }
     }
 
+    /// Whether a re-indexation is in progress.
     public var isReindexing: Bool {
         reindexing
     }
 
+    /// Cancels the re-indexation in progress, if any; the indexes are left as far as it got.
     public func stopReindex() async {
         guard reindexing else {
             precondition(reindexTask == nil)
@@ -613,7 +716,15 @@ public actor BlockchainService: Sendable {
         }
     }
 
-    public func reindex(decodeOnly: Bool = false, headersOnly: Bool = false) async {
+    /// Rebuilds the block index and the UTXO set from the stored blocks, validating each block again.
+    ///
+    /// - Parameters:
+    ///   - decodeOnly: Only read and decode the stored blocks, to measure storage speed; the indexes are cleared and
+    ///     not rebuilt.
+    ///   - headersOnly: Rebuild the block index with headers only, without validating the blocks.
+    /// - Throws: ``BlockchainError/storageFailure`` when an index can't be recreated, and an error of
+    ///   ``processBlock(_:)`` for a stored block that's invalid.
+    public func reindex(decodeOnly: Bool = false, headersOnly: Bool = false) async throws(BlockchainError) {
         logger.info("Re-indexation started\(decodeOnly ? " (decode only)" : "")\(headersOnly ? " (headers only)" : "")")
         reindexing = true
         defer {
@@ -622,18 +733,16 @@ public actor BlockchainService: Sendable {
 
         // Cancel validation task and wait for it to fishish
         validationTask?.cancel()
-        _ = try? await validationTask?.value
+        _ = await validationTask?.value
 
         // Remove directory
         if let path = await coinIndex.path, let dataDir {
-            coinIndex = try! PersistentCoinIndex(path: dataDir, logger: logger)
-            // Removes directory
             do {
+                coinIndex = try PersistentCoinIndex(path: dataDir, logger: logger)
                 try await FileSystem.shared.removeItem(at: path)
             } catch {
-                //logger.error("Issue removing block index directory: \(error.localizedDescription)")
-                //return // TODO-058: Throw instead of silently returning
-                fatalError("Issue removing coin index directory: \(error.localizedDescription)")
+                logger.error("Issue recreating the coin index: \(error)")
+                throw .storageFailure
             }
         } else {
             coinIndex = TransientCoinIndex()
@@ -641,11 +750,12 @@ public actor BlockchainService: Sendable {
 
         // Remove directory
         if let path = await blockIndex.path, let dataDir {
-            blockIndex = try! PersistentBlockIndex(path: dataDir, logger: logger)
             do {
+                blockIndex = try PersistentBlockIndex(path: dataDir, logger: logger)
                 try await FileSystem.shared.removeItem(at: path)
             } catch {
-                fatalError("Issue removing block index directory: \(error.localizedDescription)")
+                logger.error("Issue recreating the block index: \(error)")
+                throw .storageFailure
             }
         } else {
             blockIndex = TransientBlockIndex()
@@ -669,7 +779,7 @@ public actor BlockchainService: Sendable {
             bestHeader = activeTip
         } catch {
             logger.error("Could not index genesis block.\n\(error)")
-            return
+            throw .storageFailure
         }
 
         logger.info("Block index, coins, undo data cleared")
@@ -697,9 +807,9 @@ public actor BlockchainService: Sendable {
 
             if !decodeOnly {
                 if headersOnly, let prev = await checkConnectivity(it.block.header, locator: it.locator) {
-                    _ = try! await processHeader(it.block.header, previousHeader: prev)
+                    _ = try await processHeader(it.block.header, previousHeader: prev)
                 } else if !headersOnly {
-                    try! await processBlock(it.block, isRequested: true, immediate: true, locator: it.locator)
+                    try await processBlock(it.block, isRequested: true, immediate: true, locator: it.locator)
                 }
             }
 
@@ -716,7 +826,7 @@ public actor BlockchainService: Sendable {
     }
 
     /// Searches the mempool for missing transactions from the provided list.
-    public func missingTransactions(matching ids: [TransactionIdentifier]) async -> [TransactionIdentifier] {
+    package func missingTransactions(matching ids: [TransactionIdentifier]) async -> [TransactionIdentifier] {
         var newIDs = ids
         for tx in mempool {
             if ids.contains(tx.id) {
@@ -740,7 +850,7 @@ public actor BlockchainService: Sendable {
     }
 
     /// Finds out which of the blocks/headers from the provided list are not yet in the blockchain.
-    public func missingBlocks(matching ids: [BlockHash]) async -> [BlockHash] {
+    package func missingBlocks(matching ids: [BlockHash]) async -> [BlockHash] {
         await blockIndex.calculateMissingBlocks(ids)
     }
 
@@ -765,7 +875,7 @@ public actor BlockchainService: Sendable {
     }
 
     /// Finds transactions in mempool which match any of the provided IDs.
-    public func transactions(matching ids: [TransactionIdentifier]) async -> [Transaction] {
+    package func transactions(matching ids: [TransactionIdentifier]) async -> [Transaction] {
         var ret = [Transaction]()
         for tx in mempool {
             if ids.contains(tx.id) {
@@ -776,7 +886,7 @@ public actor BlockchainService: Sendable {
     }
 
     /// Checks mempool for missing transactions.
-    public func mempoolTransactions(shortIDs: [UInt64], header: Block, nonce: UInt64) -> [Transaction?] {
+    package func mempoolTransactions(shortIDs: [UInt64], header: Block, nonce: UInt64) -> [Transaction?] {
         let (first, second) = header.shortTransactionIDParams(nonce: nonce)
         let mempoolShortIDs = mempool.map { tx in tx.shortID(first: first, second: second) }
         return shortIDs.map { id in
@@ -788,7 +898,7 @@ public actor BlockchainService: Sendable {
     }
 
     /// Logic for calculating which blocks to download from a given peer, given our current tip.
-    public func findNextBlocksToDownload(
+    package func findNextBlocksToDownload(
         bestKnownBlock: BlockRef?, lastCommonBlock: BlockRef?, count: Int, exclude: Set<BlockHash>
     ) async -> (blocksToDownload: [BlockHash], updatedLastCommonBlock: BlockRef?) {
         if count == 0 {
@@ -1012,7 +1122,7 @@ public actor BlockchainService: Sendable {
 
     /// Size of the "block download window": how far ahead of our current height do we fetch?
     /// Larger windows tolerate larger download speed differences between peer, but increase the potential degree of disordering of blocks on disk (which make reindexing and pruning harder). We'll probably want to make this a per-peer adaptive value at some point.
-    public static let blockDownloadWindow = 1024
+    package static let blockDownloadWindow = 1024
 }
 
 // MARK: - Add transaction (policy)
@@ -1156,13 +1266,13 @@ extension BlockchainService {
         var coins = [UnspentOutput]()
         for txIn in tx.ins {
             // TODO-063: Batch coin index lookups
-            guard let coin = try! await coinIndex.get(txIn.outpoint) ?? mempoolCoins[txIn.outpoint],
+            guard let coin = try await mempoolCoin(txIn.outpoint) ?? mempoolCoins[txIn.outpoint],
                 !mempoolExclude.contains(txIn.outpoint)
             else {
                 // Are inputs missing because we already have the tx?
                 for out in tx.outs.indices {
                     // Optimistically just do efficient check of cache for outputs
-                    guard (try! await coinIndex.get(Outpoint(unchecked: tx.id, out: out))) != nil else {
+                    guard (try await mempoolCoin(Outpoint(unchecked: tx.id, out: out))) != nil else {
                         throw .transactionAlreadyKnown
                     }
                 }
@@ -1175,7 +1285,12 @@ extension BlockchainService {
 
         // Only accept BIP68 sequence locked transactions that can be mined in the next  block; we don't want our mempool filled up with transactions that can't be mined yet.
         // Pass in m_view which has all of the relevant inputs cached. Note that, since m_view's backend was removed, it no longer pulls coins from the mempool.
-        let lockPoints = await calculateLockPointsAtTip(tx, tip: activeTip)
+        let lockPoints: LockPoints
+        do throws(BlockchainError) {
+            lockPoints = try await calculateLockPointsAtTip(tx, tip: activeTip)
+        } catch {
+            throw .storageFailure
+        }
         do {
             try await checkSequenceLocksAtTip(activeTip, lockPoints: lockPoints)
         } catch {
@@ -1247,8 +1362,10 @@ extension BlockchainService {
     }
 
     /// Called from `mempoolAcceptPreChecks()`
-    private func calculateLockPointsAtTip(_ tx: Transaction, tip: BlockRef) async -> LockPoints {
-        var prevHeights = await calculatePrevHeights(tx, tip: tip, excludeCoins: mempoolExclude, auxCoins: mempoolCoins)
+    private func calculateLockPointsAtTip(_ tx: Transaction, tip: BlockRef) async throws(BlockchainError)
+        -> LockPoints
+    {
+        var prevHeights = try await calculatePrevHeights(tx, tip: tip, excludeCoins: mempoolExclude, auxCoins: mempoolCoins)
 
         /// TODO-065: Avoid dummy tip lookups in sequence-lock calculation
         let nextTip = BlockRef(
@@ -1293,11 +1410,11 @@ extension BlockchainService {
     /// - returns A vector of input heights or nil, in case of an error.
     private func calculatePrevHeights(
         _ tx: Transaction, tip: BlockRef, excludeCoins: [Outpoint], auxCoins: [Outpoint: UnspentOutput]
-    ) async -> [Int] {
+    ) async throws(BlockchainError) -> [Int] {
         var prevHeights = [Int]() // tx.ins.count
         for txIn in tx.ins {
             // TODO-063: Batch coin index lookups
-            guard let coin = try! await coinIndex.get(txIn.outpoint) ?? auxCoins[txIn.outpoint],
+            guard let coin = try await coin(txIn.outpoint) ?? auxCoins[txIn.outpoint],
                 !excludeCoins.contains(txIn.outpoint)
             else {
                 preconditionFailure() // Missing input in transaction
@@ -1371,7 +1488,7 @@ extension BlockchainService {
     /// BIP68
     ///
     /// Called by  `checkSequenceLocksAtTip()` and `sequenceLocks()`.
-    private func evaluateSequenceLocks(_ block: BlockRef, previous: BlockRef, lockPair: LockPair) async throws(Error) {
+    private func evaluateSequenceLocks(_ block: BlockRef, previous: BlockRef, lockPair: LockPair) async throws(BlockchainError) {
         let blockTimeDate = await medianTimePast(for: previous)
         let blockTime = Int(blockTimeDate.timeIntervalSince1970)
         if lockPair.height >= block.height || lockPair.time >= blockTime {
@@ -1387,7 +1504,7 @@ extension BlockchainService {
     ///  Called by `mempoolAcceptPreChecks()`.
     ///
     /// BIP68
-    private func checkSequenceLocksAtTip(_ tip: BlockRef, lockPoints: LockPoints) async throws(Error) {
+    private func checkSequenceLocksAtTip(_ tip: BlockRef, lockPoints: LockPoints) async throws(BlockchainError) {
         // checkSequenceLocksAtTip() uses chainActive.Height()+1 to evaluate height based locks because when SequenceLocks() is called within ConnectBlock(), the height of the block *being* evaluated is what is used.
         // Thus if we want to know if a transaction can be part of the *next* block, we need to use one more than chainActive.Height()
 
@@ -1410,7 +1527,7 @@ extension BlockchainService {
     /// Processes a list of block headers without transactions.
     ///
     /// There may be preexisting headers in the blockchain.
-    @discardableResult public func processHeaders(_ headers: [Block]) async throws(Error)
+    @discardableResult package func processHeaders(_ headers: [Block]) async throws(BlockchainError)
         -> MultipleHeadersProcessingResult
     {
         var headerRefs = Set<BlockRef>()
@@ -1430,14 +1547,14 @@ extension BlockchainService {
     /// Processes a list of block headers without transactions.
     ///
     /// There may be preexisting headers in the blockchain.
-    public func processHeader(_ header: Block) async throws(Error) -> SingleHeaderProcessingResult {
+    package func processHeader(_ header: Block) async throws(BlockchainError) -> SingleHeaderProcessingResult {
         try await processHeader(header, locator: nil)
     }
 
     /// Processes a block header without its transactions.
     ///
     /// Returns: a reference to the added header plus a list of held headers which ended up being connected.
-    private func processHeader(_ header: Block, locator: BlockStorageLocator?) async throws(Error)
+    private func processHeader(_ header: Block, locator: BlockStorageLocator?) async throws(BlockchainError)
         -> SingleHeaderProcessingResult
     {
         // Header already exist
@@ -1471,15 +1588,20 @@ extension BlockchainService {
     /// Validates the block header.
     ///
     /// This function contains similar logic to `ContextualCheckBlockHeader()` in Bitcoin Core's `validation.cpp`.
-    private func processHeader(_ header: Block, previousHeader: BlockRef) async throws(Error) -> (
+    private func processHeader(_ header: Block, previousHeader: BlockRef) async throws(BlockchainError) -> (
         BlockRef, Set<BlockRef>
     ) {
         precondition(header.txs.isEmpty)
 
         try await checkHeader(header, previousHeader: previousHeader)
 
-        // We can use `try!` because we already checked that the parent exists
-        let newHeader = try! await blockIndex.addHeader(header)
+        let newHeader: BlockRef
+        do {
+            newHeader = try await blockIndex.addHeader(header)
+        } catch {
+            // The caller checked that the parent exists.
+            throw .orphanHeader
+        }
 
         // Apply reorg
 
@@ -1496,11 +1618,7 @@ extension BlockchainService {
                     // Cancel current validation task
                     if currentlyValidating != nil {
                         validationTask?.cancel()
-                        do {
-                            try await validationTask?.value
-                        } catch {
-                            throw error as! Error // TODO-052: Replace force casts with typed throws when available
-                        }
+                        try await validationTask?.value.get()
                         // NOTE: At this point the active chain may have been extended but the "best ancestor" (highest active block in best header ancestry) should not change
                         precondition(currentlyValidating == nil)
                     }
@@ -1508,14 +1626,14 @@ extension BlockchainService {
                     // Deactivate current chain
                     let undoneRefs = await blockIndex.undo(from: activeTip, backTo: bestAncestor)
                     for ref in undoneRefs {
-                        try! await undoCoins(ref)
+                        try await undoCoins(ref)
                     }
 
                     // Reactivate new chain (if previously active)
                     let reactivatedRefs = await blockIndex.reactivate(from: bestHeader, backTo: bestAncestor)
                     for ref in reactivatedRefs {
                         precondition(ref.status == .active)
-                        try! await redoCoins(ref)
+                        try await redoCoins(ref)
                     }
                     activeTip = reactivatedRefs.last ?? bestAncestor
                 }
@@ -1538,7 +1656,7 @@ extension BlockchainService {
         return (newHeader, otherHeaders)
     }
 
-    private func checkHeader(_ header: Block, previousHeader: BlockRef) async throws(Error) {
+    private func checkHeader(_ header: Block, previousHeader: BlockRef) async throws(BlockchainError) {
         guard previousHeader.status != .invalid else {
             logger.error("Header \(header.idHex) - part of invalid chain")
             throw .headerPartOfInvalidChain
@@ -1575,7 +1693,7 @@ extension BlockchainService {
         // Testnet4 and regtest only: Check timestamp against prev for difficulty-adjustment blocks to prevent timewarp attacks (see https://github.com/bitcoin/bitcoin/pull/15482).
         if params.preventBlockStorms {
             // Check timestamp for the first block of each difficulty adjustment interval, except the genesis block.
-            if (headers + 1) % params.difficultyAdjustmentInterval == 0 {
+            if (headerHeight + 1) % params.difficultyAdjustmentInterval == 0 {
                 guard
                     header.time.timeIntervalSince1970 >= bestHeader.header.time.timeIntervalSince1970
                         - Block.maxTimewarp
@@ -1696,28 +1814,42 @@ extension BlockchainService {
 
 /// Add block (consensus).
 extension BlockchainService {
+    /// Checks a block and, when it extends the best chain, validates and connects it, as Bitcoin Core's
+    /// `submitblock` does.
+    ///
+    /// A block on a side chain is stored, and connected if its chain later becomes the best; a chain with more work
+    /// replaces the active chain (a reorganization). The block is fully validated before the method returns.
+    ///
+    /// - Throws: ``BlockchainError``, for a header or block that's invalid, or a storage failure.
+    public func processBlock(_ block: Block) async throws(BlockchainError) {
+        try await processBlock(block, isRequested: true, immediate: true)
+    }
+
     /// Processes a block by checking its header and transaction merkle root and then storing it.
     ///
     /// After the merkle root validation the block could be ready for connection to the blockchain. If that's the case, the immediate parameter is used to determine whether the full validation and connection is done on the current `Task` or a new background task.
-    @discardableResult public func processBlock(_ block: Block, isRequested: Bool = true, immediate: Bool = true)
-        async throws(Error) -> SingleHeaderProcessingResult
+    @discardableResult package func processBlock(_ block: Block, isRequested: Bool = true, immediate: Bool)
+        async throws(BlockchainError) -> SingleHeaderProcessingResult
     {
-        do {
-            return try await withSpan("blockchain.processBlock", ofKind: .internal) { span in
-                span.attributes["btc.block.hash"] = block.id.displayHex
-                span.attributes["btc.tx.count"] = block.txs.count
-
-                return try await processBlock(block, isRequested: isRequested, immediate: immediate, locator: nil)
+        let result: Result<SingleHeaderProcessingResult, BlockchainError> = await withSpan(
+            "blockchain.processBlock", ofKind: .internal
+        ) { span in
+            span.attributes["btc.block.hash"] = block.id.displayHex
+            span.attributes["btc.tx.count"] = block.txs.count
+            do throws(BlockchainError) {
+                return .success(
+                    try await processBlock(block, isRequested: isRequested, immediate: immediate, locator: nil))
+            } catch {
+                return .failure(error)
             }
-        } catch {
-            throw error as! Error
         }
+        return try result.get()
     }
 
     /// The locator parameter is used in calls from the re-indexing process.
     @discardableResult private func processBlock(
         _ block: Block, isRequested: Bool, immediate: Bool = true, locator: BlockStorageLocator?
-    ) async throws(Error) -> SingleHeaderProcessingResult {
+    ) async throws(BlockchainError) -> SingleHeaderProcessingResult {
         metrics.seenBlocksCounter.increment()
 
         let headerProcessingResult = try await processHeader(block.header, locator: locator)
@@ -1735,15 +1867,9 @@ extension BlockchainService {
         }
 
         guard currentlyValidating == nil else { return headerProcessingResult }
-        validationTask = Task {
-            try await validateBlocks()
-        }
+        startValidation()
         if immediate {
-            do {
-                try await validationTask?.value
-            } catch {
-                throw error as! Error // TODO-052: Replace force casts with typed throws when available
-            }
+            try await validationTask?.value.get()
         }
         return headerProcessingResult
     }
@@ -1756,7 +1882,7 @@ extension BlockchainService {
     private func acceptBlock(
         _ block: Block, ref blockRef: BlockRef, previous: BlockRef, isRequested: Bool,
         locator: BlockStorageLocator? = nil
-    ) async throws(Error) {
+    ) async throws(BlockchainError) {
         logger.debug("Processing block \(block.idHex)")
 
         // Check all requested blocks that we do not already have for validity and save them to disk. Skip processing of unrequested blocks as an anti-DoS measure, unless the blocks have more work than the active chain tip, and aren't too far ahead of it, so are likely to be attached soon.
@@ -1834,7 +1960,7 @@ extension BlockchainService {
             await withDiscardingTaskGroup {
                 for channel in blockChannels {
                     $0.addTask {
-                        await channel.send((block, updatedRef.status, updatedRef.height))
+                        await channel.send(BlockUpdate(block: block, status: updatedRef.status, height: updatedRef.height))
                     }
                 }
             }
@@ -1844,7 +1970,7 @@ extension BlockchainService {
     /// Context-independent validity checks.
     ///
     /// Analog to Bitcoin Core's `checkBlock()`. Called from both `acceptBlock()` and `connectBlock()`.
-    private func checkBlock(_ block: Block, previousRef: BlockRef) async throws(Error) {
+    private func checkBlock(_ block: Block, previousRef: BlockRef) async throws(BlockchainError) {
         // Check that the header is valid (particularly PoW).  This is mostly redundant with the call in AcceptBlockHeader.
         try await checkHeader(block.header, previousHeader: previousRef)
 
@@ -1926,7 +2052,7 @@ extension BlockchainService {
     }
 
     /// `std::optional<SignetTxs> SignetTxs::Create(const CBlock& block, const CScript& challenge)`
-    private func createSignetTransactions(block: Block, challenge: Script) throws(Error) -> (
+    private func createSignetTransactions(block: Block, challenge: Script) throws(BlockchainError) -> (
         toSpend: Transaction, spending: Transaction
     ) {
         // find and delete signet signature
@@ -2005,7 +2131,7 @@ extension BlockchainService {
         return (toSpend, spending)
     }
 
-    private func checkSignetBlockSolution(_ block: Block, challenge: Script) throws(Error) {
+    private func checkSignetBlockSolution(_ block: Block, challenge: Script) throws(BlockchainError) {
         if block.previous == BlockHash.zero {
             return
         }
@@ -2140,7 +2266,7 @@ extension BlockchainService {
 
 /// Connect block.
 extension BlockchainService {
-    private func validateBlocks() async throws(Error) {
+    private func validateBlocks() async throws(BlockchainError) {
         var maybeNext: BlockRef? = await nextBlockToValidate()
         while let next = maybeNext {
             currentlyValidating = next.header.id
@@ -2154,7 +2280,7 @@ extension BlockchainService {
     }
 
     /// If we have a header in our index it updates it's validation. If not it adds the block to the index. Adds the block to storage along with undo information and updates coins (chainstate).
-    private func connectBlock(_ blockRef: BlockRef) async throws(Error) {
+    private func connectBlock(_ blockRef: BlockRef) async throws(BlockchainError) {
         // Can't be genesis block
         precondition(blockRef.header.previous != BlockHash.zero)
 
@@ -2237,7 +2363,7 @@ extension BlockchainService {
                 guard !tx.isCoinbase else {
                     continue
                 }
-                guard let coin = try! await coinIndex.get(txIn.outpoint) ?? tmpCoins[txIn.outpoint],
+                guard let coin = try await coin(txIn.outpoint) ?? tmpCoins[txIn.outpoint],
                     !tmpExclude.contains(txIn.outpoint)
                 else {
                     logger.warning("Missing UTXO in tx \(tx.idHex)")
@@ -2261,7 +2387,7 @@ extension BlockchainService {
 
                 // Check that transaction is BIP68 final
                 // BIP68 lock checks (as opposed to nLockTime checks) must be in ConnectBlock because they require the UTXO set
-                var previousHeights = await calculatePrevHeights(
+                var previousHeights = try await calculatePrevHeights(
                     tx, tip: activeTip, excludeCoins: tmpExclude, auxCoins: tmpCoins)
                 try await sequenceLocks(
                     tx, block: blockRef, previous: activeTip, verifyLocktimeSequence: verifyLocktimeSequence,
@@ -2333,7 +2459,7 @@ extension BlockchainService {
         // Last chance to exit before modifying coins, mempool, activeTip
         guard !Task.isCancelled else { return }
 
-        let spentCoins = try! await coinIndex.update(remove: outpointsToRemove, add: newCoins)
+        let spentCoins = try await updateCoins(remove: outpointsToRemove, add: newCoins)
         let blockUndo = BlockUndo(spentCoins: spentCoins)
 
         // Clean up mempool and mempoolCoins
@@ -2341,7 +2467,7 @@ extension BlockchainService {
         var mpExclude = [Outpoint]()
         var mpCoins = [Outpoint: UnspentOutput]()
         for tx in mempool {
-            if await inputsAvailable(tx, exclude: mpExclude, auxCoins: mpCoins) {
+            if try await inputsAvailable(tx, exclude: mpExclude, auxCoins: mpCoins) {
                 newMempool.append(tx)
             } else {
                 logger.debug("Removing tx from mempool: \(tx.idHex)")
@@ -2362,8 +2488,12 @@ extension BlockchainService {
         mempoolCoins = mpCoins
 
         // Update best block and header
-        // TODO-071: Propagate block undo storage errors
-        let newLocator = try! await blockStorage.store(blockUndo, forBlockAt: blockOnlyLocator)
+        let newLocator: BlockStorageLocator
+        do {
+            newLocator = try await blockStorage.store(blockUndo, forBlockAt: blockOnlyLocator)
+        } catch {
+            throw .blockFileIssue
+        }
 
         activeTip = await blockIndex.updateBlock(
             blockRef, locator: newLocator, status: .active, chainTxCount: activeTip.chainTxCount + block.txs.count)
@@ -2377,7 +2507,7 @@ extension BlockchainService {
             await withDiscardingTaskGroup {
                 for channel in blockChannels {
                     $0.addTask {
-                        await channel.send((block, status, height))
+                        await channel.send(BlockUpdate(block: block, status: status, height: height))
                     }
                 }
             }
@@ -2404,7 +2534,7 @@ extension BlockchainService {
     private func sequenceLocks(
         _ tx: Transaction, block: BlockRef, previous: BlockRef, verifyLocktimeSequence: Bool,
         previousHeights: inout [Int]
-    ) async throws(Error) {
+    ) async throws(BlockchainError) {
         try await evaluateSequenceLocks(
             block, previous: previous,
             lockPair: await calculateSequenceLocks(
@@ -2424,13 +2554,13 @@ extension BlockchainService {
 
     /// Checks if a mempool transaction still has all it's inputs available.
     private func inputsAvailable(_ tx: Transaction, exclude: [Outpoint], auxCoins: [Outpoint: UnspentOutput]) async
-        -> Bool
+        throws(BlockchainError) -> Bool
     {
         precondition(!tx.isCoinbase)
         for input in tx.ins {
             let outpoint = input.outpoint
             // are the actual inputs available?
-            guard (try! await coinIndex.get(outpoint) ?? auxCoins[outpoint]) != nil, !exclude.contains(outpoint) else {
+            guard (try await coin(outpoint) ?? auxCoins[outpoint]) != nil, !exclude.contains(outpoint) else {
                 return false
             }
         }
@@ -2442,43 +2572,65 @@ extension BlockchainService {
 
 /// Generate.
 extension BlockchainService {
-    /// Generates a number of new blocks with the coinbase transaction going to the specified script.
-    @discardableResult public func generateToScript(
-        _ script: Script, signetSecretKey: SecretKey? = nil, blocks: Int = 1, maxTries: Int = Config.defaultMaxTries,
+    /// Mines `count` blocks on the best chain, each with the mempool's transactions and a coinbase that pays the
+    /// subsidy and fees to `script`, as Bitcoin Core's `generatetodescriptor` does on regtest.
+    ///
+    /// Mining is a loop over nonces on the current task, so it's only practical at regtest difficulty.
+    ///
+    /// - Parameters:
+    ///   - count: The number of blocks.
+    ///   - script: The output script the coinbase pays to.
+    ///   - signetSecretKey: On signet, the key that signs the block for the network's challenge.
+    ///   - maxTries: The most nonces to try for each block.
+    ///   - blockTime: The blocks' time; the current time when `nil`.
+    /// - Returns: The new blocks' hashes, in order.
+    /// - Throws: An error of ``generateBlock(to:signetSecretKey:maxTries:blockTime:)``; blocks mined before the error
+    ///   stay in the chain.
+    @discardableResult public func generateBlocks(
+        _ count: Int, to script: Script, signetSecretKey: SecretKey? = nil, maxTries: Int = Config.defaultMaxTries,
         blockTime: Date? = nil
-    ) async -> [BlockHash] {
+    ) async throws(BlockchainError) -> [BlockHash] {
         var ids = [BlockHash]()
-        for _ in 0..<blocks {
-            if let block = await generateTo(
-                script, signetSecretKey: signetSecretKey, maxTries: maxTries, blockTime: blockTime ?? .now)
-            {
-                ids.append(block.id)
-            }
+        for _ in 0..<count {
+            let block = try await generateBlock(
+                to: script, signetSecretKey: signetSecretKey, maxTries: maxTries, blockTime: blockTime ?? .now)
+            ids.append(block.id)
         }
         return ids
     }
 
-    /// Generates a number of new blocks with the coinbase transaction going to the specified public key using standard pay-to-public-key-hash output.
-    @discardableResult public func generateTo(
-        _ pubkey: PublicKey, signetSecretKey: SecretKey? = nil, blockTime: Date = .now
-    ) async -> Block? {
-        logger.info("Generating blocks with coinbase reward going to public key.")
-        return await generateTo(Script.payToPubkeyHash(pubkey), signetSecretKey: signetSecretKey, blockTime: blockTime)
+    /// Mines a block on the best chain with the mempool's transactions and a coinbase that pays the subsidy and fees
+    /// to `script`, then empties the mempool.
+    ///
+    /// Mining is a loop over nonces on the current task, so it's only practical at regtest difficulty.
+    ///
+    /// - Parameters:
+    ///   - script: The output script the coinbase pays to.
+    ///   - signetSecretKey: On signet, the key that signs the block for the network's challenge.
+    ///   - maxTries: The most nonces to try.
+    ///   - blockTime: The block's time.
+    /// - Returns: The new block, now the chain's tip.
+    /// - Throws: ``BlockchainError/notSynchronized`` while blocks are still being validated,
+    ///   ``BlockchainError/proofOfWorkNotFound`` when no nonce meets the target, and an error of ``processBlock(_:)``.
+    @discardableResult public func generateBlock(
+        to script: Script, signetSecretKey: SecretKey? = nil, maxTries: Int = Config.defaultMaxTries,
+        blockTime: Date = .now
+    ) async throws(BlockchainError) -> Block {
+        try await generateBlock(
+            to: script, signetSecretKey: signetSecretKey, initialNonce: 0, maxTries: maxTries, blockTime: blockTime,
+            tag: nil, txVersion: nil)
     }
 
-    /// Generates a block using the mempool transactions and locks the coinbase reward output to the provided public key hash.
-    ///
-    /// This function essentially mines a block in current thread so it has the potential to completely block. Future versions of this method will provide asynchronous control via detached background task.
-    @discardableResult public func generateTo(
-        _ script: Script, signetSecretKey: SecretKey? = nil, initialNonce: Int = 0,
-        maxTries: Int = Config.defaultMaxTries, blockTime: Date = .now, tag: String? = nil,
-        txVersion: Transaction.Version? = nil
-    ) async -> Block? {
+    /// Mines a block, with knobs for tests: the first nonce, a tag in the coinbase, and the coinbase's version.
+    @discardableResult package func generateBlock(
+        to script: Script, signetSecretKey: SecretKey? = nil, initialNonce: Int, maxTries: Int = Config.defaultMaxTries,
+        blockTime: Date = .now, tag: String? = nil, txVersion: Transaction.Version? = nil
+    ) async throws(BlockchainError) -> Block {
         logger.info("Generating blocks with coinbase reward going to public key hash.")
 
         guard isSynchronized else {
             // Waiting for pending block transactions for known headers
-            preconditionFailure("Chain cannot contain unvalidated blocks.")
+            throw .notSynchronized
         }
         let witnessMerkleRoot = calculateWitnessMerkleRoot(mempool, addCoinbaseID: true)
 
@@ -2487,7 +2639,7 @@ extension BlockchainService {
         // Calculate fees
         var totalFees = Amount(0)
         for tx in mempoolTxs {
-            totalFees += await calculateFees(tx, auxCoins: mempoolCoins)
+            totalFees += try await calculateFees(tx, auxCoins: mempoolCoins)
         }
 
         let blockReward = params.blockSubsidy + totalFees
@@ -2501,13 +2653,13 @@ extension BlockchainService {
 
         // Signet
         if let challenge = params.signetChallenge {
-            do {
+            do throws(BlockchainError) {
                 try signCoinbase(
                     &coinbaseTx, signetChallenge: challenge, signetSecretKey: signetSecretKey,
                     previousBlockHash: previousBlockHash, blockTime: blockTime, txs: mempoolTxs)
             } catch {
                 logger.error("Error while signing signet coinbase: \(error)")
-                return nil
+                throw error
             }
         }
 
@@ -2516,7 +2668,7 @@ extension BlockchainService {
 
         guard let decodedTarget = Target(compact: target) else {
             logger.warning("Difficulty not met")
-            return nil
+            throw .invalidDifficultyTarget
         }
 
         var tries = maxTries
@@ -2527,7 +2679,7 @@ extension BlockchainService {
                     previous: previousBlockHash, merkleRoot: merkleRoot, time: blockTime, compactTarget: target, nonce: nonce)
             else {
                 logger.error("Block header out of range: the nonce space is exhausted, or the time or target is invalid")
-                return nil
+                throw .proofOfWorkNotFound
             }
             block = candidate
             nonce += 1
@@ -2536,13 +2688,13 @@ extension BlockchainService {
 
         guard block.id.meetsTarget(decodedTarget) else {
             logger.error("Difficulty target not met")
-            return nil
+            throw .proofOfWorkNotFound
         }
 
         block.txs = txs
 
         // Process the header and block normally
-        try! await processBlock(block, isRequested: true, immediate: true)
+        try await processBlock(block, isRequested: true, immediate: true)
 
         // Reset mempool
         mempool = []
@@ -2559,7 +2711,7 @@ extension BlockchainService {
     private func signCoinbase(
         _ coinbaseTx: inout Transaction, signetChallenge challenge: Script, signetSecretKey: SecretKey? = nil,
         previousBlockHash: BlockHash, blockTime: Date, txs: [Transaction]
-    ) throws(Error) {
+    ) throws(BlockchainError) {
         guard let commitIndex = witnessCommitmentOutputIndex(in: coinbaseTx) else {
             // We created the witness coinbase transaction in this function.
             preconditionFailure()
@@ -2618,14 +2770,16 @@ extension BlockchainService {
         }
     }
 
-    private func calculateFees(_ tx: Transaction, auxCoins: [Outpoint: UnspentOutput]) async -> Amount {
-        // Used by `generateTo()`
+    private func calculateFees(_ tx: Transaction, auxCoins: [Outpoint: UnspentOutput]) async throws(BlockchainError)
+        -> Amount
+    {
+        // Used by `generateBlock(to:)`
         precondition(!tx.isCoinbase)
         var valueIn = Amount(0)
         for input in tx.ins {
             let outpoint = input.outpoint
 
-            guard let coin = try! await coinIndex.get(outpoint) ?? auxCoins[outpoint] else {
+            guard let coin = try await coin(outpoint) ?? auxCoins[outpoint] else {
                 preconditionFailure()
             }
             valueIn += coin.out.value
@@ -2673,22 +2827,22 @@ extension BlockchainService {
     }
 }
 
-public struct SingleHeaderProcessingResult: Sendable {
-    public let headerAndPrevious: (header: BlockRef, previous: BlockRef)?
-    public let connectedHeaders: Set<BlockRef>
-    public let heldHeaders: Set<BlockHash>
+package struct SingleHeaderProcessingResult: Sendable {
+    package let headerAndPrevious: (header: BlockRef, previous: BlockRef)?
+    package let connectedHeaders: Set<BlockRef>
+    package let heldHeaders: Set<BlockHash>
 }
 
-public struct MultipleHeadersProcessingResult: Sendable {
+package struct MultipleHeadersProcessingResult: Sendable {
     package init(headerRefs: Set<BlockRef>, connectedHeaders: Set<BlockRef>, heldHeaders: Set<BlockHash>) {
         self.headerRefs = headerRefs
         self.connectedHeaders = connectedHeaders
         self.heldHeaders = heldHeaders
     }
 
-    public let headerRefs: Set<BlockRef>
-    public let connectedHeaders: Set<BlockRef>
-    public let heldHeaders: Set<BlockHash>
+    package let headerRefs: Set<BlockRef>
+    package let connectedHeaders: Set<BlockRef>
+    package let heldHeaders: Set<BlockHash>
 }
 
 private func nowSeconds() -> TimeInterval {

@@ -8,8 +8,8 @@ package import typealias BitcoinCrypto.BinaryCodable
 package import enum BitcoinCrypto.BinaryDecodingError
 package import struct BitcoinCrypto.BinarySizeCounter
 
-/// A block of transactions.
-public struct BlockRef: Equatable, Hashable, Sendable {
+/// A block header in the block index, with its height, chainwork and validation status.
+package struct BlockRef: Equatable, Hashable, Sendable {
     // MARK: - Initializers
 
     init(
@@ -26,11 +26,11 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 
     // MARK: - Instance Properties
 
-    public let header: Block
-    public let height: Int
-    public let chainwork: Chainwork
-    public internal(set) var chainTxCount: Int
-    public internal(set) var status: ValidationStatus
+    package let header: Block
+    package let height: Int
+    package let chainwork: Chainwork
+    package internal(set) var chainTxCount: Int
+    package internal(set) var status: ValidationStatus
     var locator: BlockStorageLocator?
 
     var skip: BlockHash? = nil
@@ -44,7 +44,7 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 
     // MARK: - Instance Methods
 
-    public func hash(into hasher: inout Hasher) {
+    package func hash(into hasher: inout Hasher) {
         hasher.combine(header.id)
     }
 
@@ -52,7 +52,7 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 
     // MARK: - Type Methods
 
-    public static func == (lhs: Self, rhs: Self) -> Bool {
+    package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.header == rhs.header && lhs.height == rhs.height && lhs.chainwork == rhs.chainwork
             && lhs.chainTxCount == rhs.chainTxCount && lhs.status == rhs.status && lhs.locator == rhs.locator
     }
@@ -99,8 +99,22 @@ extension BlockRef: BinaryCodable {
     }
 }
 
+/// How far a block has been validated.
 public enum ValidationStatus: UInt8, CustomStringConvertible, Equatable, Hashable, Sendable {
-    case header, merkle, active, invalid, stale
+    /// Only the header is known and valid.
+    case header
+
+    /// The transactions are known and match the header's merkle root, but the block isn't connected.
+    case merkle
+
+    /// The block is fully validated and part of the best chain.
+    case active
+
+    /// The block, or one of its ancestors, is invalid.
+    case invalid
+
+    /// The block was fully validated but is no longer part of the best chain.
+    case stale
 
     var score: Int {
         switch self {
@@ -112,6 +126,7 @@ public enum ValidationStatus: UInt8, CustomStringConvertible, Equatable, Hashabl
         }
     }
 
+    /// The status's name: `header`, `merkle`, `active`, `invalid` or `stale`.
     public var description: String {
         switch self {
         case .header: "header"

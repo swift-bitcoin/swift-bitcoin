@@ -20,7 +20,7 @@ struct ChainInfo: AsyncParsableCommand {
             params: network.params, config: .init(dataLocation: .defaultPath), logger: .init(label: ""))
         print(
             """
-            Headers: \(await blockchain.headers)
+            Headers: \(await blockchain.headerHeight)
             Blocks: \(await blockchain.height)
             """)
     }

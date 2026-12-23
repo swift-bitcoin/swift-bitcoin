@@ -7,12 +7,12 @@ public import struct BitcoinBase.Hash256 // Internal
 public import struct BitcoinBase.Target // Internal
 import struct Collections.Deque
 import func Foundation.getpagesize
-public import struct LMDB.Cursor // Internal
-public import struct LMDB.Database // Internal
-public import struct LMDB.Environment // Internal
-public import typealias LMDB.LMDBCodable
-public import struct LMDB.LMDBDecodingError
-public import struct LMDB.ReadTransaction // Internal
+package import struct LMDB.Cursor
+package import struct LMDB.Database
+package import struct LMDB.Environment
+package import typealias LMDB.LMDBCodable
+package import struct LMDB.LMDBDecodingError
+package import struct LMDB.ReadTransaction
 import struct Logging.Logger
 package import struct _NIOFileSystem.FilePath
 
@@ -552,24 +552,24 @@ private func _lastCommonAncestor(_ blockA: BlockRef, _ blockB: BlockRef, refs: [
 }
 
 extension BlockHash: LMDBCodable {
-    public init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
+    package init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
         guard let hash = Hash256(bytes: bytes) else {
             throw .init(BlockHash.self, byteCount: bytes.byteCount, reason: "Bad byte count")
         }
         self.init(hash)
     }
 
-    public var encodedByteCount: Int {
+    package var encodedByteCount: Int {
         Hash256.byteCount
     }
 
-    public func encode(into out: inout OutputRawSpan) {
+    package func encode(into out: inout OutputRawSpan) {
         hash.encode(into: &out)
     }
 }
 
 extension BlockRef: LMDBCodable {
-    public init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
+    package init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
         var input = ParserSpan.init(bytes)
         do {
             try self.init(parsing: &input)
@@ -578,11 +578,11 @@ extension BlockRef: LMDBCodable {
         }
     }
 
-    public var encodedByteCount: Int {
+    package var encodedByteCount: Int {
         self.binarySize
     }
 
-    public func encode(into out: inout OutputRawSpan) {
+    package func encode(into out: inout OutputRawSpan) {
         try! self.encode(into: &out, format: nil)
     }
 }

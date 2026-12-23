@@ -464,7 +464,7 @@ extension BlockchainService.Config.DataLocation {
 
 enum ServerError: Error {
     case configurationError(String)
-    case blockchainInitError(BlockchainService.InitError)
+    case blockchainInitError(BlockchainError)
     case telemetryInitError(any Error)
     case serviceGroupRunError(any Error)
 }

@@ -4,20 +4,20 @@ public import struct BitcoinBase.Transaction
 
 extension Transaction {
     /// What makes a network's genesis transaction, the coinbase of its first block, unique.
-    public struct GenesisParams: Sendable {
-        public init(timestampMessage: String, reward: Amount, outputScript: Script) {
+    package struct GenesisParams: Sendable {
+        package init(timestampMessage: String, reward: Amount, outputScript: Script) {
             self.timestampMessage = timestampMessage
             self.reward = reward
             self.outputScript = outputScript
         }
 
-        public let timestampMessage: String
-        public let reward: Amount
-        public let outputScript: Script
+        package let timestampMessage: String
+        package let reward: Amount
+        package let outputScript: Script
     }
 
     /// The coinbase transaction of a network's first block.
-    public static func genesis(_ params: GenesisParams) -> Self {
+    package static func genesis(_ params: GenesisParams) -> Self {
         let genesisTx = Transaction(
             version: .v1,
             ins: [

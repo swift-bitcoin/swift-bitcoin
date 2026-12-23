@@ -43,7 +43,7 @@ struct FeeFilterRelayTests {
     @Test("A transaction isn't announced to a peer whose fee filter it doesn't pass")
     func relay() async throws {
         let chain = try await BlockchainService(params: .swiftTesting)
-        let block = try #require(await chain.generateTo(Script.payToTaproot(internalKey: key.xOnlyPublicKey)))
+        let block = try await chain.generateBlock(to: Script.payToTaproot(internalKey: key.xOnlyPublicKey))
         let node = await NodeService(blockchain: chain, config: .init(network: .regtest, keepAliveFrequency: nil))
 
         let lowPeer = try await addPeer(to: node, feeFilterRate: .init(satoshisPerVirtualByte: 1))

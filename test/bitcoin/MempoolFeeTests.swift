@@ -14,7 +14,7 @@ struct MempoolFeeTests {
     ) {
         let blockchain = try await BlockchainService(
             params: .swiftTesting, config: .init(minRelayFeeRate: minRelayFeeRate))
-        let block = try #require(await blockchain.generateTo(Script.payToTaproot(internalKey: key.xOnlyPublicKey)))
+        let block = try await blockchain.generateBlock(to: Script.payToTaproot(internalKey: key.xOnlyPublicKey))
         return (blockchain, block.txs[0])
     }
 
@@ -82,7 +82,7 @@ struct MempoolFeeTests {
         try await blockchain.addTransaction(tx)
         #expect(await blockchain.mempoolEntry(for: tx.id) != nil)
 
-        _ = try #require(await blockchain.generateTo(key.publicKey))
+        _ = try await blockchain.generateBlock(to: .payToPubkeyHash(key.publicKey))
         #expect(await blockchain.mempoolEntry(for: tx.id) == nil)
     }
 

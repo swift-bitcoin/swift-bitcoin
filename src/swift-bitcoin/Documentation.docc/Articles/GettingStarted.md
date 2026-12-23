@@ -44,7 +44,7 @@ let blockchain = try await BlockchainService()
 // Mine 100 blocks so block 1's coinbase output reaches maturity.
 var blocks = [Block]()
 for _ in 1 ... 100 {
-    blocks.append(await blockchain.generateTo(address.script)!)
+    blocks.append(try await blockchain.generateBlock(to: address.script))
 }
 ```
 
@@ -94,7 +94,7 @@ After confirming the transaction was accepted we can mine a block and get it con
 // Let's mine another block to confirm our transaction.
 
 // Mine one block to our address.
-let lastBlock = await blockchain.generateTo(address.script)!
+let lastBlock = try await blockchain.generateBlock(to: address.script)
 
 // The mempool should now be empty.
 #expect(await blockchain.mempool.count == 0)
@@ -103,7 +103,7 @@ let lastBlock = await blockchain.generateTo(address.script)!
 Finally let's make sure the transaction was confirmed in a block.
 
 ```swift
-#expect(await blockchain.headers == 101)
+#expect(await blockchain.headerHeight == 101)
 
 // Verify our transaction was confirmed in a block.
 #expect(lastBlock.txs[1] == signedTx)

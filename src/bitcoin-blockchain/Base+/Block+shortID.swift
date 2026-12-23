@@ -10,6 +10,7 @@ import struct Foundation.Date
 import typealias Foundation.TimeInterval
 
 extension Block {
+    /// The first block of the network that `params` describes.
     public static func genesis(_ params: ConsensusParams) -> Self {
         let genesisTx = Transaction.genesis(params.genesisTxParams)
         let target = params.genesisBlockTarget
@@ -49,7 +50,7 @@ extension Block {
         }
     }
 
-    public func shortTransactionIDs(nonce: UInt64, dropIndices: [Int]) -> [UInt64] {
+    package func shortTransactionIDs(nonce: UInt64, dropIndices: [Int]) -> [UInt64] {
         let (first, second) = shortTransactionIDParams(nonce: nonce)
         let txs = txs.enumerated().compactMap { i, tx in
             dropIndices.contains(i) ? nil : tx

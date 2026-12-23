@@ -311,6 +311,7 @@ let package = Package(
                 "BitcoinBlockchain",
                 "BitcoinBase",
                 "BitcoinCrypto",
+                .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
                 .product(name: "_NIOFileSystem", package: "swift-nio"),
             ],
             path: "test/bitcoin-blockchain",

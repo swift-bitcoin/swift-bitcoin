@@ -187,8 +187,7 @@ struct BlockTests {
             ])) // Testnet p2pkh address  miueyHbQ33FDcjCYZpVJdC7VBbaVQzAUg5
 
         let blockchain = try await BlockchainService()
-        let block = try #require(
-            await blockchain.generateTo(pubkey, blockTime: .init(timeIntervalSince1970: 1_704_890_713)))
+        let block = try await blockchain.generateBlock(to: .payToPubkeyHash(pubkey), blockTime: .init(timeIntervalSince1970: 1_704_890_713))
 
         let coinbaseTx = block.txs[0]
         let expectedWitnessCommitmentHash =

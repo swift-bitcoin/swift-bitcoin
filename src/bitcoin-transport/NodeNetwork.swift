@@ -163,7 +163,7 @@ public enum NodeNetwork: Sendable {
         //case .testnet3: testnet3
         case .testnet: .testnet
         case .regtest: .regtest
-        case .signet(let challenge): .signet(options: .init(challenge: challenge))
+        case .signet(let challenge): .signet(challenge: challenge)
         }
     }
 }

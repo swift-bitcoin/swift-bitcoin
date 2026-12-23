@@ -1,3 +1,4 @@
+import BitcoinBase
 import BitcoinBlockchain
 import BitcoinCrypto
 import BitcoinRPC
@@ -35,7 +36,7 @@ struct CommandTests {
 
         // Fixing date for to get a stable block ID for comparison
         let fixedTime = 1_739_295_700
-        await satoshiChain.generateTo(pubkey, blockTime: Date(timeIntervalSince1970: TimeInterval(fixedTime)))
+        try await satoshiChain.generateBlock(to: .payToPubkeyHash(pubkey), blockTime: Date(timeIntervalSince1970: TimeInterval(fixedTime)))
 
         let output2 = await GetBlockchainInfoRPC().run(blockchain: satoshiChain)
         #expect(output2.chain == "swift-testing")
@@ -59,7 +60,7 @@ struct CommandTests {
         calendar.timeZone = .gmt
         let nowSeconds = calendar.date(bySetting: .nanosecond, value: 0, of: Date.now)!
 
-        await satoshiChain.generateTo(pubkey, blockTime: nowSeconds)
+        try await satoshiChain.generateBlock(to: .payToPubkeyHash(pubkey), blockTime: nowSeconds)
 
         let output3 = await GetBlockchainInfoRPC().run(blockchain: satoshiChain)
         #expect(output3.chain == "swift-testing")

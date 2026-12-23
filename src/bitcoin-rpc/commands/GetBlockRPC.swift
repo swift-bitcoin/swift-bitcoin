@@ -34,7 +34,7 @@ extension GetBlockRPC {
             nonce: block.nonce,
             bits: blockTargetData.hex, // block.compactTarget as hex
             difficulty: info.difficulty, // block.difficulty as double
-            chainwork: info.chainwork,
+            chainwork: info.chainwork.description,
             transactionCount: txs.count,
             previous: block.previous.displayHex,
             nextBlock: info.next?.displayHex,

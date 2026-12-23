@@ -3,13 +3,21 @@ public import struct BitcoinBase.TransactionOutput
 package import typealias BitcoinCrypto.BinaryCodable
 package import struct BitcoinCrypto.BinarySizeCounter
 
-/// A reference to an unspent transaction output (aka _UTXO_).
+/// An unspent transaction output (UTXO), or _coin_: the output, and when and how it was created.
 public struct UnspentOutput: Equatable, Sendable {
-    let out: TransactionOutput
-    let height: Int
-    let isCoinbase: Bool
+    /// The output: its amount and script.
+    public var output: TransactionOutput { out }
 
-    public init(_ out: TransactionOutput, height: Int = Self.mempoolHeight, isCoinbase: Bool = false) {
+    /// The height of the block whose transaction created the output.
+    public let height: Int
+
+    /// Whether the output is a coinbase output, which can only be spent after ``ConsensusParams/coinbaseMaturity``
+    /// confirmations.
+    public let isCoinbase: Bool
+
+    let out: TransactionOutput
+
+    package init(_ out: TransactionOutput, height: Int = Self.mempoolHeight, isCoinbase: Bool = false) {
         precondition(height > 0 && height <= Self.mempoolHeight)
         self.out = out
         self.height = height
@@ -19,7 +27,8 @@ public struct UnspentOutput: Equatable, Sendable {
     var isMempool: Bool {
         height == Self.mempoolHeight
     }
-    public static let mempoolHeight = 0x7fff_ffff
+    /// The height that stands for the mempool, for outputs of unconfirmed transactions.
+    package static let mempoolHeight = 0x7fff_ffff
 }
 
 extension UnspentOutput: BinaryCodable {
