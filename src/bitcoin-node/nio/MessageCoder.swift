@@ -1,7 +1,6 @@
 import BitcoinCrypto
 import BitcoinTransport
 import NIOCore
-import NIOFoundationCompat
 
 /// Bitcoin Message encoder/decoder.
 ///
