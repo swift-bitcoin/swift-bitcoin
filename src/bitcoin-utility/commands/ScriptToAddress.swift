@@ -23,7 +23,7 @@ struct ScriptToAddress: ParsableCommand {
 
     @Argument(
         help:
-            "The script encoded as hexadecimal data. For tapscript include all script branches in breadth-first order.")
+            "The script encoded as hexadecimal data. For tapscript include all script leaves in order.")
     var scripts: [String]
 
     mutating func run() throws {
