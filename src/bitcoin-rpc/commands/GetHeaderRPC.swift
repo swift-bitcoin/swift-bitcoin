@@ -2,12 +2,12 @@ import BitcoinBase
 import BitcoinCrypto
 import Foundation
 
-public import class BitcoinBlockchain.BlockchainService
-public import struct JSONRPC.GetHeaderRPC
-public import struct JSONRPC.JSONRPCResponse
+package import class BitcoinBlockchain.BlockchainService
+package import struct JSONRPC.GetHeaderRPC
+package import struct JSONRPC.JSONRPCResponse
 
 extension GetHeaderRPC {
-    public func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> Result {
+    package func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> Result {
         guard let blockID = BlockHash(displayHex: params.blockID) else {
             throw .init(.invalidParams, "Invalid block hash.")
         }
@@ -19,10 +19,10 @@ extension GetHeaderRPC {
         }
 
         let blockVersionData = withUnsafeBytes(of: Int32(block.version).bigEndian) { unsafe Array($0) }
-        let blockTargetData = withUnsafeBytes(of: UInt32(block.target).bigEndian) { unsafe Array($0) }
+        let blockTargetData = withUnsafeBytes(of: UInt32(block.compactTarget).bigEndian) { unsafe Array($0) }
 
         return .init(
-            id: block.idHex,
+            id: block.id.displayHex,
             confirmations: info.confirmations,
             status: info.status.description,
             height: info.height,
@@ -32,9 +32,9 @@ extension GetHeaderRPC {
             time: Int(block.time.timeIntervalSince1970),
             medianTime: Int(info.medianTime.timeIntervalSince1970),
             nonce: block.nonce,
-            bits: blockTargetData.hex, // block.target as hex
+            bits: blockTargetData.hex, // block.compactTarget as hex
             difficulty: info.difficulty, // block.difficulty as double
-            chainwork: info.chainwork,
+            chainwork: info.chainwork.description,
             previous: block.previous.displayHex,
             nextBlock: info.next?.displayHex
         )

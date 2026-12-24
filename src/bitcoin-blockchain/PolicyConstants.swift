@@ -170,7 +170,7 @@ extension Script {
     /// Default for -datacarrier
     public static let defaultAcceptDatacarrier = PolicyConstants.defaultAcceptDatacarrier
 
-    // The maximum size of a standard _ScriptSig_.
+    /// The longest standard input script, in bytes.
     public static let maxStandardInputScriptSize = PolicyConstants.maxStandardInputScriptSize
 
     /// Default setting for max data carrier size in vbytes.

@@ -117,12 +117,12 @@ func computeMerkleRoot(_ hashes: inout [Hash256], detectMutation: Bool) -> (root
     return (nodes[0], isMutated)
 }
 
-public func calculateMerkleRoot(_ txs: [Transaction]) -> MerkleRoot {
+package func calculateMerkleRoot(_ txs: [Transaction]) -> MerkleRoot {
     // calculateMerkleRoot(txs.map(\.id))
     MerkleRoot(transactionIdentifiers: txs.map(\.id))
 }
 
-public func calculateMerkleRoot(_ hashes: [[UInt8]]) -> [UInt8] {
+package func calculateMerkleRoot(_ hashes: [[UInt8]]) -> [UInt8] {
     precondition(!hashes.isEmpty)
     var nodes = hashes.compactMap { Hash256(bytes: $0.span) }
     precondition(nodes.count == hashes.count, "Merkle hashes must be 32 bytes")
@@ -139,7 +139,7 @@ public func calculateMerkleRoot(_ hashes: [[UInt8]]) -> [UInt8] {
     return [UInt8](nodes[0].bytes.span.bytes)
 }
 
-public func calculateWitnessMerkleRoot(_ txs: [Transaction], addCoinbaseID: Bool = false) -> WitnessMerkleRoot {
+package func calculateWitnessMerkleRoot(_ txs: [Transaction], addCoinbaseID: Bool = false) -> WitnessMerkleRoot {
     // calculateMerkleRoot((addCoinbaseID ? [Transaction.coinbaseWitnessID] : []) + txs.map(\.witnessID))
     WitnessMerkleRoot(
         witnessTransactionIdentifiers: (addCoinbaseID ? [Transaction.coinbaseWitnessID] : []) + txs.map(\.witnessID))

@@ -24,14 +24,11 @@ struct MessageVerify: ParsableCommand {
             throw ValidationError("Invalid P2PKH address: address")
         }
         let messageData = Array(message.utf8)
-        guard let sigData = Base64.decode(sig) else {
+        guard let sig = RecoverableSignature(base64Encoded: sig) else {
             throw ValidationError("Invalid Base64-encoded signature: signature")
         }
-        guard let sig = RecoverableSignature(sigData) else {
-            throw ValidationError("Invalid signature data: signature")
-        }
         let result =
-            if let pubkey = sig.recoverPubkey(messageData: messageData) {
+            if let pubkey = sig.recoverPublicKey(for: messageData) {
                 Hash160.hash(data: pubkey.data).elementsEqual(address.hash)
             } else {
                 false

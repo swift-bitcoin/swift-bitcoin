@@ -1,10 +1,10 @@
 /// Displays status for all of the node's services.
-public struct StatusRPC: RPCCommand, Sendable {
-    public typealias Params = Never
+package struct StatusRPC: RPCCommand, Sendable {
+    package typealias Params = Never
 
-    public struct Result: Codable, Sendable {
-        public struct RPCService: Codable, Sendable {
-            public init(listening: Bool, host: String, port: Int, overallConnections: Int, activeConnections: Int) {
+    package struct Result: Codable, Sendable {
+        package struct RPCService: Codable, Sendable {
+            package init(listening: Bool, host: String, port: Int, overallConnections: Int, activeConnections: Int) {
                 self.listening = listening
                 self.host = host
                 self.port = port
@@ -19,8 +19,8 @@ public struct StatusRPC: RPCCommand, Sendable {
             let activeConnections: Int
         }
 
-        public struct P2PService: Codable, Sendable {
-            public init(
+        package struct P2PService: Codable, Sendable {
+            package init(
                 listening: Bool, host: String?, port: Int?, overallConnections: Int, sessionConnections: Int,
                 activeConnections: Int
             ) {
@@ -40,8 +40,8 @@ public struct StatusRPC: RPCCommand, Sendable {
             let activeConnections: Int
         }
 
-        public struct P2PClient: Codable, Sendable {
-            public init(
+        package struct P2PClient: Codable, Sendable {
+            package init(
                 peerID: Int /* PeerID */, connected: Bool, remoteHost: String, remotePort: Int, localPort: Int?
             ) {
                 self.peerID = peerID
@@ -51,14 +51,14 @@ public struct StatusRPC: RPCCommand, Sendable {
                 self.localPort = localPort
             }
 
-            public let peerID: Int /* PeerID */
+            package let peerID: Int /* PeerID */
             let connected: Bool
             let remoteHost: String
             let remotePort: Int
             let localPort: Int?
         }
 
-        public init(
+        package init(
             rpcStatus: StatusRPC.Result.RPCService, p2pStatus: StatusRPC.Result.P2PService,
             p2pClientStatus: [StatusRPC.Result.P2PClient]
         ) {
@@ -72,9 +72,9 @@ public struct StatusRPC: RPCCommand, Sendable {
         let p2pClientStatus: [P2PClient]
     }
 
-    public init() {}
+    package init() {}
 
-    public static let method = "status"
-    public static let params = ""
-    public static let description = "Displays status for all of the node's services."
+    package static let method = "status"
+    package static let params = ""
+    package static let description = "Displays status for all of the node's services."
 }

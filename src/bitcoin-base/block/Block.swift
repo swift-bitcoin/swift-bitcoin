@@ -1,59 +1,84 @@
 import Crypto
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import enum BitcoinCrypto.BinaryDecodingError
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.SHA256d
-public import struct Foundation.Calendar // Internal
 public import struct Foundation.Date
-public import typealias Foundation.TimeInterval // Internal
 
 /// A block of transactions. It may be interpreted as a just a block header when body of transactions is empty. It may also include additional contextual information such as the block's height within the blockchain.
 public struct Block: Equatable, Sendable {
     // MARK: - Initializers
 
-    public init(
+    /// Creates a block from its header fields and transactions.
+    ///
+    /// The header's time has a precision of one second, so `time` is rounded down to the second.
+    ///
+    /// - Returns: `nil` unless each header field fits its encoding: `version` in `Int32`'s range, `time` from 1970
+    ///   to `UInt32.max` seconds later, and `compactTarget` and `nonce` in `0...UInt32.max`.
+    public init?(
         version: Int = Self.versionBitsTopBits, previous: BlockHash, merkleRoot: MerkleRoot, time: Date = .now,
-        target: Int, nonce: Int = 0, txs: [Transaction] = []
+        compactTarget: Int, nonce: Int = 0, txs: [Transaction] = []
+    ) {
+        let seconds = time.timeIntervalSince1970.rounded(.down)
+        let uint32Range = 0...Int(UInt32.max)
+        guard (Int(Int32.min)...Int(Int32.max)).contains(version), seconds >= 0, seconds <= Double(UInt32.max),
+            uint32Range.contains(compactTarget), uint32Range.contains(nonce)
+        else { return nil }
+        self.init(
+            unchecked: version, previous: previous, merkleRoot: merkleRoot, time: Date(timeIntervalSince1970: seconds),
+            compactTarget: compactTarget, nonce: nonce, txs: txs)
+    }
+
+    package init(
+        unchecked version: Int, previous: BlockHash, merkleRoot: MerkleRoot, time: Date, compactTarget: Int, nonce: Int,
+        txs: [Transaction]
     ) {
         self.version = version
         self.previous = previous
         self.merkleRoot = merkleRoot
-
-        // Reset date's nanoseconds
-        var calendar = Calendar(identifier: .iso8601)
-        calendar.timeZone = .gmt
-        guard let time = calendar.date(bySetting: .nanosecond, value: 0, of: time) else { preconditionFailure() }
         self.time = time
-
-        self.target = target
+        self.compactTarget = compactTarget
         self.nonce = nonce
         self.txs = txs
     }
 
     // MARK: - Instance Properties
 
-    // Header
-    public var version: Int
+    /// The block version, which signals soft fork readiness through BIP9 version bits.
+    public private(set) var version: Int
+    /// The hash of the previous block in the chain.
     public var previous: BlockHash
+    /// The root of the merkle tree of the block's transactions.
+    ///
+    /// Call ``recalculateMerkleRoot()`` after changing ``txs``.
     public var merkleRoot: MerkleRoot
-    public var time: Date
+    /// The time the miner put in the header, to the second.
+    public private(set) var time: Date
 
-    /// Difficulty bits.
-    public var target: Int
+    /// The proof-of-work target in its compact header encoding, Bitcoin Core's `nBits`.
+    ///
+    /// It's kept as is, because the block hash covers these exact bits, and a block whose bits don't encode a valid
+    /// target still has to decode to be rejected. Use ``target`` for the target itself.
+    public private(set) var compactTarget: Int
 
-    public var nonce: Int
+    /// The number miners vary to find a block hash that meets the target.
+    public private(set) var nonce: Int
 
+    /// The block's transactions, starting with the coinbase. Empty for a header alone.
     public var txs: [Transaction]
 
     // MARK: - Computed Properties
 
+    /// The block's identifier: the double SHA-256 of its 80-byte header.
     public var id: BlockHash {
         BlockHash(Hash256(SHA256d.hash(data: data(binaryFormat: .headerOnly))))
     }
 
-    public var idHex: String { id.displayHex }
+    /// The proof-of-work target that ``compactTarget`` encodes, or `nil` if it doesn't encode a valid one: negative,
+    /// zero or over 256 bits.
+    public var target: Target? { Target(compact: compactTarget) }
 
     /// Returns a copy of self without the transactions – i.e. header only.
     public var header: Self {
@@ -62,6 +87,7 @@ public struct Block: Equatable, Sendable {
         return header
     }
 
+    /// The block's weight (BIP141): its size without witness data times 3, plus its full size.
     public var weight: Int {
         binarySize(format: .noWitness) * 3 + binarySize
     }
@@ -87,8 +113,29 @@ extension Block {
     package static let headerSize = 80
 }
 
+extension Block {
+    /// Creates a block from its serialization: the header followed by the transactions, with or without their
+    /// witness data.
+    ///
+    /// - Throws: ``DeserializationError`` unless `bytes` hold one block and nothing more.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The block's serialization: its header followed by its transactions, with their witness data.
+    public var serialized: [UInt8] { data }
+
+    /// The block's serialization, with or without its transactions' witness data.
+    ///
+    /// - Parameter includingWitness: Whether to include the transactions' witness data. Without it, the
+    ///   serialization is the one BIP141 counts as the block's base size.
+    public func serialized(includingWitness: Bool) -> [UInt8] {
+        includingWitness ? data : data(binaryFormat: .noWitness)
+    }
+}
+
 extension Block: BinaryCodable {
-    public enum BinaryFormat: Equatable, Sendable {
+    package enum BinaryFormat: Equatable, Sendable {
         case headerOnly
         case noWitness
 
@@ -101,14 +148,14 @@ extension Block: BinaryCodable {
         case file(magicBytes: Int)
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         switch format {
         case nil, .headerOnly, .noWitness:
             let version = Int(try Int32(parsingLittleEndian: &input))
             let previous = try BlockHash(parsing: &input)
             let merkleRoot = try MerkleRoot(parsing: &input)
-            let time = Date(timeIntervalSince1970: TimeInterval(try UInt32(parsingLittleEndian: &input)))
-            let target = Int(try UInt32(parsingLittleEndian: &input))
+            let time = Date(timeIntervalSince1970: Double(try UInt32(parsingLittleEndian: &input)))
+            let compactTarget = Int(try UInt32(parsingLittleEndian: &input))
             let nonce = Int(try UInt32(parsingLittleEndian: &input))
 
             let txs: [Transaction] =
@@ -118,9 +165,10 @@ extension Block: BinaryCodable {
                     try [Transaction](parsing: &input, format: format == .noWitness ? (nil, .noWitness) : nil)
                 }
             self.init(
-                version: version, previous: previous, merkleRoot: merkleRoot, time: time, target: target, nonce: nonce,
-                txs: txs)
-        case .signet: fatalError("Signet encoding is for use with encoder only.")
+                unchecked: version, previous: previous, merkleRoot: merkleRoot, time: time,
+                compactTarget: compactTarget,
+                nonce: nonce, txs: txs)
+        case .signet: throw BinaryDecodingError.invalidData("The signet format is for encoding only")
         case .file(let magicBytes):
             let magic = Int(try UInt32(parsingLittleEndian: &input))
             guard magic == magicBytes else {
@@ -133,7 +181,7 @@ extension Block: BinaryCodable {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         switch format {
         case nil, .headerOnly, .noWitness:
             out.append(Int32(version), as: Int32.self, .littleEndian)
@@ -142,7 +190,7 @@ extension Block: BinaryCodable {
             //out.append(contentsOf: merkleRoot)
             merkleRoot.encode(into: &out)
             out.append(UInt32(time.timeIntervalSince1970), as: UInt32.self, .littleEndian)
-            out.append(UInt32(target), as: UInt32.self, .littleEndian)
+            out.append(UInt32(compactTarget), as: UInt32.self, .littleEndian)
             out.append(UInt32(nonce), as: UInt32.self, .littleEndian)
             if format != .headerOnly {
                 try txs.encode(into: &out, format: format == .noWitness ? (nil, .noWitness) : nil)
@@ -161,7 +209,7 @@ extension Block: BinaryCodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         switch format {
         case nil, .headerOnly, .noWitness:
             counter.count(Int32.self)

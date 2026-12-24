@@ -10,17 +10,21 @@ import struct Foundation.Date
 import typealias Foundation.TimeInterval
 
 extension Block {
+    /// The first block of the network that `params` describes.
     public static func genesis(_ params: ConsensusParams) -> Self {
         let genesisTx = Transaction.genesis(params.genesisTxParams)
         let target = params.genesisBlockTarget
-        let genesisBlock = Block(
-            version: 1,
-            previous: BlockHash.zero,
-            merkleRoot: calculateMerkleRoot([genesisTx]),
-            time: Date(timeIntervalSince1970: TimeInterval(params.genesisBlockTime)),
-            target: target,
-            nonce: params.genesisBlockNonce,
-            txs: [genesisTx])
+        // TODO: Validate the genesis header fields when consensus parameters are created (Blockchain API pass).
+        guard
+            let genesisBlock = Block(
+                version: 1,
+                previous: BlockHash.zero,
+                merkleRoot: calculateMerkleRoot([genesisTx]),
+                time: Date(timeIntervalSince1970: TimeInterval(params.genesisBlockTime)),
+                compactTarget: target,
+                nonce: params.genesisBlockNonce,
+                txs: [genesisTx])
+        else { preconditionFailure("The consensus parameters' genesis header fields are out of range") }
         return genesisBlock
     }
 
@@ -46,7 +50,7 @@ extension Block {
         }
     }
 
-    public func shortTransactionIDs(nonce: UInt64, dropIndices: [Int]) -> [UInt64] {
+    package func shortTransactionIDs(nonce: UInt64, dropIndices: [Int]) -> [UInt64] {
         let (first, second) = shortTransactionIDParams(nonce: nonce)
         let txs = txs.enumerated().compactMap { i, tx in
             dropIndices.contains(i) ? nil : tx

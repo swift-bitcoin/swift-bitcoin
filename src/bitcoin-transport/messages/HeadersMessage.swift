@@ -1,69 +1,75 @@
-import BitcoinBlockchain
-import Foundation
-
-public import struct BinaryParsing.ParserSpan
-public import struct BinaryParsing.ParsingError // Internal
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Block
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+public import enum BitcoinBase.DeserializationError
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt
 
-/// The `headers` message sends block headers to a node which previously requested certain headers with a `getheaders` message. A headers message can be empty.
+/// A `headers` message: sends block headers.
 ///
-/// Note that the block headers in this packet include a transaction count just like a full block (a `var_int`, so there can be more than 81 bytes per header) as opposed to the block headers that are hashed by miners. This transaction count is always set to 0 however.
+/// A node sends headers in answer to a ``GetHeadersMessage``, and to announce new blocks to peers that sent
+/// ``MessageCommand/sendheaders`` ([BIP130]). The headers are in chain order, each following the one before it. A
+/// message with ``maxCount`` headers means there may be more: ask again from the last one.
 ///
-/// Added inprotocol version `31800`.
+/// Each header goes on the wire as a block with no transactions: 80 bytes and a transaction count of zero.
 ///
-public struct HeadersMessage: Equatable {
-    public init(items: [Block]) {
-        self.items = items
+/// [BIP130]: https://github.com/bitcoin/bips/blob/master/bip-0130.mediawiki
+public struct HeadersMessage: MessagePayload {
+    /// Creates a message with the headers of some blocks.
+    ///
+    /// - Parameter headers: The blocks, in chain order. Their transactions, if any, are left out.
+    ///
+    /// - Precondition: There are at most ``maxCount`` headers.
+    public init(headers: [Block]) {
+        precondition(headers.count <= Self.maxCount)
+        self.headers = headers.map(\.header)
     }
 
-    public let items: [Block]
+    /// ``MessageCommand/headers``.
+    public static var command: MessageCommand { .headers }
 
-    public static let maxItems = 2000
+    /// The most headers one message may hold: 2,000.
+    public static let maxCount = 2_000
 
-    public var moreItems: Bool {
-        items.count == Self.maxItems
+    /// The headers, as blocks without transactions.
+    public let headers: [Block]
+
+    /// Creates a message from its serialization.
+    ///
+    /// - Throws: `DeserializationError` unless `bytes` hold one message and nothing more, with at most
+    ///   ``maxCount`` headers, none of which has transactions.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
     }
+
+    /// The message's serialization.
+    public var serialized: [UInt8] { data }
 }
 
 extension HeadersMessage: BinaryCodable {
-    public enum ParseError: Error {
-        /// Maximum headers is 2000.
-        case tooManyHeaders
-
-        /// Headers are encoded as blocks without transactions.
-        case transactionInHeader
-    }
-
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
-        let itemCount = try VarInt.count(parsing: &input)
-        guard itemCount <= 2_000 else {
-            throw ParsingError(userError: ParseError.tooManyHeaders)
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
+        let count = try VarInt.count(parsing: &input)
+        guard count <= Self.maxCount else { throw DeserializationError.invalidData }
+        var headers = [Block]()
+        headers.reserveCapacity(count)
+        for _ in 0..<count {
+            let header = try Block(parsing: &input, format: .headerOnly)
+            guard try VarInt(parsing: &input).rawValue == 0 else { throw DeserializationError.invalidData }
+            headers.append(header)
         }
-        var items = [Block]()
-        for _ in 0..<itemCount {
-            let block = try Block(parsing: &input)
-
-            guard block.txs.isEmpty else {
-                throw ParsingError(userError: ParseError.tooManyHeaders)
-            }
-            items.append(block)
-        }
-        self.items = items
+        self.headers = headers
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-        counter.count(VarInt(items.count))
-        counter.countSize(Block.minSize * items.count)
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+        counter.count(VarInt(headers.count))
+        counter.countSize(Block.minSize * headers.count)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        try VarInt(items.count).encode(into: &out)
-        for header in items {
-            precondition(header.txs.isEmpty)
-            try header.encode(into: &out)
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
+        try VarInt(headers.count).encode(into: &out)
+        for header in headers {
+            try header.encode(into: &out, format: .headerOnly)
+            try VarInt(0).encode(into: &out)
         }
     }
 }

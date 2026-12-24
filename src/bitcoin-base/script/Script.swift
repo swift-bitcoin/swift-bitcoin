@@ -1,7 +1,6 @@
 import Crypto
 
-public import protocol BinaryParsing.ExpressibleByParsing
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.Hash160 // Internal
@@ -14,7 +13,7 @@ public import struct BitcoinCrypto.VarInt // Internal
 /// A fully decoded Bitcoin script and its associated signature version.
 ///
 /// If there is a portion of the data that cannot be parsed it will be stored in ``Script/unparsable``.
-public struct Script: Equatable, Sendable {
+public struct Script: Hashable, Sendable {
     // MARK: - Initializers
 
     /// Creates a script from a list of operations.
@@ -53,7 +52,7 @@ public struct Script: Equatable, Sendable {
         ops.isEmpty && unparsable.isEmpty
     }
 
-    // BIP62
+    /// Whether every operation pushes data (BIP62), as an input script must for pay-to-script-hash.
     public var isPushOnly: Bool {
         ops.allSatisfy(\.isPush) && unparsable.isEmpty
     }
@@ -65,7 +64,7 @@ public struct Script: Equatable, Sendable {
         //(size() > 0 && *begin() == OP_RETURN) || (size() > MAX_SCRIPT_SIZE);
     }
 
-    // BIP16
+    /// Whether this is a pay-to-script-hash output script (BIP16): `OP_HASH160 <20 bytes> OP_EQUAL`.
     public var isPayToScriptHash: Bool {
         if binarySize == RIPEMD160.Digest.byteCount + 3,
             ops.count == 3,
@@ -91,13 +90,15 @@ public struct Script: Equatable, Sendable {
         }
     }
 
-    public var witnessVersionProgram: (Int, [UInt8])? {
+    /// The witness version and program of a segwit output script (BIP141), or `nil` for any other script.
+    public var witnessVersionProgram: (version: Int, program: [UInt8])? {
         guard isSegwit else {
             return nil
         }
         return (witnessVersion, witnessProgram)
     }
 
+    /// Whether this is a pay-to-witness-script-hash output script: segwit version 0 with a 32-byte program.
     public var isPayToWitnessScriptHash: Bool {
         witnessVersion == 0 && witnessProgram.count == SHA256.Digest.byteCount
     }
@@ -122,24 +123,51 @@ public struct Script: Equatable, Sendable {
     // MARK: - Instance Methods
 
     // BIP62
-    func checkPushOnly() throws {
+    func checkPushOnly() throws(ScriptError) {
         guard isPushOnly else {
             throw ScriptError.nonPushOnlyScript
         }
     }
 
-    /// Simple script execution ``ScriptRuntime``
+    /// Runs the script on its own, as part of spending an input of a transaction.
+    ///
+    /// To check whether a transaction can spend its previous outputs, which runs every script involved in the right
+    /// order, use ``Transaction/verifyScripts(prevouts:config:)`` instead.
+    ///
+    /// - Parameters:
+    ///   - config: The script verification rules to apply.
+    ///   - tx: The transaction the script spends an input of, which signature and lock time checks refer to.
+    ///   - input: The index of that input in `tx`.
+    ///   - prevouts: The outputs `tx` spends, one per input, which segwit and taproot signature checks need.
+    ///   - stack: The stack to start with.
+    ///   - sigVersion: How the script is run: as a legacy script, a segwit v0 script or a tapscript (a leaf of
+    ///     version `0xc0`).
+    /// - Returns: The stack after the script runs.
+    /// - Throws: ``ScriptError`` if the script fails, and ``ScriptError/prevoutsMismatch`` unless `tx` has an input
+    ///   at `input` and `prevouts` is empty or holds one output per input.
     public func run(
-        _ config: ScriptConfig = .standard, tx: Transaction = .dummy, input: Int = 0,
+        _ config: ScriptConfig = .standard, tx: Transaction = .init(ins: [.init(outpoint: .coinbase)], outs: []),
+        input: Int = 0,
         prevouts: [TransactionOutput] = [], stack: [[UInt8]] = [], sigVersion: SigVersion = .base
-    ) throws -> [[UInt8]] {
+    ) throws(ScriptError) -> [[UInt8]] {
+        guard tx.ins.indices.contains(input), prevouts.isEmpty || prevouts.count == tx.ins.count else {
+            throw .prevoutsMismatch
+        }
         var runtime = ScriptRuntime(config, tx: tx, input: input, prevouts: prevouts)
-        try runtime.run(self, stack: stack, sigVersion: sigVersion)
+        if sigVersion == .witnessV1 {
+            let leafVersion = Transaction.Witness.taprootLeafTapscript
+            try runtime.run(
+                self, stack: stack, sigVersion: sigVersion, leafVersion: leafVersion,
+                tapLeafHash: tapLeafHash(version: leafVersion, script: data.span))
+        } else {
+            try runtime.run(self, stack: stack, sigVersion: sigVersion)
+        }
         return runtime.stack
     }
 
     // MARK: - Type Properties
 
+    /// The script with no operations.
     public static let empty: Self = []
 
     /// Maximum number of public keys per multisig.
@@ -161,10 +189,14 @@ public struct Script: Equatable, Sendable {
 
     // MARK: - Type Methods
 
+    /// A pay-to-public-key output script: `<key> OP_CHECKSIG`.
     public static func payToPubkey(_ pubkey: PublicKey) -> Self {
         [.pushBytes(pubkey.data), .checkSig]
     }
 
+    /// A pay-to-public-key-hash output script: `OP_DUP OP_HASH160 <key hash> OP_EQUALVERIFY OP_CHECKSIG`.
+    ///
+    /// It's also the script code for signing a pay-to-witness-public-key-hash input with the same key.
     public static func payToPubkeyHash(_ pubkey: PublicKey) -> Self {
         payToPubkeyHash([UInt8](Hash160.hash(data: pubkey.data)))
     }
@@ -174,17 +206,27 @@ public struct Script: Equatable, Sendable {
     }
 
     /// This is the script code for signing Pay-to-Witness-Public-Key-Hash inputs. It contains the same operations as a Pay-to-Public-Key-Hash output script but the signature version is bumped to Witness V0.
-    public static func segwitPKHScriptCode(_ hash: Span<UInt8>) -> Self {
+    package static func segwitPKHScriptCode(_ hash: Span<UInt8>) -> Self {
         precondition(hash.count == Hash160.Digest.byteCount)
         return [.dup, .hash160, .pushBytes([UInt8](hash.bytes)), .equalVerify, .checkSig]
     }
 
-    public static func segwitPKHScriptCode(_ hash: [UInt8]) -> Self {
+    package static func segwitPKHScriptCode(_ hash: [UInt8]) -> Self {
         segwitPKHScriptCode(hash.span)
     }
 
-    public static func payToMultisig(_ threshold: Int, of keys: PublicKey...) -> Self {
-        precondition(keys.count <= 20 && threshold >= 0 && threshold <= keys.count)
+    /// A bare multisig output script: `threshold` of `keys` must sign.
+    ///
+    /// - Returns: `nil` unless there are at most 20 keys and `threshold` is between 0 and their number.
+    public static func payToMultisig(_ threshold: Int, of keys: PublicKey...) -> Self? {
+        payToMultisig(threshold, of: keys)
+    }
+
+    /// A bare multisig output script: `threshold` of `keys` must sign.
+    ///
+    /// - Returns: `nil` unless there are at most 20 keys and `threshold` is between 0 and their number.
+    public static func payToMultisig(_ threshold: Int, of keys: [PublicKey]) -> Self? {
+        guard keys.count <= maxMultisigPubkeys, threshold >= 0, threshold <= keys.count else { return nil }
         let keyOps = keys.map { key in
             Script.Operation.pushBytes(key.data)
         }
@@ -193,6 +235,7 @@ public struct Script: Equatable, Sendable {
         )
     }
 
+    /// A pay-to-script-hash output script (BIP16) for a redeem script: `OP_HASH160 <script hash> OP_EQUAL`.
     public static func payToScriptHash(_ redeem: Script) -> Self {
         payToScriptHash([UInt8](Hash160.hash(data: redeem.data)))
     }
@@ -201,6 +244,9 @@ public struct Script: Equatable, Sendable {
         [.hash160, .pushBytes(hash), .equal]
     }
 
+    /// A pay-to-witness-public-key-hash output script (BIP141): `OP_0 <key hash>`.
+    ///
+    /// Use a compressed key: segwit policy rejects spends with uncompressed ones.
     public static func payToWitnessPubkeyHash(_ pubkey: PublicKey) -> Self {
         payToWitnessPubkeyHash([UInt8](Hash160.hash(data: pubkey.data)))
     }
@@ -209,6 +255,7 @@ public struct Script: Equatable, Sendable {
         [.zero, .pushBytes(hash)]
     }
 
+    /// A pay-to-witness-script-hash output script (BIP141) for a witness script: `OP_0 <SHA-256 of the script>`.
     public static func payToWitnessScriptHash(_ witness: Script) -> Self {
         let hash = [UInt8](SHA256.hash(data: witness.data))
         return payToWitnessScriptHash(hash)
@@ -218,8 +265,11 @@ public struct Script: Equatable, Sendable {
         [.zero, .pushBytes(hash)]
     }
 
+    /// A taproot output script for an internal key and an optional script tree (BIP341).
+    ///
+    /// Only the internal key's X coordinate counts, as BIP341 defines internal keys as x-only, so the key may have
+    /// either parity.
     public static func payToTaproot(internalKey: PublicKey, script: TapscriptTree? = nil) -> Self {
-        precondition(internalKey.hasEvenY)
         let outputKey = internalKey.taprootOutputKey(script)
         return payToTaproot(outputKey)
     }
@@ -228,6 +278,7 @@ public struct Script: Equatable, Sendable {
         [.constant(1), .pushBytes(Array(outputKey.xOnlyData))]
     }
 
+    /// A null data output script, `OP_RETURN <message>`, that carries a message and can't be spent.
     public static func dataCarrier(_ message: String) -> Self {
         let messageData = Array(message.utf8)
         precondition(messageData.count <= UInt32.max)
@@ -241,14 +292,10 @@ public struct Script: Equatable, Sendable {
     static let witnessCommitmentTag: [UInt8] = [0xaa, 0x21, 0xa9, 0xed]
 
     /// BIP141 witness commitment script
-    public static func witnessCommitment(witnessMerkleRoot: WitnessMerkleRoot, witnessReservedValue: [UInt8]) -> Script
+    public static func witnessCommitment(witnessMerkleRoot: WitnessMerkleRoot, witnessReservedValue: Hash256) -> Script
     {
-        precondition(witnessReservedValue.count == Transaction.Witness.reservedValueLength)
         // BIP141 Commitment Structure https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#commitment-structure
-        var hasher = SHA256d()
-        hasher.update(bytes: witnessMerkleRoot.hash.bytes.span.bytes)
-        hasher.update(bytes: witnessReservedValue.span.bytes)
-        let witnessCommitmentHash = hasher.finalize().map { $0 }
+        let witnessCommitmentHash = witnessMerkleRoot.commitment(witnessReservedValue: witnessReservedValue).data
 
         return Script([
             .return,
@@ -267,10 +314,10 @@ public struct Script: Equatable, Sendable {
 }
 
 extension Script {
-    // BIP433 Anchor program pattern: witness v1 with 2-byte program 0x4e 0x73
+    /// The witness program of a pay-to-anchor output (BIP433): segwit version 1 with these 2 bytes.
     public static let anchorProgram: [UInt8] = [0x4e, 0x73]
 
-    // Returns true if this script is a segwit v1 program with the anchor payload
+    /// Whether this is a pay-to-anchor output script (BIP433): `OP_1 <0x4e73>`.
     public var isPayToAnchor: Bool {
         guard isSegwit, witnessVersion == 1 else { return false }
         return witnessProgram == Script.anchorProgram
@@ -311,7 +358,8 @@ extension Script {
 
     /// If this is not P2SH, returns sigopCount(true). Otherwise, extracts the redeemScript from scriptSig's last push and returns its sigop count.
     ///
-    /// `GetSigopCount(const CScript& scriptSig)` from Bitcoin Core, adapted to Swift.
+    /// `GetSigopCount(const CScript& scriptSig)` from Bitcoin Core: an input script with an operation other than a
+    /// push, or that doesn't parse, counts 0, as does one with no pushes.
     public func sigopCount(inputScript scriptSig: Script) -> Int {
         guard isPayToScriptHash else {
             return sigopCount(accurate: true)
@@ -319,29 +367,50 @@ extension Script {
 
         // This is a pay-to-script-hash scriptPubKey;
         // get the last item that the scriptSig pushes onto the stack:
-        if let lastOp = scriptSig.ops.last, let lastPush = lastOp.pushedData,
-            let subScript = try? Script([UInt8](lastPush))
-        {
-            return subScript.sigopCount(accurate: true)
-        }
-        // TODO-029: Confirm script numeric-return semantics against Bitcoin Core
-        fatalError()
+        guard scriptSig.unparsable.isEmpty, scriptSig.ops.allSatisfy(\.isPush) else { return 0 }
+        guard let redeemScript = scriptSig.ops.last?.pushedData else { return 0 }
+        return (try? Script(redeemScript))?.sigopCount(accurate: true) ?? 0
     }
 }
 
 extension Script: ExpressibleByArrayLiteral {
+    /// Creates a script from a list of operations.
     public init(arrayLiteral ops: Script.Operation...) {
         self.init(ops)
     }
 }
 
+extension Script {
+    /// Creates a script from its serialization.
+    ///
+    /// Any script decodes: bytes that don't parse as operations, such as a push with less data than it announces,
+    /// are kept in ``unparsable``, as Bitcoin Core keeps them, so ``serialized`` returns the same bytes.
+    public init(_ bytes: some Collection<UInt8>) {
+        do {
+            try self.init(deserializing: bytes)
+        } catch {
+            // Parsing reads every byte, so it doesn't fail; were it to, keep the bytes as unparsable.
+            self.init([])
+            unparsable = Array(bytes)
+        }
+    }
+
+    /// The script's serialization: its operations' bytes followed by its unparsable bytes.
+    ///
+    /// An operation with no encoding of its own is written as close to it as possible: a push with too much data
+    /// for its opcode uses the smallest push opcode its data fits, as Bitcoin Core does, so it decodes as a
+    /// different case. Any other such operation, like `.constant(17)`, is written as `OP_INVALIDOPCODE`, which
+    /// fails the script as running the operation does.
+    public var serialized: [UInt8] { data }
+}
+
 /// Binary codable extensions.
-extension Script: BinaryCodable, ExpressibleByParsing {
-    public enum BinaryFormat {
+extension Script: BinaryCodable {
+    package enum BinaryFormat {
         case prefixed
     }
 
-    public init(parsing input: inout ParserSpan) throws {
+    package init(parsing input: inout ParserSpan) throws {
         var ops = [Script.Operation]()
         // Any error from parsing the operation is suppressed and the bytes aren't read, this breaks the loop and saves the remaining bytes as unparsable data.
         while let op = try? Script.Operation(parsing: &input) {
@@ -351,7 +420,7 @@ extension Script: BinaryCodable, ExpressibleByParsing {
         unparsable = [UInt8](parsingRemainingBytes: &input)
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         let upperBound: Int?
         if format == .prefixed {
             let size = try VarInt.count(parsing: &input)
@@ -370,7 +439,7 @@ extension Script: BinaryCodable, ExpressibleByParsing {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         switch format {
         case .prefixed:
             counter.count(VarInt(binarySize))
@@ -383,7 +452,7 @@ extension Script: BinaryCodable, ExpressibleByParsing {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         switch format {
         case .prefixed:
             try VarInt(binarySize).encode(into: &out)

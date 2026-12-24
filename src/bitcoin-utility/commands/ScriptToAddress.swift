@@ -42,7 +42,7 @@ struct ScriptToAddress: ParsableCommand {
         let result: String
         switch sigVersion {
         case .base:
-            let address = LegacyAddress(scripts[0], mainnet: network == .mainnet)
+            let address = LegacyAddress(scripts[0], network: network)
             result = address.description
         case .witnessV0:
             let address = SegwitAddress(scripts[0], network: network)

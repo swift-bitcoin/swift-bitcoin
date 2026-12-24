@@ -17,18 +17,11 @@ struct MessageSign: ParsableCommand {
 
     mutating func run() throws {
         let secretKeyWIF = secretKey
-        var metadataOptional = SecretKey.WIFMetadata?.none
-        guard let secretKey = SecretKey(wif: secretKeyWIF, metadata: &metadataOptional) else {
+        guard let wif = SecretKey.WIF(secretKeyWIF) else {
             throw ValidationError("Invalid WIF-encoded secret key: secretKey")
         }
-        guard let metadata = metadataOptional else {
-            fatalError("Could not obtain WIF metadata")
-        }
-        let messageData = Array(message.utf8)
-        let sig = RecoverableSignature(
-            messageData: messageData, secretKey: secretKey, recoverCompressedKeys: metadata.compressedPubkeys)
-        let result = sig.base64
-        print(result)
+        let sig = wif.secretKey.recoverableSignature(for: message.utf8, compressedPublicKey: wif.isCompressed)
+        print(sig.base64EncodedString())
         destroyECCSigningContext()
     }
 }

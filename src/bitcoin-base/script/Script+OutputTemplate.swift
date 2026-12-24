@@ -1,0 +1,145 @@
+import BitcoinCrypto
+import Crypto
+
+extension Script {
+    /// Match pay-to-pubkey: [PUSHDATA(pubkey) OP_CHECKSIG]
+    func matchPayToPubkey() -> [UInt8]? {
+        let script = self
+        guard script.ops.count == 2 else { return nil }
+        if case .pushBytes(let pk) = script.ops[0], script.ops[1] == .checkSig {
+            // Accept standard sizes: 33-byte compressed or 65-byte uncompressed
+            if pk.count == PublicKey.compressedLength || pk.count == PublicKey.uncompressedLength {
+                return pk
+            }
+        }
+        return nil
+    }
+
+    // Match pay-to-pubkey-hash: OP_DUP OP_HASH160 PUSHDATA(20) OP_EQUALVERIFY OP_CHECKSIG
+    func matchPayToPubkeyHash() -> [UInt8]? {
+        let script = self
+        guard script.ops.count == 5 else { return nil }
+        guard script.ops[0] == .dup, script.ops[1] == .hash160 else { return nil }
+        guard case .pushBytes(let hash) = script.ops[2], hash.count == 20 else { return nil }
+        guard script.ops[3] == .equalVerify, script.ops[4] == .checkSig else { return nil }
+        return hash
+    }
+
+    /// Match multisig: OP_M <pubkeys...> OP_N OP_CHECKMULTISIG
+    /// Returns (required, pubkeys)
+    func matchMultisig() -> (required: Int, pubkeys: [[UInt8]])? {
+        let script = self
+        let ops = script.ops
+        guard ops.count >= 3, ops.last == .checkMultisig else { return nil }
+
+        // First op must be OP_M
+        guard case .constant(let m) = ops[0], m >= 1, m <= Script.maxMultisigPubkeys else { return nil }
+
+        // Collect consecutive pubkey pushes until we reach OP_N
+        var i = 1
+        var keys = [[UInt8]]()
+        while i < ops.count {
+            switch ops[i] {
+            case .pushBytes(let key):
+                // Standard key sizes 33 or 65 bytes
+                if key.count == PublicKey.compressedLength || key.count == PublicKey.uncompressedLength {
+                    keys.append(key)
+                    i += 1
+                    continue
+                } else {
+                    return nil
+                }
+            case .constant(let n):
+                // Expect OP_N here (number of keys), followed by OP_CHECKMULTISIG at the end
+                let required = Int(m)
+                let numKeys = Int(n)
+                guard i == ops.count - 2, numKeys == keys.count, numKeys >= required,
+                    numKeys <= Script.maxMultisigPubkeys
+                else {
+                    return nil
+                }
+                return (required, keys)
+            default:
+                return nil
+            }
+        }
+        return nil
+    }
+
+    /// Attempt to match BIP342-style MultiA (CHECKSIG/CHECKSIGADD ... OP_NUMEQUAL)
+    /// Returns (threshold, keyspans) where keyspans are 32-byte x-only pubkeys.
+    func matchMultiA() -> (threshold: Int, keys: [[UInt8]])? {
+        guard !ops.isEmpty else { return nil }
+        // Fast checks similar to the C++ code: starts with 32-byte push and ends with OP_NUMEQUAL
+        guard case .pushBytes(let first) = ops.first!, first.count == PublicKey.xOnlyLength, ops.last == .numEqual
+        else { return nil }
+
+        var keys: [[UInt8]] = []
+        var i = 0
+        // Parse pairs of (32-byte key, OP_CHECKSIG or OP_CHECKSIGADD)
+        while i + 1 < ops.count {
+            guard case .pushBytes(let k) = ops[i], k.count == PublicKey.xOnlyLength else { return nil }
+            let next = ops[i + 1]
+            if keys.isEmpty {
+                guard next == .checkSig else { return nil }
+            } else {
+                guard next == .checkSigAdd else { return nil }
+            }
+            keys.append(k)
+            i += 2
+            // Stop before threshold/OP_NUMEQUAL tail
+            if i >= ops.count { break }
+            // Next should be threshold (constant), OP_NUMEQUAL, and then end
+            if i + 1 < ops.count, case .constant = ops[i], ops[i + 1] == .numEqual {
+                break
+            }
+        }
+        guard !keys.isEmpty, keys.count <= Script.maxMultisigPubkeys else { return nil }
+
+        // Expect threshold and OP_NUMEQUAL at the end
+        guard ops.count >= 2, case .constant(let t) = ops[ops.count - 2], ops.last == .numEqual else { return nil }
+        let threshold = Int(t)
+        guard threshold >= 1, threshold <= keys.count else { return nil }
+        return (threshold, keys)
+    }
+
+    /// The script's standard form as an output script, with the keys, hashes or witness program it holds, as
+    /// Bitcoin Core's `Solver` recognizes it.
+    public var outputTemplate: OutputTemplate {
+        // P2SH: OP_HASH160 <20-byte hash> OP_EQUAL, more constrained than the other forms.
+        if isPayToScriptHash, case .pushBytes(let hash) = ops[1] {
+            return .payToScriptHash(hash)
+        }
+
+        if isSegwit {
+            let version = witnessVersion
+            let program = witnessProgram
+            switch (version, program.count) {
+            case (0, Hash160.Digest.byteCount): return .payToWitnessPubkeyHash(program)
+            case (0, SHA256.Digest.byteCount): return .payToWitnessScriptHash(program)
+            // Core's solver only knows these two lengths of version 0 program.
+            case (0, _): return .nonStandard
+            case (1, PublicKey.xOnlyLength): return .payToTaproot(outputKey: program)
+            default:
+                if isPayToAnchor { return .payToAnchor }
+                return .witnessUnknown(version: version, program: program)
+            }
+        }
+
+        // So long as the script is unspendable and every operation after OP_RETURN is a push, what's in it doesn't
+        // matter.
+        if ops.first == .return, ops.dropFirst().allSatisfy(\.isPush) {
+            return .nullData
+        }
+        if let key = matchPayToPubkey() {
+            return .payToPubkey(key)
+        }
+        if let hash = matchPayToPubkeyHash() {
+            return .payToPubkeyHash(hash)
+        }
+        if let (threshold, keys) = matchMultisig() {
+            return .payToMultisig(threshold: threshold, keys: keys)
+        }
+        return .nonStandard
+    }
+}

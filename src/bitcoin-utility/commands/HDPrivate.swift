@@ -22,10 +22,10 @@ struct HDPrivate: ParsableCommand {
         guard let extendedKey = try? ExtendedKey(extendedKeySerialized) else {
             throw ValidationError("Invalid extended private key format: extendedKey")
         }
-        guard extendedKey.hasSecretKey else {
+        guard extendedKey.isPrivate else {
             throw ValidationError("Invalid extended private key type: privateKey")
         }
-        let result = extendedKey.derive(child: index, harden: harden).serialized
+        let result = try extendedKey.derived(at: index, hardened: harden).serialized
         print(result)
     }
 }

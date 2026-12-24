@@ -30,7 +30,7 @@ struct ECToAddress: ParsableCommand {
         let result =
             switch sigVersion {
             case .base:
-                LegacyAddress(pubkey, mainnet: network == .mainnet).description
+                LegacyAddress(pubkey, network: network).description
             case .witnessV0:
                 SegwitAddress(pubkey, network: network).description
             case .witnessV1:

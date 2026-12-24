@@ -1,10 +1,10 @@
 import BitcoinBase
 
-public import class BitcoinBlockchain.BlockchainService
-public import struct JSONRPC.GetMempoolRPC
+package import class BitcoinBlockchain.BlockchainService
+package import struct JSONRPC.GetMempoolRPC
 
 extension GetMempoolRPC {
-    public func run(blockchain: BlockchainService) async -> Result {
+    package func run(blockchain: BlockchainService) async -> Result {
         let mempool = await blockchain.mempool
         return .init(
             size: mempool.count,

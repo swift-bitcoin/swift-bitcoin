@@ -17,12 +17,12 @@ public import protocol Crypto.HashFunction
 ///
 /// ```swift
 /// // One shot
-/// let digest = RIPEMD160.hash(bytes: array.span)
+/// let digest = RIPEMD160.hash(data: bytes)
 ///
 /// // Incremental
 /// var hasher = RIPEMD160()
-/// hasher.update(bytes: chunk1.span)
-/// hasher.update(bytes: chunk2.span)
+/// hasher.update(data: chunk1)
+/// hasher.update(data: chunk2)
 /// let digest = hasher.finalize()
 /// ```
 ///
@@ -51,9 +51,7 @@ public struct RIPEMD160: HashFunction, Sendable {
     // MARK: - Span API
 
     /// Absorbs `bytes` into the hash computation.
-    ///
-    /// Obtain a `Span<UInt8>` from any contiguous byte buffer via `.span`.
-    public mutating func update(bytes: Span<UInt8>) {
+    package mutating func update(bytes: Span<UInt8>) {
         let count = bytes.count
         totalByteCount &+= UInt64(truncatingIfNeeded: count)
         var offset = 0
@@ -90,8 +88,9 @@ public struct RIPEMD160: HashFunction, Sendable {
         }
     }
 
-    /// Returns the digest of everything absorbed so far. The hasher is not
-    /// modified and may continue to be updated.
+    /// Returns the digest of everything absorbed so far.
+    ///
+    /// The hasher isn't modified, and can go on absorbing data.
     public func finalize() -> Digest {
         var copy = self
         let bitCount = totalByteCount &<< 3 // length in bits, mod 2⁶⁴
@@ -107,7 +106,7 @@ public struct RIPEMD160: HashFunction, Sendable {
     }
 
     /// Hashes `bytes` in one call.
-    public static func hash(bytes: Span<UInt8>) -> Digest {
+    package static func hash(bytes: Span<UInt8>) -> Digest {
         var hasher = RIPEMD160()
         hasher.update(bytes: bytes)
         return hasher.finalize()
@@ -133,7 +132,10 @@ public struct RIPEMD160: HashFunction, Sendable {
 
     // MARK: - HashFunction conformance (the only unsafe boundary)
 
-    /// `HashFunction` requirement. Immediately wrapped into a `RawSpan`.
+    /// Absorbs the bytes `bufferPointer` points to into the hash computation.
+    ///
+    /// The `HashFunction` requirement that `update(data:)` calls. The bytes are read through a `Span` straight
+    /// away, and the pointer isn't kept.
     @unsafe
     public mutating func update(bufferPointer: UnsafeRawBufferPointer) {
         // `bufferPointer` is valid for the duration of this call and the span

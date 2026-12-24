@@ -1,7 +1,7 @@
-public import JSONRPC
+package import JSONRPC
 
 extension HelpRPC {
-    public func run() async throws(JSONRPCResponse.Error) -> [String: String] {
+    package func run() async throws(JSONRPCResponse.Error) -> [String: String] {
         var result: [String: String]
         if let method = params.command, let command = commands.first(where: { $0.method == method }) {
             result = .init()

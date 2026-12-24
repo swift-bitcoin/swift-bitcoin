@@ -6,13 +6,14 @@ import Crypto
 extension Descriptor {
     /// A leaf of a `tr()` descriptor's script tree, with what spending through it needs.
     public struct TapLeaf: Sendable {
+        /// The leaf's Miniscript expression, with its keys in hex.
         public let miniscript: Miniscript
         /// The leaf's script.
         public let script: Script
-        /// The BIP341 leaf hash, which Tapscript signatures commit to.
-        public let leafHash: [UInt8]
+        /// The BIP341 leaf hash, which tapscript signatures commit to.
+        public let leafHash: TapLeafHash
         /// The control block proving the leaf is part of the output key.
-        public let controlBlock: [UInt8]
+        public let controlBlock: ControlBlock
         /// The leaf's depth in the tree: 0 for a tree that is a single leaf.
         public let depth: Int
     }
@@ -34,8 +35,9 @@ extension Descriptor {
         }
         return leaves.enumerated().map { i, miniscript in
             TapLeaf(
-                miniscript: miniscript, script: Script(miniscript.evaluated), leafHash: leafHashes[i],
-                controlBlock: controlBlocks[i], depth: depths[i])
+                miniscript: miniscript, script: Script(miniscript.compiled),
+                leafHash: TapLeafHash(unchecked: leafHashes[i]),
+                controlBlock: ControlBlock(unchecked: controlBlocks[i]), depth: depths[i])
         }
     }
 
@@ -46,23 +48,20 @@ extension Descriptor {
     }
 
     /// The merkle root of a `tr()` descriptor's script tree; `nil` without a tree.
-    public var tapMerkleRoot: [UInt8]? {
-        guard case .tr(_, let tree?) = self, let internalKey = tapInternalKey, let scriptTree = Self.scriptTree(tree)
+    public var tapMerkleRoot: TapNodeHash? {
+        guard case .tr(_, let tree?) = self, tapInternalKey != nil, let scriptTree = Self.scriptTree(tree)
         else { return nil }
-        return internalKey.computeControlBlocks(scriptTree).merkleRoot
+        return scriptTree.merkleRoot
     }
 
     private static func scriptTree(_ tree: TapTree) -> TapscriptTree? {
         switch tree {
         case .leaf(let leaf):
-            leaf.miniscript.map { .leaf(Int(tapscriptLeafVersion), Script($0.evaluated).data) }
+            leaf.miniscript.map { .leaf(.init(Script($0.compiled))) }
         case .branch(let left, let right):
             scriptTree(left).flatMap { left in scriptTree(right).map { .branch(left, $0) } }
         }
     }
-
-    /// BIP342's leaf version.
-    private static let tapscriptLeafVersion: UInt8 = 0xc0
 
     /// The key a key expression stands for.
     private static func resolved(_ key: DescriptorKey) -> PublicKey? { (try? key.resolved()) ?? nil }
@@ -85,7 +84,8 @@ extension Descriptor {
             return Address(address)?.script
         case .multisig(let required, let keys):
             let keys = keys.compactMap(Self.resolved)
-            guard keys.count == self.keys.count else { return nil }
+            guard keys.count == self.keys.count, (1...16).contains(keys.count), (1...keys.count).contains(required)
+            else { return nil }
             return Script(
                 [.constant(UInt8(required))] + keys.map { .pushBytes($0.data) }
                     + [.constant(UInt8(keys.count)), .checkMultisig])
@@ -94,7 +94,7 @@ extension Descriptor {
         case .raw(let script):
             return try? Script(script)
         case .wsh(let miniscript):
-            return miniscript.miniscript.map { .payToWitnessScriptHash(Script($0.evaluated)) }
+            return miniscript.miniscript.map { .payToWitnessScriptHash(Script($0.compiled)) }
         case .tr(let internalKey, let tree):
             guard let internalKey = Self.xOnly(internalKey) else { return nil }
             guard let tree else { return .payToTaproot(internalKey: internalKey) }
@@ -102,17 +102,22 @@ extension Descriptor {
         }
     }
 
-    /// The address of a `pkh()`, `wpkh()`, `wsh()`, `tr()`, `rawtr()` or `addr()` descriptor.
-    public func address(network: WalletNetwork = .mainnet) -> String? {
+    /// The address of a `pkh()`, `wpkh()`, `wsh()`, `tr()`, `rawtr()` or `addr()` descriptor; `nil` for other
+    /// descriptors, and while some key doesn't stand for a single public key.
+    ///
+    /// An `addr()` descriptor gives its own address, whatever `network` is.
+    public func address(network: WalletNetwork = .mainnet) -> Address? {
         switch self {
-        case .addr(let address): return address
-        case .pkh(let key): return Self.resolved(key).map { LegacyAddress($0, mainnet: network == .mainnet).description }
-        case .wpkh(let key): return Self.resolved(key).map { SegwitAddress($0, network: network).description }
+        case .addr(let address): return Address(address)
+        case .pkh(let key): return Self.resolved(key).map { .legacy(LegacyAddress($0, network: network)) }
+        case .wpkh(let key): return Self.resolved(key).map { .segwit(SegwitAddress($0, network: network)) }
         case .wsh(let miniscript):
-            return miniscript.miniscript.map { SegwitAddress(Script($0.evaluated), network: network).description }
+            return miniscript.miniscript.map { .segwit(SegwitAddress(Script($0.compiled), network: network)) }
         case .rawtr, .tr:
-            guard let script = outputScript, case .pushBytes(let program) = script.ops.last else { return nil }
-            return try? SegwitAddressEncoder(hrp: network.bech32HRP, version: 1).encode(program)
+            guard let script = outputScript, case .pushBytes(let program) = script.ops.last,
+                let outputKey = PublicKey(xOnly: program)
+            else { return nil }
+            return .taproot(TaprootAddress(outputKey: outputKey, network: network))
         default: return nil
         }
     }
@@ -144,7 +149,7 @@ extension Descriptor {
                 guard let satisfaction = leaf.miniscript.resources.satisfaction else { continue }
                 let size =
                     compactSize(satisfaction.elements + 2) + satisfaction.size + element(leaf.script.binarySize)
-                    + element(leaf.controlBlock.count)
+                    + element(leaf.controlBlock.serialized.count)
                 largest = max(largest, size)
             }
             return largest
@@ -175,7 +180,7 @@ extension Descriptor {
         if case .wsh(let descriptorMiniscript) = self {
             guard let miniscript = descriptorMiniscript.miniscript else { throw .unavailable }
             let satisfaction = try miniscript.satisfaction(using: satisfier, allowMalleable: allowMalleable)
-            return satisfaction.witness + [Script(miniscript.evaluated).data]
+            return satisfaction.witness + [Script(miniscript.compiled).data]
         }
         return try witness(allowMalleable: allowMalleable) { _ in satisfier }
     }
@@ -198,7 +203,7 @@ extension Descriptor {
                 if failure == .malleable { error = .malleable }
                 continue
             }
-            let witness = satisfaction.witness + [leaf.script.data, leaf.controlBlock]
+            let witness = satisfaction.witness + [leaf.script.data, leaf.controlBlock.serialized]
             if best.map({ Self.size($0) > Self.size(witness) }) ?? true { best = witness }
         }
         guard let best else { throw error }

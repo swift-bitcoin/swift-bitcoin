@@ -19,7 +19,7 @@ A descriptor with a range, as `/0/*`, stands for many outputs. Derive the one th
 
 ```swift
 let master = try ExtendedKey(seed: seed)
-let account = master.derive(child: 86, harden: true)
+let account = try master.derived(at: 86, hardened: true)
 let descriptor = try Descriptor(parsing: "tr(\(account.neutered.serialized)/0/*)").derived(at: 0)
 let previousOutput = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
 ```

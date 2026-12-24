@@ -66,15 +66,15 @@ struct DescriptorTests {
     }
 
     @Test func treesKeepTheirShape() throws {
-        let keys = (0..<3).map { _ in SecretKey().pubkey.xOnlyData.hex }
+        let keys = (0..<3).map { _ in SecretKey().publicKey.xOnlyData.hex }
         let descriptor = try Descriptor(
             parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0])),{pk(\(keys[1])),pk(\(keys[2]))}})")
         #expect(descriptor.tapLeaves.map { "\($0.miniscript)" } == keys.map { "pk(\($0))" })
         // Depth 1, then 2 and 2: a 32-byte hash per level after the control byte and internal key.
-        #expect(descriptor.tapLeaves.map(\.controlBlock.count) == [33 + 32, 33 + 64, 33 + 64])
-        #expect(descriptor.address(network: .regtest)?.hasPrefix("bcrt1p") == true)
+        #expect(descriptor.tapLeaves.map(\.controlBlock.serialized.count) == [33 + 32, 33 + 64, 33 + 64])
+        #expect(descriptor.address(network: .regtest)?.description.hasPrefix("bcrt1p") == true)
         #expect(
-            try Descriptor(parsing: "wsh(pk(\(Self.bipKey)))").address()
+            try Descriptor(parsing: "wsh(pk(\(Self.bipKey)))").address()?.description
                 == SegwitAddress(Script([.pushBytes([UInt8](hex: Self.bipKey)!), .checkSig])).description)
     }
 
@@ -89,40 +89,40 @@ struct DescriptorTests {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
-            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: .init(sequence))],
+            version: .v2,
+            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: sequence)!)],
             outs: [.init(value: 90_000, script: prevout.script)])
         let witness: [[UInt8]]
         if case .wsh(let miniscript) = descriptor {
-            let script = Script(try #require(miniscript.miniscript).evaluated)
-            let sighash = SignatureHash.Segwit(
-                tx: tx, input: 0, sighashType: .all, scriptCode: script.data, prevout: prevout
-            ).data
+            let script = Script(try #require(miniscript.miniscript).compiled)
+            let sighash = try tx.segwitSignatureHash(
+                input: 0, sighashType: .all, scriptCode: script, prevout: prevout
+            )
             var signatures = [PublicKey: [UInt8]]()
             for secret in signers {
-                signatures[secret.pubkey] =
-                    ECDSASignature.Extended(ECDSASignature(hash: sighash, secretKey: secret), sighashType: .all).data
+                signatures[secret.publicKey] =
+                    ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).serialized
             }
-            witness = try descriptor.witness(using: Satisfier(signatures: signatures, sequence: sequence))
+            witness = try descriptor.witness(using: Satisfier(signatures: signatures, sequence: tx.ins[0].sequence))
         } else {
             // Tapscript signatures commit to the leaf.
             let unsigned = tx
             witness = try descriptor.witness { leaf in
-                let sighash = SignatureHash.Taproot(
-                    tx: unsigned, input: 0, prevouts: [prevout],
-                    tapscriptExtension: .init(tapLeafHash: leaf.leafHash)
-                ).data
+                let sighash = try! unsigned.taprootSignatureHash(
+                    input: 0, prevouts: [prevout], tapscriptExtension: .init(tapLeafHash: leaf.leafHash)
+                )
                 var signatures = [PublicKey: [UInt8]]()
                 for secret in signers {
-                    signatures[secret.pubkey] =
+                    signatures[secret.publicKey] =
                         SchnorrSignature.Extended(
-                            SchnorrSignature(hash: sighash, secretKey: secret)
-                        ).data
+                            secret.schnorrSignature(forHash: sighash)
+                        ).serialized
                 }
-                return Satisfier(signatures: signatures, sequence: sequence)
+                return Satisfier(signatures: signatures, sequence: tx.ins[0].sequence)
             }
         }
         tx.ins[0].witness = .init(witness)
-        #expect(tx.verifyScripts(prevouts: [prevout]), "\(descriptor)")
+        #expect(throws: Never.self, "\(descriptor)") { try tx.verifyScripts(prevouts: [prevout]) }
         // The witness, with its element count, fits the estimate.
         let size = 1 + witness.reduce(0) { $0 + ($1.count < 0xfd ? 1 : 3) + $1.count }
         #expect(size <= descriptor.maxWitnessSize ?? 0)
@@ -130,7 +130,7 @@ struct DescriptorTests {
     }
 
     @Test func spendsWSH() throws {
-        let k = Self.secrets.map { $0.pubkey.compressedData!.hex }
+        let k = Self.secrets.map { $0.publicKey.compressedData!.hex }
         let descriptor = try Descriptor(parsing: "wsh(or_d(multi(2,\(k[0]),\(k[1])),and_v(v:pk(\(k[2])),older(144))))")
         try Self.spend(descriptor, signers: [Self.secrets[0], Self.secrets[1]])
         try Self.spend(descriptor, signers: [Self.secrets[2]], sequence: 144)
@@ -138,7 +138,7 @@ struct DescriptorTests {
     }
 
     @Test func spendsTaprootScriptPaths() throws {
-        let k = Self.secrets.map { $0.pubkey.xOnlyData.hex }
+        let k = Self.secrets.map { $0.publicKey.xOnlyData.hex }
         // The internal key is a leaf key too, but only script paths are spent here.
         let descriptor = try Descriptor(
             parsing: "tr(\(k[3]),{multi_a(2,\(k[0]),\(k[1])),{and_v(v:pk(\(k[2])),older(144)),pk(\(k[3]))}})")
@@ -155,10 +155,10 @@ struct DescriptorTests {
 
     /// The descriptors inferred from output scripts parse back to themselves and give the same script.
     @Test func inferredDescriptorsRoundTrip() throws {
-        let keys = (0..<2).map { _ in SecretKey().pubkey }
+        let keys = (0..<2).map { _ in SecretKey().publicKey }
         for script in [
-            Script.payToPubkey(keys[0]), .payToMultisig(1, of: keys[0], keys[1]), .payToPubkeyHash(keys[0]),
-            .payToTaproot(internalKey: SecretKey().taprootInternalKey), .dataCarrier("hello"),
+            Script.payToPubkey(keys[0]), .payToMultisig(1, of: keys[0], keys[1])!, .payToPubkeyHash(keys[0]),
+            .payToTaproot(internalKey: SecretKey().xOnlyPublicKey), .dataCarrier("hello"),
         ] {
             let inferred = Descriptor(script)
             let parsed = try Descriptor(parsing: inferred.description)
@@ -192,10 +192,10 @@ struct DescriptorTests {
 
     /// One satisfier for every leaf is enough to estimate: signatures here are placeholders.
     @Test func oneSatisfierForEveryLeaf() throws {
-        let keys = (0..<2).map { _ in SecretKey().pubkey }
+        let keys = (0..<2).map { _ in SecretKey().publicKey }
         let descriptor = try Descriptor(
             parsing: "tr(\(Self.bipXOnlyKey),{pk(\(keys[0].xOnlyData.hex)),pk(\(keys[1].xOnlyData.hex))})")
         let witness = try descriptor.witness(using: Satisfier(signatures: [keys[1]: [1]]))
-        #expect(witness == [[1], descriptor.tapLeaves[1].script.data, descriptor.tapLeaves[1].controlBlock])
+        #expect(witness == [[1], descriptor.tapLeaves[1].script.data, descriptor.tapLeaves[1].controlBlock.serialized])
     }
 }

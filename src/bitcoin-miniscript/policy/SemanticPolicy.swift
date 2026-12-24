@@ -1,21 +1,34 @@
 import BitcoinCrypto
 import BitcoinMiniscriptCore
 
+public import struct BitcoinBase.Transaction
+
 /// What a policy or Miniscript expression allows, without weights or encoding: keys, timelocks and hashes combined by
 /// thresholds. Lifting an expression (``Miniscript/lifted()``) gives its semantic policy, for analysis.
 ///
 /// `and` and `or` are thresholds: `thresh(n,…)` of `n` subpolicies and `thresh(1,…)`. As in rust-miniscript, lifting
 /// gives the ``normalized`` form.
 public indirect enum SemanticPolicy: Hashable, Sendable, CustomStringConvertible {
+    /// `UNSATISFIABLE`: nothing can spend.
     case unsatisfiable
+    /// `TRIVIAL`: anyone can spend.
     case trivial
+    /// `pk(K)`: a signature by the key, in hex.
     case key(String)
+    /// `after(n)`: the transaction's lock time is at least `n`, a block height or a time.
     case after(Int)
+    /// `older(n)`: the spending input's relative lock time is at least `n`, in blocks or time, encoded as in a
+    /// sequence.
     case older(Int)
+    /// `sha256(H)`: the preimage of a SHA-256 hash.
     case sha256([UInt8])
+    /// `hash256(H)`: the preimage of a double SHA-256 hash.
     case hash256([UInt8])
+    /// `ripemd160(H)`: the preimage of a RIPEMD-160 hash.
     case ripemd160([UInt8])
+    /// `hash160(H)`: the preimage of a HASH160 hash.
     case hash160([UInt8])
+    /// `thresh(k,X1,…,Xn)`: at least `k` of the subpolicies. `and` and `or` are thresholds of all and of one.
     case thresh(Int, [SemanticPolicy])
 
     /// Flattens nested `and`s and `or`s, and removes `TRIVIAL` and `UNSATISFIABLE` subpolicies, as rust-miniscript's
@@ -27,7 +40,8 @@ public indirect enum SemanticPolicy: Hashable, Sendable, CustomStringConvertible
         let unsatisfiable = normalized.count { $0 == .unsatisfiable }
         let n = normalized.count - trivial - unsatisfiable
         let m = max(0, k - trivial)
-        let isAnd = m == n, isOr = m == 1
+        let isAnd = m == n
+        let isOr = m == 1
         var result = [Self]()
         for sub in normalized {
             switch sub {
@@ -114,15 +128,15 @@ public indirect enum SemanticPolicy: Hashable, Sendable, CustomStringConvertible
 
     /// What is left of the policy for an input with sequence `sequence`: `older` constraints it doesn't satisfy
     /// become `UNSATISFIABLE`, normalized.
-    public func at(sequence: Int) -> Self {
+    public func at(sequence: Transaction.Input.Sequence) -> Self {
         let satisfier = Satisfier(sequence: sequence)
         return replacing { if case .older(let n) = $0, !satisfier.checkOlder(n) { .unsatisfiable } else { nil } }
     }
 
-    /// What is left of the policy for a transaction with lock time `lockTime`: `after` constraints it doesn't
+    /// What is left of the policy for a transaction with lock time `locktime`: `after` constraints it doesn't
     /// satisfy become `UNSATISFIABLE`, normalized.
-    public func at(lockTime: Int) -> Self {
-        let satisfier = Satisfier(lockTime: lockTime)
+    public func at(locktime: Transaction.Locktime) -> Self {
+        let satisfier = Satisfier(locktime: locktime)
         return replacing { if case .after(let n) = $0, !satisfier.checkAfter(n) { .unsatisfiable } else { nil } }
     }
 
@@ -180,7 +194,7 @@ extension Miniscript {
             switch node {
             case .arg("0"): return .unsatisfiable
             case .arg("1"): return .trivial
-            case .arg: return .trivial  // A key, hash or number, used by its fragment below.
+            case .arg: return .trivial // A key, hash or number, used by its fragment below.
             case .wrapper: return children[0]
             case .fragment(let name, let args):
                 func argument(_ i: Int) -> String { if case .arg(let value) = args[i] { value } else { "" } }
@@ -196,7 +210,8 @@ extension Miniscript {
                 case "andor": return .thresh(1, [.thresh(2, [children[0], children[1]]), children[2]])
                 case "or_b", "or_c", "or_d", "or_i": return .thresh(1, children)
                 case "thresh": return .thresh(Int(argument(0))!, Array(children.dropFirst()))
-                case "multi", "multi_a": return .thresh(Int(argument(0))!, args.indices.dropFirst().map { .key(argument($0)) })
+                case "multi", "multi_a":
+                    return .thresh(Int(argument(0))!, args.indices.dropFirst().map { .key(argument($0)) })
                 default: preconditionFailure("Unknown fragment \(name)")
                 }
             }

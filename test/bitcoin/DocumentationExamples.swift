@@ -6,7 +6,7 @@ struct DocumentationExamples {
     @Test func gettingStarted() async throws {
         // Generate a secret key, corresponding public key, hash and address.
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
         let address = LegacyAddress(pubkey)
 
         // # Prepare the Blockchain service.
@@ -17,7 +17,7 @@ struct DocumentationExamples {
         // Mine 100 blocks so block 1's coinbase output reaches maturity.
         var blocks = [Block]()
         for _ in 1...100 {
-            blocks.append(await blockchain.generateTo(address.script)!)
+            blocks.append(try await blockchain.generateBlock(to: address.script))
         }
 
         // # Prepare our transaction.
@@ -35,14 +35,12 @@ struct DocumentationExamples {
         // # We now need to sign the transaction using our secret key.
 
         var signer = TransactionSigner(tx: spendingTx, prevouts: [prevout])
-        let signedTx = signer.sign(input: 0, with: secretKey)
+        let signedTx = try signer.sign(input: 0, with: secretKey)
 
         // # We can verify that the transaction was signed correctly.
 
         // Make sure the transaction was signed correctly by verifying the scripts.
-        let isVerified = signedTx.verifyScripts(prevouts: [prevout])
-
-        #expect(isVerified)
+        try signedTx.verifyScripts(prevouts: [prevout])
         // Yay! Our transaction is valid.
 
         // # Now we're ready to submit our signed transaction to the mempool.
@@ -58,14 +56,14 @@ struct DocumentationExamples {
         // Let's mine another block to confirm our transaction.
 
         // Mine one block to our address.
-        let lastBlock = await blockchain.generateTo(address.script)!
+        let lastBlock = try await blockchain.generateBlock(to: address.script)
 
         // The mempool should now be empty.
         #expect(await blockchain.mempool.count == 0)
 
         // # Finally let's make sure the transaction was confirmed in a block.
 
-        #expect(await blockchain.headers == 101)
+        #expect(await blockchain.headerHeight == 101)
 
         // Verify our transaction was confirmed in a block.
         #expect(lastBlock.txs[1] == signedTx)

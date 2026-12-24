@@ -1,4 +1,3 @@
-public import protocol BinaryParsing.ExpressibleByParsing
 public import struct BinaryParsing.ParserSpan
 public import struct BinaryParsing.ParsingError
 public import typealias BitcoinCrypto.SHA256
@@ -11,11 +10,14 @@ public import struct Crypto.SHA256
 /// `Hashable` but deliberately not `Comparable`. Proof-of-work is the one place a hash is read as a
 /// number; see `BlockHash.meetsTarget(_:)`.
 @frozen
-public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
+public struct Hash256: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    /// The number of bytes in a hash: 32.
     public static let byteCount = 32
 
+    /// The hash's bytes, in wire order.
     public var bytes: InlineArray<32, UInt8>
 
+    /// Creates a hash from its bytes, in wire order.
     @inlinable
     public init(_ bytes: InlineArray<32, UInt8>) {
         self.bytes = bytes
@@ -32,10 +34,20 @@ public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
         return words.low | words.high == 0
     }
 
-    /// Creates a hash from exactly 32 bytes in wire order, e.g. `data.bytes` or a slice of a
-    /// parsed message. Returns `nil` for any other length.
+    /// Creates a hash from its bytes, in wire order.
+    ///
+    /// - Returns: `nil` unless there are exactly 32 bytes.
     @inlinable
-    public init?(bytes: RawSpan) {
+    public init?(_ bytes: some Collection<UInt8>) {
+        guard bytes.count == Self.byteCount else { return nil }
+        let array = Array(bytes)
+        self.init(bytes: array.span)
+    }
+
+    /// Creates a hash from exactly 32 bytes in wire order, e.g. a slice of a parsed message. Returns `nil` for any
+    /// other length.
+    @inlinable
+    package init?(bytes: RawSpan) {
         guard bytes.byteCount == Self.byteCount else { return nil }
         self.bytes = bytes.load(fromByteOffset: 0, as: InlineArray<32, UInt8>.self)
     }
@@ -43,7 +55,7 @@ public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
     /// Creates a hash from exactly 32 bytes in wire order, e.g. `array.span`. Returns `nil` for
     /// any other length.
     @inlinable
-    public init?(bytes: Span<UInt8>) {
+    package init?(bytes: Span<UInt8>) {
         self.init(bytes: bytes.bytes)
     }
 
@@ -58,10 +70,17 @@ public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
         }
     }
 
-    /// Bitcoin's `HASH256` of `bytes`: SHA-256 applied twice. Used for txids, block hashes and
-    /// merkle nodes. Pass `data.bytes`, or a slice of a parsed message.
+    /// Bitcoin's `HASH256` of `bytes`: SHA-256 applied twice, as for transaction identifiers, block hashes and
+    /// merkle nodes.
     @inlinable
-    public init(hashing bytes: RawSpan) {
+    public init(hashing bytes: some Collection<UInt8>) {
+        let array = Array(bytes)
+        self.init(hashing: array.span)
+    }
+
+    /// Bitcoin's `HASH256` of `bytes`, e.g. a slice of a parsed message.
+    @inlinable
+    package init(hashing bytes: RawSpan) {
         var hasher = SHA256()
         hasher.update(bytes: bytes)
         self.init(finishing: hasher)
@@ -69,7 +88,7 @@ public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
 
     /// Bitcoin's `HASH256` of `bytes`, e.g. `array.span`.
     @inlinable
-    public init(hashing bytes: Span<UInt8>) {
+    package init(hashing bytes: Span<UInt8>) {
         self.init(hashing: bytes.bytes)
     }
 
@@ -121,58 +140,52 @@ public struct Hash256: Hashable, Sendable, CustomDebugStringConvertible {
 
 // MARK: - Binary encoding
 
-extension Hash256: ExpressibleByParsing {
+extension Hash256 {
     /// Consumes 32 bytes in wire order, throwing if fewer remain.
     ///
     /// One bounds-checked 32-byte load from the input (~1.9 ns); `InlineArray(parsing:)` copies
     /// byte by byte (~8.8 ns).
     @inlinable
-    public init(parsing input: inout ParserSpan) throws(ParsingError) {
+    package init(parsing input: inout ParserSpan) throws(ParsingError) {
         let slice = try input.extract(byteCount: Self.byteCount)
         self.init(slice.bytes.load(fromByteOffset: 0, as: InlineArray<32, UInt8>.self))
     }
 
     /// Appends the 32 bytes in wire order. Traps if `output` has fewer than 32 bytes free.
     @inlinable
-    public func encode(into output: inout OutputRawSpan) {
+    package func encode(into output: inout OutputRawSpan) {
         output.append(bytes, as: InlineArray<32, UInt8>.self)
     }
 
     /// The wire encoding as `[UInt8]`, encoded straight into the array's own storage.
-    public var data: [UInt8] {
+    package var data: [UInt8] {
         [UInt8](capacity: Self.byteCount) { encode(into: &$0) }
-    }
-}
-
-// MARK: - Hex
-
-extension Hash256 {
-    /// The bytes as hex in wire order. Bitcoin displays hashes reversed; see `displayHex`.
-    public var hexString: String {
-        wireBytes.hex
     }
 }
 
 // MARK: - Display hex
 
 extension Hash256 {
-    /// Spells out the display order, since a bare hash has no single obvious hex form:
-    /// `Hash256(displayHex: "000000000019d6…")`.
+    /// The hash as Bitcoin displays it: ``displayHex``.
+    public var description: String { displayHex }
+
+    /// Spells out the display order: `Hash256(displayHex: "000000000019d6…")`.
     public var debugDescription: String {
         "Hash256(displayHex: \"\(displayHex)\")"
     }
 }
 
 extension Hash256 {
-    /// The hash as Bitcoin displays txids and block hashes: 64 lowercase hex digits with the
+    /// The hash as Bitcoin displays transaction identifiers and block hashes: 64 lowercase hex digits with the
     /// bytes reversed, e.g. `000000000019d6689c08…` for the genesis block.
-    /// `hexString` gives the bytes in wire order instead.
+    ///
+    /// For the bytes in wire order, use ``bytes``, and `Base16` from BitcoinCrypto to write them as hex.
     public var displayHex: String {
         Array(wireBytes.reversed()).hex
     }
 
-    /// Parses a hash as Bitcoin displays it (see `displayHex`). Requires exactly 64 hex digits;
-    /// a `0x` prefix is accepted.
+    /// Parses a hash as Bitcoin displays it, as ``displayHex`` writes it: 64 hex digits, in either case, with the
+    /// bytes reversed. A `0x` prefix is accepted.
     public init?(displayHex: String) {
         guard let displayOrder = hexBytes(displayHex, byteCount: Self.byteCount, zeroExtend: false) else {
             return nil
@@ -214,8 +227,7 @@ extension Hash256 {
 }
 
 // MARK: - Hex helpers
-// Every hex conversion in the package goes through `Base16Encoder` and `Base16Decoder` (via
-// `.hex` and `[UInt8](hex:)`); these add the package's rules: an optional `0x` prefix, fixed or
+// Every hex conversion in the package goes through `Base16` (via `.hex` and `[UInt8](hex:)`); these add the package's rules: an optional `0x` prefix, fixed or
 // maximum widths, and display byte order.
 
 extension Hash256 {

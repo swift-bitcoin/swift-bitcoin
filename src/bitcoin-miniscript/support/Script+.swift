@@ -1,12 +1,9 @@
 public import struct BitcoinBase.Script
 
+/// Scripts from Miniscript expressions.
 extension Script {
-    /// Miniscript requires the top-level expression to be of type `B`.
-    public init(_ expression: any ExpB) {
-        self.init(expression.compiled)
-    }
-
+    /// The script of a Miniscript expression.
     public init(_ expression: Miniscript) {
-        self.init(expression.evaluated)
+        self.init(expression.compiled)
     }
 }

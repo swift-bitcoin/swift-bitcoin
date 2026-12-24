@@ -1,24 +1,24 @@
 /// Returns a list of peers along with information about them.
-public struct GetPeerInfoRPC: RPCCommand, Sendable {
-    public typealias Params = Never
+package struct GetPeerInfoRPC: RPCCommand, Sendable {
+    package typealias Params = Never
 
-    public typealias Result = [ResultItem]
+    package typealias Result = [ResultItem]
 
-    public struct ResultItem: Codable, Sendable {
-        public enum ConnectiontType: Codable, Sendable { case outgoing, incoming }
+    package struct ResultItem: Codable, Sendable {
+        package enum ConnectiontType: Codable, Sendable { case outgoing, incoming }
 
-        public init(id: Int, connectionType: ConnectiontType) {
+        package init(id: Int, connectionType: ConnectiontType) {
             self.id = id
             self.connectionType = connectionType
         }
 
-        public let id: Int
-        public let connectionType: ConnectiontType
+        package let id: Int
+        package let connectionType: ConnectiontType
     }
 
-    public init() {}
+    package init() {}
 
-    public static let method = "get-peer-info"
-    public static let params = ""
-    public static let description = "Returns a list of peers along with information about them."
+    package static let method = "get-peer-info"
+    package static let params = ""
+    package static let description = "Returns a list of peers along with information about them."
 }

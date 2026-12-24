@@ -1,164 +1,129 @@
-private let length = 16
-
-public struct IPv6Address: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible,
-    ExpressibleByStringLiteral
-{
-    public var description: String {
-        var words = words
-        var longestChainIndex = -1
-        var longestChainLength = -1
-        var currentChainIndex = -1
-        var currentChainLength = -1
-        for i in words.indices {
-            let word = words[i]
-            if word == 0 {
-                if currentChainIndex == -1 {
-                    currentChainIndex = i
-                    currentChainLength = 1
-                } else {
-                    currentChainLength += 1
-                }
-            } else if currentChainIndex != -1 {
-                if currentChainLength > longestChainLength {
-                    longestChainIndex = currentChainIndex
-                    longestChainLength = currentChainLength
-                }
-                currentChainIndex = -1
-                currentChainLength = -1
-            }
-        }
-        if longestChainIndex != -1 {
-            words = .init(
-                words.prefix(upTo: longestChainIndex) + words.suffix(from: longestChainIndex + longestChainLength))
-        }
-        var description = ""
-        for i in words.indices {
-            let word = words[i]
-            let isFirst = i == words.startIndex
-            let isLast = i == words.endIndex - 1
-            if longestChainIndex != -1 && longestChainIndex == i {
-                if isFirst || isLast {
-                    description += "::"
-                } else {
-                    description += ":"
-                }
-            }
-            if !isFirst {
-                description += ":"
-            }
-            description += String(word, radix: 16)
-        }
-        return description
+/// An IPv6 address.
+///
+/// Create one from its 16 bytes, from the text notation of [RFC 4291], or from an IPv4 address, which it maps:
+///
+/// ```swift
+/// let address = IPv6Address("2001:db8::1")
+/// let mapped = IPv6Address(.loopback as IPv4Address) // ::ffff:127.0.0.1
+/// ```
+///
+/// [RFC 4291]: https://www.rfc-editor.org/rfc/rfc4291#section-2.2
+public struct IPv6Address: Hashable, Sendable, LosslessStringConvertible {
+    /// Creates an address from its bytes, in network order.
+    ///
+    /// Returns `nil` unless there are 16 bytes.
+    public init?(_ bytes: some Collection<UInt8>) {
+        guard bytes.count == Self.byteCount else { return nil }
+        self.bytes = Array(bytes)
     }
 
-    public var debugDescription: String {
-        "IPv6Address(\(description))"
-    }
-
-    public init(_ rawValue: [UInt8]) {
-        let rawValue1 = Array(rawValue.prefix(length))
-        let rawValue2 =
-            if rawValue1.count < length {
-                [UInt8](repeating: 0, count: length - rawValue1.count) + rawValue1
-            } else {
-                rawValue1
-            }
-        self.rawValue = rawValue2
-    }
-
-    /// https://en.wikipedia.org/wiki/IPv6#IPv4-mapped_IPv6_addresses
+    /// Creates the IPv4-mapped address of an IPv4 address: `::ffff:` followed by its 4 bytes.
     public init(_ ipv4: IPv4Address) {
-        self.init([UInt8](repeating: 0xff, count: 2) + ipv4.rawValue)
+        bytes = mappedPrefix + ipv4.bytes
     }
 
-    public init(_ words: [UInt16]) {
-        var bytes = [UInt8]()
-        for word in words {
-            bytes.append(UInt8(word >> 8))
-            bytes.append(UInt8((word << 8) >> 8))
+    /// Creates an address from its text notation, such as `2001:db8::1` or `::ffff:192.0.2.1`.
+    ///
+    /// Returns `nil` unless `description` is eight groups of up to four hexadecimal digits, separated by colons,
+    /// with at most one `::` standing for groups of zeros. The last two groups may be written as an IPv4 address.
+    /// Zone indices, such as `%en0`, aren't supported.
+    public init?(_ description: String) {
+        var text = description
+        if let lastColon = text.lastIndex(of: ":"), text[lastColon...].contains(".") {
+            guard let ipv4 = IPv4Address(String(text[text.index(after: lastColon)...])) else { return nil }
+            let high = UInt16(ipv4.bytes[0]) << 8 | UInt16(ipv4.bytes[1])
+            let low = UInt16(ipv4.bytes[2]) << 8 | UInt16(ipv4.bytes[3])
+            text = String(text[...lastColon]) + String(high, radix: 16) + ":" + String(low, radix: 16)
         }
-        self.init(bytes)
-    }
 
-    public init(stringLiteral: String) {
-        self.init(stringLiteral)
-    }
-
-    public init(_ stringLiteral: String) {
-        let halfs = stringLiteral.split(separator: "::")
-        let partsA = halfs.count < 1 ? [UInt16]() : halfs[0].split(separator: ":").map { UInt16($0, radix: 16) ?? 0 }
-        let partsB = halfs.count < 2 ? [UInt16]() : halfs[1].split(separator: ":").map { UInt16($0, radix: 16) ?? 0 }
-        let zeros = [UInt16](repeating: 0, count: max(0, 8 - (partsA.count + partsB.count)))
-        let parts =
-            if stringLiteral.hasPrefix("::") {
-                zeros + partsA
-            } else if stringLiteral.hasSuffix("::") {
-                partsA + zeros
-            } else {
-                partsA + zeros + partsB
+        func groups(_ text: Substring) -> [UInt16]? {
+            guard !text.isEmpty else { return [] }
+            var groups = [UInt16]()
+            for part in text.split(separator: ":", omittingEmptySubsequences: false) {
+                guard (1...4).contains(part.count), let group = UInt16(part, radix: 16) else { return nil }
+                groups.append(group)
             }
-        self.init(parts)
-    }
-
-    private(set) var rawValue: [UInt8]
-
-    public var words: [UInt16] {
-        var words = [UInt16]()
-        for i in stride(from: rawValue.startIndex, to: rawValue.endIndex, by: 2) {
-            let word = (UInt16(rawValue[i]) << 8) + UInt16(rawValue[i + 1])
-            words.append(word)
+            return groups
         }
-        return words
-    }
 
-    public static let loopback = Self([UInt8]([0x01]))
-    public static let ipV4Loopback = Self(IPv4Address.loopback)
-    public static let unspecified = Self([UInt8](repeating: 0x00, count: 16))
-
-    /// Attempts to produce an address from a host string.
-    static func fromHost(_ host: String) -> Self {
-        let asIPv6 = IPv6Address(stringLiteral: host)
-        let asIPv4 = IPv4Address(stringLiteral: host)
-        return if asIPv6 != .unspecified {
-            asIPv6
-        } else if asIPv4 != .empty {
-            .init(asIPv4)
-        } else {
-            .unspecified
+        let halves = text.split(separator: "::", omittingEmptySubsequences: false)
+        let words: [UInt16]
+        switch halves.count {
+        case 1:
+            guard let all = groups(halves[0]), all.count == 8 else { return nil }
+            words = all
+        case 2:
+            guard let head = groups(halves[0]), let tail = groups(halves[1]), head.count + tail.count <= 7 else {
+                return nil
+            }
+            words = head + [UInt16](repeating: 0, count: 8 - head.count - tail.count) + tail
+        default:
+            return nil
         }
+        bytes = words.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xff)] }
     }
 
-    public static let size = length
+    /// The address's 16 bytes, in network order.
+    public let bytes: [UInt8]
+
+    /// The IPv4 address this address maps, if it's an IPv4-mapped address.
+    public var ipv4Address: IPv4Address? {
+        bytes.starts(with: mappedPrefix) ? IPv4Address(bytes.dropFirst(mappedPrefix.count)) : nil
+    }
+
+    /// The address in the text notation of [RFC 5952], such as `2001:db8::1`.
+    ///
+    /// The longest run of two or more zero groups is written as `::`, and IPv4-mapped addresses end in dotted-decimal
+    /// notation.
+    ///
+    /// [RFC 5952]: https://www.rfc-editor.org/rfc/rfc5952
+    public var description: String {
+        if let ipv4Address { return "::ffff:\(ipv4Address)" }
+        let words = stride(from: 0, to: bytes.count, by: 2).map { UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1]) }
+
+        var longest = 0..<0
+        var start = Int?.none
+        for index in 0...words.count {
+            if index < words.count, words[index] == 0 {
+                start = start ?? index
+            } else if let runStart = start {
+                if index - runStart > longest.count { longest = runStart..<index }
+                start = nil
+            }
+        }
+
+        func hex(_ words: ArraySlice<UInt16>) -> String {
+            words.map { String($0, radix: 16) }.joined(separator: ":")
+        }
+        guard longest.count > 1 else { return hex(words[...]) }
+        return hex(words[..<longest.lowerBound]) + "::" + hex(words[longest.upperBound...])
+    }
+
+    /// `::1`, the loopback address.
+    public static let loopback = Self([UInt8](repeating: 0, count: 15) + [1])!
+
+    /// `::`, the unspecified address.
+    public static let any = Self([UInt8](repeating: 0, count: 16))!
+
+    package static let byteCount = 16
+
+    /// The address of a host: an IPv6 address, possibly in brackets, or an IPv4 address, which it maps; or ``any``.
+    package static func fromHost(_ host: String) -> Self {
+        let unbracketed = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
+        if let address = Self(unbracketed) { return address }
+        if let ipv4 = IPv4Address(host) { return Self(ipv4) }
+        return .any
+    }
 }
 
 extension IPv6Address {
-    public static func parse(_ address: String) -> (host: String, port: Int?)? {
+    /// Splits a bracketed IPv6 host with an optional port, such as `[::1]:8333`.
+    package static func parse(_ address: String) -> (host: String, port: Int?)? {
         let regex = /(\[[\d\:A-Fa-f]+\])(\:(\d{1,5}))?/
-        guard address.wholeMatch(of: regex) != nil else {
-            return nil
-        }
-        let matches = address.matches(of: regex)
-        let host: String = matches[0].output.1.description
-        let portString: String? = matches[0].output.3?.description
-        let port: Int? = if let portString { Int(portString) } else { nil }
-        return (host, port)
+        guard let match = address.wholeMatch(of: regex) else { return nil }
+        let port: Int? = if let portString = match.output.3 { Int(portString) } else { nil }
+        return (String(match.output.1), port)
     }
 }
 
-/*
- Commenting out while the #Playground macro gives unsafe warnings.
-#if canImport(Playgrounds)
-import Playgrounds
-#Playground {
-    let ipv6 = "[aaaa:FFFF::]"
-    let ipv6p = "[::1]:80"
-    let ipv4 = "127.0.0.1"
-    let ipv4p = "127.0.0.1:80"
-
-    _ = IPv6Address.parse(ipv6)
-    _ = IPv6Address.parse(ipv6p)
-    _ = IPv6Address.parse(ipv4)
-    _ = IPv6Address.parse(ipv4p)
-}
-#endif
-*/
+private let mappedPrefix = [UInt8](repeating: 0, count: 10) + [0xff, 0xff]

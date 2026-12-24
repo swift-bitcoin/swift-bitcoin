@@ -21,7 +21,7 @@ struct Reindex: AsyncParsableCommand {
         logger.logLevel = .info
         let network = try parent.resolvedNetwork
         let blockchain = try await BlockchainService(
-            params: network.params, config: .init(dataLocation: .defaultPath), logger: logger)
-        await blockchain.reindex(decodeOnly: decodeOnly, headersOnly: headersOnly)
+            params: network.consensusParams, config: .init(dataLocation: .defaultPath), logger: logger)
+        try await blockchain.reindex(decodeOnly: decodeOnly, headersOnly: headersOnly)
     }
 }

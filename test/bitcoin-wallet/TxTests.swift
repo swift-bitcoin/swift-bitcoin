@@ -29,10 +29,10 @@ struct TxTests {
             #expect(tx.data == expectedTransactionData)
 
             let expectedVersion = txInfo.version
-            #expect(tx.version.versionValue == expectedVersion)
+            #expect(tx.version.rawValue == expectedVersion)
 
             let expectedLocktime = txInfo.locktime
-            #expect(tx.locktime.locktimeValue == expectedLocktime)
+            #expect(tx.locktime.rawValue == expectedLocktime)
 
             guard let expectedID = TransactionIdentifier(displayHex: txInfo.txid) /* [UInt8](hex: txInfo.txid) */,
                 let expectedWitnessID = WitnessTransactionIdentifier(
@@ -64,7 +64,7 @@ struct TxTests {
                 let input = tx.ins[i]
 
                 let expectedSequence = vinData.sequence
-                #expect(input.sequence.sequenceValue == expectedSequence)
+                #expect(input.sequence.rawValue == expectedSequence)
 
                 if let coinbase = vinData.coinbase {
                     guard let expectedCoinbase = [UInt8](hex: coinbase) else {
@@ -121,12 +121,11 @@ struct TxTests {
                 #expect(expectedScript.asm(.base) == voutData.scriptPubKey.asm)
 
                 // Output type parity with Bitcoin Core's `Solver()`.
-                let (expectedType, solutions) = expectedScript.solveOutputType()
-                #expect(coreTypeName(expectedType) == voutData.scriptPubKey.type.rawValue)
+                let template = expectedScript.outputTemplate
+                #expect(coreTypeName(template) == voutData.scriptPubKey.type.rawValue)
 
                 // Address parity with Bitcoin Core's `ExtractDestination()`.
-                #expect(
-                    coreAddress(type: expectedType, solutions: solutions) == voutData.scriptPubKey.address)
+                #expect(coreAddress(template) == voutData.scriptPubKey.address)
 
                 // Descriptor parity with Bitcoin Core's `InferDescriptor()`.
                 #expect(
@@ -140,32 +139,32 @@ struct TxTests {
 }
 
 /// Output type names as returned by Bitcoin Core's `getrawtransaction` (`GetTxnOutputType`).
-private func coreTypeName(_ type: OutputType) -> String {
-    switch type {
+private func coreTypeName(_ template: OutputTemplate) -> String {
+    switch template {
     case .nonStandard: "nonstandard"
-    case .pubkey: "pubkey"
-    case .pubkeyHash: "pubkeyhash"
-    case .scriptHash: "scripthash"
-    case .multisig: "multisig"
+    case .payToPubkey: "pubkey"
+    case .payToPubkeyHash: "pubkeyhash"
+    case .payToScriptHash: "scripthash"
+    case .payToMultisig: "multisig"
     case .nullData: "nulldata"
-    case .anchor: "anchor"
-    case .witnessV0KeyHash: "witness_v0_keyhash"
-    case .witnessV0ScriptHash: "witness_v0_scripthash"
-    case .witnessV1Taproot: "witness_v1_taproot"
+    case .payToAnchor: "anchor"
+    case .payToWitnessPubkeyHash: "witness_v0_keyhash"
+    case .payToWitnessScriptHash: "witness_v0_scripthash"
+    case .payToTaproot: "witness_v1_taproot"
     case .witnessUnknown: "witness_unknown"
     }
 }
 
 /// The address Bitcoin Core reports for an output (`ExtractDestination` + `EncodeDestination`). Core omits
 /// the field for pay-to-pubkey outputs and outputs with no extractable destination.
-private func coreAddress(type: OutputType, solutions: [[UInt8]]) -> String? {
-    switch type {
-    case .scriptHash:
-        LegacyAddress(hash: solutions[0], isScript: true, mainnet: true).description
-    case .witnessV0KeyHash:
-        try? SegwitAddressEncoder(hrp: "bc", version: 0).encode(solutions[0])
-    case .witnessV1Taproot:
-        try? SegwitAddressEncoder(hrp: "bc", version: 1).encode(solutions[0])
+private func coreAddress(_ template: OutputTemplate) -> String? {
+    switch template {
+    case .payToScriptHash(let hash):
+        LegacyAddress(hash: hash, isScript: true).description
+    case .payToWitnessPubkeyHash(let hash):
+        try? SegwitAddressEncoder(hrp: "bc", version: 0).encode(hash)
+    case .payToTaproot(let outputKey):
+        try? SegwitAddressEncoder(hrp: "bc", version: 1).encode(outputKey)
     default:
         nil
     }

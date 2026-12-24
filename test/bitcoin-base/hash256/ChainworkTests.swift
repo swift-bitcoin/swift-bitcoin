@@ -4,7 +4,7 @@ import Testing
 
 private func target(low: UInt128, high: UInt128 = 0) -> Target {
     Target(
-        hex: String(high, radix: 16)
+        displayHex: String(high, radix: 16)
             + {
                 let digits = String(low, radix: 16)
                 return String(repeating: "0", count: 32 - digits.count) + digits
@@ -39,8 +39,8 @@ struct ChainworkTests {
         }
 
         @Test func extremes() {
-            #expect(Target(hex: String(repeating: "f", count: 64))!.work == Chainwork(low: 1))
-            #expect(Target(hex: "1")!.work == Chainwork(low: 0, high: 1 << 127))
+            #expect(Target(displayHex: String(repeating: "f", count: 64))!.work == Chainwork(low: 1))
+            #expect(Target(displayHex: "1")!.work == Chainwork(low: 0, high: 1 << 127))
         }
 
         /// For target 2ᵏ − 1 the work is exactly 2²⁵⁶⁻ᵏ, which exercises every shift in the division.
@@ -171,7 +171,7 @@ struct ChainworkTests {
             #expect(encoded(.zero) == [UInt8](repeating: 0, count: 32))
             let max = Chainwork(low: .max, high: .max)
             #expect(encoded(max) == [UInt8](repeating: 0xFF, count: 32))
-            #expect(try Chainwork(parsing: encoded(max)) == max)
+            #expect(try parsed(encoded(max), Chainwork.init(parsing:)) == max)
             let boundary = Chainwork(low: 0, high: 1) // 2^128: byte 16 is the first byte of `high`
             #expect(encoded(boundary) == [UInt8](repeating: 0, count: 16) + [0x01] + [UInt8](repeating: 0, count: 15))
         }
@@ -182,8 +182,8 @@ struct ChainworkTests {
                 let work = t.work
                 let stored = difficultyTargetEncoding(work)
                 #expect(encoded(work) == stored)
-                #expect(try Chainwork(parsing: stored) == work)
-                #expect(try Chainwork(parsing: stored[...]) == work)
+                #expect(try parsed(stored, Chainwork.init(parsing:)) == work)
+                #expect(try parsed(stored[...], Chainwork.init(parsing:)) == work)
             }
         }
 
@@ -199,7 +199,9 @@ struct ChainworkTests {
 
         @Test(arguments: 0..<32)
         func throwsOnShortInput(count: Int) {
-            #expect(throws: ParsingError.self) { try Chainwork(parsing: [UInt8](repeating: 0, count: count)) }
+            #expect(throws: ParsingError.self) {
+                try parsed([UInt8](repeating: 0, count: count), Chainwork.init(parsing:))
+            }
         }
 
         @Test func encodingTrapsWithoutRoom() async {
@@ -219,7 +221,7 @@ struct ChainworkTests {
             "0000000000000000000000000000000000000000000000000000000000000000", // regtest
         ])
         func minimumChainWork(hex: String) throws {
-            let work = try #require(Chainwork(hex: hex))
+            let work = try #require(Chainwork(displayHex: hex))
             #expect(work.description == hex)
             let bigEndianBytes = bytes(fromHex: hex)
             #expect(Chainwork(bigEndianBytes: bigEndianBytes) == work)
@@ -227,18 +229,18 @@ struct ChainworkTests {
         }
 
         @Test func zeroIsValid() {
-            #expect(Chainwork(hex: "0") == .zero)
+            #expect(Chainwork(displayHex: "0") == .zero)
             #expect(Chainwork(bigEndianBytes: [UInt8](repeating: 0, count: 32)) == .zero)
         }
 
         /// Short hex is zero-extended on the left; a prefix and either case are accepted.
         @Test func acceptsCoreStyleHex() {
             let genesisWork = Target.difficultyOne.work
-            #expect(Chainwork(hex: "100010001") == genesisWork)
-            #expect(Chainwork(hex: "0x100010001") == genesisWork)
-            #expect(Chainwork(hex: String(repeating: "0", count: 55) + "100010001") == genesisWork)
-            #expect(Chainwork(hex: "ABCDEF") == Chainwork(hex: "abcdef"))
-            #expect(Chainwork(hex: String(repeating: "f", count: 64)) == Chainwork(low: .max, high: .max))
+            #expect(Chainwork(displayHex: "100010001") == genesisWork)
+            #expect(Chainwork(displayHex: "0x100010001") == genesisWork)
+            #expect(Chainwork(displayHex: String(repeating: "0", count: 55) + "100010001") == genesisWork)
+            #expect(Chainwork(displayHex: "ABCDEF") == Chainwork(displayHex: "abcdef"))
+            #expect(Chainwork(displayHex: String(repeating: "f", count: 64)) == Chainwork(low: .max, high: .max))
         }
 
         /// The word boundary: byte 16 of the big-endian form is the low word's top byte.
@@ -252,7 +254,7 @@ struct ChainworkTests {
         @Test func roundTripsThroughDescription() {
             for t in randomTargets(500, seed: 131) {
                 let work = t.work
-                #expect(Chainwork(hex: work.description) == work)
+                #expect(Chainwork(displayHex: work.description) == work)
                 #expect(Chainwork(bigEndianBytes: bytes(fromHex: work.description)) == work)
             }
         }
@@ -260,7 +262,7 @@ struct ChainworkTests {
         /// Zero is valid but must be written: no digits at all is rejected.
         @Test(arguments: ["", "0x", "0X", String(repeating: "f", count: 65), "-1", "+1", " 1", "1 ", "0xg", "0x0x1"])
         func rejectsMalformedHex(text: String) {
-            #expect(Chainwork(hex: text) == nil)
+            #expect(Chainwork(displayHex: text) == nil)
         }
 
         @Test(arguments: [0, 1, 31, 33, 64])
@@ -295,7 +297,7 @@ struct ChainworkTests {
                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x4A, 0x46, 0x90, 0xFE, 0x59, 0x2D, 0xC4, 0x9C, 0x7C,
             ]
-            let expected = Chainwork(hex: "34a4690fe592dc49c7c")
+            let expected = Chainwork(displayHex: "34a4690fe592dc49c7c")
             #expect(Chainwork(bigEndianBytes: testnet4) == expected)
             let untyped = Chainwork(bigEndianBytes: [
                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

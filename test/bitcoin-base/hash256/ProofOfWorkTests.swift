@@ -6,7 +6,7 @@ private func block(hex: String) -> BlockHash {
 }
 
 private func target(hex: String) -> Target {
-    Target(hex: hex)!
+    Target(displayHex: hex)!
 }
 
 @Suite("BlockHash.meetsTarget")

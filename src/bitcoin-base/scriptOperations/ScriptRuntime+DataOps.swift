@@ -8,7 +8,7 @@ extension ScriptRuntime {
     }
 
     /// Pushes the string length of the top element of the stack (without popping it).
-    mutating func opSize() throws {
+    mutating func opSize() throws(ScriptError) {
         let first = try getUnaryParam()
         stack.append(first)
         let n = try ScriptNumber(first.count)
@@ -16,7 +16,7 @@ extension ScriptRuntime {
     }
 
     /// This implementation covers operation codes `0x01` through `0x4e`. It includes `OP_PUSHBYTES` for array lengths up to 75 bytes as well as `OP_PUSHDATA1`, `OP_PUSHDATA2` and `OP_PUSHDATA1` for variable lenght data.
-    mutating func opPushBytes(data: [UInt8]) throws {
+    mutating func opPushBytes(data: [UInt8]) throws(ScriptError) {
         guard !config.contains(.minimalData) || currentOp.isMinimalPush else {
             throw ScriptError.nonMinimalPush
         }

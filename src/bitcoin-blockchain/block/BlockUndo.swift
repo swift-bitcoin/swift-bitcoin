@@ -21,12 +21,12 @@ extension BlockUndo: BinaryCodable {
         try input.seek(toAbsoluteOffset: trimmedInput.endPosition)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt32.self)
         counter.count(spentCoins)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(UInt32(binarySize - MemoryLayout<UInt32>.size), as: UInt32.self, .littleEndian)
         try spentCoins.encode(into: &out)
     }

@@ -1,83 +1,81 @@
-import Crypto
-import Foundation
-
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.BlockHash
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+public import enum BitcoinBase.DeserializationError
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt
 
-/// BIP152: A `BlockTransactionsRequest` structure is used to list transaction indexes in a block being requested.
+/// A `getblocktxn` message: asks for transactions of a block that the sender couldn't fill in from a compact block
+/// ([BIP152]).
 ///
-/// The `getblocktxn` message is defined as a message containing a serialized `BlockTransactionsRequest` message and `pchCommand == "getblocktxn"`.
+/// After it receives a ``CompactBlockMessage``, a node matches the short IDs against the transactions it has, and
+/// asks for the rest by their positions in the block. The peer answers with a ``BlockTransactionsMessage``.
 ///
-public struct GetBlockTransactionsMessage: Equatable {
-    public init(blockHash: BlockHash, txIndices: [Int]) {
+/// [BIP152]: https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+public struct GetBlockTransactionsMessage: MessagePayload {
+    /// Creates a request for transactions of a block.
+    ///
+    /// - Parameters:
+    ///   - blockHash: The block's hash.
+    ///   - indices: The positions of the transactions in the block.
+    ///
+    /// - Precondition: `indices` ascend, without repeats, from 0 to 65,535.
+    public init(blockHash: BlockHash, indices: [Int]) {
+        precondition(DifferentialIndex.isValid(indices))
         self.blockHash = blockHash
-        self.txIndices = txIndices
+        self.indices = indices
     }
 
-    /// The blockhash of the block which the transactions being requested are in.
-    ///
-    /// The output from a double-SHA256 of the block header, as used elsewhere. 32 bytes.
-    ///
+    /// ``MessageCommand/getblocktxn``.
+    public static var command: MessageCommand { .getblocktxn }
+
+    /// The block's hash.
     public let blockHash: BlockHash
 
-    /// The indexes of the transactions being requested in the block.
+    /// The positions of the transactions in the block, in ascending order.
     ///
-    /// List of CompactSizes. Differentially encoded.
+    /// Each is sent as the difference from the previous one, minus one.
+    public let indices: [Int]
+
+    /// Creates a request from its serialization.
     ///
-    /// `indexes_length`: The number of transactions being requested. `CompactSize` (1 or 3 bytes). As used to encode array lengths elsewhere.
-    ///
-    public let txIndices: [Int]
+    /// - Throws: `DeserializationError` unless `bytes` hold one message and nothing more, with indices
+    ///   up to 65,535.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The message's serialization.
+    public var serialized: [UInt8] { data }
 }
 
 extension GetBlockTransactionsMessage: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         blockHash = try BlockHash(parsing: &input)
-        let txCount = try VarInt.count(parsing: &input)
-
-        var txIndices = [Int]()
+        let count = try VarInt.count(parsing: &input)
+        var indices = [Int]()
         var previousIndex = -1
-        for _ in 0..<txCount {
+        for _ in 0..<count {
             let index = try DifferentialIndex.index(parsing: &input, after: previousIndex)
-            txIndices.append(index)
+            indices.append(index)
             previousIndex = index
         }
-        self.txIndices = txIndices
+        self.indices = indices
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-        counter.countSize(hashLength)
-        counter.count(VarInt(txIndices.count))
-        var previousIndex = Int?.none
-        for index in txIndices {
-            let indexDiff =
-                if let previousIndex {
-                    index - previousIndex - 1
-                } else {
-                    index
-                }
-            previousIndex = index
-            counter.count(VarInt(indexDiff))
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+        counter.countSize(32)
+        counter.count(VarInt(indices.count))
+        for difference in DifferentialIndex.differences(indices) {
+            counter.count(difference)
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         blockHash.encode(into: &out)
-        try VarInt(txIndices.count).encode(into: &out)
-        var previousIndex = Int?.none
-        for index in txIndices {
-            let indexDiff =
-                if let previousIndex {
-                    index - previousIndex - 1
-                } else {
-                    index
-                }
-            previousIndex = index
-            try VarInt(indexDiff).encode(into: &out)
+        try VarInt(indices.count).encode(into: &out)
+        for difference in DifferentialIndex.differences(indices) {
+            try difference.encode(into: &out)
         }
     }
 }
-
-private let hashLength = SHA256.Digest.byteCount // 32 bytes

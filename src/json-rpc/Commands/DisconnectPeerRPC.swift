@@ -1,22 +1,22 @@
 /// Disconnects peer from node. Returns true if successful.
-public struct DisconnectPeerRPC: RPCCommand, Sendable {
-    public struct Params: Codable, Sendable {
-        public init(peerID: Int /* PeerID */) {
+package struct DisconnectPeerRPC: RPCCommand, Sendable {
+    package struct Params: Codable, Sendable {
+        package init(peerID: Int /* PeerID */) {
             self.peerID = peerID
         }
 
-        public let peerID: Int /* PeerID */
+        package let peerID: Int /* PeerID */
     }
 
-    public typealias Result = Bool
+    package typealias Result = Bool
 
-    public init(_ params: Params) {
+    package init(_ params: Params) {
         self.params = params
     }
 
-    public let params: Params
+    package let params: Params
 
-    public static let method = "disconnect-peer"
-    public static let params = "<peer-id>"
-    public static let description = "Disconnects peer from node. Returns true if successful."
+    package static let method = "disconnect-peer"
+    package static let params = "<peer-id>"
+    package static let description = "Disconnects peer from node. Returns true if successful."
 }

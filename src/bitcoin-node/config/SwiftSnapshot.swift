@@ -1,5 +1,6 @@
 import BitcoinCrypto
 import Configuration
+
 import struct Foundation.Data
 import struct Foundation.URL
 

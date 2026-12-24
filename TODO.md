@@ -947,10 +947,10 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:78 |
 | TODO-013 | Allow fee filter rate to be set via RPC | src/bitcoin-transport/NodeState.swift:10 |
 | TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
-| TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript/dsl/Wrapper.swift:114 |
-| TODO-046 | Resolve conflicting miniscript protocol conformances | src/bitcoin-miniscript/dsl/Fragment.swift:221, src/bitcoin-miniscript/dsl/Fragment.swift:249, src/bitcoin-miniscript/dsl/Fragment.swift:252, src/bitcoin-miniscript/dsl/Fragment.swift:275, src/bitcoin-miniscript/dsl/Fragment.swift:278, src/bitcoin-miniscript/dsl/Fragment.swift:345, src/bitcoin-miniscript/dsl/Fragment.swift:423 |
-| TODO-047 | Replace variadic overloads with parameter packs | src/bitcoin-miniscript/dsl/Fragment.swift:428 |
-| TODO-048 | Add ModO conformance for tapscript fragments | src/bitcoin-miniscript/dsl/Fragment.swift:456 |
+| TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript-builder/dsl/Wrapper.swift:114 |
+| TODO-046 | Resolve conflicting miniscript protocol conformances | src/bitcoin-miniscript-builder/dsl/Fragment.swift:221, src/bitcoin-miniscript-builder/dsl/Fragment.swift:249, src/bitcoin-miniscript-builder/dsl/Fragment.swift:252, src/bitcoin-miniscript-builder/dsl/Fragment.swift:275, src/bitcoin-miniscript-builder/dsl/Fragment.swift:278, src/bitcoin-miniscript-builder/dsl/Fragment.swift:345, src/bitcoin-miniscript-builder/dsl/Fragment.swift:423 |
+| TODO-047 | Replace variadic overloads with parameter packs | src/bitcoin-miniscript-builder/dsl/Fragment.swift:428 |
+| TODO-048 | Add ModO conformance for tapscript fragments | src/bitcoin-miniscript-builder/dsl/Fragment.swift:456 |
 | TODO-061 | Sync minimum fee rate with node state | src/bitcoin-blockchain/BlockchainService.swift:1010 |
 | TODO-064 | Handle fees reported by input validation | src/bitcoin-blockchain/BlockchainService.swift:1169 |
 | TODO-076 | Reject empty miniscript argument lists | src/bitcoin-miniscript/parsing/ASTNode.swift:43, src/bitcoin-miniscript/parsing/ASTNode.swift:46 |
@@ -1024,7 +1024,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 
 #### TODO-045 — Restrict ModU wrapper to tapscript
 
-**Where:** `src/bitcoin-miniscript/dsl/Wrapper.swift:114`
+**Where:** `src/bitcoin-miniscript-builder/dsl/Wrapper.swift:114`
 
 **What:** The `D_` miniscript wrapper (`d:` / `DUP IF [X] ENDIF`) is currently declared as conforming to `ModU` unconditionally. The TODO states `ModU` should be restricted to tapscript contexts.
 
@@ -1036,7 +1036,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 
 #### TODO-046 — Resolve conflicting miniscript protocol conformances
 
-**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:221`, `src/bitcoin-miniscript/dsl/Fragment.swift:249`, `src/bitcoin-miniscript/dsl/Fragment.swift:252`, `src/bitcoin-miniscript/dsl/Fragment.swift:275`, `src/bitcoin-miniscript/dsl/Fragment.swift:278`, `src/bitcoin-miniscript/dsl/Fragment.swift:345`, `src/bitcoin-miniscript/dsl/Fragment.swift:423`
+**Where:** `src/bitcoin-miniscript-builder/dsl/Fragment.swift:221`, `src/bitcoin-miniscript-builder/dsl/Fragment.swift:249`, `src/bitcoin-miniscript-builder/dsl/Fragment.swift:252`, `src/bitcoin-miniscript-builder/dsl/Fragment.swift:275`, `src/bitcoin-miniscript-builder/dsl/Fragment.swift:278`, `src/bitcoin-miniscript-builder/dsl/Fragment.swift:345`, `src/bitcoin-miniscript-builder/dsl/Fragment.swift:423`
 
 **What:** Several miniscript fragment types (`AndOr`, `AndV`, `AndB`, `AndN`/related commented sites, and `OrI`) contain commented-out conditional conformances (notably `ModO`/`ModN`/`ModD` variants) marked as conflicting. The DSL currently keeps only a subset of conformances enabled to avoid Swift protocol-conformance conflicts.
 
@@ -1055,7 +1055,7 @@ extension AndOr: ModO where X: ModZ, Y: ModO, Z: ModO {}
 
 #### TODO-047 — Replace variadic overloads with parameter packs
 
-**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:428`
+**Where:** `src/bitcoin-miniscript-builder/dsl/Fragment.swift:428`
 
 **What:** `Thresh` is implemented as a fixed-arity generic struct (`Thresh<X0, X1, X2, X3>`) taking exactly four child expressions plus `k`, with a TODO to replace variadic overloads/arity-specific types with Swift parameter packs.
 
@@ -1074,7 +1074,7 @@ public struct Thresh<each X: ExpB /* + W constraints as needed */>: ExpB {
 
 #### TODO-048 — Add ModO conformance for tapscript fragments
 
-**Where:** `src/bitcoin-miniscript/dsl/Fragment.swift:456`
+**Where:** `src/bitcoin-miniscript-builder/dsl/Fragment.swift:456`
 
 **What:** `Thresh` currently has `ModZ` conditional conformance when all children are `ModZ`, but no `ModO` conformance. The TODO indicates `ModO` conformance should be added for tapscript fragments.
 

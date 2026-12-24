@@ -1,58 +1,71 @@
-import Foundation
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+/// The kind of object an ``InventoryItem`` names, which says what its hash is.
+///
+/// Types this implementation doesn't name are kept, so that a peer can announce them; nodes ignore items of types
+/// they don't know.
+public struct InventoryType: RawRepresentable, Hashable, Sendable {
+    /// Creates a type from its number.
+    ///
+    /// - Precondition: `rawValue` fits in 32 bits, as it must on the wire.
+    public init(rawValue: Int) {
+        precondition(UInt32(exactly: rawValue) != nil, "An inventory type has 32 bits.")
+        self.rawValue = rawValue
+    }
 
-/// The object type is currently defined as one of the following possibilities: `ERROR`, `MSG_TX`, `MSG_BLOCK`, `MSG_FILTERED_BLOCK`, `MSG_CMPCT_BLOCK`, `MSG_WITNESS_TX`, `MSG_WITNESS_BLOCK`, `MSG_FILTERED_WITNESS_BLOCK`.
-public enum InventoryType: Int {
-    /// `ERROR`: Any data of with this number may be ignored.
-    case error = 0
+    /// The type's number.
+    public let rawValue: Int
 
-    /// `MSG_TX`: Hash is related to a transaction.
-    case transaction = 1
+    /// `MSG_TX`: a transaction, by its ID.
+    public static let transaction = Self(rawValue: 1)
 
-    /// `MSG_BLOCK`: Hash is related to a data block.
-    case block = 2
+    /// `MSG_BLOCK`: a block, by its hash.
+    public static let block = Self(rawValue: 2)
 
-    /// `MSG_FILTERED_BLOCK`: Hash of a block header; identical to `MSG_BLOCK`. Only to be used in `getdata` message. Indicates the reply should be a `merkleblock` message rather than a `block` message; this only works if a bloom filter has been set. See BIP37 for more info.
-    case filteredBlock = 3
+    /// `MSG_FILTERED_BLOCK`: a block, by its hash, to be sent as a `merkleblock` ([BIP37]). Only in `getdata`.
+    ///
+    /// [BIP37]: https://github.com/bitcoin/bips/blob/master/bip-0037.mediawiki
+    public static let filteredBlock = Self(rawValue: 3)
 
-    /// `MSG_CMPCT_BLOCK`: Hash of a block header; identical to `MSG_BLOCK`. Only to be used in `getdata` message. Indicates the reply should be a `cmpctblock` message. See BIP152 for more info..
-    case compactBlock = 4
+    /// `MSG_CMPCT_BLOCK`: a block, by its hash, to be sent as a ``CompactBlockMessage`` ([BIP152]). Only in
+    /// `getdata`.
+    ///
+    /// [BIP152]: https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+    public static let compactBlock = Self(rawValue: 4)
 
-    /// `MSG_WTX` As defined in BIP339
-    case witnessTx = 5
+    /// `MSG_WTX`: a transaction, by its witness transaction ID ([BIP339]).
+    ///
+    /// [BIP339]: https://github.com/bitcoin/bips/blob/master/bip-0339.mediawiki
+    public static let witnessTransaction = Self(rawValue: 5)
 
-    /// `MSG_WITNESS_TX`: Hash of a transaction with witness data. See BIP144 for more info.
-    case legacyWitnessTx = 0x4000_0001
+    /// `MSG_WITNESS_TX`: a transaction, by its ID, to be sent with its witness data ([BIP144]). Only in `getdata`.
+    ///
+    /// [BIP144]: https://github.com/bitcoin/bips/blob/master/bip-0144.mediawiki
+    public static let legacyWitnessTransaction = Self(rawValue: 0x4000_0001)
 
-    /// `MSG_WITNESS_BLOCK`: Hash of a block with witness data. See BIP144 for more info.
-    case witnessBlock = 0x4000_0002
+    /// `MSG_WITNESS_BLOCK`: a block, by its hash, to be sent with its transactions' witness data ([BIP144]). Only in
+    /// `getdata`.
+    ///
+    /// [BIP144]: https://github.com/bitcoin/bips/blob/master/bip-0144.mediawiki
+    public static let witnessBlock = Self(rawValue: 0x4000_0002)
 
-    /// `MSG_FILTERED_WITNESS_BLOCK`: Hash of a block with witness data. Only to be used in `getdata` message. Indicates the reply should be a `merkleblock` message rather than a `block` message; this only works if a bloom filter has been set. See BIP144 for more info.
-    case filteredWitnessBlock = 0x4000_0003
+    /// `MSG_FILTERED_WITNESS_BLOCK`: a block, by its hash, to be sent as a `merkleblock` with witness data. Only in
+    /// `getdata`.
+    public static let filteredWitnessBlock = Self(rawValue: 0x4000_0003)
 }
 
 extension InventoryType: BinaryCodable {
-    public enum ParseError: Error {
-        /// Invalid inventory type.
-        case invalidInventoryType(Int)
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
+        self.init(rawValue: Int(try UInt32(parsingLittleEndian: &input)))
     }
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
-        let value = Int(try UInt32(parsingLittleEndian: &input))
-        guard let type = InventoryType(rawValue: value) else {
-            throw ParseError.invalidInventoryType(value)
-        }
-        self = type
-    }
-
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt32.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(UInt32(rawValue), as: UInt32.self, .littleEndian)
     }
 }

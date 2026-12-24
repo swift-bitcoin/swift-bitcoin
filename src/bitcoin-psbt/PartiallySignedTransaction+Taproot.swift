@@ -1,112 +1,11 @@
 public import struct BitcoinBase.Script
-public import func BitcoinBase.tapLeafHash // Internal
+public import struct BitcoinBase.TapLeafHash
+public import enum BitcoinBase.TapscriptTree
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinWallet.DerivationPath
 
 // Taproot fields (BIP371).
 extension PartiallySignedTransaction {
-    /// The hash of a leaf of a taproot script tree: BIP341's `TapLeaf` tagged hash of its leaf version and script.
-    ///
-    /// Leaf hashes are part of the keys of ``Input/tapScriptSignatures``, and of the origins of x-only keys in
-    /// ``TapKeySource``.
-    ///
-    /// ```swift
-    /// let leafHash = PartiallySignedTransaction.TapLeafHash(script: script)
-    /// let signature = psbt[input: 0].tapScriptSignatures[.init(key: key, leafHash: leafHash)]
-    /// ```
-    public struct TapLeafHash: Hashable, Sendable, CustomStringConvertible {
-        /// Creates a leaf hash from its 32 bytes, or returns `nil` for any other number of bytes.
-        public init?(_ data: [UInt8]) {
-            guard data.count == 32 else { return nil }
-            self.data = data
-        }
-
-        /// Computes the hash of a leaf.
-        ///
-        /// - Parameters:
-        ///   - leafVersion: The leaf's version: `0xc0` for tapscript.
-        ///   - script: The leaf's script.
-        public init(leafVersion: UInt8 = 0xc0, script: Script) {
-            data = BitcoinBase.tapLeafHash(version: leafVersion, script: script.data.span)
-        }
-
-        /// The hash's 32 bytes.
-        public let data: [UInt8]
-
-        /// The hash's bytes in hexadecimal.
-        public var description: String { data.hex }
-    }
-
-    /// The hash of a node of a taproot script tree: a leaf's hash, or BIP341's `TapBranch` tagged hash of two
-    /// nodes.
-    ///
-    /// The hash of the tree's root is its merkle root: an input's ``Input/tapMerkleRoot``. The path in a
-    /// ``ControlBlock`` is the hashes of the nodes that, with a leaf's hash, prove that the leaf is in the tree.
-    public struct TapNodeHash: Hashable, Sendable, CustomStringConvertible {
-        /// Creates a node hash from its 32 bytes, or returns `nil` for any other number of bytes.
-        public init?(_ data: [UInt8]) {
-            guard data.count == 32 else { return nil }
-            self.data = data
-        }
-
-        /// The hash of a leaf, as a node of the tree. In a tree of one leaf, it's the tree's merkle root.
-        public init(_ leafHash: TapLeafHash) {
-            data = leafHash.data
-        }
-
-        /// The hash's 32 bytes.
-        public let data: [UInt8]
-
-        /// The hash's bytes in hexadecimal.
-        public var description: String { data.hex }
-    }
-
-    /// The proof that a leaf is in a taproot output's script tree, which spending the leaf puts in the witness
-    /// (BIP341).
-    ///
-    /// The keys of ``Input/tapLeafScripts`` (`PSBT_IN_TAP_LEAF_SCRIPT`). A control block holds the leaf's version,
-    /// the parity of the output key, the internal key, and the hashes of the nodes on the leaf's path to the
-    /// root.
-    public struct ControlBlock: Hashable, Sendable, CustomStringConvertible {
-        /// The largest number of nodes in a control block's path: the depth of the deepest script tree.
-        static let maxPathCount = 128
-
-        /// Creates a control block from its bytes, or returns `nil` if they aren't one.
-        ///
-        /// A control block is 33 bytes, for its first byte and internal key, and 32 for each node of its path,
-        /// to at most 128 nodes. The internal key is an x-only key, which has to be a point on the curve.
-        public init?(_ data: [UInt8]) {
-            guard data.count >= 33, (data.count - 33).isMultiple(of: 32),
-                (data.count - 33) / 32 <= Self.maxPathCount,
-                PublicKey(xOnly: Array(data[1..<33])) != nil
-            else { return nil }
-            self.data = data
-        }
-
-        /// The control block's bytes.
-        public let data: [UInt8]
-
-        /// The version of the leaf the control block is for: `0xc0` for tapscript.
-        public var leafVersion: UInt8 { data[0] & 0xfe }
-
-        /// Whether the taproot output key has an odd Y coordinate.
-        public var hasOddOutputKey: Bool { data[0] & 1 == 1 }
-
-        /// The taproot output's internal key, as an x-only key.
-        public var internalKey: PublicKey {
-            // The initializer checked that the key is valid.
-            PublicKey(xOnly: Array(data[1..<33]))!
-        }
-
-        /// The hashes of the nodes that, with the leaf's hash, compute the tree's merkle root, from the leaf up.
-        public var path: [TapNodeHash] {
-            stride(from: 33, to: data.count, by: 32).map { TapNodeHash(Array(data[$0..<($0 + 32)]))! }
-        }
-
-        /// The control block's bytes in hexadecimal.
-        public var description: String { data.hex }
-    }
-
     /// The key of a taproot script-path signature: the key that signs and the leaf it signs for.
     ///
     /// The keys of ``Input/tapScriptSignatures`` (`PSBT_IN_TAP_SCRIPT_SIG`).
@@ -125,27 +24,6 @@ extension PartiallySignedTransaction {
         public let key: PublicKey
         /// The hash of the leaf the signature is for.
         public let leafHash: TapLeafHash
-    }
-
-    /// A leaf of a taproot output's script tree that an input may spend: its script and leaf version.
-    ///
-    /// The values of ``Input/tapLeafScripts`` (`PSBT_IN_TAP_LEAF_SCRIPT`), by the control block that proves the
-    /// leaf is in the tree.
-    public struct TapLeafScript: Equatable, Sendable {
-        /// Creates a leaf script.
-        ///
-        /// - Parameters:
-        ///   - script: The leaf's script.
-        ///   - leafVersion: The leaf's version: `0xc0` for tapscript.
-        public init(script: Script, leafVersion: UInt8 = 0xc0) {
-            self.script = script
-            self.leafVersion = leafVersion
-        }
-
-        /// The leaf's script.
-        public let script: Script
-        /// The leaf's version: `0xc0` for tapscript.
-        public let leafVersion: UInt8
     }
 
     /// The BIP32 origin of an x-only key, with the leaves of the script tree that it's used in.
@@ -167,33 +45,6 @@ extension PartiallySignedTransaction {
         public let leafHashes: [TapLeafHash]
         /// The master key fingerprint and derivation path of the key.
         public let path: DerivationPath
-    }
-
-    /// A leaf of a taproot output's script tree, with its depth in the tree.
-    ///
-    /// The elements of ``Output/tapTree`` (`PSBT_OUT_TAP_TREE`), in depth-first order: the depths of the leaves
-    /// describe the shape of the tree.
-    public struct TapTreeLeaf: Equatable, Sendable {
-        /// Creates a leaf of a script tree.
-        ///
-        /// - Parameters:
-        ///   - depth: The leaf's depth in the tree, 0 for a tree of one leaf.
-        ///   - leafVersion: The leaf's version: `0xc0` for tapscript.
-        ///   - script: The leaf's script.
-        /// - Precondition: `depth` is from 0 to 128, the depths BIP341 allows.
-        public init(depth: Int, leafVersion: UInt8 = 0xc0, script: Script) {
-            precondition((0...128).contains(depth), "BIP341 script trees are at most 128 levels deep.")
-            self.depth = depth
-            self.leafVersion = leafVersion
-            self.script = script
-        }
-
-        /// The leaf's depth in the tree, 0 for a tree of one leaf.
-        public let depth: Int
-        /// The leaf's version: `0xc0` for tapscript.
-        public let leafVersion: UInt8
-        /// The leaf's script.
-        public let script: Script
     }
 }
 
@@ -238,38 +89,75 @@ extension PartiallySignedTransaction {
     }
 
     static func encode(_ source: TapKeySource) -> [UInt8] {
-        compactSize(source.leafHashes.count) + source.leafHashes.flatMap(\.data) + source.path.data
+        compactSize(source.leafHashes.count) + source.leafHashes.flatMap(\.bytes) + source.path.data
     }
 
     static func decodeTapKeySource(_ data: [UInt8]) -> TapKeySource? {
         var bytes = data[...]
         guard let count = readCompactSize(&bytes), bytes.count >= 32 * count + 4 else { return nil }
-        let hashes = (0..<count).map { TapLeafHash(Array(bytes.dropFirst(32 * $0).prefix(32)))! }
+        let hashes = (0..<count).map { TapLeafHash(bytes.dropFirst(32 * $0).prefix(32))! }
         let rest = Array(bytes.dropFirst(32 * count))
         guard rest.count.isMultiple(of: 4), let path = try? DerivationPath(rest) else { return nil }
         return TapKeySource(leafHashes: hashes, path: path)
     }
 
-    static func encode(_ tree: [TapTreeLeaf]) -> [UInt8] {
-        tree.flatMap { leaf in
-            [UInt8(leaf.depth), leaf.leafVersion] + compactSize(leaf.script.data.count) + leaf.script.data
+    /// The leaves of `tree` with their depths, in depth-first order, as `PSBT_OUT_TAP_TREE` lists them.
+    package static func leavesWithDepths(_ tree: TapscriptTree) -> [(depth: Int, leaf: TapscriptTree.Leaf)] {
+        var result = [(depth: Int, leaf: TapscriptTree.Leaf)]()
+        var pending = [(tree, 0)]
+        while let (node, depth) = pending.popLast() {
+            switch node {
+            case .leaf(let leaf): result.append((depth, leaf))
+            case .branch(let left, let right): pending += [(right, depth + 1), (left, depth + 1)]
+            }
+        }
+        return result
+    }
+
+    static func encode(_ tree: TapscriptTree) -> [UInt8] {
+        leavesWithDepths(tree).flatMap { depth, leaf in
+            [UInt8(depth), UInt8(leaf.version)] + compactSize(leaf.script.data.count) + leaf.script.data
         }
     }
 
-    static func decodeTapTree(_ data: [UInt8]) -> [TapTreeLeaf]? {
+    static func decodeTapTree(_ data: [UInt8]) -> TapscriptTree? {
         var bytes = data[...]
-        var leaves = [TapTreeLeaf]()
+        var leaves = [(depth: Int, leaf: TapscriptTree.Leaf)]()
         while !bytes.isEmpty {
             guard bytes.count >= 2 else { return nil }
             let depth = Int(bytes.removeFirst())
-            let version = bytes.removeFirst()
-            guard depth <= 128, version & 1 == 0, let length = readCompactSize(&bytes), bytes.count >= length,
-                let script = try? Script(Array(bytes.prefix(length)))
+            let version = Int(bytes.removeFirst())
+            guard depth <= 128, let length = readCompactSize(&bytes), bytes.count >= length,
+                let script = try? Script(Array(bytes.prefix(length))),
+                let leaf = TapscriptTree.Leaf(script, version: version)
             else { return nil }
             bytes = bytes.dropFirst(length)
-            leaves.append(TapTreeLeaf(depth: depth, leafVersion: version, script: script))
+            leaves.append((depth, leaf))
         }
-        return isTree(leaves.map(\.depth)) ? leaves : nil
+        return tree(leaves)
+    }
+
+    /// The tree whose leaves, in depth-first order, are at `depths`, or `nil` if the depths don't make a whole
+    /// tree.
+    static func tree(_ leaves: [(depth: Int, leaf: TapscriptTree.Leaf)]) -> TapscriptTree? {
+        guard isTree(leaves.map(\.depth)) else { return nil }
+        var remaining = leaves[...]
+        return tree(&remaining, depth: 0)
+    }
+
+    /// The subtree at `depth` whose leaves, at their depths, start `leaves`, which it removes; the depths make a
+    /// whole tree, as ``isTree(_:)`` checks.
+    private static func tree(_ leaves: inout ArraySlice<(depth: Int, leaf: TapscriptTree.Leaf)>, depth: Int)
+        -> TapscriptTree
+    {
+        let first = leaves[leaves.startIndex]
+        if first.depth == depth {
+            leaves.removeFirst()
+            return .leaf(first.leaf)
+        }
+        let left = tree(&leaves, depth: depth + 1)
+        let right = tree(&leaves, depth: depth + 1)
+        return .branch(left, right)
     }
 
     /// Whether leaves at `depths`, in depth-first order, make a whole binary tree (BIP371's `PSBT_OUT_TAP_TREE`).

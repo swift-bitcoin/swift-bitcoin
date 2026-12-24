@@ -14,18 +14,18 @@ struct MempoolFeeTests {
     ) {
         let blockchain = try await BlockchainService(
             params: .swiftTesting, config: .init(minRelayFeeRate: minRelayFeeRate))
-        let block = try #require(await blockchain.generateTo(Script.payToTaproot(internalKey: key.taprootInternalKey)))
+        let block = try await blockchain.generateBlock(to: Script.payToTaproot(internalKey: key.xOnlyPublicKey))
         return (blockchain, block.txs[0])
     }
 
     /// Spends the coinbase output to a taproot key, paying `fee`.
-    func spend(_ coinbase: Transaction, fee: Amount) -> Transaction {
+    func spend(_ coinbase: Transaction, fee: Amount) throws -> Transaction {
         let prevout = coinbase.outs[0]
         let tx = Transaction(
             ins: [.init(outpoint: coinbase.outpoint(0))],
-            outs: [.init(value: prevout.value - fee, script: .payToTaproot(internalKey: key.taprootInternalKey))])
+            outs: [.init(value: prevout.value - fee, script: .payToTaproot(internalKey: key.xOnlyPublicKey))])
         var signer = TransactionSigner(tx: tx, prevouts: [prevout], sighashType: nil)
-        return signer.sign(input: 0, with: key)
+        return try signer.sign(input: 0, with: key)
     }
 
     func isFeeTooLow(_ error: TransactionValidationError?) -> Bool {
@@ -37,10 +37,10 @@ struct MempoolFeeTests {
         let rate = FeeRate(satoshisPerVirtualByte: 10)
         let (blockchain, coinbase) = try await fundedChain(minRelayFeeRate: rate)
 
-        let virtualSize = spend(coinbase, fee: .zero).virtualSize
+        let virtualSize = try spend(coinbase, fee: .zero).virtualSize
         let minimumFee = rate.fee(forVirtualSize: virtualSize)
 
-        let tooLow = spend(coinbase, fee: minimumFee - 1)
+        let tooLow = try spend(coinbase, fee: minimumFee - 1)
         #expect(tooLow.virtualSize == virtualSize)
         let error = await #expect(throws: TransactionValidationError.self) {
             try await blockchain.addTransaction(tooLow)
@@ -49,7 +49,7 @@ struct MempoolFeeTests {
         #expect(await blockchain.mempool.isEmpty)
         #expect(await blockchain.mempoolEntry(for: tooLow.id) == nil)
 
-        let enough = spend(coinbase, fee: minimumFee)
+        let enough = try spend(coinbase, fee: minimumFee)
         try await blockchain.addTransaction(enough)
         #expect(await blockchain.mempool == [enough])
         let entry = try #require(await blockchain.mempoolEntry(for: enough.id))
@@ -62,7 +62,7 @@ struct MempoolFeeTests {
         let (blockchain, coinbase) = try await fundedChain()
         #expect(await blockchain.config.minRelayFeeRate == Transaction.defaultMinRelayFee)
         let error = await #expect(throws: TransactionValidationError.self) {
-            try await blockchain.addTransaction(spend(coinbase, fee: .zero))
+            try await blockchain.addTransaction(try spend(coinbase, fee: .zero))
         }
         #expect(isFeeTooLow(error))
     }
@@ -70,7 +70,7 @@ struct MempoolFeeTests {
     @Test("A zero minimum relay fee rate accepts a transaction that pays no fee")
     func zeroRate() async throws {
         let (blockchain, coinbase) = try await fundedChain(minRelayFeeRate: .zero)
-        let tx = spend(coinbase, fee: .zero)
+        let tx = try spend(coinbase, fee: .zero)
         try await blockchain.addTransaction(tx)
         #expect(await blockchain.mempoolEntry(for: tx.id)?.fee == .zero)
     }
@@ -78,18 +78,18 @@ struct MempoolFeeTests {
     @Test("Mining a transaction removes its mempool entry")
     func entryRemovedWhenMined() async throws {
         let (blockchain, coinbase) = try await fundedChain()
-        let tx = spend(coinbase, fee: 1_000)
+        let tx = try spend(coinbase, fee: 1_000)
         try await blockchain.addTransaction(tx)
         #expect(await blockchain.mempoolEntry(for: tx.id) != nil)
 
-        _ = try #require(await blockchain.generateTo(key.pubkey))
+        _ = try await blockchain.generateBlock(to: .payToPubkeyHash(key.publicKey))
         #expect(await blockchain.mempoolEntry(for: tx.id) == nil)
     }
 
     @Test("The policy virtual size counts each sigop as 20 virtual bytes when that's larger")
     func sigopAdjustedVirtualSize() async throws {
         let (_, coinbase) = try await fundedChain()
-        let tx = spend(coinbase, fee: 1_000)
+        let tx = try spend(coinbase, fee: 1_000)
         #expect(Transaction.bytesPerSigop == 20)
         #expect(tx.virtualSize(sigopCost: 0) == tx.virtualSize)
         #expect(tx.virtualSize(sigopCost: 1) == tx.virtualSize)

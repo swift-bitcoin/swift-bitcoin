@@ -121,6 +121,9 @@ public enum PartiallySignedTransactionError: Error, Equatable, Sendable {
     case unsupportedSighashType
     /// The input's sighash type isn't one the signer allows.
     case sighashTypeNotAllowed
+    /// A taproot input's sighash type is `SIGHASH_SINGLE`, and the transaction has no output at the input's index,
+    /// so there's nothing to sign (BIP341).
+    case noOutputForSighashSingle
     /// An amount an input spends or an output pays, or what they add up to, is negative or more than 21 million
     /// bitcoin.
     case amountOutOfRange
@@ -204,6 +207,7 @@ extension PartiallySignedTransactionError: CustomStringConvertible {
         case .nonSegwitPreviousOutput: "the input's witness previous output isn't a segwit output"
         case .unsupportedSighashType: "the input's sighash type isn't one its signatures can have"
         case .sighashTypeNotAllowed: "the input's sighash type isn't one the signer allows"
+        case .noOutputForSighashSingle: "the input's sighash type is SIGHASH_SINGLE and it has no matching output"
         case .amountOutOfRange: "an amount is negative or more than 21 million bitcoin"
         // Combiner
         case .combiningDifferentTransactions: "the PSBTs are of different transactions or versions"

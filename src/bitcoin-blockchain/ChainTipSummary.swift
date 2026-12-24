@@ -1,9 +1,8 @@
 public import struct BitcoinBase.BlockHash
 
-/// A summary of a chain tip – i.e. fork
+/// The tip of a chain in the block index: the best chain, or a fork of it.
 public struct ChainTipSummary: Equatable, Sendable {
-    /// Creates a chain tip summary from its parts.
-    public init(tip: BlockHash, height: Int, branchLength: Int, status: ValidationStatus) {
+    package init(tip: BlockHash, height: Int, branchLength: Int, status: ValidationStatus) {
         self.tip = tip
         self.height = height
         self.branchLength = branchLength
@@ -17,8 +16,15 @@ public struct ChainTipSummary: Equatable, Sendable {
         status = fork.tip.status
     }
 
+    /// The tip's block hash.
     public let tip: BlockHash
+
+    /// The tip's height.
     public let height: Int
+
+    /// The number of blocks from the fork point to the tip; for the best chain, its height plus 1.
     public let branchLength: Int
+
+    /// The tip's validation status: ``ValidationStatus/active`` for the best chain.
     public let status: ValidationStatus
 }

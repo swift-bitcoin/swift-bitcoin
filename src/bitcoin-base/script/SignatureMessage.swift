@@ -8,7 +8,7 @@ struct SignatureMessage: Equatable, Sendable {
             preconditionFailure()
         }
         var newIns = [Transaction.Input]()
-        if sighashType.hasAnyCanPay {
+        if sighashType.isAnyCanPay {
             // Procedure for Hashtype SIGHASH_ANYONECANPAY
             // The txCopy input vector is resized to a length of one.
             // The current transaction input (with scriptPubKey modified to subScript) is set as the first and only member of this vector.

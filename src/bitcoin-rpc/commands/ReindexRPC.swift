@@ -1,8 +1,8 @@
-public import class BitcoinBlockchain.BlockchainService
-public import struct JSONRPC.ReindexRPC
+package import class BitcoinBlockchain.BlockchainService
+package import struct JSONRPC.ReindexRPC
 
 extension ReindexRPC {
-    public func run(blockchain: BlockchainService) async {
+    package func run(blockchain: BlockchainService) async {
         await blockchain.startReindex()
     }
 }

@@ -38,18 +38,17 @@ struct WalletDocumentationExamples {
         var signer = TransactionSigner(
             tx: spendingTx, prevouts: prevouts, sighashType: .all
         )
-        let signedTx = signer.sign(input: 0, with: bobsSecretKey)
+        let signedTx = try signer.sign(input: 0, with: bobsSecretKey)
 
         // Verify transaction signatures.
-        let result = signedTx.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try signedTx.verifyScripts(prevouts: prevouts)
     }
 
     @Test func signSingleKeyTransactionIns() async throws {
         let sk = SecretKey()
 
         let p2pkh = LegacyAddress(sk)
-        let p2sh_p2wpkh = LegacyAddress(.payToWitnessPubkeyHash(sk.pubkey))
+        let p2sh_p2wpkh = LegacyAddress(.payToWitnessPubkeyHash(sk.publicKey))
         let p2wpkh = SegwitAddress(sk)
         let p2tr = TaprootAddress(sk)
 
@@ -57,7 +56,7 @@ struct WalletDocumentationExamples {
         let fund = Transaction(
             ins: [.init(outpoint: .coinbase)],
             outs: [
-                .init(value: 100, script: .payToPubkey(sk.pubkey)),
+                .init(value: 100, script: .payToPubkey(sk.publicKey)),
                 p2pkh.out(200),
                 p2sh_p2wpkh.out(300),
                 p2wpkh.out(400),
@@ -80,16 +79,15 @@ struct WalletDocumentationExamples {
         // Do the signing.
         let prevouts = [fund.outs[0], fund.outs[1], fund.outs[2], fund.outs[3], fund.outs[4]]
         var signer = TransactionSigner(tx: spend, prevouts: prevouts, sighashType: .all)
-        signer.sign(input: 0, with: sk)
-        signer.sign(input: 1, with: sk)
-        signer.sign(input: 2, with: sk) // P2SH-P2WPKH
-        signer.sign(input: 3, with: sk)
+        try signer.sign(input: 0, with: sk)
+        try signer.sign(input: 1, with: sk)
+        try signer.sign(input: 2, with: sk) // P2SH-P2WPKH
+        try signer.sign(input: 3, with: sk)
         signer.sighashType = nil
-        let signed = signer.sign(input: 4, with: sk)
+        let signed = try signer.sign(input: 4, with: sk)
 
         // Verify transaction signatures.
-        let result = signed.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try signed.verifyScripts(prevouts: prevouts)
     }
 
     @Test func signMultisigTransactionIns() async throws {
@@ -98,7 +96,7 @@ struct WalletDocumentationExamples {
         let sk3 = SecretKey()
 
         // Multisig 2-out-of-3
-        let multisigScript = Script.payToMultisig(2, of: sk1.pubkey, sk2.pubkey, sk3.pubkey)
+        let multisigScript = Script.payToMultisig(2, of: sk1.publicKey, sk2.publicKey, sk3.publicKey)!
 
         // Some different types of addresses
         let p2sh = LegacyAddress(multisigScript)
@@ -126,13 +124,12 @@ struct WalletDocumentationExamples {
         // These outpoints and previous outputs all happen to come from the same transaction but they don't necessarilly have to.
         let prevouts = [fund.outs[0], fund.outs[1], fund.outs[2], fund.outs[3]]
         var signer = TransactionSigner(tx: spend, prevouts: prevouts, sighashType: .all)
-        signer.sign(input: 0, with: [sk1, sk2])
-        signer.sign(input: 1, redeemScript: multisigScript, with: [sk2, sk3])
-        signer.sign(input: 2, witnessScript: multisigScript, with: [sk1, sk3]) // p2sh-p2wsh
-        let signed = signer.sign(input: 3, witnessScript: multisigScript, with: [sk1, sk2])
+        try signer.sign(input: 0, with: [sk1, sk2])
+        try signer.sign(input: 1, redeemScript: multisigScript, with: [sk2, sk3])
+        try signer.sign(input: 2, witnessScript: multisigScript, with: [sk1, sk3]) // p2sh-p2wsh
+        let signed = try signer.sign(input: 3, witnessScript: multisigScript, with: [sk1, sk2])
 
         // Verify transaction signatures.
-        let result = signed.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try signed.verifyScripts(prevouts: prevouts)
     }
 }

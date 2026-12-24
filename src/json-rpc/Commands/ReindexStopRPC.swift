@@ -1,10 +1,10 @@
-public struct ReindexStopRPC: RPCCommand, Sendable {
-    public typealias Params = Never
-    public typealias Result = Never
+package struct ReindexStopRPC: RPCCommand, Sendable {
+    package typealias Params = Never
+    package typealias Result = Never
 
-    public init() {}
+    package init() {}
 
-    public static let method = "reindex-stop"
-    public static let params = ""
-    public static let description = "Interrupts the running re-indexation process."
+    package static let method = "reindex-stop"
+    package static let params = ""
+    package static let description = "Interrupts the running re-indexation process."
 }

@@ -1,6 +1,6 @@
 extension Array where Element == UInt8 {
     /// Creates an array by copying the bytes of `span`.
-    public init(_ span: RawSpan) {
+    package init(_ span: RawSpan) {
         // The bytes a `RawSpan` covers can be bound to any type: a span over an
         // `InlineArray<32, UInt8>` happens to be bound to `UInt8`, but one over a `UInt128`, a
         // tuple, or a struct isn't. Reading memory bound to one type through a typed pointer of
@@ -17,7 +17,7 @@ extension Array where Element == UInt8 {
     /// Creates an array by copying the bytes written into `span`.
     ///
     /// Covered by `PolyfillTests` in the BitcoinBase tests.
-    public init(_ span: borrowing OutputRawSpan) {
+    package init(_ span: borrowing OutputRawSpan) {
         self = [UInt8](span.bytes)
     }
 

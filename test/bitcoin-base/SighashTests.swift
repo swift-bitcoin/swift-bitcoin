@@ -122,7 +122,7 @@ struct SighashTests {
         let scriptCode = Script(filteredOps).data
 
         let sighashType = SighashType(rawValue: hashType)
-        let sighash = SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode)
+        let sighash = try SignatureHash(tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode)
         #expect(sighash.data == [UInt8](expected.reversed()))
     }
 }

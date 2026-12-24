@@ -11,6 +11,8 @@ let eccSigningContext: SECP256K1Context = {
     return ctx
 }()
 
-public func destroyECCSigningContext() {
+/// Frees the shared signing context. Nothing may sign or derive keys afterwards, so only a process that is about to
+/// exit can call it.
+package func destroyECCSigningContext() {
     eccSigningContext.destroy()
 }

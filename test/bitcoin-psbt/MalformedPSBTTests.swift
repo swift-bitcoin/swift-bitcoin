@@ -10,7 +10,7 @@ struct MalformedPSBTTests {
     /// A PSBT with one input and one output.
     static let tx = Transaction(
         version: .v2, ins: [.init(outpoint: funding.outpoint(0))],
-        outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
+        outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().publicKey))])
 
     /// `tx`'s PSBT with `records` added to its global, input or output map.
     static func psbt(global: [UInt8] = [], input: [UInt8] = [], output: [UInt8] = []) throws -> [UInt8] {
@@ -85,12 +85,13 @@ struct MalformedPSBTTests {
         // Identifier "ab", subtype 5, key data 0xcc.
         let data = try Self.psbt(input: Self.record(0xfc, [0x02, 0x61, 0x62, 0x05, 0xcc], value: [0x42]))
         let psbt = try PartiallySignedTransaction(data)
-        #expect(psbt.ins[0].proprietaryFields == [.init(identifier: [0x61, 0x62], subtype: 5, data: [0xcc]): [0x42]])
+        #expect(
+            psbt.ins[0].proprietaryFields == [.init(identifier: [0x61, 0x62], subtype: 5, keyData: [0xcc]): [0x42]])
         #expect(psbt.data == data)
     }
 
     @Test("Taproot key origin with more leaf hashes than an Int") func hugeTapLeafHashCount() throws {
-        let key = [UInt8](SecretKey().pubkey.xOnlyData)
+        let key = [UInt8](SecretKey().publicKey.xOnlyData)
         for count in [Self.maxCompactSize, [0xff, 0, 0, 0, 0, 0, 0, 0, 0x80], [0xff, 0, 0, 0, 0, 0, 0, 0, 0x40]] {
             let data = try Self.psbt(input: Self.record(0x16, key, value: count + [0, 0, 0, 0]))
             #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
@@ -127,7 +128,8 @@ struct MalformedPSBTTests {
         // Each leaf is OP_TRUE, with leaf version 0xc0.
         let data = try Self.psbt(output: Self.record(0x06, value: depths.flatMap { [$0, 0xc0, 0x01, 0x51] }))
         if isTree {
-            #expect(try PartiallySignedTransaction(data).outs[0].tapTree?.map(\.depth) == depths.map(Int.init))
+            let tree = try #require(try PartiallySignedTransaction(data).outs[0].tapTree)
+            #expect(PartiallySignedTransaction.leavesWithDepths(tree).map(\.depth) == depths.map(Int.init))
         } else {
             #expect(throws: PartiallySignedTransactionError.self) { try PartiallySignedTransaction(data) }
         }
@@ -135,7 +137,7 @@ struct MalformedPSBTTests {
 
     // MARK: Values in their format (BIP174)
 
-    static let prevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))
+    static let prevout = TransactionOutput(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().publicKey))
     static let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
 
     @Test(

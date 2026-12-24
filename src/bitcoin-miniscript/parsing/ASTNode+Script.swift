@@ -1,12 +1,12 @@
+import BitcoinMiniscriptCore
 import Crypto
+
 import struct BitcoinBase.Script
 import struct BitcoinCrypto.Hash160
 import struct BitcoinCrypto.PublicKey
 import typealias BitcoinCrypto.RIPEMD160
 import typealias BitcoinCrypto.SHA256
 import struct BitcoinCrypto.SHA256d
-
-import BitcoinMiniscriptCore
 
 /// Compiling to script operations, which needs the Bitcoin modules and so lives outside `BitcoinMiniscriptCore`.
 extension ASTNode {
@@ -20,7 +20,7 @@ extension ASTNode {
 
     /// Compiles a desugared, type-checked expression. Iterative, so any depth compiles in constant stack space and in
     /// time linear in the size of the script.
-    func evaluated(in context: Miniscript.Context) throws(ParseError) -> [Script.Operation] {
+    func compiled(in context: Miniscript.Context) throws(ParseError) -> [Script.Operation] {
         var ops = [Script.Operation]()
         var steps = [Step.compile(self)]
         while let step = steps.popLast() {
@@ -136,7 +136,9 @@ extension ASTNode {
                 return context.keyData(key)
             }
             if name == "multi" {
-                return [.encodeMinimally(k)] + keys.map { .pushBytes($0) } + [.encodeMinimally(keys.count), .checkMultisig]
+                return [.encodeMinimally(k)] + keys.map { .pushBytes($0) } + [
+                    .encodeMinimally(keys.count), .checkMultisig,
+                ]
             }
             let others = keys.dropFirst().flatMap { [Script.Operation.pushBytes($0), .checkSigAdd] }
             return [.pushBytes(keys[0]), .checkSig] + others + [.encodeMinimally(k), .numEqual]

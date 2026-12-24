@@ -1,17 +1,33 @@
 public import struct BitcoinBase.Script
 public import struct BitcoinBlockchain.ConsensusParams
 
+/// A Bitcoin network a node can be part of.
 public enum NodeNetwork: Sendable {
-    case mainnet, testnet, regtest
+    /// The main network.
+    case mainnet
+
+    /// Test network 4 ([BIP94]).
+    ///
+    /// [BIP94]: https://github.com/bitcoin/bips/blob/master/bip-0094.mediawiki
+    case testnet
+
+    /// The regression-test network, a private network whose blocks anyone can mine at once.
+    case regtest
+
+    /// A signet ([BIP325]): a test network whose blocks are signed to satisfy a challenge script.
+    ///
+    /// - Parameter challenge: The challenge script, or `nil` for the default signet.
+    ///
+    /// [BIP325]: https://github.com/bitcoin/bips/blob/master/bip-0325.mediawiki
     case signet(challenge: Script?)
 
-    /// Also known as block and message header.
+    /// The 4 bytes that start every message on the network, read as a little-endian integer.
     public var magicBytes: Int {
         // TODO-008: Derive signet genesis block and message header
-        params.magicBytes
+        consensusParams.magicBytes
     }
 
-    public var defaultRPCPort: Int {
+    package var defaultRPCPort: Int {
         switch self {
         case .mainnet: 8332
         //case .testnet3: 18332
@@ -21,6 +37,7 @@ public enum NodeNetwork: Sendable {
         }
     }
 
+    /// The port nodes on the network listen on by default.
     public var defaultP2PPort: Int {
         switch self {
         case .mainnet: 8333
@@ -31,7 +48,8 @@ public enum NodeNetwork: Sendable {
         }
     }
 
-    public var autoconnectPeers: [(host: String, port: Int)] {
+    /// Nodes to connect to when starting with no peers.
+    package var autoconnectPeers: [(host: String, port: Int)] {
         switch self {
         case .testnet:
             [
@@ -157,13 +175,14 @@ public enum NodeNetwork: Sendable {
         }
     }
 
-    public var params: ConsensusParams {
+    /// The network's consensus rules.
+    public var consensusParams: ConsensusParams {
         switch self {
         case .mainnet: .mainnet
         //case .testnet3: testnet3
         case .testnet: .testnet
         case .regtest: .regtest
-        case .signet(let challenge): .signet(options: .init(challenge: challenge))
+        case .signet(let challenge): .signet(challenge: challenge)
         }
     }
 }

@@ -1,6 +1,5 @@
 import BitcoinCrypto
 
-public import protocol BinaryParsing.ExpressibleByParsing
 public import struct BinaryParsing.ParserSpan
 public import struct BinaryParsing.ParsingError
 
@@ -10,15 +9,19 @@ public import struct BinaryParsing.ParsingError
 /// 16-byte alignment costs nothing that matters here.
 @frozen
 public struct Chainwork: Hashable, Comparable, AdditiveArithmetic, Sendable, CustomStringConvertible {
+    /// The low 128 bits.
     public var low: UInt128
+    /// The high 128 bits.
     public var high: UInt128
 
+    /// Creates an amount of work from its low and high 128 bits.
     @inlinable
     public init(low: UInt128, high: UInt128 = 0) {
         self.low = low
         self.high = high
     }
 
+    /// No work.
     public static let zero = Chainwork(low: 0)
 
     /// The expected number of hashes to find a block hash at or below `target`: 2²⁵⁶ / (target + 1).
@@ -38,33 +41,39 @@ public struct Chainwork: Hashable, Comparable, AdditiveArithmetic, Sendable, Cus
 
     // MARK: Arithmetic (traps on overflow, like the standard integer types)
 
+    /// Adds two amounts of work. Traps on overflow.
     @inlinable
     public static func + (lhs: Self, rhs: Self) -> Self {
         let (low, carry) = lhs.low.addingReportingOverflow(rhs.low)
         return Chainwork(low: low, high: lhs.high + rhs.high + (carry ? 1 : 0))
     }
 
+    /// Subtracts one amount of work from another. Traps on overflow.
     @inlinable
     public static func - (lhs: Self, rhs: Self) -> Self {
         let (low, borrow) = lhs.low.subtractingReportingOverflow(rhs.low)
         return Chainwork(low: low, high: lhs.high - rhs.high - (borrow ? 1 : 0))
     }
 
+    /// Whether one amount of work is less than another.
     @inlinable
     public static func < (lhs: Self, rhs: Self) -> Bool {
         (lhs.high, lhs.low) < (rhs.high, rhs.low)
     }
 
-    /// 64 lowercase hex digits, most significant first, as Bitcoin Core prints `chainwork`.
-    public var description: String {
+    /// The work as 64 lowercase hex digits, most significant first, as Bitcoin Core prints `chainwork`.
+    public var displayHex: String {
         (bigEndianBytes(high) + bigEndianBytes(low)).hex
     }
+
+    /// The work as Bitcoin Core prints it: ``displayHex``.
+    public var description: String { displayHex }
 }
 
 // MARK: - Binary encoding
 
-extension Chainwork: ExpressibleByParsing {
-    public static let encodedByteCount = Hash256.byteCount
+extension Chainwork {
+    @usableFromInline package static let encodedByteCount = Hash256.byteCount
 
     /// Consumes 32 bytes: the value little-endian, least significant byte first, throwing if
     /// fewer remain.
@@ -73,7 +82,7 @@ extension Chainwork: ExpressibleByParsing {
     /// `UInt32` limbs, least significant first), so block-index records stored with it decode
     /// unchanged.
     @inlinable
-    public init(parsing input: inout ParserSpan) throws(ParsingError) {
+    package init(parsing input: inout ParserSpan) throws(ParsingError) {
         let raw = try input.extract(byteCount: Self.encodedByteCount).bytes
         self.init(
             low: raw.load(fromByteOffset: 0, as: UInt128.self, .littleEndian),
@@ -82,7 +91,7 @@ extension Chainwork: ExpressibleByParsing {
 
     /// Appends the 32-byte little-endian encoding. Traps if `output` has fewer than 32 bytes free.
     @inlinable
-    public func encode(into output: inout OutputRawSpan) {
+    package func encode(into output: inout OutputRawSpan) {
         output.append(low, as: UInt128.self, .littleEndian)
         output.append(high, as: UInt128.self, .littleEndian)
     }
@@ -91,13 +100,13 @@ extension Chainwork: ExpressibleByParsing {
 // MARK: - Hex and big-endian bytes
 
 extension Chainwork {
-    /// Parses big-endian hex, most significant digit first: the form Bitcoin Core prints
+    /// Parses big-endian hex, most significant digit first, as ``displayHex`` writes it: the form Bitcoin Core prints
     /// `chainwork` in and writes `nMinimumChainWork` constants in. The `0x` prefix is optional and
     /// 1 to 64 digits are accepted, zero-extended on the left. Unlike a target, zero is valid
     /// (regtest's minimum chain work is zero), but it has to be written: `""` and `"0x"` are `nil`.
-    public init?(hex: String) {
-        guard hex != "", hex != "0x", hex != "0X",
-            let bytes = hexBytes(hex, byteCount: Hash256.byteCount, zeroExtend: true)
+    public init?(displayHex: String) {
+        guard displayHex != "", displayHex != "0x", displayHex != "0X",
+            let bytes = hexBytes(displayHex, byteCount: Hash256.byteCount, zeroExtend: true)
         else { return nil }
         self.init(bigEndianBytes: bytes)
     }

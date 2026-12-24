@@ -27,7 +27,12 @@ struct SegwitAddressEncoder {
             throw Error.bitsConversionFailed
         }
         enc.append(contentsOf: conv)
-        let result = Bech32Encoder(version > 0 ? .m : .bech32).encode(hrp, values: enc)
+        guard
+            let result = try? Bech32.encode(
+                humanReadablePart: hrp, values: enc, variant: version > 0 ? .bech32m : .bech32)
+        else {
+            throw Error.encodingCheckFailed
+        }
         guard (try? SegwitAddressDecoder(hrp: hrp).decode(result)) != nil else {
             throw Error.encodingCheckFailed
         }
@@ -49,7 +54,7 @@ struct SegwitAddressDecoder {
         case
             segwitV0ProgramSizeMismatch(Int)
         case
-            invalidBech32Variant(Bech32Variant)
+            invalidBech32Variant(Bech32.Variant)
 
         var errorDescription: String {
             switch self {
@@ -75,20 +80,20 @@ struct SegwitAddressDecoder {
 
     /// Decode segwit address
     func decode(_ addr: String) throws -> (version: Int, program: [UInt8]) {
-        let decoded = try Bech32Decoder().decode(addr)
-        guard decoded.hrp == hrp else {
-            throw Error.hrpMismatch(decoded.hrp, hrp)
+        let decoded = try Bech32.decode(addr)
+        guard decoded.humanReadablePart == hrp else {
+            throw Error.hrpMismatch(decoded.humanReadablePart, hrp)
         }
-        guard !decoded.checksum.isEmpty else {
+        guard !decoded.values.isEmpty else {
             throw Error.checksumSizeTooLow
         }
-        guard let conv = convertBits(from: 5, to: 8, pad: false, idata: Array(decoded.checksum.dropFirst())) else {
+        guard let conv = convertBits(from: 5, to: 8, pad: false, idata: Array(decoded.values.dropFirst())) else {
             throw Error.bitsConversionFailed
         }
         guard conv.count >= 2 && conv.count <= 40 else {
             throw Error.dataSizeMismatch(conv.count)
         }
-        let segwitVersion = decoded.checksum[0]
+        let segwitVersion = decoded.values[0]
         guard segwitVersion <= 16 else {
             throw Error.segwitVersionNotSupported(segwitVersion)
         }
@@ -96,10 +101,10 @@ struct SegwitAddressDecoder {
             throw Error.segwitV0ProgramSizeMismatch(conv.count)
         }
         guard
-            segwitVersion == 0 && decoded.detectedVariant == .bech32
-                || (segwitVersion > 0 && decoded.detectedVariant == .m)
+            segwitVersion == 0 && decoded.variant == .bech32
+                || (segwitVersion > 0 && decoded.variant == .bech32m)
         else {
-            throw Error.invalidBech32Variant(decoded.detectedVariant)
+            throw Error.invalidBech32Variant(decoded.variant)
         }
         return (Int(segwitVersion), conv)
     }

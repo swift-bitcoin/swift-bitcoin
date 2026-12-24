@@ -1,117 +1,101 @@
 #!/bin/bash
+#
+# Generates the combined DocC site into $WWW_ROOT.
+#
+# The `Bitcoin` umbrella target is deliberately not documented: on Linux it triggers a compiler
+# cycle that leaves the site empty. The package-wide articles, tutorials and theme files live in
+# the documentation-only `SwiftBitcoin` target instead.
 
-rm -f src/bitcoin-crypto/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-crypto/Documentation.docc/
-rm -f src/bitcoin-crypto/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-crypto/Documentation.docc/
+set -euo pipefail
 
-rm -f src/bitcoin-base/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-base/Documentation.docc/
-rm -f src/bitcoin-base/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-base/Documentation.docc/
+: "${WWW_ROOT:?WWW_ROOT must be set to the output directory}"
 
-rm -f src/bitcoin-miniscript/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-miniscript/Documentation.docc/
-rm -f src/bitcoin-miniscript/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-miniscript/Documentation.docc/
+SHARED_CATALOG=src/swift-bitcoin/Documentation.docc
 
-rm -f src/bitcoin-wallet/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-wallet/Documentation.docc/
-rm -f src/bitcoin-wallet/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-wallet/Documentation.docc/
+MODULE_DIRS=(
+    bitcoin-crypto
+    bitcoin-base
+    bitcoin-miniscript
+    bitcoin-miniscript-builder
+    bitcoin-wallet
+    bitcoin-psbt
+    bitcoin-blockchain
+    bitcoin-transport
+    bitcoin-rpc
+    bitcoin-node
+    bitcoin-utility
+)
 
-rm -f src/bitcoin-psbt/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-psbt/Documentation.docc/
-rm -f src/bitcoin-psbt/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-psbt/Documentation.docc/
+# Remove the copied theme files from the module catalogs, also when generation fails.
+cleanup() {
+    for dir in "${MODULE_DIRS[@]}"; do
+        rm -f "src/$dir/Documentation.docc/header.html" "src/$dir/Documentation.docc/theme-settings.json"
+    done
+}
+trap cleanup EXIT
 
-rm -f src/bitcoin-blockchain/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-blockchain/Documentation.docc/
-rm -f src/bitcoin-blockchain/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-blockchain/Documentation.docc/
+# Give every module catalog the shared theme settings and header.
+for dir in "${MODULE_DIRS[@]}"; do
+    catalog="src/$dir/Documentation.docc"
+    rm -f "$catalog/theme-settings.json" "$catalog/header.html"
+    cp "$SHARED_CATALOG/theme-settings.json" "$catalog/"
+    ln -s "../../swift-bitcoin/Documentation.docc/header.html" "$catalog/"
+done
 
-rm -f src/bitcoin-transport/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-transport/Documentation.docc/
-rm -f src/bitcoin-transport/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-transport/Documentation.docc/
+TARGETS=(
+    SwiftBitcoin
+    BitcoinCrypto
+    BitcoinBase
+    BitcoinBlockchain
+    BitcoinMiniscript
+    BitcoinMiniscriptBuilder
+    BitcoinWallet
+    BitcoinPSBT
+    BitcoinTransport
+    BitcoinRPC
+    BitcoinNode
+    BitcoinUtility
+)
+TARGET_ARGS=()
+for target in "${TARGETS[@]}"; do
+    TARGET_ARGS+=(--target "$target")
+done
 
-rm -f src/bitcoin-rpc/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-rpc/Documentation.docc/
-rm -f src/bitcoin-rpc/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-rpc/Documentation.docc/
-
-rm -f src/bitcoin-node/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-node/Documentation.docc/
-rm -f src/bitcoin-node/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-node/Documentation.docc/
-
-rm -f src/bitcoin-utility/Documentation.docc/theme-settings.json
-cp src/bitcoin/Documentation.docc/theme-settings.json src/bitcoin-utility/Documentation.docc/
-rm -f src/bitcoin-utility/Documentation.docc/header.html
-ln -s ../../bitcoin/Documentation.docc/header.html src/bitcoin-utility/Documentation.docc/
-
-rm -rf $WWW_ROOT
-mkdir -p $WWW_ROOT
+rm -rf "$WWW_ROOT"
+mkdir -p "$WWW_ROOT"
 
 swift package \
-    --allow-writing-to-directory $WWW_ROOT \
+    --allow-writing-to-directory "$WWW_ROOT" \
     generate-documentation \
-    --target Bitcoin \
-    --target BitcoinCrypto \
-    --target BitcoinBase \
-    --target BitcoinBlockchain \
-    --target BitcoinMiniscript \
-    --target BitcoinWallet \
-    --target BitcoinPSBT  \
-    --target BitcoinTransport \
-    --target BitcoinRPC \
-    --target BitcoinNode \
-    --target BitcoinUtility \
+    "${TARGET_ARGS[@]}" \
     --disable-indexing \
     --symbol-graph-minimum-access-level internal \
     --transform-for-static-hosting \
     --hosting-base-path docs \
     --source-service github --source-service-base-url https://github.com/swift-bitcoin/swift-bitcoin/blob/develop \
-    --checkout-path $PWD \
+    --checkout-path "$PWD" \
     --experimental-enable-custom-templates \
     --enable-experimental-combined-documentation \
-    --output-path $WWW_ROOT
+    --output-path "$WWW_ROOT"
+
+# Merge the per-module archives again, because the plugin can't pass options to `docc merge`: show
+# the modules as a list on the package landing page. Name and kind are the plugin's defaults.
+# Only this run's targets are merged, since the plugin keeps archives from earlier runs.
+DOCC="${DOCC_EXEC:-$(xcrun --find docc 2>/dev/null || command -v docc)}"
+INTERMEDIATES=.build/plugins/Swift-DocC/outputs/intermediates
+ARCHIVES=()
+for target in "${TARGETS[@]}"; do
+    ARCHIVES+=("$INTERMEDIATES/$target.doccarchive")
+done
+
+rm -rf "$WWW_ROOT"
+"$DOCC" merge "${ARCHIVES[@]}" \
+    --synthesized-landing-page-name swift-bitcoin \
+    --synthesized-landing-page-kind Package \
+    --synthesized-landing-page-topics-style list \
+    --output-path "$WWW_ROOT"
 
 # Additional options:
 #
 #     --exclude-extended-types
 #     --enable-experimental-external-link-support
-
-# Command line with dependencies:
-#
-# swift package --allow-writing-to-directory .build generate-documentation --target Bitcoin --disable-indexing --transform-for-static-hosting --enable-experimental-external-link-support --dependency .build/plugins/Swift-DocC/outputs/BitcoinCrypto.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinBase.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinMiniscript.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinWallet.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinPSBT.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinBlockchain.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinTransport.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinRPC.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinUtility.doccarchive --dependency .build/plugins/Swift-DocC/outputs/BitcoinNode.doccarchive --hosting-base-path docs --source-service github --source-service-base-url https://github.com/swift-bitcoin/swift-bitcoin/blob/develop --checkout-path $PWD --experimental-enable-custom-templates
-
-rm src/bitcoin-crypto/Documentation.docc/header.html
-rm src/bitcoin-crypto/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-base/Documentation.docc/header.html
-rm src/bitcoin-base/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-miniscript/Documentation.docc/header.html
-rm src/bitcoin-miniscript/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-wallet/Documentation.docc/header.html
-rm src/bitcoin-wallet/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-psbt/Documentation.docc/header.html
-rm src/bitcoin-psbt/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-blockchain/Documentation.docc/header.html
-rm src/bitcoin-blockchain/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-transport/Documentation.docc/header.html
-rm src/bitcoin-transport/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-rpc/Documentation.docc/header.html
-rm src/bitcoin-rpc/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-node/Documentation.docc/header.html
-rm src/bitcoin-node/Documentation.docc/theme-settings.json
-
-rm src/bitcoin-utility/Documentation.docc/header.html
-rm src/bitcoin-utility/Documentation.docc/theme-settings.json

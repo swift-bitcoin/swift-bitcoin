@@ -1,15 +1,23 @@
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.TransactionOutput
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
-/// A reference to an unspent transaction output (aka _UTXO_).
+/// An unspent transaction output (UTXO), or _coin_: the output, and when and how it was created.
 public struct UnspentOutput: Equatable, Sendable {
-    let out: TransactionOutput
-    let height: Int
-    let isCoinbase: Bool
+    /// The output: its amount and script.
+    public var output: TransactionOutput { out }
 
-    public init(_ out: TransactionOutput, height: Int = Self.mempoolHeight, isCoinbase: Bool = false) {
+    /// The height of the block whose transaction created the output.
+    public let height: Int
+
+    /// Whether the output is a coinbase output, which can only be spent after ``ConsensusParams/coinbaseMaturity``
+    /// confirmations.
+    public let isCoinbase: Bool
+
+    let out: TransactionOutput
+
+    package init(_ out: TransactionOutput, height: Int = Self.mempoolHeight, isCoinbase: Bool = false) {
         precondition(height > 0 && height <= Self.mempoolHeight)
         self.out = out
         self.height = height
@@ -19,24 +27,25 @@ public struct UnspentOutput: Equatable, Sendable {
     var isMempool: Bool {
         height == Self.mempoolHeight
     }
-    public static let mempoolHeight = 0x7fff_ffff
+    /// The height that stands for the mempool, for outputs of unconfirmed transactions.
+    package static let mempoolHeight = 0x7fff_ffff
 }
 
 extension UnspentOutput: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         // Reading isCoinbase first to allow for a null marker (UInt8.max) without possible conflict of values
         isCoinbase = try UInt8(parsing: &input) != 0
         out = try .init(parsing: &input)
         height = try Int(UInt32(parsingLittleEndian: &input))
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.countSize(1) // Bool -> UInt8
         counter.count(out)
         counter.count(UInt32.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         // Saving isCoinbase first to allow for a null marker (UInt8.max) without possible conflict of values
         out.append(isCoinbase ? 1 : 0) // TODO-044: Confirm boolean encoding matches legacy encoder
         try self.out.encode(into: &out)
@@ -45,7 +54,7 @@ extension UnspentOutput: BinaryCodable {
 }
 
 extension Optional: BinaryCodable where Wrapped == UnspentOutput {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let previousRange = input.parserRange
         let noneMarker = try UInt8(parsing: &input)
         if noneMarker == .max {
@@ -56,7 +65,7 @@ extension Optional: BinaryCodable where Wrapped == UnspentOutput {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         if let self {
             counter.count(self)
         } else {
@@ -64,7 +73,7 @@ extension Optional: BinaryCodable where Wrapped == UnspentOutput {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         if let self {
             try self.encode(into: &out, format: nil)
         } else {

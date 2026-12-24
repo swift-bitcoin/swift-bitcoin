@@ -116,10 +116,10 @@ struct BIP340Tests {
 
         let secretKey = try #require(SecretKey(secretKeyData))
         let internalKey = try #require(PublicKey(xOnly: internalKeyData))
-        let newSignature = SchnorrSignature(hash: msgData, secretKey: secretKey, additionalEntropy: auxData)
+        let newSignature = secretKey.schnorrSignature(forHash: msgData, auxiliaryRandomness: auxData)
         #expect(newSignature.data == sigData)
         // Verify those sigs for good measure.
-        #expect(newSignature.verify(hash: msgData, pubkey: internalKey))
+        #expect(internalKey.isValidSignature(newSignature, forHash: msgData))
 
         // Do 10 iterations where we sign with a random Merkle root to tweak,
         // and compare against the resulting tweaked keys, with random aux.
@@ -129,13 +129,13 @@ struct BIP340Tests {
             let auxRnd = getRandomBytes(32)
             let internalKey = try #require(PublicKey(xOnly: internalKeyData))
             let tweak = internalKey.tapTweak(merkleRoot: merkleRoot)
-            let outputKey = internalKey.tweakXOnly(tweak)
+            let outputKey = try #require(internalKey.xOnlyTweaked(by: tweak))
 
             #expect(internalKey.checkTweak(tweak, outputKey: outputKey))
 
-            let tweakedSecretKey = secretKey.tweakXOnly(tweak)
-            let altSignature = SchnorrSignature(hash: msgData, secretKey: tweakedSecretKey, additionalEntropy: auxRnd)
-            let verificationResult = altSignature.verify(hash: msgData, pubkey: outputKey)
+            let tweakedSecretKey = try #require(secretKey.xOnlyTweaked(by: tweak))
+            let altSignature = tweakedSecretKey.schnorrSignature(forHash: msgData, auxiliaryRandomness: auxRnd)
+            let verificationResult = outputKey.isValidSignature(altSignature, forHash: msgData)
             #expect(verificationResult)
         }
     }
@@ -394,6 +394,6 @@ struct BIP340Tests {
             return
         }
         let sig = try #require(SchnorrSignature(sigData))
-        #expect(sig.verify(hash: hash, pubkey: pubkey) == expectedResult)
+        #expect(pubkey.isValidSignature(sig, forHash: hash) == expectedResult)
     }
 }

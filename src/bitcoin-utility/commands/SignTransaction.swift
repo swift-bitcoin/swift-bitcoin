@@ -48,7 +48,12 @@ struct SignTransaction: ParsableCommand {
             return prevout
         }
         var signer = TransactionSigner(tx: tx, prevouts: prevouts)
-        let signed = signer.sign(input: input, with: secretKey)
+        let signed: Transaction
+        do {
+            signed = try signer.sign(input: input, with: secretKey)
+        } catch {
+            throw ValidationError("Cannot sign input \(input): \(error)")
+        }
         print(signed.data.hex)
         destroyECCSigningContext()
     }

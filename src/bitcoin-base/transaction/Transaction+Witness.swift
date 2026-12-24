@@ -1,13 +1,14 @@
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt // Internal
 
 extension Transaction {
     /// Witness data associated with a particular ``Transaction/Input``.
     ///
     /// Refer to BIP141 for more information.
     public struct Witness: Equatable, Sendable {
+        /// Creates a witness from its stack elements.
         public init(_ stack: [[UInt8]]) {
             self.stack = stack
         }
@@ -47,6 +48,7 @@ extension Transaction {
 }
 
 extension Transaction.Witness: ExpressibleByArrayLiteral {
+    /// Creates a witness from a list of stack elements.
     public init(arrayLiteral stack: [UInt8]...) {
         self.init(stack)
     }
@@ -54,7 +56,7 @@ extension Transaction.Witness: ExpressibleByArrayLiteral {
 
 /// Binary data extensions.
 extension Transaction.Witness: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         let count = try VarInt.count(parsing: &input)
         var stack = [[UInt8]]()
         for _ in 0..<count {
@@ -65,14 +67,14 @@ extension Transaction.Witness: BinaryCodable {
         self.stack = stack
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(VarInt(stack.count))
         for e in stack {
             counter.count(e, variable: true)
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try VarInt(stack.count).encode(into: &out)
         for e in stack {
             try VarInt(e.count).encode(into: &out)

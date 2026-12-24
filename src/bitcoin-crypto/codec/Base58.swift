@@ -23,49 +23,72 @@ private let lookup: [Int8] = [
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 ]
 
-/// Produces checksumed Base58 strings used for legacy Bitcoin addresses.
-public struct Base58Encoder: Sendable {
-    public init(withChecksum: Bool = true) {
-        self.withChecksum = withChecksum
+/// The Base58 encoding Bitcoin uses for legacy addresses and extended keys, and its Base58Check form, which appends
+/// a checksum.
+///
+/// Base58 uses the digits and letters except `0`, `O`, `I` and `l`, which are easy to mistake for each other. Each
+/// leading zero byte becomes a leading `1`.
+///
+/// ```swift
+/// let string = Base58.encode([0x00, 0x01, 0x02])
+/// let bytes = try Base58.decode(string)  // [0x00, 0x01, 0x02]
+/// ```
+public enum Base58 {
+    /// An error that occurs when decoding a Base58 string.
+    public enum Error: Swift.Error, Equatable, Sendable, CustomStringConvertible {
+        /// The string has a character outside the Base58 alphabet.
+        case invalidCharacter
+        /// The string is too short to hold a Base58Check checksum, or the checksum doesn't match the payload.
+        case invalidChecksum
+
+        public var description: String {
+            switch self {
+            case .invalidCharacter: "The string has a character outside the Base58 alphabet"
+            case .invalidChecksum: "The Base58Check checksum is missing or doesn't match"
+            }
+        }
     }
 
-    public let withChecksum: Bool
+    /// Encodes bytes as Base58.
+    ///
+    /// - Parameters:
+    ///   - bytes: The bytes to encode.
+    ///   - includesChecksum: Whether to append a Base58Check checksum: the first four bytes of the bytes' ``SHA256d``
+    ///     hash. Bitcoin addresses, WIF keys and extended keys all have one.
+    /// - Returns: The Base58 string.
+    public static func encode(_ bytes: some Collection<UInt8>, includesChecksum: Bool = true) -> String {
+        encode(Array(bytes).span, includesChecksum: includesChecksum)
+    }
 
-    public func encode(_ data: Span<UInt8>) -> String {
-        guard withChecksum else { return base58Encode(data) }
-        var checksumed = [UInt8](data.bytes)
-        checksumed.append(contentsOf: calculateChecksum(data))
+    package static func encode(_ bytes: Span<UInt8>, includesChecksum: Bool = true) -> String {
+        guard includesChecksum else { return base58Encode(bytes) }
+        var checksumed = [UInt8](bytes.bytes)
+        checksumed.append(contentsOf: calculateChecksum(bytes))
         return base58Encode(checksumed.span)
     }
 
-    public func encode(_ data: [UInt8]) -> String {
-        encode(data.span)
-    }
-}
-
-/// Decodes raw data from Base58 strings.
-public struct Base58Decoder: Sendable {
-    public init(withChecksum: Bool = true) {
-        self.withChecksum = withChecksum
-    }
-
-    public let withChecksum: Bool
-
-    public func decode(_ string: String) -> [UInt8]? {
+    /// Decodes a Base58 string.
+    ///
+    /// - Parameters:
+    ///   - string: The Base58 string.
+    ///   - includesChecksum: Whether the string ends with a Base58Check checksum, which is checked and removed.
+    /// - Returns: The decoded bytes, without the checksum.
+    /// - Throws: ``Error/invalidCharacter`` for a character outside the Base58 alphabet, and
+    ///   ``Error/invalidChecksum`` when a checksum is expected and is missing or doesn't match.
+    public static func decode(_ string: String, includesChecksum: Bool = true) throws(Error) -> [UInt8] {
         guard let data = base58Decode(string) else {
-            return nil
+            throw .invalidCharacter
         }
-        guard withChecksum else {
+        guard includesChecksum else {
             return data
         }
         guard data.count >= checksumLength else {
-            return nil
+            throw .invalidChecksum
         }
         let checksum = data.suffix(checksumLength)
         let payload = Array(data.prefix(upTo: data.count - checksumLength))
-        let expectedChecksum = calculateChecksum(payload.span)
-        guard checksum.elementsEqual(expectedChecksum) else {
-            return nil
+        guard checksum.elementsEqual(calculateChecksum(payload.span)) else {
+            throw .invalidChecksum
         }
         return payload
     }

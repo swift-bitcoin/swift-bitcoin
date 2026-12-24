@@ -12,19 +12,19 @@ struct BlockchainIntegrationTests {
     @Test("New block transaction already in mempool")
     func blockTxInMempool() async throws {
         let aliceKey = SecretKey()
-        let alicePK = aliceKey.pubkey
+        let alicePK = aliceKey.publicKey
         let bobKey = SecretKey()
-        let bobPK = bobKey.pubkey
+        let bobPK = bobKey.publicKey
         let carolKey = SecretKey()
-        let carolPK = carolKey.pubkey
+        let carolPK = carolKey.publicKey
         let derekKey = SecretKey()
-        let derekPK = derekKey.pubkey
+        let derekPK = derekKey.publicKey
         let errolKey = SecretKey()
-        let errolPK = errolKey.pubkey
+        let errolPK = errolKey.publicKey
         let fionaKey = SecretKey()
-        let fionaPK = fionaKey.pubkey
+        let fionaPK = fionaKey.publicKey
         let gabrielKey = SecretKey()
-        let gabrielPK = gabrielKey.pubkey
+        let gabrielPK = gabrielKey.publicKey
 
         let alice = try await BlockchainService()
         let bob = try await BlockchainService()
@@ -35,15 +35,15 @@ struct BlockchainIntegrationTests {
         // Mine 100 blocks so block 1's coinbase output reaches maturity.
         var newBlocks = [Block]()
         for _ in 1...100 {
-            let newBlock = try #require(await alice.generateTo(alicePK))
+            let newBlock = try await alice.generateBlock(to: .payToPubkeyHash(alicePK))
             newBlocks.append(newBlock)
         }
-        #expect(await alice.headers == 100)
+        #expect(await alice.headerHeight == 100)
 
         for i in 0..<100 {
             try await bob.processBlock(newBlocks[i])
         }
-        #expect(await bob.headers == 100)
+        #expect(await bob.headerHeight == 100)
 
         // Grab block 1's coinbase transaction and output.
         let coinbaseTx = newBlocks[0].txs[0]
@@ -57,7 +57,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer = TransactionSigner(tx: t_a3, prevouts: [coinbaseTx.outs[0]])
-        signer.sign(input: 0, with: aliceKey)
+        try signer.sign(input: 0, with: aliceKey)
         t_a3 = signer.tx
 
         #expect(await alice.mempool.count == 0)
@@ -68,12 +68,12 @@ struct BlockchainIntegrationTests {
         try await bob.addTransaction(t_a3)
         #expect(await bob.mempool.count == 1)
 
-        let aliceLastBlock = try #require(await alice.generateTo(alicePK))
+        let aliceLastBlock = try await alice.generateBlock(to: .payToPubkeyHash(alicePK))
         #expect(await alice.mempool.count == 0)
 
-        #expect(await bob.headers == 100)
+        #expect(await bob.headerHeight == 100)
         try await bob.processBlock(aliceLastBlock)
-        #expect(await bob.headers == 101)
+        #expect(await bob.headerHeight == 101)
         #expect(await bob.mempool.count == 0)
 
         var tA1_b2 = Transaction(
@@ -83,7 +83,7 @@ struct BlockchainIntegrationTests {
                 .init(value: 500, script: .payToPubkeyHash(errolPK)),
             ])
         signer = TransactionSigner(tx: tA1_b2, prevouts: [t_a3.outs[1]])
-        signer.sign(input: 0, with: carolKey)
+        try signer.sign(input: 0, with: carolKey)
         tA1_b2 = signer.tx
 
         var tA0_A2_c2 = Transaction(
@@ -96,8 +96,8 @@ struct BlockchainIntegrationTests {
                 .init(value: 1400, script: .payToPubkeyHash(gabrielPK)),
             ])
         signer = TransactionSigner(tx: tA0_A2_c2, prevouts: [t_a3.outs[0], t_a3.outs[2]])
-        signer.sign(input: 0, with: bobKey)
-        signer.sign(input: 1, with: derekKey)
+        try signer.sign(input: 0, with: bobKey)
+        try signer.sign(input: 1, with: derekKey)
         tA0_A2_c2 = signer.tx
 
         try await bob.addTransaction(tA1_b2)
@@ -109,10 +109,10 @@ struct BlockchainIntegrationTests {
         try await alice.addTransaction(tA0_A2_c2)
         #expect(await alice.mempool.count == 1)
 
-        let bobLastBlock = try #require(await bob.generateTo(bobPK))
+        let bobLastBlock = try await bob.generateBlock(to: .payToPubkeyHash(bobPK))
         #expect(await bob.mempool.isEmpty)
         #expect(bobLastBlock.txs[2] == tA0_A2_c2)
-        #expect(await bob.headers == 102)
+        #expect(await bob.headerHeight == 102)
 
         try await alice.processBlock(bobLastBlock)
         #expect(await alice.mempool.isEmpty)
@@ -122,9 +122,9 @@ struct BlockchainIntegrationTests {
         let blockchain = try await BlockchainService(params: .swiftTesting)
 
         let aliceKey = SecretKey()
-        let alicePK = aliceKey.pubkey
+        let alicePK = aliceKey.publicKey
 
-        let block = try #require(await blockchain.generateTo(alicePK))
+        let block = try await blockchain.generateBlock(to: .payToPubkeyHash(alicePK))
         let coinbaseTx1 = block.txs[0]
 
         let utxoSet1 = await blockchain.unspentOutputs
@@ -148,7 +148,7 @@ struct BlockchainIntegrationTests {
             outs: outs1)
 
         var signer = TransactionSigner(tx: tx1, prevouts: [coinbaseTx1.outs[0]])
-        signer.sign(input: 0, with: aliceKey)
+        try signer.sign(input: 0, with: aliceKey)
         tx1 = signer.tx
 
         try await blockchain.addTransaction(tx1)
@@ -165,13 +165,13 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer2 = TransactionSigner(tx: tx2, prevouts: [tx1.outs[5]])
-        signer2.sign(input: 0, with: aliceKey)
+        try signer2.sign(input: 0, with: aliceKey)
         tx2 = signer2.tx
 
         try await blockchain.addTransaction(tx2)
         #expect(await blockchain.mempool.count == 2)
 
-        let block2 = try #require(await blockchain.generateTo(alicePK))
+        let block2 = try await blockchain.generateBlock(to: .payToPubkeyHash(alicePK))
         let coinbaseTx2 = block2.txs[0]
 
         let utxoSet2 = await blockchain.unspentOutputs
@@ -212,9 +212,9 @@ struct BlockchainIntegrationTests {
         let carol = try await BlockchainService(params: .swiftTesting)
 
         let aliceKey = SecretKey()
-        let alicePK = aliceKey.pubkey
+        let alicePK = aliceKey.publicKey
 
-        let blockA = try #require(await alice.generateTo(alicePK))
+        let blockA = try await alice.generateBlock(to: .payToPubkeyHash(alicePK))
 
         try await bob.processBlock(blockA, immediate: true)
         try await carol.processBlock(blockA, immediate: true)
@@ -227,25 +227,25 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer = TransactionSigner(tx: tx, prevouts: [coinbaseTx.outs[0]])
-        signer.sign(input: 0, with: aliceKey)
+        try signer.sign(input: 0, with: aliceKey)
         tx = signer.tx
 
         try await alice.addTransaction(tx)
 
-        let blockB = try #require(await alice.generateTo(alicePK))
+        let blockB = try await alice.generateBlock(to: .payToPubkeyHash(alicePK))
         try await carol.processBlock(blockB, immediate: true)
 
-        #expect(await carol.chainTip == blockB.id)
+        #expect(await carol.tip == blockB.id)
 
-        let blockBB = try #require(await bob.generateTo(alicePK))
+        let blockBB = try await bob.generateBlock(to: .payToPubkeyHash(alicePK))
         try await carol.processBlock(blockBB, immediate: true)
 
-        #expect(await carol.chainTip == blockB.id)
+        #expect(await carol.tip == blockB.id)
 
-        let blockCC = try #require(await bob.generateTo(alicePK))
+        let blockCC = try await bob.generateBlock(to: .payToPubkeyHash(alicePK))
         try await carol.processBlock(blockCC, immediate: true)
 
-        #expect(await carol.chainTip == blockCC.id)
+        #expect(await carol.tip == blockCC.id)
 
         let tips = await carol.chainTips
 
@@ -296,15 +296,15 @@ struct BlockchainIntegrationTests {
         )
 
         let satoshiKey = SecretKey()
-        let satoshiID = satoshiKey.pubkey
+        let satoshiID = satoshiKey.publicKey
 
         let aliceKey = SecretKey()
-        let aliceID = aliceKey.pubkey
+        let aliceID = aliceKey.publicKey
 
         let bobKey = SecretKey()
-        let bobID = bobKey.pubkey
+        let bobID = bobKey.publicKey
 
-        let blockA = try #require(await satoshi.generateTo(satoshiID)) // S: 5B, A: 0, B: 0
+        let blockA = try await satoshi.generateBlock(to: .payToPubkeyHash(satoshiID)) // S: 5B, A: 0, B: 0
         let coinbaseTxA = blockA.txs[0]
 
         let expectedUTXOSetA = [
@@ -327,13 +327,13 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer1 = TransactionSigner(tx: tx1, prevouts: [coinbaseTxA.outs[0]])
-        signer1.sign(input: 0, with: satoshiKey)
+        try signer1.sign(input: 0, with: satoshiKey)
         tx1 = signer1.tx
 
         try await satoshi.addTransaction(tx1)
         try await alice.addTransaction(tx1)
 
-        let blockB = try #require(await alice.generateTo(satoshiID)) // S: 9B+, A: 9, B: 1
+        let blockB = try await alice.generateBlock(to: .payToPubkeyHash(satoshiID)) // S: 9B+, A: 9, B: 1
         let coinbaseTxB = blockB.txs[0]
 
         let expectedUTXOSetB = [
@@ -354,12 +354,12 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer11 = TransactionSigner(tx: tx11, prevouts: [coinbaseTxA.outs[0]])
-        signer11.sign(input: 0, with: satoshiKey)
+        try signer11.sign(input: 0, with: satoshiKey)
         tx11 = signer11.tx
 
         try await bob.addTransaction(tx11)
 
-        let blockBB = try #require(await bob.generateTo(satoshiID)) // S: 9B+, A: 2, B: 8
+        let blockBB = try await bob.generateBlock(to: .payToPubkeyHash(satoshiID)) // S: 9B+, A: 2, B: 8
         let coinbaseTxBB = blockBB.txs[0]
 
         let expectedUTXOSetBB = [
@@ -377,7 +377,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer2 = TransactionSigner(tx: tx2, prevouts: [tx1.outs[0]])
-        signer2.sign(input: 0, with: aliceKey)
+        try signer2.sign(input: 0, with: aliceKey)
         tx2 = signer2.tx
 
         try await satoshi.addTransaction(tx2)
@@ -394,7 +394,7 @@ struct BlockchainIntegrationTests {
             ])
 
         var signer22 = TransactionSigner(tx: tx22, prevouts: [tx11.outs[1]])
-        signer22.sign(input: 0, with: bobKey)
+        try signer22.sign(input: 0, with: bobKey)
         tx22 = signer22.tx
 
         // try await satoshi.addTransaction(tx22)
@@ -402,7 +402,7 @@ struct BlockchainIntegrationTests {
 
         #expect(await bob.mempool.count == 1)
 
-        let blockCC = try #require(await bob.generateTo(satoshiID))
+        let blockCC = try await bob.generateBlock(to: .payToPubkeyHash(satoshiID))
         let coinbaseTxCC = blockCC.txs[0]
 
         #expect(await bob.mempool.count == 0)
@@ -428,10 +428,10 @@ struct BlockchainIntegrationTests {
         #expect(await satoshi.mempool.count == 0)
         #expect(await satoshi.unspentOutputs == expectedUTXOSetCC)
 
-        let blockC = try #require(await alice.generateTo(satoshiID))
+        let blockC = try await alice.generateBlock(to: .payToPubkeyHash(satoshiID))
         let coinbaseTxC = blockC.txs[0]
 
-        let blockD = try #require(await alice.generateTo(satoshiID))
+        let blockD = try await alice.generateBlock(to: .payToPubkeyHash(satoshiID))
         let coinbaseTxD = blockD.txs[0]
 
         let expectedUTXOSetD = [

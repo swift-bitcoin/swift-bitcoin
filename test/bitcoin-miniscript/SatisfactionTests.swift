@@ -14,7 +14,9 @@ struct SatisfactionTests {
     /// `hash160(h)`.
     static func source(_ template: String) -> String {
         var source = template
-        for i in (1...9).reversed() { source = source.replacing("K\(i)", with: secrets[i].pubkey.compressedData!.hex) }
+        for i in (1...9).reversed() {
+            source = source.replacing("K\(i)", with: secrets[i].publicKey.compressedData!.hex)
+        }
         for (name, function) in [
             ("sha256(H)", HashFunction.sha256), ("hash256(H)", .hash256), ("ripemd160(h)", .ripemd160),
             ("hash160(h)", .hash160),
@@ -36,26 +38,28 @@ struct SatisfactionTests {
     /// Satisfies `miniscript` for a transaction spending it and checks that the transaction verifies.
     @discardableResult
     static func spend(_ miniscript: Miniscript, _ spend: Spend) throws(SatisfactionError) -> Satisfaction {
-        let witnessScript = Script(miniscript.evaluated)
+        let witnessScript = Script(miniscript.compiled)
         let prevout = TransactionOutput(value: 100_000, script: .payToWitnessScriptHash(witnessScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
-            version: .v2, locktime: .init(spend.lockTime),
-            ins: [.init(outpoint: funding.outpoint(0), sequence: .init(spend.sequence))],
+            version: .v2, locktime: Transaction.Locktime(rawValue: spend.lockTime)!,
+            ins: [
+                .init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: spend.sequence)!)
+            ],
             outs: [.init(value: 90_000, script: .payToWitnessScriptHash(witnessScript))])
-        let sighash = SignatureHash.Segwit(
-            tx: tx, input: 0, sighashType: .all, scriptCode: witnessScript.data, prevout: prevout
-        ).data
+        let sighash = try! tx.segwitSignatureHash(
+            input: 0, sighashType: .all, scriptCode: witnessScript, prevout: prevout
+        )
         var signatures = [PublicKey: [UInt8]]()
         for secret in spend.signers {
-            signatures[secret.pubkey] =
-                ECDSASignature.Extended(ECDSASignature(hash: sighash, secretKey: secret), sighashType: .all).data
+            signatures[secret.publicKey] =
+                ECDSASignature.Extended(secret.ecdsaSignature(forHash: sighash), sighashType: .all).serialized
         }
         let satisfier = Satisfier(
-            signatures: signatures, preimages: spend.preimages, sequence: spend.sequence, lockTime: spend.lockTime)
+            signatures: signatures, preimages: spend.preimages, sequence: tx.ins[0].sequence, locktime: tx.locktime)
         let satisfaction = try miniscript.satisfaction(using: satisfier, allowMalleable: spend.allowMalleable)
         tx.ins[0].witness = .init(satisfaction.witness + [witnessScript.data])
-        #expect(tx.verifyScripts(prevouts: [prevout]), "\(miniscript)")
+        #expect(throws: Never.self, "\(miniscript)") { try tx.verifyScripts(prevouts: [prevout]) }
         return satisfaction
     }
 
@@ -101,8 +105,9 @@ struct SatisfactionTests {
     }
 
     @Test func multiAPutsTheFirstKeysSignatureOnTop() throws {
-        let keys = [a, b, c].map(\.pubkey)
-        let exp = try Miniscript("multi_a(2,\(keys.map { $0.xOnlyData.hex }.joined(separator: ",")))", context: .tapscript)
+        let keys = [a, b, c].map(\.publicKey)
+        let exp = try Miniscript(
+            "multi_a(2,\(keys.map { $0.xOnlyData.hex }.joined(separator: ",")))", context: .tapscript)
         let satisfier = Satisfier(signatures: [keys[0]: [0xa], keys[2]: [0xc]])
         // CHECKSIG for the first key runs first, so its signature is on top; B gets an empty element.
         #expect(try exp.satisfaction(using: satisfier).witness == [[0xc], [], [0xa]])
@@ -110,14 +115,16 @@ struct SatisfactionTests {
 
     @Test func tapscriptKeysMatchByXOnlyEncoding() throws {
         // Whatever the parity of the signer's key, the expression only names its x coordinate.
-        var odd = SecretKey().pubkey
-        while odd.compressedData!.first != 0x03 { odd = SecretKey().pubkey }
+        var odd = SecretKey().publicKey
+        while odd.compressedData!.first != 0x03 { odd = SecretKey().publicKey }
         let exp = try Miniscript("pk(\(odd.xOnlyData.hex))", context: .tapscript)
         #expect(try exp.satisfaction(using: Satisfier(signatures: [odd: [1]])).witness == [[1]])
         // In P2WSH the parity is part of the key.
         let evenTwin = try #require(PublicKey(xOnly: Array(odd.xOnlyData)))
         let wsh = try Miniscript("pk(\(evenTwin.compressedData!.hex))")
-        #expect(throws: SatisfactionError.unavailable) { try wsh.satisfaction(using: Satisfier(signatures: [odd: [1]])) }
+        #expect(throws: SatisfactionError.unavailable) {
+            try wsh.satisfaction(using: Satisfier(signatures: [odd: [1]]))
+        }
     }
 
     @Test func thresholdsAndTimelocks() throws {
@@ -132,7 +139,9 @@ struct SatisfactionTests {
     }
 
     @Test func hashPreimages() throws {
-        for template in ["and_v(v:sha256(H),pk(K1))", "and_v(v:hash160(h),pk(K1))", "andor(pk(K1),ripemd160(h),pk(K2))"] {
+        for template in [
+            "and_v(v:sha256(H),pk(K1))", "and_v(v:hash160(h),pk(K1))", "andor(pk(K1),ripemd160(h),pk(K2))",
+        ] {
             let exp = try Self.miniscript(template)
             try Self.spend(exp, .init(signers: [a], preimages: [Self.preimage]))
             #expect(throws: SatisfactionError.unavailable, "\(template)") { try Self.spend(exp, .init(signers: [a])) }
@@ -163,12 +172,6 @@ struct SatisfactionTests {
         #expect(estimate.size == 2 * 73)
     }
 
-    @Test func dslExpressions() throws {
-        let exp = P2WSH.miniscript(OrD(PK(a.pubkey), AndV(V∶PK(b.pubkey), Older(144))))
-        let satisfier = Satisfier(signatures: [b.pubkey: [1, 2, 3]], sequence: 144)
-        #expect(try exp.satisfaction(using: satisfier) == Miniscript(exp.description).satisfaction(using: satisfier))
-    }
-
     /// Bitcoin Core's vectors, with every key and preimage available and height-based timelocks satisfied: whenever a
     /// satisfaction is found, it must spend.
     @Test func vectorsSpend() throws {
@@ -180,7 +183,7 @@ struct SatisfactionTests {
             let afters = Self.numbers("after", in: exp.description).filter { $0 < 500_000_000 }
             // Signing is the slow part: only sign with the keys the expression uses.
             let source = exp.description
-            let signers = Self.secrets.filter { source.contains($0.pubkey.compressedData!.hex) }
+            let signers = Self.secrets.filter { source.contains($0.publicKey.compressedData!.hex) }
             let spend = Spend(
                 signers: signers, preimages: [Self.preimage], sequence: olders.max() ?? 0xffff_fffe,
                 lockTime: afters.max() ?? 0, allowMalleable: true)

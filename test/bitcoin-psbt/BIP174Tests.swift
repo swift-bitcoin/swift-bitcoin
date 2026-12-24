@@ -1198,7 +1198,7 @@ struct BIP174Tests {
         let field = try #require(psbt[input: 0].unknownFields.first)
         #expect(psbt[input: 0].unknownFields.count == 1)
         #expect(field.key.type == 0xf0)
-        #expect(field.key.data == Array(1...9))
+        #expect(field.key.keyData == Array(1...9))
         #expect(field.value == Array(1...15))
         #expect(psbt.unknownFields.isEmpty && psbt[output: 0].unknownFields.isEmpty)
     }

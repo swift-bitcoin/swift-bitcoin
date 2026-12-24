@@ -13,14 +13,14 @@ A coordinator, as the wallet that prepares the payment, creates the PSBT and upd
 ```swift
 let alice = SecretKey()
 let bob = SecretKey()
-let witnessScript = Script.payToMultisig(2, of: alice.pubkey, bob.pubkey)
+let witnessScript = Script.payToMultisig(2, of: alice.publicKey, bob.publicKey)
 let funding = Transaction(
     ins: [.init(outpoint: .coinbase)],
     outs: [.init(value: 100_000, script: .payToWitnessScriptHash(witnessScript))])
 let unsigned = Transaction(
     version: .v2,
     ins: [.init(outpoint: funding.outpoint(0))],
-    outs: [.init(value: 99_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
+    outs: [.init(value: 99_000, script: .payToWitnessPubkeyHash(SecretKey().publicKey))])
 
 var psbt = try PartiallySignedTransaction(unsigned)
 psbt[input: 0].witnessPreviousOutput = funding.outs[0]
@@ -32,8 +32,8 @@ Signers that derive their keys from a master key, as hardware wallets do, find t
 ```swift
 let aliceMaster = Fingerprint("d34db33f")!  // The fingerprints of their master keys.
 let bobMaster = Fingerprint("b0b0b0b0")!
-psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: aliceMaster, indices: [0, 7])
-psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: bobMaster, indices: [0, 3])
+psbt[input: 0].derivationPaths[alice.publicKey] = DerivationPath(fingerprint: aliceMaster, indices: [0, 7])
+psbt[input: 0].derivationPaths[bob.publicKey] = DerivationPath(fingerprint: bobMaster, indices: [0, 3])
 ```
 
 Such a signer signs with its master key, with ``PartiallySignedTransaction/sign(using:allowing:)``: it derives the key of each origin that starts at the master key's fingerprint, and signs every input it can.
@@ -42,7 +42,7 @@ Before it signs, the signer checks that the witness script is the one the output
 
 ## Sign separately
 
-Each signer signs its copy, which the coordinator sends to it as ``PartiallySignedTransaction/base64`` or ``PartiallySignedTransaction/data``:
+Each signer signs its copy, which the coordinator sends to it as ``PartiallySignedTransaction/base64`` or ``PartiallySignedTransaction/serialized``:
 
 ```swift
 var signedByAlice = psbt

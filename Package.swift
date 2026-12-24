@@ -24,11 +24,11 @@ let package = Package(
     ],
     products: [
         .library(name: "Bitcoin", targets: ["Bitcoin"]),
-        .library(name: "BitcoinRPC", targets: ["BitcoinRPC"]),
         .library(name: "BitcoinTransport", targets: ["BitcoinTransport"]),
         .library(name: "BitcoinBlockchain", targets: ["BitcoinBlockchain"]),
         .library(name: "BitcoinPSBT", targets: ["BitcoinPSBT"]),
         .library(name: "BitcoinWallet", targets: ["BitcoinWallet"]),
+        .library(name: "BitcoinMiniscriptBuilder", targets: ["BitcoinMiniscriptBuilder"]),
         .library(name: "BitcoinMiniscript", targets: ["BitcoinMiniscript"]),
         .library(name: "BitcoinBase", targets: ["BitcoinBase"]),
         .library(name: "BitcoinCrypto", targets: ["BitcoinCrypto"]),
@@ -78,6 +78,12 @@ let package = Package(
                 "BitcoinCrypto",
             ],
             path: "src/bitcoin",
+            swiftSettings: swiftSettings
+        ),
+        // Documentation only: package-wide articles and tutorials. No product; not part of the public API.
+        .target(
+            name: "SwiftBitcoin",
+            path: "src/swift-bitcoin",
             swiftSettings: swiftSettings
         ),
         .target(
@@ -150,7 +156,6 @@ let package = Package(
                 "BitcoinCrypto",
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "CryptoExtras", package: "swift-crypto"),
             ],
             path: "src/bitcoin-wallet",
             swiftSettings: swiftSettings
@@ -159,12 +164,25 @@ let package = Package(
             name: "BitcoinMiniscript",
             dependencies: [
                 "BitcoinMiniscriptCore",
-                "BitcoinMiniscriptMacros",
                 "BitcoinBase",
                 "BitcoinCrypto",
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "src/bitcoin-miniscript",
+            swiftSettings: swiftSettings
+        ),
+        // The Miniscript DSL and the `#miniscript` macro. Not part of the `Bitcoin` umbrella: its fragment types, such as
+        // `SHA256` and `Hash160`, share names with BitcoinCrypto's and BitcoinBase's types.
+        .target(
+            name: "BitcoinMiniscriptBuilder",
+            dependencies: [
+                "BitcoinMiniscript",
+                "BitcoinMiniscriptCore",
+                "BitcoinMiniscriptMacros",
+                "BitcoinBase",
+                "BitcoinCrypto",
+            ],
+            path: "src/bitcoin-miniscript-builder",
             swiftSettings: swiftSettings
         ),
         // Miniscript parsing and type rules without Bitcoin dependencies, shared with the `#miniscript` macro.
@@ -292,6 +310,7 @@ let package = Package(
                 "BitcoinBlockchain",
                 "BitcoinBase",
                 "BitcoinCrypto",
+                .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
                 .product(name: "_NIOFileSystem", package: "swift-nio"),
             ],
             path: "test/bitcoin-blockchain",
@@ -333,6 +352,18 @@ let package = Package(
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
             path: "test/bitcoin-miniscript",
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "BitcoinMiniscriptBuilderTests",
+            dependencies: [
+                "BitcoinMiniscriptBuilder",
+                "BitcoinMiniscript",
+                "BitcoinMiniscriptCore",
+                "BitcoinBase",
+                "BitcoinCrypto",
+            ],
+            path: "test/bitcoin-miniscript-builder",
             swiftSettings: swiftSettings
         ),
         .testTarget(

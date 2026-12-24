@@ -27,14 +27,14 @@ extension PartiallySignedTransaction {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         if let prevout = try? prevout(i), prevout.script != script { throw .descriptorMismatch }
         if case .wsh(let miniscript) = descriptor, let miniscript = miniscript.miniscript {
-            ins[i].witnessScript = Script(miniscript.evaluated)
+            ins[i].witnessScript = Script(miniscript.compiled)
         }
         if descriptor.tapInternalKey != nil {
             ins[i].tapInternalKey = descriptor.tapInternalKey
             // The descriptor computes the merkle root and control blocks, which are valid.
-            ins[i].tapMerkleRoot = descriptor.tapMerkleRoot.map { TapNodeHash($0)! }
+            ins[i].tapMerkleRoot = descriptor.tapMerkleRoot
             for leaf in descriptor.tapLeaves {
-                ins[i].tapLeafScripts[ControlBlock(leaf.controlBlock)!] = TapLeafScript(script: leaf.script)
+                ins[i].tapLeafScripts[leaf.controlBlock] = TapscriptTree.Leaf(leaf.script)
             }
             ins[i].tapDerivationPaths.merge(Self.tapKeySources(descriptor)) { _, new in new }
         } else {
@@ -56,12 +56,12 @@ extension PartiallySignedTransaction {
         guard let script = descriptor.outputScript else { throw .descriptorNotDefinite }
         guard outs[i].script == script else { throw .descriptorMismatch }
         if case .wsh(let miniscript) = descriptor, let miniscript = miniscript.miniscript {
-            outs[i].witnessScript = Script(miniscript.evaluated)
+            outs[i].witnessScript = Script(miniscript.compiled)
         }
         if descriptor.tapInternalKey != nil {
             outs[i].tapInternalKey = descriptor.tapInternalKey
             let leaves = descriptor.tapLeaves
-            outs[i].tapTree = leaves.isEmpty ? nil : leaves.map { TapTreeLeaf(depth: $0.depth, script: $0.script) }
+            outs[i].tapTree = Self.tree(leaves.map { ($0.depth, TapscriptTree.Leaf($0.script)) })
             outs[i].tapDerivationPaths.merge(Self.tapKeySources(descriptor)) { _, new in new }
         } else {
             outs[i].derivationPaths.merge(Self.keySources(descriptor)) { _, new in new }
@@ -90,7 +90,7 @@ extension PartiallySignedTransaction {
         }
         add(internalKey, leafHash: nil)
         for (leaf, tapLeaf) in zip(tree?.leaves ?? [], descriptor.tapLeaves) {
-            for key in leaf.keys { add(key, leafHash: TapLeafHash(tapLeaf.leafHash)!) }
+            for key in leaf.keys { add(key, leafHash: tapLeaf.leafHash) }
         }
         return paths.reduce(into: [:]) { sources, entry in
             sources[entry.key] = TapKeySource(leafHashes: leafHashes[entry.key] ?? [], path: entry.value)
@@ -225,7 +225,7 @@ extension PartiallySignedTransaction {
         guard let sighashType = ins[i].sighashType else { return true }
         let input = ins[i]
         // An ECDSA signature ends in its sighash type; a 64-byte Schnorr signature is SIGHASH_DEFAULT's.
-        let ecdsa = input.partialSignatures.values.map { UInt32($0.data.last ?? 0) }
+        let ecdsa = input.partialSignatures.values.map { UInt32($0.serialized.last ?? 0) }
         let schnorr = ([input.tapKeySignature].compactMap(\.self) + input.tapScriptSignatures.values).map {
             $0.sighashType.map { UInt32($0.value) } ?? 0
         }
@@ -262,7 +262,7 @@ extension PartiallySignedTransaction {
             guard Script.payToWitnessScriptHash(witnessScript) == program else { throw .wrongScript }
             let keys = Array(input.partialSignatures.keys) + Array(input.derivationPaths.keys)
             let miniscript = try Self.miniscript(witnessScript, .p2wsh, keys)
-            let satisfier = satisfier(i, tx, signatures: input.partialSignatures.mapValues(\.data))
+            let satisfier = satisfier(i, tx, signatures: input.partialSignatures.mapValues(\.serialized))
             let satisfaction = try Self.satisfy(miniscript, satisfier, allowMalleable)
             return (scriptSig, .init(satisfaction.witness + [witnessScript.data]))
         case (1, 32) where scriptSig == nil:
@@ -277,22 +277,22 @@ extension PartiallySignedTransaction {
         -> [[UInt8]]
     {
         let input = ins[i]
-        if let signature = input.tapKeySignature { return [signature.data] }
+        if let signature = input.tapKeySignature { return [signature.serialized] }
         guard !input.tapLeafScripts.isEmpty else { throw .missingScript }
         let keys = input.tapScriptSignatures.keys.map(\.key) + Array(input.tapDerivationPaths.keys)
         var best = [[UInt8]]?.none
         var failure = FinalizationError.satisfaction(.unavailable)
-        for (controlBlock, leaf) in input.tapLeafScripts where leaf.leafVersion == 0xc0 {
-            let leafHash = TapLeafHash(leafVersion: leaf.leafVersion, script: leaf.script)
+        for (controlBlock, leaf) in input.tapLeafScripts where leaf.version == TapscriptTree.Leaf.tapscriptVersion {
+            let leafHash = leaf.hash
             var signatures = [PublicKey: [UInt8]]()
             for (key, signature) in input.tapScriptSignatures where key.leafHash == leafHash {
-                signatures[key.key] = signature.data
+                signatures[key.key] = signature.serialized
             }
             do throws(FinalizationError) {
                 let miniscript = try Self.miniscript(leaf.script, .tapscript, keys)
                 let satisfier = satisfier(i, tx, signatures: signatures)
                 let satisfaction = try Self.satisfy(miniscript, satisfier, allowMalleable)
-                let witness = satisfaction.witness + [leaf.script.data, controlBlock.data]
+                let witness = satisfaction.witness + [leaf.script.data, controlBlock.serialized]
                 if best.map({ Self.size($0) > Self.size(witness) }) ?? true { best = witness }
             } catch {
                 if error == .satisfaction(.malleable) || failure == .satisfaction(.unavailable) { failure = error }
@@ -330,18 +330,18 @@ extension PartiallySignedTransaction {
         let preimages = input.sha256Preimages.union(input.hash256Preimages).union(input.ripemd160Preimages)
             .union(input.hash160Preimages)
         guard let tx else { return Satisfier(signatures: signatures, preimages: Array(preimages)) }
-        let sequence = tx.ins[i].sequence.sequenceValue
+        let sequence = tx.ins[i].sequence
         return Satisfier(
             signatures: signatures, preimages: Array(preimages),
             // Relative timelocks need version 2; absolute ones an input that isn't final.
             sequence: tx.version >= .v2 ? sequence : nil,
-            lockTime: sequence != 0xffff_ffff ? tx.locktime.locktimeValue : nil)
+            locktime: sequence != .final ? tx.locktime : nil)
     }
 
     /// The signature of the key with HASH160 `hash`.
     private func signature(_ i: Int, keyHash hash: [UInt8]) -> (PublicKey, [UInt8])? {
         ins[i].partialSignatures.first { [UInt8](Hash160.hash(data: $0.key.data)) == hash }.map {
-            ($0.key, $0.value.data)
+            ($0.key, $0.value.serialized)
         }
     }
 
@@ -350,7 +350,7 @@ extension PartiallySignedTransaction {
         let ops = script.ops
         if ops.count == 2, case .pushBytes(let data) = ops[0], ops[1] == .checkSig, let key = PublicKey(data) {
             guard let signature = ins[i].partialSignatures[key] else { throw .satisfaction(.unavailable) }
-            return [.pushBytes(signature.data)]
+            return [.pushBytes(signature.serialized)]
         }
         if script.isPayToPubkeyHash, case .pushBytes(let hash) = ops[2] {
             guard let (key, signature) = signature(i, keyHash: hash) else { throw .satisfaction(.unavailable) }
@@ -360,7 +360,7 @@ extension PartiallySignedTransaction {
             // Signatures in the order of their keys.
             let signatures = ops.dropFirst().dropLast(2).compactMap { op -> [UInt8]? in
                 guard case .pushBytes(let data) = op, let key = PublicKey(data) else { return nil }
-                return ins[i].partialSignatures[key]?.data
+                return ins[i].partialSignatures[key]?.serialized
             }
             guard signatures.count >= k else { throw .satisfaction(.unavailable) }
             return [.zero] + signatures.prefix(Int(k)).map { .pushBytes($0) }
@@ -378,7 +378,7 @@ extension PartiallySignedTransaction {
     /// Call after ``checkForSigning()``, which checks the redeem and witness scripts against the previous output.
     mutating func signECDSA(input i: Int, using secretKey: SecretKey) throws(PartiallySignedTransactionError) {
         let prevout = try prevout(i)
-        let key = secretKey.pubkey
+        let key = secretKey.publicKey
         let keyHash = [UInt8](Hash160.hash(data: key.data))
         func hasKey(_ script: Script) -> Bool {
             script.ops.contains(.pushBytes(key.data)) || script.ops.contains(.pushBytes(keyHash))
@@ -390,26 +390,27 @@ extension PartiallySignedTransaction {
         let sighash: [UInt8]
         if let witnessPreviousOutput = ins[i].witnessPreviousOutput {
             guard let (version, program) = script.witnessVersionProgram, version == 0 else { return }
-            let scriptCode: [UInt8]
+            let scriptCode: Script
             if program.count == 20 {
                 guard program == keyHash else { return }
-                scriptCode = Script.segwitPKHScriptCode(keyHash).data
+                scriptCode = Script.segwitPKHScriptCode(keyHash)
             } else if program.count == 32, let witnessScript = ins[i].witnessScript, hasKey(witnessScript) {
-                scriptCode = witnessScript.data
+                scriptCode = witnessScript
             } else {
                 return
             }
-            sighash =
-                SignatureHash.Segwit(
-                    tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: scriptCode,
-                    prevout: witnessPreviousOutput
-                ).data
+            sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.segwitSignatureHash(
+                    input: i, sighashType: sighashType, scriptCode: scriptCode, prevout: witnessPreviousOutput)
+            }
         } else {
             guard hasKey(script) else { return }
-            sighash =
-                SignatureHash(tx: unsignedTransaction, input: i, sighashType: sighashType, scriptCode: script.data).data
+            sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.legacySignatureHash(input: i, sighashType: sighashType, scriptCode: script)
+            }
         }
-        ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.sign(hash: sighash), sighashType: sighashType)
+        ins[i].partialSignatures[key] = ECDSASignature.Extended(
+            secretKey.ecdsaSignature(forHash: sighash), sighashType: sighashType)
     }
 
     /// Signs a taproot input by its key path and every leaf with the key (BIP371).
@@ -419,24 +420,44 @@ extension PartiallySignedTransaction {
         for j in ins.indices { prevouts.append(try prevout(j)) }
         let sighashType = try taprootSighashType(input: i)
         let unsignedTransaction = try unsignedTransaction
-        let key = secretKey.taprootInternalKey
+        let key = secretKey.xOnlyPublicKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
-            let tweaked = secretKey.tweakXOnly(key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.data ?? []))
-            let sighash = SignatureHash.Taproot(
-                tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts)
+            guard let tweaked = secretKey.xOnlyTweaked(by: key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.bytes ?? []))
+            else {
+                preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
+            }
+            let sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.taprootSignatureHash(input: i, sighashType: sighashType, prevouts: prevouts)
+            }
             ins[i].tapKeySignature = SchnorrSignature.Extended(
-                SchnorrSignature(hash: sighash.data, secretKey: tweaked), sighashType: sighashType)
+                tweaked.schnorrSignature(forHash: sighash), sighashType: sighashType)
         }
         let xOnly = [UInt8](key.xOnlyData)
         for leaf in ins[i].tapLeafScripts.values
-        where leaf.leafVersion == 0xc0 && leaf.script.ops.contains(.pushBytes(xOnly)) {
-            let leafHash = TapLeafHash(leafVersion: leaf.leafVersion, script: leaf.script)
-            let sighash = SignatureHash.Taproot(
-                tx: unsignedTransaction, input: i, sighashType: sighashType, prevouts: prevouts,
-                tapscriptExtension: .init(tapLeafHash: leafHash.data))
+        where leaf.version == TapscriptTree.Leaf.tapscriptVersion && leaf.script.ops.contains(.pushBytes(xOnly)) {
+            let leafHash = leaf.hash
+            let sighash = try signatureHash { () throws(Transaction.SignatureHashError) in
+                try unsignedTransaction.taprootSignatureHash(
+                    input: i, sighashType: sighashType, prevouts: prevouts,
+                    tapscriptExtension: .init(tapLeafHash: leafHash.bytes))
+            }
             ins[i].tapScriptSignatures[.init(key: key, leafHash: leafHash)] = SchnorrSignature.Extended(
-                SchnorrSignature(hash: sighash.data, secretKey: secretKey), sighashType: sighashType)
+                secretKey.schnorrSignature(forHash: sighash), sighashType: sighashType)
         }
+    }
+}
+
+/// Computes a signature hash for an input whose index and previous outputs the signer has already checked, so
+/// the only error left is a `SIGHASH_SINGLE` without its output.
+private func signatureHash<T>(
+    _ body: () throws(Transaction.SignatureHashError) -> T
+) throws(PartiallySignedTransactionError) -> T {
+    do {
+        return try body()
+    } catch .noOutputForSingle {
+        throw .noOutputForSighashSingle
+    } catch {
+        preconditionFailure("The signer checks the input index and previous outputs before signing: \(error)")
     }
 }
 

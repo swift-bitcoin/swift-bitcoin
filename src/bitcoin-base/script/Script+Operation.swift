@@ -1,30 +1,323 @@
-public import protocol BinaryParsing.ExpressibleByParsing
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.ECDSASignature
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.ECDSASignature
 
 extension Script {
-    /// A script operation.
-    public enum Operation: Equatable, Sendable {
+    /// A script operation: an opcode with the data a push carries, or the value that identifies an opcode in a range.
+    ///
+    /// Numbers are little-endian, with the sign in the top bit of the last byte, and limited to 4 bytes as
+    /// operands. True is any value but zero or negative zero.
+    public enum Operation: Hashable, Sendable {
+        /// `OP_0`: pushes an empty array, which is false and the number zero.
         case zero
+
+        /// `OP_PUSHBYTES_1` to `OP_PUSHBYTES_75`: pushes 1 to 75 bytes, its opcode being their count.
         case pushBytes([UInt8])
+
+        /// `OP_PUSHDATA1`: pushes up to 255 bytes, after a 1-byte count.
         case pushData1([UInt8])
+
+        /// `OP_PUSHDATA2`: pushes up to 65,535 bytes, after a 2-byte count.
         case pushData2([UInt8])
+
+        /// `OP_PUSHDATA4`: pushes up to 4,294,967,295 bytes, after a 4-byte count.
         case pushData4([UInt8])
+
+        /// `OP_1NEGATE`: pushes the number -1.
         case oneNegate
+
+        /// `OP_SUCCESSx` (BIP342): an opcode, given by its value, that makes a tapscript succeed, reserved for
+        /// upgrades. Outside tapscript it's disabled or unknown, and fails the script.
         case success(UInt8)
+
+        /// `OP_1` to `OP_16`: pushes the number 1 to 16 it carries.
         case constant(UInt8)
-        case noOp, /* ver, */ `if`, notIf, verIf, verNotIf, `else`, endIf, verify, `return`, toAltStack, fromAltStack,
-            twoDrop, twoDup, threeDup, twoOver, twoRot, twoSwap, ifDup, depth, drop, dup, nip, over, pick, roll, rot,
-            swap, tuck, cat, subStr, left, right, size, invert, and, or, xor, equal, equalVerify, oneAdd, oneSub,
-            twoMul, twoDiv, negate, abs, not, zeroNotEqual, add, sub, mul, div, mod, lShift, rShift, boolAnd, boolOr,
-            numEqual, numEqualVerify, numNotEqual, lessThan, greaterThan, lessThanOrEqual, greaterThanOrEqual, min, max,
-            within, ripemd160, sha1, sha256, hash160, hash256, codeSeparator, checkSig, checkSigVerify, checkMultisig,
-            checkMultisigVerify, noOp1, checkLocktimeVerify, checkSequenceVerify, noOp4, noOp5, noOp6, noOp7, noOp8,
-            noOp9, noOp10, checkSigAdd
+
+        /// `OP_NOP`: does nothing.
+        case noOp
+
+        /// `OP_IF`: runs the following operations, up to `OP_ELSE` or `OP_ENDIF`, if the top stack item, which it
+        /// removes, is true.
+        case `if`
+
+        /// `OP_NOTIF`: runs the following operations, up to `OP_ELSE` or `OP_ENDIF`, if the top stack item, which it
+        /// removes, is false.
+        case notIf
+
+        /// `OP_VERIF`: fails the script even when it isn't run.
+        case verIf
+
+        /// `OP_VERNOTIF`: fails the script even when it isn't run.
+        case verNotIf
+
+        /// `OP_ELSE`: runs the following operations, up to `OP_ENDIF`, if the preceding ones since `OP_IF`, `OP_NOTIF`
+        /// or `OP_ELSE` didn't run.
+        case `else`
+
+        /// `OP_ENDIF`: ends an `OP_IF` or `OP_NOTIF` block.
+        case endIf
+
+        /// `OP_VERIFY`: fails the script unless the top stack item, which it removes, is true.
+        case verify
+
+        /// `OP_RETURN`: fails the script; an output script that starts with it is provably unspendable.
+        case `return`
+
+        /// `OP_TOALTSTACK`: moves the top stack item to the alternate stack.
+        case toAltStack
+
+        /// `OP_FROMALTSTACK`: moves the top alternate stack item to the stack.
+        case fromAltStack
+
+        /// `OP_2DROP`: removes the top two stack items.
+        case twoDrop
+
+        /// `OP_2DUP`: duplicates the top two stack items.
+        case twoDup
+
+        /// `OP_3DUP`: duplicates the top three stack items.
+        case threeDup
+
+        /// `OP_2OVER`: copies the third and fourth items from the top to the top.
+        case twoOver
+
+        /// `OP_2ROT`: moves the fifth and sixth items from the top to the top.
+        case twoRot
+
+        /// `OP_2SWAP`: swaps the top two pairs of items.
+        case twoSwap
+
+        /// `OP_IFDUP`: duplicates the top stack item if it's true.
+        case ifDup
+
+        /// `OP_DEPTH`: pushes the number of stack items.
+        case depth
+
+        /// `OP_DROP`: removes the top stack item.
+        case drop
+
+        /// `OP_DUP`: duplicates the top stack item.
+        case dup
+
+        /// `OP_NIP`: removes the second item from the top.
+        case nip
+
+        /// `OP_OVER`: copies the second item from the top to the top.
+        case over
+
+        /// `OP_PICK`: copies the item *n* back from the top, *n* being the top item, which it removes, to the top.
+        case pick
+
+        /// `OP_ROLL`: moves the item *n* back from the top, *n* being the top item, which it removes, to the top.
+        case roll
+
+        /// `OP_ROT`: moves the third item from the top to the top.
+        case rot
+
+        /// `OP_SWAP`: swaps the top two items.
+        case swap
+
+        /// `OP_TUCK`: copies the top item below the second one.
+        case tuck
+
+        /// `OP_CAT`: disabled; fails the script.
+        case cat
+
+        /// `OP_SUBSTR`: disabled; fails the script.
+        case subStr
+
+        /// `OP_LEFT`: disabled; fails the script.
+        case left
+
+        /// `OP_RIGHT`: disabled; fails the script.
+        case right
+
+        /// `OP_SIZE`: pushes the byte count of the top item, which it keeps.
+        case size
+
+        /// `OP_INVERT`: disabled; fails the script.
+        case invert
+
+        /// `OP_AND`: disabled; fails the script.
+        case and
+
+        /// `OP_OR`: disabled; fails the script.
+        case or
+
+        /// `OP_XOR`: disabled; fails the script.
+        case xor
+
+        /// `OP_EQUAL`: replaces the top two items with true if they're the same bytes, false otherwise.
+        case equal
+
+        /// `OP_EQUALVERIFY`: `OP_EQUAL` followed by `OP_VERIFY`.
+        case equalVerify
+
+        /// `OP_1ADD`: adds 1 to the top number.
+        case oneAdd
+
+        /// `OP_1SUB`: subtracts 1 from the top number.
+        case oneSub
+
+        /// `OP_2MUL`: disabled; fails the script.
+        case twoMul
+
+        /// `OP_2DIV`: disabled; fails the script.
+        case twoDiv
+
+        /// `OP_NEGATE`: negates the top number.
+        case negate
+
+        /// `OP_ABS`: replaces the top number with its absolute value.
+        case abs
+
+        /// `OP_NOT`: replaces the top number with 1 if it's 0, 0 otherwise.
+        case not
+
+        /// `OP_0NOTEQUAL`: replaces the top number with 0 if it's 0, 1 otherwise.
+        case zeroNotEqual
+
+        /// `OP_ADD`: replaces the top two numbers with their sum.
+        case add
+
+        /// `OP_SUB`: replaces the top two numbers with the second minus the first.
+        case sub
+
+        /// `OP_MUL`: disabled; fails the script.
+        case mul
+
+        /// `OP_DIV`: disabled; fails the script.
+        case div
+
+        /// `OP_MOD`: disabled; fails the script.
+        case mod
+
+        /// `OP_LSHIFT`: disabled; fails the script.
+        case lShift
+
+        /// `OP_RSHIFT`: disabled; fails the script.
+        case rShift
+
+        /// `OP_BOOLAND`: replaces the top two numbers with 1 if both aren't 0, 0 otherwise.
+        case boolAnd
+
+        /// `OP_BOOLOR`: replaces the top two numbers with 1 if either isn't 0, 0 otherwise.
+        case boolOr
+
+        /// `OP_NUMEQUAL`: replaces the top two numbers with 1 if they're equal, 0 otherwise.
+        case numEqual
+
+        /// `OP_NUMEQUALVERIFY`: `OP_NUMEQUAL` followed by `OP_VERIFY`.
+        case numEqualVerify
+
+        /// `OP_NUMNOTEQUAL`: replaces the top two numbers with 1 if they differ, 0 otherwise.
+        case numNotEqual
+
+        /// `OP_LESSTHAN`: replaces the top two numbers with 1 if the second is less than the first, 0 otherwise.
+        case lessThan
+
+        /// `OP_GREATERTHAN`: replaces the top two numbers with 1 if the second is greater than the first, 0 otherwise.
+        case greaterThan
+
+        /// `OP_LESSTHANOREQUAL`: replaces the top two numbers with 1 if the second is at most the first, 0 otherwise.
+        case lessThanOrEqual
+
+        /// `OP_GREATERTHANOREQUAL`: replaces the top two numbers with 1 if the second is at least the first, 0
+        /// otherwise.
+        case greaterThanOrEqual
+
+        /// `OP_MIN`: replaces the top two numbers with the smaller one.
+        case min
+
+        /// `OP_MAX`: replaces the top two numbers with the larger one.
+        case max
+
+        /// `OP_WITHIN`: replaces the top three numbers, *x*, *min* and *max* from the deepest, with 1 if *min* ≤ *x* <
+        /// *max*, 0 otherwise.
+        case within
+
+        /// `OP_RIPEMD160`: replaces the top item with its RIPEMD-160 hash.
+        case ripemd160
+
+        /// `OP_SHA1`: replaces the top item with its SHA-1 hash.
+        case sha1
+
+        /// `OP_SHA256`: replaces the top item with its SHA-256 hash.
+        case sha256
+
+        /// `OP_HASH160`: replaces the top item with its SHA-256 then RIPEMD-160 hash.
+        case hash160
+
+        /// `OP_HASH256`: replaces the top item with its double SHA-256 hash.
+        case hash256
+
+        /// `OP_CODESEPARATOR`: makes signatures checked after it commit only to the script after it (legacy and segwit
+        /// v0), or to its position (tapscript).
+        case codeSeparator
+
+        /// `OP_CHECKSIG`: replaces a signature and a public key, the key on top, with true if the signature is valid
+        /// for the transaction, false otherwise.
+        case checkSig
+
+        /// `OP_CHECKSIGVERIFY`: `OP_CHECKSIG` followed by `OP_VERIFY`.
+        case checkSigVerify
+
+        /// `OP_CHECKMULTISIG`: replaces a dummy element, *m* signatures, *m*, *n* public keys and *n* with true if the
+        /// signatures match keys in order, false otherwise. Disabled in tapscript.
+        case checkMultisig
+
+        /// `OP_CHECKMULTISIGVERIFY`: `OP_CHECKMULTISIG` followed by `OP_VERIFY`. Disabled in tapscript.
+        case checkMultisigVerify
+
+        /// `OP_NOP1`: does nothing; reserved for upgrades.
+        case noOp1
+
+        /// `OP_CHECKLOCKTIMEVERIFY` (BIP65): fails the script unless the transaction's lock time has passed the top
+        /// number, which it keeps.
+        case checkLocktimeVerify
+
+        /// `OP_CHECKSEQUENCEVERIFY` (BIP112): fails the script unless the input's relative lock time has passed the top
+        /// number, which it keeps.
+        case checkSequenceVerify
+
+        /// `OP_NOP4`: does nothing; reserved for upgrades.
+        case noOp4
+
+        /// `OP_NOP5`: does nothing; reserved for upgrades.
+        case noOp5
+
+        /// `OP_NOP6`: does nothing; reserved for upgrades.
+        case noOp6
+
+        /// `OP_NOP7`: does nothing; reserved for upgrades.
+        case noOp7
+
+        /// `OP_NOP8`: does nothing; reserved for upgrades.
+        case noOp8
+
+        /// `OP_NOP9`: does nothing; reserved for upgrades.
+        case noOp9
+
+        /// `OP_NOP10`: does nothing; reserved for upgrades.
+        case noOp10
+
+        /// `OP_CHECKSIGADD` (BIP342): replaces a signature, a number and a public key with the number plus 1 if the
+        /// signature is valid, the number otherwise. Tapscript only.
+        case checkSigAdd
+
+        /// An opcode, given by its value, with no meaning outside tapscript, where it's an `OP_SUCCESSx`; it fails the
+        /// script.
         case unknown(UInt8)
-        case pubKeyHash, pubKey, invalidOpCode
+
+        /// `OP_PUBKEYHASH`: a placeholder that never appears in a valid script; it fails the script.
+        case pubKeyHash
+
+        /// `OP_PUBKEY`: a placeholder that never appears in a valid script; it fails the script.
+        case pubKey
+
+        /// `OP_INVALIDOPCODE`: fails the script.
+        case invalidOpCode
     }
 }
 
@@ -36,6 +329,7 @@ extension Script.Operation {
         0x03: "[SINGLE]", 0x83: "[SINGLE|ANYONECANPAY]",
     ]
 
+    /// The data a push operation leaves on the stack, or `nil` if the operation isn't a push.
     public var pushedData: [UInt8]? {
         switch self {
         case .zero: []
@@ -46,6 +340,7 @@ extension Script.Operation {
         }
     }
 
+    /// Whether the operation pushes data: a constant or a data push.
     public var isPush: Bool {
         switch self {
         case .zero, .oneNegate, .constant(_), .pushBytes(_), .pushData1(_), .pushData2(_), .pushData4(_): true
@@ -75,17 +370,17 @@ extension Script.Operation {
         }
     }
 
+    /// The opcode; meaningful only when ``isEncodable``.
     var opCode: UInt8 {
-        operationPreconditions()
-        return switch self {
+        switch self {
         case .zero: 0x00
-        case .pushBytes(let d): UInt8(d.count)
+        case .pushBytes(let d): UInt8(truncatingIfNeeded: d.count)
         case .pushData1(_): 0x4c
         case .pushData2(_): 0x4d
         case .pushData4(_): 0x4e
         case .oneNegate: 0x4f
         case .success(let k): k
-        case .constant(let k): 0x50 + k
+        case .constant(let k): 0x50 &+ k
         case .noOp: 0x61
         case .if: 0x63
         case .notIf: 0x64
@@ -181,8 +476,7 @@ extension Script.Operation {
     }
 
     func keyword(_ sigVersion: SigVersion = .witnessV1) -> String {
-        operationPreconditions()
-        return switch self {
+        switch self {
         case .zero: "OP_0"
         case .pushBytes(_): "OP_PUSHBYTES"
         case .pushData1(_): "OP_PUSHDATA1"
@@ -300,29 +594,20 @@ extension Script.Operation {
         }
     }
 
-    func operationPreconditions() {
+    /// Whether the operation has an encoding: a push's data fits its opcode or length prefix, and a `success`,
+    /// `constant` or `unknown` operation carries a value its opcode range allows.
+    var isEncodable: Bool {
         switch self {
-        case .pushBytes(let d):
-            precondition(d.count > 0 && d.count <= 75)
-            break
-        case .pushData1(let d):
-            precondition(d.count >= 0 && d.count <= UInt8.max)
-            break
-        case .pushData2(let d):
-            precondition(d.count >= 0 && d.count <= UInt16.max)
-            break
-        case .pushData4(let d):
-            precondition(d.count >= 0 && d.count <= UInt32.max)
-            break
+        case .pushBytes(let d): d.count > 0 && d.count <= 75
+        case .pushData1(let d): d.count <= UInt8.max
+        case .pushData2(let d): d.count <= UInt16.max
+        case .pushData4(let d): d.count <= UInt32.max
         case .success(let k):
-            precondition(
-                k == 80 || k == 98 || (k >= 126 && k <= 129) || (k >= 131 && k <= 134) || (k >= 137 && k <= 138)
-                    || (k >= 141 && k <= 142) || (k >= 149 && k <= 153) || (k >= 187 && k <= 254))
-        case .constant(let k):
-            precondition(k > 0 && k < 17)
-        case .unknown(let k):
-            precondition(k >= 0xbb && k <= 0xfc)
-        default: break
+            k == 80 || k == 98 || (k >= 126 && k <= 129) || (k >= 131 && k <= 134) || (k >= 137 && k <= 138)
+                || (k >= 141 && k <= 142) || (k >= 149 && k <= 153) || (k >= 187 && k <= 254)
+        case .constant(let k): k > 0 && k < 17
+        case .unknown(let k): k >= 0xbb && k <= 0xfc
+        default: true
         }
     }
 
@@ -345,7 +630,7 @@ extension Script.Operation {
             }
             if attemptSighashDecode,
                 let extendedSig = ECDSASignature.Extended(d, skipCheck: true),
-                extendedSig.sig.isEncodingValid,
+                extendedSig.signature.isStrictDER,
                 let annotation = Self.sighashTypeAnnotations[d.last!]
             {
                 return Array(d.dropLast()).hex + annotation
@@ -356,6 +641,8 @@ extension Script.Operation {
         }
     }
 
+    /// The shortest operation that pushes a number: `OP_1NEGATE`, `OP_0`, `OP_1`–`OP_16`, or a push of its script
+    /// number encoding.
     public static func encodeMinimally(_ value: Int) -> Script.Operation {
         switch value {
         case -1:
@@ -365,17 +652,34 @@ extension Script.Operation {
         case 1...16:
             return .constant(UInt8(value))
         default:
-            guard let number = try? ScriptNumber(value) else {
-                preconditionFailure()
-            }
-            return encodeMinimally(number.data)
+            return encodeMinimally(minimalNumberEncoding(value))
         }
     }
 
-    public static func encodeMinimally(_ data: Span<UInt8>) -> Script.Operation {
+    /// Bitcoin Core's `CScriptNum::serialize`: the shortest little-endian sign-and-magnitude encoding of `value`,
+    /// for any 64-bit value (script arithmetic is limited to smaller numbers, but pushes aren't).
+    private static func minimalNumberEncoding(_ value: Int) -> [UInt8] {
+        guard value != 0 else { return [] }
+        var magnitude = value.magnitude
+        var result = [UInt8]()
+        while magnitude > 0 {
+            result.append(UInt8(truncatingIfNeeded: magnitude))
+            magnitude >>= 8
+        }
+        if result[result.count - 1] & 0x80 != 0 {
+            result.append(value < 0 ? 0x80 : 0)
+        } else if value < 0 {
+            result[result.count - 1] |= 0x80
+        }
+        return result
+    }
+
+    package static func encodeMinimally(_ data: Span<UInt8>) -> Script.Operation {
         encodeMinimally([UInt8](data.bytes))
     }
 
+    /// The shortest operation that pushes `data`, as BIP62 rule 3 requires: a constant where one matches, otherwise the
+    /// smallest push that fits.
     public static func encodeMinimally(_ data: [UInt8]) -> Script.Operation {
         switch data.count {
         case 0: .zero
@@ -392,13 +696,13 @@ extension Script.Operation {
         case 76...Int(UInt8.max): .pushData1(data)
         case (Int(UInt8.max) + 1)...Int(UInt16.max): .pushData2(data)
         case (Int(UInt16.max) + 1)...Int(UInt32.max): .pushData4(data)
-        default: preconditionFailure()
+        default: .invalidOpCode // More data than any push can carry.
         }
     }
 }
 
-extension Script.Operation: BinaryCodable, ExpressibleByParsing {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+extension Script.Operation: BinaryCodable {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         // decoder.setCheckpoint()
         let range = input.parserRange
 
@@ -562,7 +866,11 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         // decoder.clearCheckpoint()
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+        guard isEncodable else {
+            encodedForm.countBytes(into: &counter, format: format)
+            return
+        }
         counter.count(UInt8.self) // opCode
         switch self {
         case .pushData1(_):
@@ -580,7 +888,11 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
+        guard isEncodable else {
+            try encodedForm.encode(into: &out, format: format)
+            return
+        }
         out.append(opCode)
         switch self {
         case .pushData1(let d):
@@ -595,6 +907,26 @@ extension Script.Operation: BinaryCodable, ExpressibleByParsing {
         case .pushBytes(let d), .pushData1(let d), .pushData2(let d), .pushData4(let d):
             out.append(contentsOf: d)
         default: break
+        }
+    }
+
+    /// The operation written in place of one that has no encoding of its own (see ``isEncodable``).
+    ///
+    /// A push is written with the smallest opcode its data fits, as Bitcoin Core's `CScript` does, so it decodes as
+    /// a different case. Any other operation is written as `OP_INVALIDOPCODE`, which fails the script when it runs,
+    /// as the operation itself would.
+    private var encodedForm: Script.Operation {
+        switch self {
+        case .pushBytes(let d), .pushData1(let d), .pushData2(let d), .pushData4(let d):
+            switch d.count {
+            case 0: .zero
+            case 1...75: .pushBytes(d)
+            case 76...Int(UInt8.max): .pushData1(d)
+            case (Int(UInt8.max) + 1)...Int(UInt16.max): .pushData2(d)
+            case (Int(UInt16.max) + 1)...Int(UInt32.max): .pushData4(d)
+            default: .invalidOpCode
+            }
+        default: .invalidOpCode
         }
     }
 }

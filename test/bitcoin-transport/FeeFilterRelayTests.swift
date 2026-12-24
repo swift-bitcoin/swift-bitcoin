@@ -12,21 +12,27 @@ struct FeeFilterRelayTests {
     let key = SecretKey()
 
     /// Spends `prevout` to a taproot key, paying `fee`.
-    func spend(_ outpoint: Outpoint, _ prevout: TransactionOutput, fee: Amount) -> Transaction {
+    func spend(_ outpoint: Outpoint, _ prevout: TransactionOutput, fee: Amount) throws -> Transaction {
         let tx = Transaction(
             ins: [.init(outpoint: outpoint)],
-            outs: [.init(value: prevout.value - fee, script: .payToTaproot(internalKey: key.taprootInternalKey))])
+            outs: [.init(value: prevout.value - fee, script: .payToTaproot(internalKey: key.xOnlyPublicKey))])
         var signer = TransactionSigner(tx: tx, prevouts: [prevout], sighashType: nil)
-        return signer.sign(input: 0, with: key)
+        return try signer.sign(input: 0, with: key)
     }
 
     /// Adds a peer that has sent `version` and a `feefilter` with the given rate.
     func addPeer(to node: NodeService, feeFilterRate: FeeRate) async throws -> PeerID {
         let id = await node.addPeer()
         try await node.processMessage(
-            .init(.version, payload: VersionMessage(nonce: .random(in: 1...UInt64.max)).data), from: id)
+            .init(
+                .version,
+                payload: VersionMessage(
+                    services: [.network, .witness], nonce: .random(in: 1...UInt64.max), startHeight: 0
+                ).data, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         try await node.processMessage(
-            .init(.feefilter, payload: FeeFilterMessage(feeRate: feeFilterRate).data), from: id)
+            .init(
+                .feefilter, payload: FeeFilterMessage(feeRate: feeFilterRate).data,
+                magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         #expect(await node.state.peers[id]?.feeFilterRate == feeFilterRate)
         return id
     }
@@ -36,14 +42,14 @@ struct FeeFilterRelayTests {
         #expect(message.command == .inv)
         let inventory = try InventoryMessage(message.payload)
         let item = try #require(inventory.items.first)
-        #expect(item.type == .witnessTx)
+        #expect(item.type == .witnessTransaction)
         return WitnessTransactionIdentifier(item.hash)
     }
 
     @Test("A transaction isn't announced to a peer whose fee filter it doesn't pass")
     func relay() async throws {
         let chain = try await BlockchainService(params: .swiftTesting)
-        let block = try #require(await chain.generateTo(Script.payToTaproot(internalKey: key.taprootInternalKey)))
+        let block = try await chain.generateBlock(to: Script.payToTaproot(internalKey: key.xOnlyPublicKey))
         let node = await NodeService(blockchain: chain, config: .init(network: .regtest, keepAliveFrequency: nil))
 
         let lowPeer = try await addPeer(to: node, feeFilterRate: .init(satoshisPerVirtualByte: 1))
@@ -53,12 +59,12 @@ struct FeeFilterRelayTests {
 
         // About 10 sat/vB: passes the low peer's filter, not the high peer's.
         let coinbase = block.txs[0]
-        let cheap = spend(coinbase.outpoint(0), coinbase.outs[0], fee: 1_000)
+        let cheap = try spend(coinbase.outpoint(0), coinbase.outs[0], fee: 1_000)
         try await chain.addTransaction(cheap)
         #expect(try announcedWitnessID(await lowOut.next()) == cheap.witnessID)
 
         // About 1,000 sat/vB: passes both filters.
-        let generous = spend(cheap.outpoint(0), cheap.outs[0], fee: 100_000)
+        let generous = try spend(cheap.outpoint(0), cheap.outs[0], fee: 100_000)
         try await chain.addTransaction(generous)
         // The high peer's first announcement is the generous transaction: the cheap one was filtered out.
         #expect(try announcedWitnessID(await highOut.next()) == generous.witnessID)

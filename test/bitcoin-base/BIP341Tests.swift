@@ -472,7 +472,7 @@ struct BIP341Tests {
         let internalKey = try #require(PublicKey(xOnly: givenInternalPubkey))
         let (merkleRoot, leafHashes, controlBlocks) = internalKey.computeControlBlocks(givenScriptTree)
         let tweak = internalKey.tapTweak(merkleRoot: merkleRoot)
-        let tweakedPubkeyData = Array(internalKey.tweakXOnly(tweak).xOnlyData)
+        let tweakedPubkeyData = Array(try #require(internalKey.xOnlyTweaked(by: tweak)).xOnlyData)
         let scriptPubKey = Script([.constant(1), .pushBytes(tweakedPubkeyData)]).data
 
         // TODO-024: Restore BIP350 address assertion after module move
@@ -1131,14 +1131,14 @@ struct BIP341Tests {
             let expectedWitness = testCase.expectedWitness
 
             let secretKey = try #require(SecretKey(secretKeyData))
-            let internalPubkey = secretKey.xOnlyPubkey
+            let internalPubkey = secretKey.xOnlyPublicKey
             let internalPubkeyData = Array(internalPubkey.xOnlyData)
             #expect(internalPubkeyData == expectedInternalPubkey)
 
             let tweak = internalPubkey.tapTweak(merkleRoot: merkleRoot)
             #expect(tweak == expectedTweak)
 
-            let tweakedSecretKey = secretKey.tweakXOnly(tweak)
+            let tweakedSecretKey = try #require(secretKey.xOnlyTweaked(by: tweak))
             #expect(tweakedSecretKey.data == expectedTweakedSecretKey)
 
             let sigMsg = SignatureMessage.Taproot(
@@ -1162,7 +1162,7 @@ struct BIP341Tests {
             } else {
                 hashTypeSuffix = []
             }
-            let sig = SchnorrSignature(hash: sighash, secretKey: tweakedSecretKey)
+            let sig = tweakedSecretKey.schnorrSignature(forHash: sighash)
             let extSig = sig.data + hashTypeSuffix
             #expect([extSig] == expectedWitness)
         }
@@ -1240,5 +1240,12 @@ struct BIP341Tests {
                 0x00, 0x87, 0x4f, 0x44, 0xbc, 0x46, 0xdb, 0x76, 0x46, 0x32, 0x21, 0x07, 0xd4, 0xd8, 0x6a, 0xec, 0x8e,
                 0x73, 0xb8, 0x71, 0x9a, 0x61, 0xff, 0xf7, 0x61, 0xd7, 0x5b, 0x5d, 0xd9, 0x81, 0x00, 0x65, 0xcd, 0x1d,
             ]))
+    }
+}
+
+extension TapscriptTree {
+    /// A leaf from its version and serialized script, the form of the BIP341 test vectors.
+    fileprivate static func leaf(_ version: Int, _ script: [UInt8]) -> Self {
+        .leaf(Leaf(Script(script[...]), version: version)!)
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 extension JSONRPCResponse {
-    public enum Result: Codable, Sendable {
+    package enum Result: Codable, Sendable {
         case
             help(HelpRPC.Result)
         case
@@ -46,7 +46,7 @@ extension JSONRPCResponse {
 }
 
 extension JSONRPCResponse.Result {
-    public init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         guard let method = decoder.userInfo[.method] as? String else {
             throw DecodingError.typeMismatch(Self.self, .init(codingPath: decoder.codingPath, debugDescription: ""))
         }
@@ -77,7 +77,7 @@ extension JSONRPCResponse.Result {
             }
     }
 
-    public func encode(to encoder: any Encoder) throws {
+    package func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case .help(let result): try result.encode(to: encoder)

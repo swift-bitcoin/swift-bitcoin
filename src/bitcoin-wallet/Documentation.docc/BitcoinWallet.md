@@ -2,18 +2,27 @@
 
 @Metadata {
     @DisplayName("Bitcoin Wallet")
-    @TitleHeading("Swift Bitcoin framework")
+    @TitleHeading("Swift Bitcoin Module")
 }
 
 Generate and decode Bitcoin addresses. Manage mnemonic seeds and derive Hierarchically Deterministic (HD) keys.
 
 ## Overview
 
-> Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | Wallet | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Miniscript Builder][miniscriptbuilder] | Wallet | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
 Use BitcoinWallet to generate addresses from public keys or scripts and to decode either legacy, segregated witness or taproot addresses.
 
-Create private (_xpriv_) and public (_xpub_) master keys from BIP32 seeds and use them to derive output keys. Manage BIP39 mnemonic phrases in multiple languages.
+Create private (_xprv_) and public (_xpub_) master keys from BIP32 seeds and use them to derive output keys. Generate and check BIP39 mnemonic phrases in ten languages:
+
+```swift
+let phrase = MnemonicPhrase(wordCount: 24)
+let master = try ExtendedKey(seed: phrase.seed())
+let account = try master.derived(at: 84, hardened: true).derived(at: 0, hardened: true)
+    .derived(at: 0, hardened: true)
+let origin = DerivationPath(fingerprint: master.fingerprint, steps: [.hardened(84), .hardened(0), .hardened(0)])
+let descriptor = try Descriptor(parsing: "wpkh([\(origin)]\(account.neutered.serialized)/0/*)")
+```
 
 Sample code: _Bob sends 50 satoshis to Alice_.
 
@@ -43,14 +52,11 @@ let spendingTx = Transaction(ins: [
 
 // Sign the spending transaction.
 let prevouts = [fundingTx.outs[0]]
-let signer = TransactionSigner(
-    tx: spendingTx, prevouts: prevouts, sighashType: .all
-)
-let signedTx = signer.sign(input: 0, with: bobsSecretKey)
+var signer = TransactionSigner(tx: spendingTx, prevouts: prevouts)
+let signedTx = try signer.sign(input: 0, with: bobsSecretKey)
 
 // Verify transaction signatures.
-let result = signedTx.verifyScript(prevouts: prevouts)
-#expect(result)
+try signedTx.verifyScripts(prevouts: prevouts)
 ```
 
 ## Miniscript descriptors
@@ -64,7 +70,7 @@ let fee = descriptor.maxWitnessSize! // weight units for the witness, at most
 tx.ins[0].witness = .init(try descriptor.witness(using: Satisfier(signatures: [key1: signature1])))
 ```
 
-Tapscript signatures commit to the leaf they are made for, so `tr()` descriptors take a satisfier per leaf: ``Descriptor/witness(allowMalleable:using:)`` gives each ``Descriptor/TapLeaf``, with its leaf hash and control block, and spends through the leaf with the smallest witness. 
+Tapscript signatures commit to the leaf they are made for, so `tr()` descriptors take a satisfier per leaf: ``Descriptor/witness(allowMalleable:using:)`` gives each ``Descriptor/TapLeaf``, with its leaf hash and control block, and spends through the leaf with the smallest witness.
 
 ## Key expressions and ranged descriptors
 
@@ -87,6 +93,12 @@ Miniscript under `wsh()` and in `tr()` leaves takes key expressions too (``Descr
 - ``SegwitAddress``
 - ``TaprootAddress``
 - ``AddressProtocol``
+- ``WalletNetwork``
+
+### Signing
+
+- ``TransactionSigner``
+- ``TransactionSignerError``
 
 ### Descriptors
 
@@ -100,20 +112,23 @@ Miniscript under `wsh()` and in `tr()` leaves takes key expressions too (``Descr
 - ``ExtendedKey``
 - ``DerivationPath``
 - ``Fingerprint``
+- ``ExtendedKeyError``
 
 ### Mnemonic
 
 - ``MnemonicPhrase``
+- ``MnemonicError``
 
 <!-- links -->
 
 [bip380]: https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki
 [bip389]: https://github.com/bitcoin/bips/blob/master/bip-0389.mediawiki
 
-[bitcoin]: /documentation/bitcoin
+[swiftbitcoin]: /documentation/swiftbitcoin
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript
+[miniscriptbuilder]: /documentation/bitcoinminiscriptbuilder
 [wallet]: /documentation/bitcoinwallet
 [psbt]: /documentation/bitcoinpsbt
 [blockchain]: /documentation/bitcoinblockchain

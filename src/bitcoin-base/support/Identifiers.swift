@@ -3,8 +3,10 @@ import BitcoinCrypto
 /// A transaction's identifier (txid): the double SHA-256 of its serialization without witness data.
 @frozen
 public struct TransactionIdentifier: Hash256Identifier {
+    /// The identifier's hash.
     public var hash: Hash256
 
+    /// Creates an identifier from its hash.
     @inlinable
     public init(_ hash: Hash256) {
         self.hash = hash
@@ -14,8 +16,10 @@ public struct TransactionIdentifier: Hash256Identifier {
 /// A block's identifier: the double SHA-256 of its 80-byte header.
 @frozen
 public struct BlockHash: Hash256Identifier {
+    /// The identifier's hash.
     public var hash: Hash256
 
+    /// Creates an identifier from its hash.
     @inlinable
     public init(_ hash: Hash256) {
         self.hash = hash
@@ -26,8 +30,10 @@ public struct BlockHash: Hash256Identifier {
 /// including witness data. Equal to the txid for transactions without witnesses.
 @frozen
 public struct WitnessTransactionIdentifier: Hash256Identifier {
+    /// The identifier's hash.
     public var hash: Hash256
 
+    /// Creates an identifier from its hash.
     @inlinable
     public init(_ hash: Hash256) {
         self.hash = hash
@@ -37,8 +43,10 @@ public struct WitnessTransactionIdentifier: Hash256Identifier {
 /// The root of a block's transaction merkle tree, as committed to in its header.
 @frozen
 public struct MerkleRoot: Hash256Identifier {
+    /// The identifier's hash.
     public var hash: Hash256
 
+    /// Creates an identifier from its hash.
     @inlinable
     public init(_ hash: Hash256) {
         self.hash = hash
@@ -48,8 +56,10 @@ public struct MerkleRoot: Hash256Identifier {
 /// The root of a block's witness merkle tree (BIP 141), committed to in its coinbase transaction.
 @frozen
 public struct WitnessMerkleRoot: Hash256Identifier {
+    /// The identifier's hash.
     public var hash: Hash256
 
+    /// Creates an identifier from its hash.
     @inlinable
     public init(_ hash: Hash256) {
         self.hash = hash

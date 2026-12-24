@@ -1,12 +1,13 @@
-public import struct BitcoinBase.Script
 import BitcoinMiniscriptCore
+
+public import struct BitcoinBase.Script
 
 /// A type-checked Miniscript expression, parsed from text or decoded from a script.
 public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
     /// Expressions are equal when they compile to the same script in the same context: Miniscript's encoding is
     /// unambiguous, so they are the same expression.
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.context == rhs.context && lhs.evaluated == rhs.evaluated
+        lhs.context == rhs.context && lhs.compiled == rhs.compiled
     }
 
     /// Parses and type-checks a Miniscript string.
@@ -39,14 +40,17 @@ public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
         guard properties.type == .B else {
             throw .invalidTopLevelType
         }
-        evaluated = try tree.root.evaluated(in: context)
+        compiled = try tree.root.compiled(in: context)
         keys = tree.root.keys
         self.tree = tree
     }
 
+    /// The script context the expression is used in.
     public let context: Context
+    /// The expression's type and properties, including `k`: no timelock mixing.
     public let properties: MiniscriptProperties
-    public let evaluated: [Script.Operation]
+    /// The expression's script, as operations. `Script(miniscript)` makes a script from it.
+    public let compiled: [Script.Operation]
     let keys: [String]
     /// The desugared expression.
     let tree: SyntaxTree
@@ -63,7 +67,7 @@ public struct Miniscript: Equatable, Sendable, CustomStringConvertible {
 
     /// Reasons this expression isn't safe or practical to use as a spending policy; empty when it is sane. See
     /// ``SanityIssue``.
-    public var sanityIssues: [SanityIssue] { .init(properties, evaluated, keys: keys, context: context) }
+    public var sanityIssues: [SanityIssue] { .init(properties, compiled, keys: keys, context: context) }
 
     /// Whether the expression is non-malleable, requires a signature, mixes no timelocks, has no duplicate keys and
     /// fits the resource limits of its script context.

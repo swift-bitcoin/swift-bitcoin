@@ -17,7 +17,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         /// A hex public key, as written: compressed, uncompressed or (in `tr()`) x-only.
         case publicKey([UInt8])
         /// A private key in WIF, which also says whether its public key is compressed.
-        case secretKey(SecretKey, compressed: Bool, mainnet: Bool)
+        case secretKey(SecretKey.WIF)
         /// A BIP32 extended public or private key (`xpub`, `xprv`, `tpub`, `tprv`).
         case extended(ExtendedKey)
     }
@@ -44,10 +44,12 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
 
     /// The fingerprint of the key the derivation starts from and the steps from it to ``key``: `[d34db33f/48h/0h]`.
     public let origin: DerivationPath?
+    /// The key: hex, WIF or extended.
     public let key: Key
     /// The derivation steps after an extended key, with the hardened bit (2³¹) set on hardened steps; a step with
     /// more than one value is a multipath tuple.
     let steps: [[Int]]
+    /// Whether the derivation ends with a wildcard, and of which kind.
     public let wildcard: Wildcard
     /// Whether hardened steps are written `'` rather than `h`.
     let apostrophe: Bool
@@ -93,12 +95,11 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
             wildcard = .none
             return
         }
-        var metadata = SecretKey.WIFMetadata?.none
-        if let secretKey = SecretKey(wif: encoded, metadata: &metadata), let metadata {
-            guard parts.count == 1, metadata.compressedPubkeys || placement == .legacy || placement == nil else {
+        if let wif = SecretKey.WIF(encoded) {
+            guard parts.count == 1, wif.isCompressed || placement == .legacy || placement == nil else {
                 throw .invalidKey
             }
-            key = .secretKey(secretKey, compressed: metadata.compressedPubkeys, mainnet: metadata.isMainnet)
+            key = .secretKey(wif)
             steps = []
             wildcard = .none
             return
@@ -144,8 +145,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         var indices = [Int]()
         for part in parts.dropFirst() { indices.append(try step(part)) }
         return DerivationPath(
-            fingerprint: fingerprint, indices: indices.map { $0 & ~hardenedBit },
-            harden: indices.map { $0 & hardenedBit != 0 })
+            fingerprint: fingerprint, indices: indices)
     }
 
     /// `NUM`, `NUMh` or `NUM'`, below 2³¹.
@@ -170,9 +170,9 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    /// The fingerprint as ``ExtendedKey`` and ``DerivationPath`` hold it: its 4 bytes, little-endian.
     // MARK: Text
 
+    /// The key expression, as a descriptor writes it.
     public var description: String {
         var text = ""
         if let origin {
@@ -182,8 +182,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         }
         switch key {
         case .publicKey(let data): text += data.hex
-        case .secretKey(let secretKey, let compressed, let mainnet):
-            text += secretKey.toWIF(compressedPubkeys: compressed, mainnet: mainnet)
+        case .secretKey(let wif): text += wif.serialized
         case .extended(let extended): text += extended.serialized
         }
         for step in steps {
@@ -243,16 +242,17 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     /// The extended key the derivation leads to.
     private func derivedExtendedKey() throws(DescriptorError) -> ExtendedKey? {
         guard case .extended(let extended) = key, let path else { return nil }
-        guard extended.hasSecretKey || path.allSatisfy({ $0 & Self.hardenedBit == 0 }) else {
+        guard extended.isPrivate || path.allSatisfy({ $0 & Self.hardenedBit == 0 }) else {
             throw .hardenedDerivationNeedsPrivateKey
         }
-        return extended.derive(
+        // An invalid child, with a probability below 1 in 2¹²⁷, stands for no key.
+        return try? extended.derived(
             DerivationPath(
-                fingerprint: .zero, indices: path.map { $0 & ~Self.hardenedBit },
-                harden: path.map { $0 & Self.hardenedBit != 0 }))
+                fingerprint: .zero, indices: path))
     }
 
-    /// The key a single-path key that isn't ranged stands for; `nil` for a ranged or multipath key.
+    /// The key a single-path key that isn't ranged stands for; `nil` for a ranged or multipath key, and in the
+    /// extremely unlikely case that a derivation step gives an invalid key (BIP32).
     ///
     /// - Throws: `hardenedDerivationNeedsPrivateKey` for hardened steps after an extended public key.
     public func resolved() throws(DescriptorError) -> PublicKey? {
@@ -260,12 +260,12 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         switch key {
         case .publicKey(let data):
             return data.count == PublicKey.xOnlyLength ? PublicKey(xOnly: data) : PublicKey(data)
-        case .secretKey(let secretKey, let compressed, _):
-            let key = PublicKey(secretKey)
-            return compressed ? key : key.uncompressedData.flatMap { PublicKey(uncompressed: $0) }
+        case .secretKey(let wif):
+            let key = PublicKey(wif.secretKey)
+            return wif.isCompressed ? key : key.uncompressedData.flatMap { PublicKey(uncompressed: $0) }
         case .extended:
             guard let derived = try derivedExtendedKey() else { return nil }
-            return derived.pubkey ?? derived.secretKey.map { PublicKey($0) }
+            return derived.publicKey
         }
     }
 
@@ -273,7 +273,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     public var secretKey: SecretKey? {
         switch key {
         case .publicKey: nil
-        case .secretKey(let secretKey, _, _): path != nil ? secretKey : nil
+        case .secretKey(let wif): path != nil ? wif.secretKey : nil
         case .extended: (try? derivedExtendedKey())??.secretKey
         }
     }
@@ -299,7 +299,6 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         }
         indices += path
         return DerivationPath(
-            fingerprint: fingerprint, indices: indices.map { $0 & ~Self.hardenedBit },
-            harden: indices.map { $0 & Self.hardenedBit != 0 })
+            fingerprint: fingerprint, indices: indices)
     }
 }

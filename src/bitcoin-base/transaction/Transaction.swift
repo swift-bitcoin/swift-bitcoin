@@ -1,7 +1,7 @@
 import Crypto
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 public import struct BitcoinCrypto.SHA256d // Internal
@@ -54,8 +54,6 @@ public struct Transaction: Equatable, Sendable {
         TransactionIdentifier(Hash256(SHA256d.hash(data: data(binaryFormat: .noWitness))))
     }
 
-    public var idHex: String { id.displayHex }
-
     /// BIP141
     /// The transaction's witness identifier as defined in BIP141. More [here](https://river.com/learn/terms/w/wtxid/). Serialized as big-endian.
     public var witnessID: WitnessTransactionIdentifier {
@@ -68,18 +66,18 @@ public struct Transaction: Equatable, Sendable {
         return WitnessTransactionIdentifier(Hash256(SHA256d.hash(data: data)))
     }
 
-    public var witnessIDHex: String { witnessID.displayHex }
-
     /// BIP141: Transaction weight is defined as Base transaction size * 3 + Total transaction size (ie. the same method as calculating Block weight from Base size and Total size).
     public var weight: Int { binarySize(format: .noWitness) * 3 + binarySize }
 
     ///  BIP141: Virtual transaction size is defined as Transaction weight / 4 (rounded up to the next integer).
     public var virtualSize: Int { Int((Double(weight) / 4).rounded(.up)) }
 
+    /// Whether this is a coinbase transaction: one input, spending the ``Outpoint/coinbase`` outpoint.
     public var isCoinbase: Bool {
         ins.count == 1 && ins[0].outpoint == Outpoint.coinbase
     }
 
+    /// The total value of the outputs, in satoshis.
     public var valueOut: Amount {
         outs.reduce(0) { $0 + $1.value }
     }
@@ -90,34 +88,27 @@ public struct Transaction: Equatable, Sendable {
     // MARK: - Instance Methods
 
     /// Creates an outpoint from a particular output in this transaction to be used when creating an ``Transaction/Input`` instance.
+    ///
+    /// - Precondition: The transaction has an output at `index`, as for a subscript.
     public func outpoint(_ index: Int) -> Outpoint {
-        precondition(index < outs.count)
-        return .init(tx: id, out: index)
+        precondition(outs.indices.contains(index), "Output index out of range")
+        return Outpoint(unchecked: id, out: index)
     }
 
     // MARK: - Type Properties
 
     // MARK: - Type Methods
 
-    public static func genesis(_ params: GenesisParams) -> Self {
-        let genesisTx = Transaction(
-            version: .v1,
-            ins: [
-                .init(
-                    outpoint: .coinbase,
-                    sequence: .final,
-                    script: .init([
-                        .pushBytes([0xff, 0xff, 0x00, 0x1d]),
-                        .pushBytes([0x04]),
-                        .encodeMinimally(Array(params.timestampMessage.utf8)),
-                    ]))
-            ],
-            outs: [
-                .init(value: params.reward, script: params.outputScript)
-            ])
-        return genesisTx
-    }
-
+    /// A coinbase transaction for a new block, with a BIP141 witness commitment.
+    ///
+    /// The input script starts with the block height (BIP34). The witness reserved value is zero.
+    ///
+    /// - Parameters:
+    ///   - version: The transaction version, or `nil` for ``Version/current``.
+    ///   - blockHeight: The new block's height.
+    ///   - out: The output that collects the subsidy and fees.
+    ///   - witnessMerkleRoot: The root of the block's witness merkle tree.
+    ///   - tag: Text to add to the input script, such as the miner's name.
     public static func coinbase(
         version: Version? = nil, blockHeight: Int, out: TransactionOutput, witnessMerkleRoot: WitnessMerkleRoot,
         tag: String? = nil
@@ -128,11 +119,11 @@ public struct Transaction: Equatable, Sendable {
         }
         let version = version ?? Transaction.Version.current
 
-        let witnessReservedValue = [UInt8](repeating: 0, count: Witness.reservedValueLength)
+        let witnessReservedValue = Hash256.zero
         let coinbaseTx = Transaction(
             version: version,
             ins: [
-                .init(outpoint: .coinbase, script: .init(ops), witness: .init([witnessReservedValue]))
+                .init(outpoint: .coinbase, script: .init(ops), witness: .init([witnessReservedValue.data]))
             ],
             outs: [
                 out,
@@ -144,13 +135,13 @@ public struct Transaction: Equatable, Sendable {
         return coinbaseTx
     }
 
-    public static let dummy = Self(ins: [.init(outpoint: .coinbase)], outs: [])
+    package static let dummy = Self(ins: [.init(outpoint: .coinbase)], outs: [])
 }
 
 extension Transaction {
     // MARK: - Computed Properties
 
-    public static let coinbaseWitnessID = WitnessTransactionIdentifier.zero
+    package static let coinbaseWitnessID = WitnessTransactionIdentifier.zero
 
     /// BIP141
     private static let segwitMarkerAndFlag: [UInt8] = [0, 1]
@@ -160,14 +151,37 @@ extension Transaction {
     // No type methods yet.
 }
 
+extension Transaction {
+    /// Creates a transaction from its serialization, with or without witness data (BIP144).
+    ///
+    /// - Parameter bytes: The serialized transaction, such as the raw transaction a node relays or a block contains.
+    /// - Throws: ``DeserializationError`` unless `bytes` hold one transaction and nothing more.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The transaction's serialization, with its witness data if it has any (BIP144).
+    ///
+    /// This is the form a node relays and a block contains, and the one ``witnessID`` hashes.
+    public var serialized: [UInt8] { data }
+
+    /// The transaction's serialization, with or without its witness data.
+    ///
+    /// - Parameter includingWitness: Whether to include witness data, if the transaction has any. Without it, the
+    ///   serialization is the legacy form that ``id`` hashes.
+    public func serialized(includingWitness: Bool) -> [UInt8] {
+        includingWitness ? data : data(binaryFormat: .noWitness)
+    }
+}
+
 extension Transaction: BinaryCodable {
-    public enum BinaryFormat: Equatable, Sendable {
+    package enum BinaryFormat: Equatable, Sendable {
         case noWitness
     }
 
     //public typealias DecodingError = BinaryDecodingError
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         version = try .init(parsing: &input)
 
         // BIP144 - Check for marker and segwit flag
@@ -200,7 +214,7 @@ extension Transaction: BinaryCodable {
         locktime = try .init(parsing: &input)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
         counter.count(version)
         // BIP144
         if format != .noWitness, hasWitness {
@@ -218,7 +232,7 @@ extension Transaction: BinaryCodable {
         counter.count(locktime)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
         try version.encode(into: &out)
         // BIP144
         if format != .noWitness, hasWitness {

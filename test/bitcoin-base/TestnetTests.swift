@@ -18,8 +18,7 @@ struct TestnetTests {
         let prevouts = [
             TransactionOutput(value: 20000, script: try Script([UInt8](hex: "51024e73")!))
         ]
-        let result = tx.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try tx.verifyScripts(prevouts: prevouts)
     }
 
     @Test("False negative Block 43728 tx 1")
@@ -53,8 +52,7 @@ struct TestnetTests {
                 script: try Script(
                     [UInt8](hex: "0020fa8375812f91904da19c723c231901efbf4e5482f03329e0883a09688ac1267d")!))
         ]
-        let result = tx.verifyScripts(prevouts: prevouts)
-        #expect(result)
+        try tx.verifyScripts(prevouts: prevouts)
     }
 
     @Test("False negative Block 46796 tx 3") func falseNegative46796_3() throws {
@@ -91,7 +89,6 @@ struct TestnetTests {
             TransactionOutput(
                 value: 5_000_001_869, script: try Script([UInt8](hex: "0014731938f567b6085cda63eb5101a13cfb5d9cca6a")!)),
         ]
-        let result = tx.verifyScripts(prevouts: prevouts, config: .mandatory)
-        #expect(result)
+        try tx.verifyScripts(prevouts: prevouts, config: .mandatory)
     }
 }

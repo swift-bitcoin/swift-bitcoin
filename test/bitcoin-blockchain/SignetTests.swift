@@ -19,7 +19,7 @@ struct SignetTests {
         ])
         let challengeScript = try Script(challengeScriptData)
         #expect(challengeScript.data == challengeScriptData)
-        let customSignet = ConsensusParams.signet(options: .init(challenge: challengeScript))
+        let customSignet = ConsensusParams.signet(challenge: challengeScript)
         #expect(customSignet.magicBytes == 0xa553_c67e)
     }
 
@@ -114,13 +114,12 @@ struct SignetTests {
                 0xd4, 0x03, 0xa6, 0x4e, 0x3a, 0xc3, 0x10, 0x8b, 0x74, 0x8a, 0x95, 0xe0, 0x40, 0x6d, 0x83, 0xe5, 0xd9,
                 0x91, 0xff, 0x89, 0x55, 0x3e, 0x9a, 0x76, 0x33, 0x22, 0x19, 0x36, 0xe0, 0x58, 0x4e, 0x9a,
             ]))
-        let pubkey = secretKey.pubkey
-        let blockchain = try await BlockchainService(params: .signet(options: .init(challenge: [])))
-        let block1 = try #require(
-            await blockchain.generateTo(
-                Script.payToPubkeyHash(pubkey), initialNonce: 4_479_814, maxTries: 0,
-                blockTime: .init(timeIntervalSince1970: 1_704_890_713)))
-        let blockchain2 = try await BlockchainService(params: .signet(options: .init(challenge: [])))
+        let pubkey = secretKey.publicKey
+        let blockchain = try await BlockchainService(params: .signet(challenge: []))
+        let block1 = try await blockchain.generateBlock(
+            to: Script.payToPubkeyHash(pubkey), initialNonce: 4_479_814, maxTries: 0,
+            blockTime: .init(timeIntervalSince1970: 1_704_890_713))
+        let blockchain2 = try await BlockchainService(params: .signet(challenge: []))
         try await blockchain2.processBlock(block1, immediate: true)
         let height = await blockchain.height
         #expect(height == 1)
@@ -133,14 +132,13 @@ struct SignetTests {
                 0xd4, 0x03, 0xa6, 0x4e, 0x3a, 0xc3, 0x10, 0x8b, 0x74, 0x8a, 0x95, 0xe0, 0x40, 0x6d, 0x83, 0xe5, 0xd9,
                 0x91, 0xff, 0x89, 0x55, 0x3e, 0x9a, 0x76, 0x33, 0x22, 0x19, 0x36, 0xe0, 0x58, 0x4e, 0x9a,
             ]))
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
         let challenge = Script([.constant(1)])
-        let blockchain = try await BlockchainService(params: .signet(options: .init(challenge: challenge)))
-        let block1 = try #require(
-            await blockchain.generateTo(
-                Script.payToPubkeyHash(pubkey), initialNonce: 4_479_814, maxTries: 0,
-                blockTime: .init(timeIntervalSince1970: 1_704_890_713)))
-        let blockchain2 = try await BlockchainService(params: .signet(options: .init(challenge: challenge)))
+        let blockchain = try await BlockchainService(params: .signet(challenge: challenge))
+        let block1 = try await blockchain.generateBlock(
+            to: Script.payToPubkeyHash(pubkey), initialNonce: 4_479_814, maxTries: 0,
+            blockTime: .init(timeIntervalSince1970: 1_704_890_713))
+        let blockchain2 = try await BlockchainService(params: .signet(challenge: challenge))
         try await blockchain2.processBlock(block1, immediate: true)
         let height = await blockchain.height
         #expect(height == 1)
@@ -153,16 +151,15 @@ struct SignetTests {
                 0xd4, 0x03, 0xa6, 0x4e, 0x3a, 0xc3, 0x10, 0x8b, 0x74, 0x8a, 0x95, 0xe0, 0x40, 0x6d, 0x83, 0xe5, 0xd9,
                 0x91, 0xff, 0x89, 0x55, 0x3e, 0x9a, 0x76, 0x33, 0x22, 0x19, 0x36, 0xe0, 0x58, 0x4e, 0x9a,
             ]))
-        let pubkey = secretKey.pubkey // For receiving reward
-        let internalKey = secretKey.taprootInternalKey // For the signet challenge
+        let pubkey = secretKey.publicKey // For receiving reward
+        let internalKey = secretKey.xOnlyPublicKey // For the signet challenge
         let challenge = Script.payToTaproot(internalKey: internalKey)
-        let blockchain = try await BlockchainService(params: .signet(options: .init(challenge: challenge)))
-        let block1 = try #require(
-            await blockchain.generateTo(
-                Script.payToPubkeyHash(pubkey), signetSecretKey: secretKey, initialNonce: 11_902_988, maxTries: 0,
-                blockTime: .init(timeIntervalSince1970: 1_704_890_713)))
+        let blockchain = try await BlockchainService(params: .signet(challenge: challenge))
+        let block1 = try await blockchain.generateBlock(
+            to: Script.payToPubkeyHash(pubkey), signetSecretKey: secretKey, initialNonce: 11_902_988, maxTries: 0,
+            blockTime: .init(timeIntervalSince1970: 1_704_890_713))
         // print(block1.nonce)
-        let blockchain2 = try await BlockchainService(params: .signet(options: .init(challenge: challenge)))
+        let blockchain2 = try await BlockchainService(params: .signet(challenge: challenge))
         try await blockchain2.processBlock(block1, immediate: true)
         let height = await blockchain.height
         #expect(height == 1)
@@ -227,8 +224,7 @@ struct SignetTests {
 
         let tx = try Transaction(txHex)
         let prevTx = try Transaction(prevTxHex)
-        let result = tx.verifyScripts(prevouts: [prevTx.outs[0]], config: .standard)
-        #expect(result)
+        try tx.verifyScripts(prevouts: [prevTx.outs[0]], config: .standard)
         // Issue while contextually checking block: nonFinalTransaction
         // 0000002060ab28d4443030648e182cc48057456147dc1fa03d4e6f9bbecff319470100003890c0f61da6eaebf74a96c7f65794c89418dbf9ac8ac51b6cc90fd400736964f7b3a261a96a011e3bb32400
         let _ = try Block(

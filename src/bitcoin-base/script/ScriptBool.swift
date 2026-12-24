@@ -1,20 +1,20 @@
 import Foundation
 
-public import protocol BitcoinCrypto.BinaryEncodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import protocol BitcoinCrypto.BinaryEncodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 /// A boolean value in the context of SCRIPT execution.
-public struct ScriptBool: Equatable, Sendable {
-    public static let `false` = Self(false)
-    public static let `true` = Self(true)
+package struct ScriptBool: Equatable, Sendable {
+    package static let `false` = Self(false)
+    package static let `true` = Self(true)
 
-    public let value: Bool
+    package let value: Bool
 
-    public init(_ value: Bool) {
+    package init(_ value: Bool) {
         self.value = value
     }
 
-    public func and(_ b: ScriptBool) -> ScriptBool {
+    package func and(_ b: ScriptBool) -> ScriptBool {
         Self(value && b.value)
     }
 }
@@ -39,11 +39,11 @@ extension ScriptBool: BinaryEncodable {
     }
 
     // Enforce `MINIMALIF` rule.
-    init(minimalData: [UInt8]) throws {
+    init(minimalData: [UInt8]) throws(ScriptError) {
         try self.init(minimalData: minimalData.span)
     }
 
-    init(minimalData: Span<UInt8>) throws {
+    init(minimalData: Span<UInt8>) throws(ScriptError) {
         if minimalData.isEmpty {
             value = false
         } else if minimalData.count == 1 && minimalData[0] == 1 {
@@ -53,13 +53,13 @@ extension ScriptBool: BinaryEncodable {
         }
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         if value {
             counter.countSize(1)
         }
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         if value {
             out.append(1) // UInt8
         }

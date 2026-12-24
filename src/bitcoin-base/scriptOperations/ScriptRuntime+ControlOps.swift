@@ -4,7 +4,7 @@ import Foundation
 extension ScriptRuntime {
     /// If the top stack value is not False, the statements are executed. The top stack value is removed.
     /// For the `isNotIf` variant, if the top stack value is False, the statements are executed. The top stack value is removed.
-    mutating func opIf(isNotIf: Bool = false) throws {
+    mutating func opIf(isNotIf: Bool = false) throws(ScriptError) {
         pendingElseOps.append(true)
         guard evaluateBranch else {
             pendingIfOps.append(nil)
@@ -22,7 +22,7 @@ extension ScriptRuntime {
     }
 
     /// If the preceding `OP_IF` or `OP_NOTIF` or `OP_ELSE` was not executed then these statements are and if the preceding `OP_IF` or `OP_NOTIF` or `OP_ELSE` was executed then these statements are not.
-    mutating func opElse() throws {
+    mutating func opElse() throws(ScriptError) {
         guard pendingElseOps.count == pendingIfOps.count, let waitingForElse = pendingElseOps.last, waitingForElse
         else {
             throw ScriptError.malformedIfElseEndIf // Else with no corresponding previous if
@@ -35,7 +35,7 @@ extension ScriptRuntime {
     }
 
     /// Ends an if/else block. All blocks must end, or the transaction is invalid. An `OP_ENDIF` without `OP_IF` earlier is also invalid.
-    mutating func opEndIf() throws {
+    mutating func opEndIf() throws(ScriptError) {
         guard !pendingIfOps.isEmpty else {
             throw ScriptError.malformedIfElseEndIf // End if with no corresponding previous if
         }
@@ -44,7 +44,7 @@ extension ScriptRuntime {
     }
 
     /// All of the signature checking words will only match signatures to the data after the most recently-executed `OP_CODESEPARATOR`
-    mutating func opCodeSeparator() throws {
+    mutating func opCodeSeparator() throws(ScriptError) {
         if sigVersion == .base && config.contains(.constantScriptCode) {
             throw ScriptError.nonConstantScript
         }
@@ -54,7 +54,7 @@ extension ScriptRuntime {
     }
 
     /// Marks transaction as invalid if top stack value is not true. The top stack value is removed.
-    mutating func opVerify() throws {
+    mutating func opVerify() throws(ScriptError) {
         let first = try getUnaryParam()
         guard ScriptBool(first).value else {
             throw ScriptError.falseReturned
@@ -62,13 +62,13 @@ extension ScriptRuntime {
     }
 
     /// Returns 1 if the inputs are exactly equal, 0 otherwise.
-    mutating func opEqual() throws {
+    mutating func opEqual() throws(ScriptError) {
         let (first, second) = try getBinaryParams()
         stack.append(ScriptBool(first == second).data)
     }
 
     /// Same as ``opEqual()`` (`OP_EQUAL`), but runs  ``opVerify()`` (`OP_VERIFY`) afterward.
-    mutating func opEqualVerify() throws {
+    mutating func opEqualVerify() throws(ScriptError) {
         try opEqual()
         try opVerify()
     }

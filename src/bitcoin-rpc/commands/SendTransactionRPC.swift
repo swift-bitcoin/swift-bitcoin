@@ -1,12 +1,12 @@
 import BitcoinBase
 import BitcoinCrypto
 
-public import class BitcoinBlockchain.BlockchainService
-public import struct JSONRPC.JSONRPCResponse
-public import struct JSONRPC.SendTransactionRPC
+package import class BitcoinBlockchain.BlockchainService
+package import struct JSONRPC.JSONRPCResponse
+package import struct JSONRPC.SendTransactionRPC
 
 extension SendTransactionRPC {
-    public func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> Result {
+    package func run(blockchain: BlockchainService) async throws(JSONRPCResponse.Error) -> Result {
         guard let txData = [UInt8](hex: params.transactionData), let tx = try? Transaction(txData) else {
             throw .init(.invalidParams, "Transaction hex encoding or content invalid.")
         }

@@ -150,6 +150,19 @@
                ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BitcoinMiniscriptBuilder"
+               BuildableName = "BitcoinMiniscriptBuilder"
+               ReferencedContainer = "container:">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -273,6 +286,15 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "BitcoinMiniscriptMacrosTests"
                BuildableName = "BitcoinMiniscriptMacrosTests"
+               ReferencedContainer = "container:">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "BitcoinMiniscriptBuilderTests"
+               BuildableName = "BitcoinMiniscriptBuilderTests"
                ReferencedContainer = "container:">
             </BuildableReference>
          </TestableReference>

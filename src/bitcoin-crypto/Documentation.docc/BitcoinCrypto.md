@@ -2,59 +2,71 @@
 
 @Metadata {
     @DisplayName("Bitcoin Crypto")
-    @TitleHeading("Swift Bitcoin framework")
+    @TitleHeading("Swift Bitcoin Module")
 }
 
-Elliptic curve cryptography, hash function library and Bitcoin-specific coders.
+Keys, signatures, hash functions and encodings for Bitcoin.
 
 ## Overview
 
-> Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | Crypto | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | Crypto | [Base][base] | [Miniscript][miniscript] | [Miniscript Builder][miniscriptbuilder] | [Wallet][wallet] | [PSBT][psbt] | [Blockchain][blockchain] | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
-Use BitcoinCrypto to perform Bitcoin-related cryptographic operations:
+BitcoinCrypto has the cryptography Bitcoin is built on, and works on its own: with it alone you can make keys, sign and verify, hash, and encode addresses' payloads.
 
-- Use public-key cryptography to create and evaluate ECDSA and Schnorr signatures.
-- Generate any of the cryptographically secure hashes used by the Bitcoin Protocol.
+- Make secp256k1 key pairs, and sign and verify ECDSA, BIP340 Schnorr and recoverable signatures, with an API in the style of CryptoKit.
+- Tweak keys, as BIP32 derivation and BIP341 taproot outputs do.
+- Hash with the functions Bitcoin uses (``SHA256d``, ``Hash160``, ``RIPEMD160``, ``SipHash`` and BIP340 tagged hashes), each a swift-crypto `HashFunction`.
+- Encode and decode Base58Check and Bech32 strings.
 
-Encode and decode binary data into and from strings using Base58 or Bech32 encoding.
+```swift
+let secretKey = SecretKey()
+let message = "Hello, Bitcoin!".utf8
+
+let signature = secretKey.schnorrSignature(for: message)
+secretKey.publicKey.isValidSignature(signature, for: message)  // true
+```
+
+### Use it with swift-crypto
+
+BitcoinCrypto complements swift-crypto, or CryptoKit on Apple platforms, rather than replacing it: it adds the
+cryptography Bitcoin needs that they lack, and builds on their types. Its hash functions are `HashFunction`s and
+hash with only `import BitcoinCrypto`. Its ``SHA256`` is swift-crypto's own, though, as are `HMAC` and the other
+hash functions, so import Crypto or CryptoKit alongside BitcoinCrypto to use them.
 
 ## Topics
 
-### Public-key cryptography
+### Keys
 
 - ``SecretKey``
 - ``PublicKey``
+
+### Signatures
+
 - ``ECDSASignature``
 - ``SchnorrSignature``
 - ``RecoverableSignature``
 
 ### Hash functions
 
-- ``RIPEMD160``
-- ``SipHash``
 - ``SHA256d``
 - ``Hash160``
-- ``SHA1``
+- ``RIPEMD160``
+- ``SipHash``
 - ``SHA256``
-- ``SHA512``
-- ``HMAC``
 - ``CryptoKit/SHA256/Tag``
 
-### Data/string coders
+### Encodings
 
-- ``Base58Encoder``
-- ``Base58Decoder``
-- ``Bech32Encoder``
-- ``Bech32Decoder``
-- ``Base16Encoder``
-- ``Base16Decoder``
+- ``Base58``
+- ``Bech32``
 
 <!-- links -->
 
-[bitcoin]: /documentation/bitcoin
+[swiftbitcoin]: /documentation/swiftbitcoin
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript
+[miniscriptbuilder]: /documentation/bitcoinminiscriptbuilder
 [wallet]: /documentation/bitcoinwallet
 [psbt]: /documentation/bitcoinpsbt
 [blockchain]: /documentation/bitcoinblockchain

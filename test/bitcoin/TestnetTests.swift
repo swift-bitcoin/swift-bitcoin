@@ -30,7 +30,7 @@ struct TestnetTests {
 
         let blockchain0 = try await BlockchainService(params: ConsensusParams.testnet)
         try await blockchain0.processBlock(expected)
-        #expect(await blockchain0.headers == 1)
+        #expect(await blockchain0.headerHeight == 1)
 
         let blockchain = try await BlockchainService(params: ConsensusParams.testnet)
 
@@ -49,10 +49,9 @@ struct TestnetTests {
 
         #expect(expected.txs[0].version == .v1)
 
-        let block = try #require(
-            await blockchain.generateTo(
-                script, initialNonce: expected.nonce, maxTries: 0, blockTime: date, tag: "/@wiz/",
-                txVersion: expected.txs[0].version))
+        let block = try await blockchain.generateBlock(
+            to: script, initialNonce: expected.nonce, maxTries: 0, blockTime: date, tag: "/@wiz/",
+            txVersion: expected.txs[0].version)
 
         #expect(block == expected)
     }

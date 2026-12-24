@@ -1,5 +1,6 @@
 import BinaryParsing
 import BitcoinBase
+import BitcoinCrypto
 import Crypto
 import Testing
 
@@ -50,10 +51,10 @@ struct Hash256Tests {
 
         @Test func fromCryptoDigest() {
             #expect(
-                Hash256(SHA256.hash(data: [UInt8]())).hexString
+                Base16.encode(Hash256(SHA256.hash(data: [UInt8]())).bytes)
                     == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
             #expect(
-                Hash256(SHA256.hash(data: Array("abc".utf8))).hexString
+                Base16.encode(Hash256(SHA256.hash(data: Array("abc".utf8))).bytes)
                     == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         }
 
@@ -70,7 +71,7 @@ struct Hash256Tests {
             var hash = hash([UInt8](repeating: 0, count: 32))
             hash.bytes[0] = 0x01
             hash.bytes[31] = 0xFF
-            #expect(hash.hexString == "01" + String(repeating: "0", count: 60) + "ff")
+            #expect(Base16.encode(hash.bytes) == "01" + String(repeating: "0", count: 60) + "ff")
             #expect(hash.displayHex == "ff" + String(repeating: "0", count: 60) + "01")
         }
     }
@@ -83,7 +84,8 @@ struct Hash256Tests {
             let emptyHash = Hash256(hashing: empty.span)
             let genesisHash = Hash256(hashing: genesis.span)
             let block1Hash = Hash256(hashing: block1.span)
-            #expect(emptyHash.hexString == "5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456")
+            #expect(
+                Base16.encode(emptyHash.bytes) == "5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456")
             #expect(genesisHash.displayHex == Fixtures.genesisHash)
             #expect(block1Hash.displayHex == Fixtures.block1Hash)
         }
@@ -112,24 +114,25 @@ struct Hash256Tests {
         @Test func zeroAndMax() {
             let zero = hash([UInt8](repeating: 0, count: 32))
             let max = hash([UInt8](repeating: 0xFF, count: 32))
-            #expect(zero.hexString == String(repeating: "0", count: 64))
+            #expect(Base16.encode(zero.bytes) == String(repeating: "0", count: 64))
             #expect(zero.displayHex == String(repeating: "0", count: 64))
-            #expect(max.hexString == String(repeating: "f", count: 64))
+            #expect(Base16.encode(max.bytes) == String(repeating: "f", count: 64))
             #expect(max.displayHex == String(repeating: "f", count: 64))
         }
 
-        /// `hexString` is wire order; `displayHex` reverses it, so byte 0 prints last.
+        /// `Base16.encode(bytes)` is wire order; `displayHex` reverses it, so byte 0 prints last.
         @Test func byteOrder() {
             let first = hash(BytePattern.all.first { $0.name == "first byte only" }!.bytes)
-            #expect(first.hexString == "01" + String(repeating: "0", count: 62))
+            #expect(Base16.encode(first.bytes) == "01" + String(repeating: "0", count: 62))
             #expect(first.displayHex == String(repeating: "0", count: 62) + "01")
             let ascending = hash(Array(0..<32))
-            #expect(ascending.hexString.hasPrefix("000102"))
+            #expect(Base16.encode(ascending.bytes).hasPrefix("000102"))
             #expect(ascending.displayHex.hasPrefix("1f1e1d"))
         }
 
         @Test func padsSingleDigitBytes() {
-            #expect(hash([UInt8](repeating: 0x0A, count: 32)).hexString == String(repeating: "0a", count: 32))
+            #expect(
+                Base16.encode(hash([UInt8](repeating: 0x0A, count: 32)).bytes) == String(repeating: "0a", count: 32))
         }
 
         @Test(arguments: BytePattern.all)
@@ -142,7 +145,7 @@ struct Hash256Tests {
             #expect(Hash256(displayHex: display.uppercased()) == original)
             #expect(Hash256(displayHex: "0x" + display) == original)
             #expect(Hash256(displayHex: "0X" + display) == original)
-            #expect(original.hexString == hex(pattern.bytes))
+            #expect(Base16.encode(original.bytes) == hex(pattern.bytes))
             #expect(display == hex(pattern.bytes.reversed()))
         }
 
@@ -288,12 +291,14 @@ struct Hash256Tests {
             let original = hash(pattern.bytes)
             let wire = encoded(byteCount: 32) { original.encode(into: &$0) }
             #expect(wire == pattern.bytes)
-            #expect(try Hash256(parsing: wire) == original)
+            #expect(try parsed(wire, Hash256.init(parsing:)) == original)
         }
 
         @Test(arguments: 0..<32)
         func throwsOnShortInput(count: Int) {
-            #expect(throws: ParsingError.self) { try Hash256(parsing: [UInt8](repeating: 0, count: count)) }
+            #expect(throws: ParsingError.self) {
+                try parsed([UInt8](repeating: 0, count: count), Hash256.init(parsing:))
+            }
         }
 
         @Test func parsesConsecutivelyAndLeavesTheRest() throws {

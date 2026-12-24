@@ -1,11 +1,15 @@
 import Crypto
 
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Amount
+public import struct BitcoinBase.ControlBlock
 public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.ScriptBool // Internal
 public import struct BitcoinBase.SighashType
+public import struct BitcoinBase.TapLeafHash
+public import struct BitcoinBase.TapNodeHash
+public import enum BitcoinBase.TapscriptTree
 public import struct BitcoinBase.Transaction
 public import struct BitcoinBase.TransactionIdentifier
 public import struct BitcoinBase.TransactionOutput
@@ -53,7 +57,7 @@ typealias KeyedValues = [PSBTMap.Key: [UInt8]]
 /// let transaction = try psbt.extractTransaction()                   // Transaction extractor
 /// ```
 ///
-/// PSBTs travel between participants serialized: as bytes with ``data`` and ``init(_:)-([UInt8])``, or as text
+/// PSBTs travel between participants serialized: as bytes with ``serialized`` and ``init(_:)-(Collection<UInt8>)``, or as text
 /// with ``base64`` and ``init(base64:)``.
 ///
 /// ### Versions
@@ -102,7 +106,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             hash256Preimages: Set<[UInt8]> = [],
             tapKeySignature: SchnorrSignature.Extended? = nil,
             tapScriptSignatures: [TapScriptSignatureKey: SchnorrSignature.Extended] = [:],
-            tapLeafScripts: [ControlBlock: TapLeafScript] = [:],
+            tapLeafScripts: [ControlBlock: TapscriptTree.Leaf] = [:],
             tapDerivationPaths: [PublicKey: TapKeySource] = [:],
             tapInternalKey: PublicKey? = nil,
             tapMerkleRoot: TapNodeHash? = nil,
@@ -177,7 +181,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
             var tapKeySignature = SchnorrSignature.Extended?.none
             var tapScriptSignatures = [TapScriptSignatureKey: SchnorrSignature.Extended]()
-            var tapLeafScripts = [ControlBlock: TapLeafScript]()
+            var tapLeafScripts = [ControlBlock: TapscriptTree.Leaf]()
             var tapDerivationPaths = [PublicKey: TapKeySource]()
             var tapInternalKey = PublicKey?.none
             var tapMerkleRoot = TapNodeHash?.none
@@ -294,7 +298,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapKeySignature = signature
                 case PartiallySignedTransaction.Input.KeyType.tapScriptSignature.rawValue:
                     guard k.data.count == 64, let key = PublicKey(xOnly: Array(k.data.prefix(32))),
-                        let leafHash = TapLeafHash(Array(k.data.suffix(32)))
+                        let leafHash = TapLeafHash(k.data.suffix(32))
                     else {
                         throw .invalidKey(.input(.tapScriptSignature))
                     }
@@ -305,10 +309,11 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 case PartiallySignedTransaction.Input.KeyType.tapLeafScript.rawValue:
                     guard let controlBlock = ControlBlock(k.data) else { throw .invalidKey(.input(.tapLeafScript)) }
                     // The script, then the leaf version, which the control block also has.
-                    guard let version = v.last, version == controlBlock.leafVersion,
-                        let script = try? Script(Array(v.dropLast()))
+                    guard let version = v.last.map(Int.init), version == controlBlock.leafVersion,
+                        let script = try? Script(Array(v.dropLast())),
+                        let leaf = TapscriptTree.Leaf(script, version: version)
                     else { throw .invalidValue(.input(.tapLeafScript)) }
-                    tapLeafScripts[controlBlock] = .init(script: script, leafVersion: version)
+                    tapLeafScripts[controlBlock] = leaf
                 case PartiallySignedTransaction.Input.KeyType.tapDerivationPath.rawValue:
                     guard let key = PublicKey(xOnly: k.data) else {
                         throw .invalidKey(.input(.tapDerivationPath))
@@ -477,7 +482,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         ///
         /// The parser checks that each leaf's version is its control block's; a leaf that you add should have
         /// it too.
-        public var tapLeafScripts: [ControlBlock: TapLeafScript]
+        public var tapLeafScripts: [ControlBlock: TapscriptTree.Leaf]
         /// The BIP32 origins of the x-only keys that sign the input, by key (`PSBT_IN_TAP_BIP32_DERIVATION`).
         public var tapDerivationPaths: [PublicKey: TapKeySource]
         /// The internal key of the taproot output, as an x-only key (`PSBT_IN_TAP_INTERNAL_KEY`).
@@ -520,11 +525,11 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
 
         static func isTimeLocktime(_ locktime: Transaction.Locktime) -> Bool {
-            locktime.locktimeValue >= Transaction.Locktime.minClock.locktimeValue
+            locktime.rawValue >= Transaction.Locktime.minClock.rawValue
         }
 
         static func isHeightLocktime(_ locktime: Transaction.Locktime) -> Bool {
-            locktime.locktimeValue > 0 && locktime.locktimeValue < Transaction.Locktime.minClock.locktimeValue
+            locktime.rawValue > 0 && locktime.rawValue < Transaction.Locktime.minClock.rawValue
         }
 
         mutating func combine(with other: PartiallySignedTransaction.Input) {
@@ -601,7 +606,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     witnessPreviousOutput.data
             }
             for (k, s) in partialSignatures {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.partialSignature, data: k.data)] = s.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.partialSignature, data: k.data)] = s.serialized
             }
             if let sighashType {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.sighashType)] = (0..<4).map {
@@ -649,17 +654,17 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                         data: [UInt8](SHA256d.hash(data: preimage)))] = preimage
             }
             if let tapKeySignature {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.tapKeySignature)] = tapKeySignature.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapKeySignature)] = tapKeySignature.serialized
             }
             for (k, sig) in tapScriptSignatures {
                 entries[
                     .init(
                         PartiallySignedTransaction.Input.KeyType.tapScriptSignature,
-                        data: [UInt8](k.key.xOnlyData) + k.leafHash.data)] = sig.data
+                        data: [UInt8](k.key.xOnlyData) + k.leafHash.bytes)] = sig.serialized
             }
             for (controlBlock, leaf) in tapLeafScripts {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.tapLeafScript, data: controlBlock.data)] =
-                    leaf.script.data + [leaf.leafVersion]
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapLeafScript, data: controlBlock.serialized)] =
+                    leaf.script.data + [UInt8(leaf.version)]
             }
             for (k, source) in tapDerivationPaths {
                 entries[.init(PartiallySignedTransaction.Input.KeyType.tapDerivationPath, data: [UInt8](k.xOnlyData))] =
@@ -670,7 +675,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                     tapInternalKey.xOnlyData)
             }
             if let tapMerkleRoot {
-                entries[.init(PartiallySignedTransaction.Input.KeyType.tapMerkleRoot)] = tapMerkleRoot.data
+                entries[.init(PartiallySignedTransaction.Input.KeyType.tapMerkleRoot)] = tapMerkleRoot.bytes
             }
             var proprietaryTypes: KeyedValues = [:]
             for (key, v) in proprietaryFields {
@@ -699,7 +704,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             witnessScript: Script? = nil,
             derivationPaths: [PublicKey: DerivationPath] = [:],
             tapInternalKey: PublicKey? = nil,
-            tapTree: [TapTreeLeaf]? = nil,
+            tapTree: TapscriptTree? = nil,
             tapDerivationPaths: [PublicKey: TapKeySource] = [:],
             proprietaryFields: [ProprietaryKey: [UInt8]] = [:]
         ) {
@@ -738,7 +743,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
             var derivationPaths = [PublicKey: DerivationPath]()
             var tapInternalKey = PublicKey?.none
-            var tapTree = [TapTreeLeaf]?.none
+            var tapTree = TapscriptTree?.none
             var tapDerivationPaths = [PublicKey: TapKeySource]()
 
             var proprietaryFields: [ProprietaryKey: [UInt8]] = [:]
@@ -841,8 +846,8 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         public var derivationPaths: [PublicKey: DerivationPath]
         /// The internal key of a taproot output, as an x-only key (`PSBT_OUT_TAP_INTERNAL_KEY`).
         public var tapInternalKey: PublicKey?
-        /// The leaves of a taproot output's script tree, in depth-first order (`PSBT_OUT_TAP_TREE`).
-        public var tapTree: [TapTreeLeaf]?
+        /// A taproot output's script tree (`PSBT_OUT_TAP_TREE`).
+        public var tapTree: TapscriptTree?
         /// The BIP32 origins of a taproot output's x-only keys, by key (`PSBT_OUT_TAP_BIP32_DERIVATION`).
         public var tapDerivationPaths: [PublicKey: TapKeySource]
         /// Proprietary fields, by key: identifier, subtype and key data (`PSBT_OUT_PROPRIETARY`).
@@ -985,15 +990,21 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     /// Parses a PSBT from its serialization.
     ///
     /// ```swift
-    /// let psbt = try PartiallySignedTransaction(data)
+    /// let psbt = try PartiallySignedTransaction(bytes)
     /// ```
     ///
-    /// - Parameter data: The PSBT's bytes, all of them.
-    /// - Throws: An error that says what makes the data an invalid PSBT, as ``PartiallySignedTransactionError/invalidValue(_:)`` with the field
+    /// - Parameter bytes: The PSBT's serialization, all of it.
+    /// - Throws: An error that says what makes the bytes an invalid PSBT, as ``PartiallySignedTransactionError/invalidValue(_:)`` with the field
     ///   whose value isn't valid.
-    public init(_ data: [UInt8]) throws(PartiallySignedTransactionError) {
-        var input = ParserSpan(data.span.bytes)
-        try self.init(parsing: &input, format: nil)
+    public init(_ bytes: some Collection<UInt8>) throws(PartiallySignedTransactionError) {
+        self = try Self.parse(Array(bytes))
+    }
+
+    /// Parses a PSBT from all of `bytes`; called by name, since in the package `init(_:)` with an array resolves to
+    /// the untyped one of `BinaryDecodable`.
+    private static func parse(_ bytes: [UInt8]) throws(PartiallySignedTransactionError) -> Self {
+        var input = ParserSpan(bytes.span.bytes)
+        return try Self(parsing: &input, format: nil)
     }
 
     /// Parses a PSBT from its base64 encoding, the text form BIP174 defines.
@@ -1004,22 +1015,27 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     ///
     /// - Parameter base64: The PSBT's bytes in base64.
     /// - Throws: ``PartiallySignedTransactionError/invalidBase64`` when the text isn't base64; otherwise an error that says what makes the
-    ///   data an invalid PSBT, as ``init(_:)-([UInt8])`` does.
+    ///   bytes an invalid PSBT, as ``init(_:)-(Collection<UInt8>)`` does.
     public init(base64: String) throws(PartiallySignedTransactionError) {
         guard let data = Base64.decode(base64) else { throw .invalidBase64 }
-        try self.init(data)
+        self = try Self.parse(data)
     }
 
     /// The PSBT's serialization in base64, the text form BIP174 defines.
     ///
-    /// Use it to show a PSBT, or to pass it to software that reads PSBTs as text. ``data`` is its serialization as
-    /// bytes.
+    /// Use it to show a PSBT, or to pass it to software that reads PSBTs as text. ``serialized`` is its
+    /// serialization as bytes.
     public var base64: String { Base64.encode(data) }
+
+    /// The PSBT's serialization (BIP174), which ``init(_:)-(Collection<UInt8>)`` parses.
+    ///
+    /// ``base64`` is the same bytes as text.
+    public var serialized: [UInt8] { data }
 
     /// Parses a PSBT from the start of `input`, which it must take whole.
     ///
-    /// Prefer ``init(_:)-([UInt8])``, which parses a PSBT from its bytes.
-    public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTransactionError) {
+    /// Prefer ``init(_:)-(Collection<UInt8>)``, which parses a PSBT from its bytes.
+    package init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTransactionError) {
         let magic: [UInt8]
         do {
             magic = try [UInt8](parsing: &input, byteCount: Self.magic.count)
@@ -1061,7 +1077,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
                 }
                 tx = unsignedTransaction
             case PartiallySignedTransaction.KeyType.extendedPublicKey.rawValue:
-                guard let xpub = Self.decode(ExtendedKey.self, k.data), !xpub.hasSecretKey else {
+                guard let xpub = Self.decode(ExtendedKey.self, k.data), !xpub.isPrivate else {
                     throw .invalidKey(.global(.extendedPublicKey))
                 }
                 guard v.count == (xpub.depth + 1) * MemoryLayout<UInt32>.size, let path = try? DerivationPath(v) else {
@@ -1210,7 +1226,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
     }
 
     /// Counts the bytes of the PSBT's serialization.
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(Self.magic)
         counter.count(globalMap)
         for input in ins {
@@ -1223,9 +1239,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 
     /// Writes the PSBT's serialization to `out`.
     ///
-    /// Prefer ``data`` or ``base64``. A PSBT always serializes the same: each map's fields in order of key type
+    /// Prefer ``serialized`` or ``base64``. A PSBT always serializes the same: each map's fields in order of key type
     /// and key data.
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(contentsOf: Self.magic)
         try globalMap.encode(into: &out)
         for input in ins {
@@ -1629,7 +1645,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
 private struct ProprietarySuperKey: Hashable, BinaryCodable {
     init(_ key: PartiallySignedTransaction.ProprietaryKey) {
         id = key.identifier
-        subkey = .init(type: key.subtype, data: key.data)
+        subkey = .init(type: key.subtype, data: key.keyData)
     }
 
     init(parsing input: inout ParserSpan, format: Never?) throws(PSBTMapError) {
@@ -1669,6 +1685,6 @@ private struct ProprietarySuperKey: Hashable, BinaryCodable {
 
 extension PartiallySignedTransaction.ProprietaryKey {
     fileprivate init(_ key: ProprietarySuperKey) {
-        self.init(identifier: key.id, subtype: key.subkey.type, data: key.subkey.data)
+        self.init(identifier: key.id, subtype: key.subkey.type, keyData: key.subkey.data)
     }
 }

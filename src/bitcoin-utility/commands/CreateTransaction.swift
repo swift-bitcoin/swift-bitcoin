@@ -37,7 +37,10 @@ struct CreateTransaction: ParsableCommand {
             guard let txID = TransactionIdentifier(displayHex: inputTx) else {
                 throw ValidationError("Invalid input transaction hex: \(inputTx)")
             }
-            return Transaction.Input(outpoint: .init(tx: txID, out: out))
+            guard let outpoint = Outpoint(tx: txID, out: out) else {
+                throw ValidationError("Invalid output index: \(out)")
+            }
+            return Transaction.Input(outpoint: outpoint)
         }
 
         let outs = try addressesAmounts.map {

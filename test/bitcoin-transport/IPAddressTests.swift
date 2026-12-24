@@ -1,64 +1,71 @@
-import BitcoinTransport
 import Testing
 
+@testable import BitcoinTransport
+
 struct IPAddressTests {
-    @Test("IPv4")
-    func ipv4() {
-        let loopback = IPv4Address.loopback
-
-        let loopbackString = loopback.description
-        #expect(loopbackString == "127.0.0.1")
-
-        let roundtrip = IPv4Address(stringLiteral: loopbackString)
-        #expect(roundtrip == loopback)
-
-        let literal: IPv4Address = "127.0.0.1"
-        #expect(literal == loopback)
-
-        // Extra numbers at the end does not change the address.
-        let literal2: IPv4Address = "127.0.0.1.255"
-        #expect(literal2 == loopback)
-
-        // Too large numbers or non-numbers are zero
-        let literal3: IPv4Address = "127.256.NaN.1"
-        #expect(literal3 == loopback)
-
-        // Extra dots don't change the address.
-        let literal4: IPv4Address = "..127..0..0..1.."
-        #expect(literal4 == loopback)
-
-        // Pad with 0s
-        let literal5: IPv4Address = "10"
-        #expect(literal5 == "10.0.0.0")
-
-        // Max
-        let literal6: IPv4Address = "255.255.255.255"
-        let nonLiteral6 = IPv4Address(.init([0xff, 0xff, 0xff, 0xff]))
-        #expect(literal6 == "255.255.255.255")
-        #expect(literal6 == nonLiteral6)
+    @Test("IPv4 addresses round-trip through dotted-decimal notation")
+    func ipv4() throws {
+        #expect(IPv4Address.loopback.description == "127.0.0.1")
+        #expect(IPv4Address("127.0.0.1") == .loopback)
+        #expect(IPv4Address("0.0.0.0") == .any)
+        #expect(IPv4Address("255.255.255.255") == .broadcast)
+        #expect(IPv4Address([0xff, 0xff, 0xff, 0xff]) == .broadcast)
+        #expect(IPv4Address.loopback.bytes == [127, 0, 0, 1])
     }
 
-    @Test("IPv6")
-    func ipv6() {
-        #expect(IPv6Address.unspecified == "::")
+    @Test(
+        "Malformed IPv4 addresses are rejected",
+        arguments: ["", "10", "127.0.0", "127.0.0.1.255", "127.256.0.1", "..127..0..0..1..", "127.0.0.01", "1.2.3.-4"])
+    func malformedIPv4(_ text: String) {
+        #expect(IPv4Address(text) == nil)
+    }
 
-        #expect("1:0:0:0:1:0:0:0" as IPv6Address == "1::1:0:0:0")
-        #expect("1:0:0:1:0:0:0:0" as IPv6Address == "1:0:0:1::")
-        #expect("1:0:0:1:0:0:0:1" as IPv6Address == "1:0:0:1::1")
+    @Test("IPv4 addresses need 4 bytes")
+    func ipv4Bytes() {
+        #expect(IPv4Address([1, 2, 3]) == nil)
+        #expect(IPv4Address([1, 2, 3, 4, 5]) == nil)
+    }
 
-        let loopback = IPv6Address.loopback
+    @Test("IPv6 addresses round-trip through their RFC 5952 notation")
+    func ipv6() throws {
+        #expect(IPv6Address.any.description == "::")
+        #expect(IPv6Address.loopback.description == "::1")
+        #expect(IPv6Address("::1") == .loopback)
+        #expect(IPv6Address("0:0:0:0:0:0:0:1") == .loopback)
+        #expect(IPv6Address("::") == .any)
+        #expect(IPv6Address("1:0:0:0:1:0:0:0")?.description == "1::1:0:0:0")
+        #expect(IPv6Address("1:0:0:1:0:0:0:0")?.description == "1:0:0:1::")
+        #expect(IPv6Address("1:0:0:1:0:0:0:1")?.description == "1:0:0:1::1")
+        #expect(IPv6Address("2001:DB8:0:0:1:0:0:1")?.description == "2001:db8::1:0:0:1")
+        #expect(IPv6Address("2001:db8:0:1:1:1:1:1")?.description == "2001:db8:0:1:1:1:1:1")
+        #expect(IPv6Address("1::")?.description == "1::")
+    }
 
-        let loopbackString = loopback.description
-        #expect(loopbackString == "::1")
+    @Test("IPv6 addresses map IPv4 addresses")
+    func ipv4Mapped() throws {
+        let mapped = IPv6Address(IPv4Address.loopback)
+        #expect(mapped.description == "::ffff:127.0.0.1")
+        #expect(mapped.ipv4Address == .loopback)
+        #expect(IPv6Address("::ffff:127.0.0.1") == mapped)
+        #expect(IPv6Address("::ffff:7f00:1") == mapped)
+        #expect(IPv6Address.loopback.ipv4Address == nil)
+    }
 
-        let roundtrip = IPv6Address(stringLiteral: loopbackString)
-        #expect(roundtrip == loopback)
+    @Test(
+        "Malformed IPv6 addresses are rejected",
+        arguments: [
+            "", ":", ":::", "1:::2", "1::2::3", "1:2:3:4:5:6:7", "1:2:3:4:5:6:7:8:9", "12345::", "g::",
+            "1:2:3:4:5:6:7::8", "::ffff:127.0.0", "fe80::1%en0",
+        ])
+    func malformedIPv6(_ text: String) {
+        #expect(IPv6Address(text) == nil)
+    }
 
-        let v4Loopback = IPv6Address.ipV4Loopback
-        let v4LoopbackString = v4Loopback.description
-        #expect(v4LoopbackString == "::ffff:7f00:1")
-
-        let roundtrip2 = IPv6Address(stringLiteral: v4LoopbackString)
-        #expect(roundtrip2 == v4Loopback)
+    @Test("A host becomes an IPv6 address")
+    func fromHost() {
+        #expect(IPv6Address.fromHost("127.0.0.1") == IPv6Address(IPv4Address.loopback))
+        #expect(IPv6Address.fromHost("[::1]") == .loopback)
+        #expect(IPv6Address.fromHost("::1") == .loopback)
+        #expect(IPv6Address.fromHost("localhost") == .any)
     }
 }

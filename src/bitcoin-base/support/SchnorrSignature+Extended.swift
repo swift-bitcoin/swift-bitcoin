@@ -1,15 +1,24 @@
 public import struct BitcoinCrypto.ECDSASignature // Internal
 public import struct BitcoinCrypto.SchnorrSignature
 
+/// Signatures for taproot inputs.
 extension SchnorrSignature {
     /// A signature with sighash type extension.
     public struct Extended: Equatable, Sendable {
-        public init(_ sig: SchnorrSignature, sighashType: SighashType? = nil) {
-            self.sig = sig
+        /// Pairs a signature with the sighash type it was made with.
+        ///
+        /// - Parameters:
+        ///   - signature: The signature.
+        ///   - sighashType: The sighash type, or `nil` for the default, `SIGHASH_DEFAULT`, which commits like
+        ///     ``SighashType/all`` and adds no byte.
+        public init(_ signature: SchnorrSignature, sighashType: SighashType? = nil) {
+            self.signature = signature
             self.sighashType = sighashType
         }
 
-        public let sig: SchnorrSignature
+        /// The signature.
+        public let signature: SchnorrSignature
+        /// The parts of the transaction the signature commits to, or `nil` for `SIGHASH_DEFAULT`.
         public let sighashType: SighashType?
     }
 }
@@ -40,7 +49,7 @@ extension SchnorrSignature.Extended {
                 throw ScriptError.invalidSchnorrSighashType
             }
             sighashType = explicitType
-        case SchnorrSignature.schnorrSignatureLength:
+        case SchnorrSignature.byteCount:
             // If the sig is 64 bytes long, return Verify(q, hashTapSighash(0x00 || SigMsg(0x00, 0)), sig), where Verify is defined in BIP340.
             sigSpan = data
             sighashType = SighashType?.none
@@ -52,12 +61,12 @@ extension SchnorrSignature.Extended {
         guard let sig = SchnorrSignature(sigSpan) else {
             throw ScriptError.invalidSchnorrSignature
         }
-        self.sig = sig
+        self.signature = sig
         self.sighashType = sighashType
     }
 
     /// The signature as it appears in a witness: 64 bytes for `SIGHASH_DEFAULT` (a `nil` sighash type), 65 bytes otherwise.
-    public var data: [UInt8] {
-        sig.data + (sighashType.map { [$0.value] } ?? [])
+    public var serialized: [UInt8] {
+        signature.data + (sighashType.map { [$0.value] } ?? [])
     }
 }

@@ -36,15 +36,15 @@ The signer holds the secret key. The wallet knows the key's address, and the tra
 
 ```swift
 let secretKey = SecretKey()
-let address = SegwitAddress(secretKey.pubkey)
+let address = SegwitAddress(secretKey.publicKey)
 let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [address.out(100_000)])
 ```
 
 To pay 60,000 satoshis, the wallet makes a transaction that spends the funding output, pays the recipient, and returns 39,000 satoshis to a change address, leaving 1,000 satoshis as the fee. As the creator, it makes a PSBT of the transaction:
 
 ```swift
-let recipient = SegwitAddress(SecretKey().pubkey)
-let change = SegwitAddress(SecretKey().pubkey)
+let recipient = SegwitAddress(SecretKey().publicKey)
+let change = SegwitAddress(SecretKey().publicKey)
 
 let unsigned = Transaction(
     version: .v2,

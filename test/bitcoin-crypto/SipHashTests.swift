@@ -31,7 +31,6 @@ private func hasher(key: [UInt8]) -> SipHash {
 
 @Suite("SipHash Known answers")
 struct SipHashKnownAnswerTests {
-
     @Test("Paper test vector: 15-byte message, key 00…0f → a129ca6149be45e5")
     func paperVector() {
         let message = Array(0..<15) as [UInt8]
@@ -96,7 +95,6 @@ struct SipHashKnownAnswerTests {
 
 @Suite("SipHash Incremental hashing")
 struct SipHashIncrementalTests {
-
     @Test("Every two-way split of every length 0…80 matches the one-shot result")
     func allSplits() {
         for length in 0...80 {
@@ -208,7 +206,9 @@ struct SipHashIncrementalTests {
     @Test("Different keys give different digests")
     func keySensitivity() {
         let message = SipHashReferenceVectors.message(length: 20)
-        #expect(siphash(message, key: SipHashReferenceVectors.key(seed: 1)) != siphash(message, key: SipHashReferenceVectors.key(seed: 2)))
+        #expect(
+            siphash(message, key: SipHashReferenceVectors.key(seed: 1))
+                != siphash(message, key: SipHashReferenceVectors.key(seed: 2)))
     }
 }
 
@@ -216,7 +216,6 @@ struct SipHashIncrementalTests {
 
 @Suite("Keys")
 struct KeyTests {
-
     @Test("init?(key:) accepts exactly 16 bytes")
     func keyLength() {
         #expect(makeHasher(key: [UInt8](repeating: 0, count: 16)) != nil)
@@ -253,15 +252,12 @@ struct KeyTests {
 
 @Suite("SipHash Digest")
 struct SipHashDigestTests {
-
     let digest = SipHash.Digest(value: 0xa129_ca61_49be_45e5)
 
     @Test("Sizes and constants")
     func sizes() {
         #expect(SipHash.Digest.byteCount == 8)
         #expect(SipHash.blockByteCount == 8)
-        #expect(SipHash.c == 2)
-        #expect(SipHash.d == 4)
     }
 
     @Test("Bytes are little-endian")
@@ -307,7 +303,6 @@ struct SipHashDigestTests {
 
 @Suite("HashFunction conformance")
 struct SipHashConformanceTests {
-
     private func hashGeneric<H: HashFunction>(_ hasher: H, _ message: [UInt8]) -> [UInt8] {
         var hasher = hasher
         hasher.update(data: message)

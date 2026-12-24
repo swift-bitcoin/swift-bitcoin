@@ -33,8 +33,8 @@ struct MessageCoderTests {
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
         try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
-        var buffer = channel.allocator.buffer(capacity: msg.data.count)
-        buffer.writeBytes(msg.data)
+        var buffer = channel.allocator.buffer(capacity: msg.serialized.count)
+        buffer.writeBytes(msg.serialized)
         try channel.writeInbound(buffer)
         let output = try channel.readInbound(as: NetworkMessage.self)
         #expect(output == msg)
@@ -48,15 +48,15 @@ struct MessageCoderTests {
         try channel.pipeline.syncOperations.addHandler(MessageToByteHandler(MessageCoder(magicBytes: Self.magicBytes)))
         try channel.writeOutbound(msg)
         var written = try channel.readOutbound(as: ByteBuffer.self)
-        #expect(written?.readableBytes == msg.data.count)
-        let bytes = written?.readBytes(length: msg.data.count)
-        #expect((bytes ?? []) == msg.data)
+        #expect(written?.readableBytes == msg.serialized.count)
+        let bytes = written?.readBytes(length: msg.serialized.count)
+        #expect((bytes ?? []) == msg.serialized)
     }
 
     @Test("decode handles malformed message gracefully")
     func decode_malformedMessage() async throws {
         let msg = Self.makeValidMessage(payload: [1, 2, 3])
-        var data = msg.data
+        var data = msg.serialized
         data.removeLast(2) // Corrupt/truncate
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
@@ -70,7 +70,7 @@ struct MessageCoderTests {
 
     /// A header whose payload length field says `payloadLength`, with no payload after it.
     static func header(payloadLength: UInt32) -> [UInt8] {
-        var data = Array(Self.makeValidMessage().data.prefix(NetworkMessage.baseSize))
+        var data = Array(Self.makeValidMessage().serialized.prefix(NetworkMessage.headerSize))
         for i in 0..<4 {
             data[NetworkMessage.payloadSizeStartIndex + i] = UInt8(truncatingIfNeeded: payloadLength >> (8 * i))
         }
@@ -80,7 +80,7 @@ struct MessageCoderTests {
     // Regression test for TODO-088: a bad checksum used to call fatalError() and take the whole node down.
     @Test("decode throws on a bad checksum")
     func decode_invalidChecksum() async throws {
-        var data = Self.makeValidMessage().data
+        var data = Self.makeValidMessage().serialized
         data[NetworkMessage.payloadSizeEndIndex] ^= 0xff // First checksum byte
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
@@ -96,7 +96,7 @@ struct MessageCoderTests {
     @Test("decode throws on another network's magic bytes, before any payload arrives")
     func decode_wrongMagicBytes() async throws {
         // A valid testnet4 message, header only, to a mainnet coder.
-        let data = Array(NetworkMessage(.version, payload: [1, 2, 3], magicBytes: 0x283f_161c).data.prefix(20))
+        let data = Array(NetworkMessage(.version, payload: [1, 2, 3], magicBytes: 0x283f_161c).serialized.prefix(20))
         let channel = EmbeddedChannel()
         defer { _ = try? channel.finish() }
         try channel.pipeline.syncOperations.addHandler(ByteToMessageHandler(MessageCoder(magicBytes: Self.magicBytes)))
@@ -138,7 +138,7 @@ struct MessageCoderTests {
     @Test("a decoding error reaches the async inbound stream as a MessageCoder.Error")
     func decode_errorReachesAsyncStream() async throws {
         // P2PService and P2PClient catch `MessageCoder.Error` from the inbound stream to drop just that peer.
-        var data = Self.makeValidMessage().data
+        var data = Self.makeValidMessage().serialized
         data[NetworkMessage.payloadSizeEndIndex] ^= 0xff
         let channel = NIOAsyncTestingChannel()
         let asyncChannel = try await channel.testingEventLoop.executeInContext {

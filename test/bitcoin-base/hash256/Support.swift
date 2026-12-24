@@ -1,3 +1,4 @@
+import BinaryParsing
 import BitcoinCrypto
 import Crypto
 import Testing
@@ -228,8 +229,8 @@ func compareToTwoTo256(_ a: [UInt64]) -> Int {
 // MARK: - Fixtures
 
 enum Fixtures {
-    static let mainnetPowLimit = Target(hex: "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
-    static let regtestPowLimit = Target(hex: "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
+    static let mainnetPowLimit = Target(displayHex: "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
+    static let regtestPowLimit = Target(displayHex: "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")!
 
     static let genesisHeader = bytes(
         fromHex:
@@ -258,4 +259,18 @@ enum Fixtures {
             "g" + short, short + "g", "\u{FF10}" + short, "0x0x" + String(valid.dropLast(2)),
         ]
     }()
+}
+
+// MARK: - Parsing from a byte collection
+
+/// Parses `bytes` with `parse`, the way BinaryParsing's `init(parsing:)` conveniences do for
+/// `ExpressibleByParsing` types. The library's types only have `init(parsing: inout ParserSpan)`,
+/// which is package API, so they don't get those conveniences.
+func parsed<T>(
+    _ bytes: some RandomAccessCollection<UInt8>,
+    _ parse: (inout ParserSpan) throws(ParsingError) -> T
+) throws(ParsingError) -> T {
+    let array = Array(bytes)
+    var input = ParserSpan(array.span.bytes)
+    return try parse(&input)
 }

@@ -1,15 +1,15 @@
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Chainwork
 public import struct BitcoinBase.Hash256
 public import struct BitcoinBase.Target
-public import typealias BitcoinCrypto.BinaryCodable
-public import enum BitcoinCrypto.BinaryDecodingError
-public import struct BitcoinCrypto.BinarySizeCounter
+package import typealias BitcoinCrypto.BinaryCodable
+package import enum BitcoinCrypto.BinaryDecodingError
+package import struct BitcoinCrypto.BinarySizeCounter
 
-/// A block of transactions.
-public struct BlockRef: Equatable, Hashable, Sendable {
+/// A block header in the block index, with its height, chainwork and validation status.
+package struct BlockRef: Equatable, Hashable, Sendable {
     // MARK: - Initializers
 
     init(
@@ -26,11 +26,11 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 
     // MARK: - Instance Properties
 
-    public let header: Block
-    public let height: Int
-    public let chainwork: Chainwork
-    public internal(set) var chainTxCount: Int
-    public internal(set) var status: ValidationStatus
+    package let header: Block
+    package let height: Int
+    package let chainwork: Chainwork
+    package internal(set) var chainTxCount: Int
+    package internal(set) var status: ValidationStatus
     var locator: BlockStorageLocator?
 
     var skip: BlockHash? = nil
@@ -39,12 +39,12 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 
     /// Calculate the difficulty for a given block index.
     var difficulty: Double {
-        Target(compact: header.target)?.difficulty ?? 0 // DifficultyTarget.getDifficulty(header.target)
+        header.target?.difficulty ?? 0 // DifficultyTarget.getDifficulty(header.compactTarget)
     }
 
     // MARK: - Instance Methods
 
-    public func hash(into hasher: inout Hasher) {
+    package func hash(into hasher: inout Hasher) {
         hasher.combine(header.id)
     }
 
@@ -52,14 +52,14 @@ public struct BlockRef: Equatable, Hashable, Sendable {
 
     // MARK: - Type Methods
 
-    public static func == (lhs: Self, rhs: Self) -> Bool {
+    package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.header == rhs.header && lhs.height == rhs.height && lhs.chainwork == rhs.chainwork
             && lhs.chainTxCount == rhs.chainTxCount && lhs.status == rhs.status && lhs.locator == rhs.locator
     }
 }
 
 extension BlockRef: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         header = try Block(parsing: &input)
         guard header.txs.isEmpty else {
             throw BinaryDecodingError.invalidData("Block header cannot contain transactions")
@@ -76,7 +76,7 @@ extension BlockRef: BinaryCodable {
         self.locator = locator == .placeholder ? nil : locator
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(header)
         counter.count(UInt32.self)
         counter.countSize(Hash256.byteCount)
@@ -85,7 +85,7 @@ extension BlockRef: BinaryCodable {
         counter.count(BlockStorageLocator.placeholder)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try header.encode(into: &out)
         out.append(UInt32(height), as: UInt32.self, .littleEndian)
         chainwork.encode(into: &out)
@@ -99,8 +99,22 @@ extension BlockRef: BinaryCodable {
     }
 }
 
+/// How far a block has been validated.
 public enum ValidationStatus: UInt8, CustomStringConvertible, Equatable, Hashable, Sendable {
-    case header, merkle, active, invalid, stale
+    /// Only the header is known and valid.
+    case header
+
+    /// The transactions are known and match the header's merkle root, but the block isn't connected.
+    case merkle
+
+    /// The block is fully validated and part of the best chain.
+    case active
+
+    /// The block, or one of its ancestors, is invalid.
+    case invalid
+
+    /// The block was fully validated but is no longer part of the best chain.
+    case stale
 
     var score: Int {
         switch self {
@@ -112,6 +126,7 @@ public enum ValidationStatus: UInt8, CustomStringConvertible, Equatable, Hashabl
         }
     }
 
+    /// The status's name: `header`, `merkle`, `active`, `invalid` or `stale`.
     public var description: String {
         switch self {
         case .header: "header"
@@ -124,18 +139,18 @@ public enum ValidationStatus: UInt8, CustomStringConvertible, Equatable, Hashabl
 }
 
 extension ValidationStatus: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         guard let maybeSelf = Self(rawValue: try .init(parsing: &input)) else {
             throw BinaryDecodingError.invalidEnumCase
         }
         self = maybeSelf
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(UInt8.self)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         out.append(rawValue)
     }
 }

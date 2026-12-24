@@ -2,54 +2,50 @@
 
 @Metadata {
     @DisplayName("Bitcoin Blockchain")
-    @TitleHeading("Swift Bitcoin framework")
+    @TitleHeading("Swift Bitcoin Module")
 }
 
 Bitcoin service layer namely transaction blocks, block headers, transaction memory pool (_mempool_) and coins (UTXO set).
 
 ## Overview
 
-> Swift Bitcoin modules: [Bitcoin (umbrella)][bitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Wallet][wallet] | [PSBT][psbt] | Blockchain | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
+> Modules: [Swift Bitcoin][swiftbitcoin] | [Crypto][crypto] | [Base][base] | [Miniscript][miniscript] | [Miniscript Builder][miniscriptbuilder] | [Wallet][wallet] | [PSBT][psbt] | Blockchain | [Transport][transport] | [RPC][rpc] | [Utility (bcutil)][bcutil] | [Node (bcnode)][bcnode]
 
-_BitcoinBlockchain_ usage example:
+A ``BlockchainService`` keeps a chain of blocks for one network. It validates headers and blocks, follows the
+chain with the most work through reorganizations, keeps the UTXO set and a mempool of transactions waiting to be
+mined, and on test networks generates blocks.
 
 ```swift
+import BitcoinBase
 import BitcoinBlockchain
+import BitcoinCrypto
 
-// Instantiate a fresh Bitcoin service (regtest).
+let secretKey = SecretKey()
+let script = Script.payToPubkeyHash(secretKey.publicKey)
+
+// A regtest blockchain kept in memory.
 let blockchain = try await BlockchainService()
 
-// Mine 100 blocks so block 1's coinbase output reaches maturity.
-for _ in 0 ..< 100 {
-    await service.generateTo(BitcoinScript.payToPubkeyHash(pubkey))
-}
-…
+// Mine 101 blocks, so the first block's coinbase output can be spent.
+let blockIDs = try await blockchain.generateBlocks(101, to: script)
+let firstBlock = await blockchain.block(for: blockIDs[0])!
 
-// Submit the signed transaction to the mempool.
-await blockchain.addTransaction(signedTx)
+// The coinbase output is in the UTXO set.
+let outpoint = firstBlock.txs[0].outpoint(0)
+let coin = try await blockchain.unspentOutput(for: outpoint)!
+print(coin.output.value) // 50 bitcoin, in satoshis
 
-// The mempool should now contain our transaction.
-#expect(await blockchain.mempool.count == 1)
+// Submit a transaction that spends it, signed with BitcoinWallet's TransactionSigner.
+try await blockchain.addTransaction(signedTx)
 
-// Let's mine another block to confirm our transaction.
-
-// In this case we can use the address we created before.
-
-// Mine one block to our address.
-let lastBlock = await blockchain.generateTo(address.script)!
-
-// The mempool should now be empty.
-#expect(await blockchain.mempool.count == 0)
-…
-
-#expect(await blockchain.headers == 101)
-
-let lastBlock = await blockchain.txs.last!
-// Verify our transaction was confirmed in a block.
-
-#expect(lastBlock[1] == signedTx)
-// Our transaction is now confirmed in the blockchain!
+// Mine it.
+let block = try await blockchain.generateBlock(to: script)
+assert(block.txs[1] == signedTx)
 ```
+
+Block files and indexes are kept in memory unless ``BlockchainService/Config`` names a data directory. Peers send
+blocks and transactions to ``BlockchainService/processBlock(_:)`` and ``BlockchainService/addTransaction(_:)``;
+the `BitcoinTransport` module does that for a node.
 
 ## Topics
 
@@ -57,19 +53,33 @@ let lastBlock = await blockchain.txs.last!
 
 - ``BlockchainService``
 - ``ConsensusParams``
+- ``BlockchainError``
 - <doc:Design>
+
+### Blocks
+
+- ``BlockInfo``
+- ``ChainTipSummary``
+- ``ValidationStatus``
+- ``BlockUpdate``
+
+### Coins
+
+- ``UnspentOutput``
 
 ### Mempool
 
 - ``MempoolEntry``
 - ``TransactionValidationError``
+- ``PolicyViolation``
 
 <!-- links -->
 
-[bitcoin]: /documentation/bitcoin
+[swiftbitcoin]: /documentation/swiftbitcoin
 [crypto]: /documentation/bitcoincrypto
 [base]: /documentation/bitcoinbase
 [miniscript]: /documentation/bitcoinminiscript
+[miniscriptbuilder]: /documentation/bitcoinminiscriptbuilder
 [wallet]: /documentation/bitcoinwallet
 [psbt]: /documentation/bitcoinpsbt
 [blockchain]: /documentation/bitcoinblockchain

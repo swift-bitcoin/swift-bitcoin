@@ -1,10 +1,10 @@
-public struct ReindexStatusRPC: RPCCommand, Sendable {
-    public typealias Params = Never
-    public typealias Result = Bool
+package struct ReindexStatusRPC: RPCCommand, Sendable {
+    package typealias Params = Never
+    package typealias Result = Bool
 
-    public init() {}
+    package init() {}
 
-    public static let method = "reindex-status"
-    public static let params = ""
-    public static let description: String = "Returns whether there is currently a re-indexation process taking place."
+    package static let method = "reindex-status"
+    package static let params = ""
+    package static let description: String = "Returns whether there is currently a re-indexation process taking place."
 }

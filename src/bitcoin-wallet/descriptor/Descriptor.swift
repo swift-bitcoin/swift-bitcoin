@@ -1,7 +1,6 @@
-public import enum BitcoinBase.OutputType
-public import struct BitcoinBase.Script
 import BitcoinCrypto
 
+public import struct BitcoinBase.Script
 
 /// An output script descriptor.
 ///
@@ -43,23 +42,20 @@ public enum Descriptor: Equatable, Sendable {
     ///
     /// Output types which cannot be described without additional information — the public key behind a pay-to-pubkey-hash output, the redeem script behind a script hash — fall back to ``addr(_:)`` with the output's address, as Bitcoin Core does. Scripts with no inferable form fall back to ``raw(_:)``.
     public init(_ script: Script, network: WalletNetwork = .mainnet) {
-        let (type, solutions) = script.solveOutputType()
         func key(_ data: [UInt8]) -> DescriptorKey { DescriptorKey(origin: nil, key: .publicKey(data)) }
-        switch type {
-        case .pubkey:
-            self = .pk(key(solutions[0]))
-        case .pubkeyHash:
-            self = .addr(LegacyAddress(hash: solutions[0], isScript: false, mainnet: network == .mainnet).description)
-        case .scriptHash:
-            self = .addr(LegacyAddress(hash: solutions[0], isScript: true, mainnet: network == .mainnet).description)
-        case .witnessV0KeyHash:
-            self = .addr(try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 0).encode(solutions[0]))
-        case .witnessV1Taproot:
-            self = .rawtr(key(solutions[0]))
-        case .multisig:
-            let required = Int(solutions[0][0])
-            let keys = solutions[1..<(solutions.count - 1)]
-            self = .multisig(required: required, keys: keys.map(key))
+        switch script.outputTemplate {
+        case .payToPubkey(let publicKey):
+            self = .pk(key(publicKey))
+        case .payToPubkeyHash(let hash):
+            self = .addr(LegacyAddress(hash: hash, isScript: false, network: network).description)
+        case .payToScriptHash(let hash):
+            self = .addr(LegacyAddress(hash: hash, isScript: true, network: network).description)
+        case .payToWitnessPubkeyHash(let hash):
+            self = .addr(try! SegwitAddressEncoder(hrp: network.bech32HRP, version: 0).encode(hash))
+        case .payToTaproot(let outputKey):
+            self = .rawtr(key(outputKey))
+        case .payToMultisig(let threshold, let keys):
+            self = .multisig(required: threshold, keys: keys.map(key))
         default:
             self = .raw([UInt8](script.data))
         }
@@ -130,19 +126,24 @@ public enum Descriptor: Equatable, Sendable {
         case .addr, .raw: self
         case .wsh(let miniscript): .wsh(try miniscript.mappingKeys(transform))
         case .tr(let internalKey, let tree):
-            .tr(internalKey: transform(internalKey), tree: try tree?.mappingLeaves { m throws(DescriptorError) in try m.mappingKeys(transform) })
+            .tr(
+                internalKey: transform(internalKey),
+                tree: try tree?.mappingLeaves { m throws(DescriptorError) in try m.mappingKeys(transform) })
         }
     }
 
     /// The descriptor string including its checksum, as Bitcoin Core renders it, i.e. `…#checksum`.
     public var description: String {
-        body + "#" + Self.checksum(body)
+        // Keys, hex and addresses only use characters of the descriptor character set.
+        body + "#" + (Self.checksum(body) ?? "")
     }
 
     /// The 8-character checksum Bitcoin Core appends to descriptor strings, see `DescriptorChecksum` in Bitcoin Core's `script/descriptor.cpp`.
     ///
     /// Protects against typos and copy-paste errors: up to 4 errors are always detected in descriptors of up to 501 characters.
-    public static func checksum(_ descriptor: String) -> String {
+    ///
+    /// - Returns: The checksum, or `nil` if `descriptor` has a character outside the descriptor character set.
+    public static func checksum(_ descriptor: String) -> String? {
         let inputCharset =
             "0123456789()[],'/*abcdefgh@:$%{}"
             + "IJKLMNOPQRSTUVWXYZ&+-.;<=>?!^_|~"
@@ -151,12 +152,12 @@ public enum Descriptor: Equatable, Sendable {
 
         func polyMod(_ c: UInt64, _ value: Int) -> UInt64 {
             let c0 = c >> 35
-            var c = ((c & 0x7ffffffff) << 5) ^ UInt64(value)
-            if c0 & 1 != 0 { c ^= 0xf5dee51989 }
-            if c0 & 2 != 0 { c ^= 0xa9fdca3312 }
-            if c0 & 4 != 0 { c ^= 0x1bab10e32d }
-            if c0 & 8 != 0 { c ^= 0x3706b1677a }
-            if c0 & 16 != 0 { c ^= 0x644d626ffd }
+            var c = ((c & 0x7_ffff_ffff) << 5) ^ UInt64(value)
+            if c0 & 1 != 0 { c ^= 0xf5_dee5_1989 }
+            if c0 & 2 != 0 { c ^= 0xa9_fdca_3312 }
+            if c0 & 4 != 0 { c ^= 0x1b_ab10_e32d }
+            if c0 & 8 != 0 { c ^= 0x37_06b1_677a }
+            if c0 & 16 != 0 { c ^= 0x64_4d62_6ffd }
             return c
         }
 
@@ -165,7 +166,7 @@ public enum Descriptor: Equatable, Sendable {
         var clscount = 0
         for ch in descriptor {
             guard let pos = inputCharset.firstIndex(of: ch)?.utf16Offset(in: inputCharset) else {
-                return ""
+                return nil
             }
             // Emit a symbol for the position inside the group, for every character.
             c = polyMod(c, pos & 31)

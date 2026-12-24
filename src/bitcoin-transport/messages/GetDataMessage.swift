@@ -1,52 +1,54 @@
-import Foundation
+package import struct BinaryParsing.ParserSpan
+public import enum BitcoinBase.DeserializationError
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
-public import struct BinaryParsing.ParserSpan
-public import struct BinaryParsing.ParsingError // Internal
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
-
-/// `getdata` is used in response to `inv`, to retrieve the content of a specific object, and is usually sent after receiving an inv packet, after filtering known elements. It can be used to retrieve transactions, but only if they are in the memory pool or relay set - arbitrary access to transactions in the chain is not allowed to avoid having clients start to depend on nodes having full transaction indexes (which modern nodes do not).
-/// Payload (maximum 50,000 entries, which is just over 1.8 megabytes).
-public struct GetDataMessage: Equatable {
+/// A `getdata` message: asks for transactions or blocks.
+///
+/// A node usually asks for objects a peer announced in an ``InventoryMessage``. The peer answers with a `tx`,
+/// `block`, ``CompactBlockMessage`` or `merkleblock` message for each item it has, as the item's
+/// ``InventoryItem/type`` says, and a ``NotFoundMessage`` for the rest. Transactions are only available while
+/// they're in the peer's memory pool.
+public struct GetDataMessage: MessagePayload {
+    /// Creates a message for some items.
+    ///
+    /// - Precondition: There are at most ``maxCount`` items.
     public init(items: [InventoryItem]) {
+        precondition(items.count <= Self.maxCount)
         self.items = items
     }
 
+    /// ``MessageCommand/getdata``.
+    public static var command: MessageCommand { .getdata }
+
+    /// The most items one message may hold: 50,000.
+    public static let maxCount = maxInventoryCount
+
+    /// The objects the message asks for.
     public let items: [InventoryItem]
+
+    /// Creates a message from its serialization.
+    ///
+    /// - Throws: `DeserializationError` unless `bytes` hold one message and nothing more, with at most
+    ///   ``maxCount`` items.
+    public init(_ bytes: some Collection<UInt8>) throws(DeserializationError) {
+        try self.init(deserializing: bytes)
+    }
+
+    /// The message's serialization.
+    public var serialized: [UInt8] { data }
 }
 
 extension GetDataMessage: BinaryCodable {
-    public enum ParseError: Error {
-        /// Maximum inventory items is 50,000.
-        case tooManyItems
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
+        items = try [InventoryItem](parsingInventory: &input)
     }
 
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
-        let itemCount = try VarInt.count(parsing: &input)
-        guard itemCount <= 50_000 else {
-            throw ParsingError(userError: ParseError.tooManyItems)
-        }
-        var items = [InventoryItem]()
-        for _ in 0..<itemCount {
-            let item = try InventoryItem(parsing: &input)
-            items.append(item)
-        }
-        self.items = items
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+        items.countInventoryBytes(into: &counter)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
-        counter.count(VarInt(items.count))
-        // TODO-016: Add fixed-size binary encoding protocol for size counting
-        for item in items {
-            counter.count(item)
-        }
-    }
-
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        try VarInt(items.count).encode(into: &out)
-        for item in items {
-            try item.encode(into: &out)
-        }
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
+        try items.encodeInventory(into: &out)
     }
 }

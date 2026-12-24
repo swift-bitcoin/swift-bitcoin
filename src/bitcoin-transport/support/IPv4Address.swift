@@ -1,71 +1,62 @@
-private let length = 4
+/// An IPv4 address.
+///
+/// Create one from its four bytes or from dotted-decimal notation:
+///
+/// ```swift
+/// let address = IPv4Address("192.168.0.1")
+/// ```
+public struct IPv4Address: Hashable, Sendable, LosslessStringConvertible {
+    /// Creates an address from its bytes, in network order.
+    ///
+    /// Returns `nil` unless there are 4 bytes.
+    public init?(_ bytes: some Collection<UInt8>) {
+        guard bytes.count == Self.byteCount else { return nil }
+        self.bytes = Array(bytes)
+    }
 
-public struct IPv4Address: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible,
-    ExpressibleByStringLiteral
-{
+    /// Creates an address from dotted-decimal notation, such as `127.0.0.1`.
+    ///
+    /// Returns `nil` unless `description` is four decimal numbers from 0 to 255, separated by dots, without leading
+    /// zeros.
+    public init?(_ description: String) {
+        let parts = description.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == Self.byteCount else { return nil }
+        var bytes = [UInt8]()
+        for part in parts {
+            guard (1...3).contains(part.count), part.allSatisfy(\.isASCII), part.first != "0" || part.count == 1,
+                let byte = UInt8(part)
+            else { return nil }
+            bytes.append(byte)
+        }
+        self.bytes = bytes
+    }
+
+    /// The address's 4 bytes, in network order.
+    public let bytes: [UInt8]
+
+    /// The address in dotted-decimal notation, such as `127.0.0.1`.
     public var description: String {
-        "\(rawValue[0]).\(rawValue[1]).\(rawValue[2]).\(rawValue[3])"
+        bytes.map(String.init).joined(separator: ".")
     }
 
-    public var debugDescription: String {
-        "IPv4Address(\(description))"
-    }
+    /// `127.0.0.1`, the loopback address.
+    public static let loopback = Self([127, 0, 0, 1])!
 
-    public init(_ rawValue: [UInt8]) {
-        let rawValue1 = Array(rawValue.prefix(length))
-        let rawValue2 =
-            if rawValue1.count < length {
-                [UInt8](repeating: 0, count: length - rawValue1.count) + rawValue1
-            } else {
-                rawValue1
-            }
-        self.rawValue = rawValue2
-    }
+    /// `0.0.0.0`, the unspecified address.
+    public static let any = Self([0, 0, 0, 0])!
 
-    public init(stringLiteral: String) {
-        self.init(stringLiteral)
-    }
+    /// `255.255.255.255`, the broadcast address.
+    public static let broadcast = Self([255, 255, 255, 255])!
 
-    public init(_ stringLiteral: String) {
-        var parts = stringLiteral.split(separator: ".").map { UInt8($0) ?? 0 }
-        parts += [UInt8](repeating: 0, count: max(0, length - parts.count))
-        self.init(parts)
-    }
-
-    private(set) var rawValue: [UInt8]
-
-    public static let loopback = Self([0x7f, 0x00, 0x00, 0x01])
-    public static let empty = Self([0x00, 0x00, 0x00, 0x00])
+    package static let byteCount = 4
 }
 
 extension IPv4Address {
-    public static func parse(_ address: String) -> (host: String, port: Int?)? {
+    /// Splits an IPv4 host with an optional port, such as `127.0.0.1:8333`.
+    package static func parse(_ address: String) -> (host: String, port: Int?)? {
         let regex = /([\d\.]+)(\:(\d{1,5}))?/
-        guard address.wholeMatch(of: regex) != nil else {
-            return nil
-        }
-        let matches = address.matches(of: regex)
-        let host: String = matches[0].output.1.description
-        let portString: String? = matches[0].output.3?.description
-        let port: Int? = if let portString { Int(portString) } else { nil }
-        return (host, port)
+        guard let match = address.wholeMatch(of: regex) else { return nil }
+        let port: Int? = if let portString = match.output.3 { Int(portString) } else { nil }
+        return (String(match.output.1), port)
     }
 }
-
-/*
- Commenting out while the #Playground macro gives unsafe warnings.
-#if canImport(Playgrounds)
-import Playgrounds
-#Playground {
-    let ipv6 = "[::1]"
-    let ipv6p = "[::1]:80"
-    let ipv4 = "127.0.0.1"
-    let ipv4p = "127.0.0.1:80"
-
-    _ = IPv4Address.parse(ipv4)
-    _ = IPv4Address.parse(ipv4p)
-    _ = IPv4Address.parse(ipv6)
-    _ = IPv4Address.parse(ipv6p)
-}
-#endif
-*/

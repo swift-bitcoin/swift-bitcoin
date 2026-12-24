@@ -47,12 +47,12 @@ struct InvalidTxTests {
             if includeFlags.contains("DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM") {
                 config.insert(.discourageUpgradableWitnessProgram)
             }
-            let result = tx.verifyScripts(prevouts: prevouts, config: config)
-            #expect(!result)
+            #expect(throws: Transaction.ScriptVerificationError.self) {
+                try tx.verifyScripts(prevouts: prevouts, config: config)
+            }
 
             if !includeFlags.isEmpty {
-                let resultSuccess = tx.verifyScripts(prevouts: prevouts, config: [])
-                #expect(resultSuccess)
+                try tx.verifyScripts(prevouts: prevouts, config: [])
             }
         }
     }

@@ -10,16 +10,16 @@ struct BlockchainServiceTests {
     @Test("Dual blockchain synchronization")
     func dualBlockchainSync() async throws {
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         let alice = try await BlockchainService()
-        let block1_ = try #require(await alice.generateTo(pubkey))
+        let block1_ = try await alice.generateBlock(to: .payToPubkeyHash(pubkey))
         let header1 = block1_.header
 
         let bob = try await BlockchainService()
 
         try await bob.processHeaders([header1])
-        await #expect(bob.headers == 1)
+        await #expect(bob.headerHeight == 1)
 
         let bobMissingBlockIDs = await bob.nextMissingBlocks(max: 2)
         #expect(bobMissingBlockIDs == [header1.id])
@@ -37,16 +37,16 @@ struct BlockchainServiceTests {
     @Test("Blockchain synchronization with traffic limit")
     func trafficLimitBlockchainSync() async throws {
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         let alice = try await BlockchainService()
 
         let bob = try await BlockchainService()
-        await bob.generateTo(pubkey)
+        try await bob.generateBlock(to: .payToPubkeyHash(pubkey))
 
         // TODO-015: Require strictly increasing timestamps in regtest blocks
-        await bob.generateTo(pubkey)
-        await bob.generateTo(pubkey)
+        try await bob.generateBlock(to: .payToPubkeyHash(pubkey))
+        try await bob.generateBlock(to: .payToPubkeyHash(pubkey))
 
         let aliceLocator = await alice.blockLocator()
         #expect(aliceLocator.count == 1)
@@ -55,7 +55,7 @@ struct BlockchainServiceTests {
         #expect(bobHeaders.count == 3)
 
         try await alice.processHeaders(bobHeaders)
-        await #expect(alice.headers == 3)
+        await #expect(alice.headerHeight == 3)
         await #expect(alice.height == 0)
 
         let aliceMissing = await alice.nextMissingBlocks(max: 2)
@@ -65,11 +65,11 @@ struct BlockchainServiceTests {
         #expect(bobBlocks1to2.count == 2)
 
         try await alice.processBlock(bobBlocks1to2[0])
-        await #expect(alice.headers == 3)
+        await #expect(alice.headerHeight == 3)
         await #expect(alice.height == 1)
 
         try await alice.processBlock(bobBlocks1to2[1])
-        await #expect(alice.headers == 3)
+        await #expect(alice.headerHeight == 3)
         await #expect(alice.height == 2)
 
         let aliceMissing2 = await alice.nextMissingBlocks(max: 2)
@@ -79,7 +79,7 @@ struct BlockchainServiceTests {
         #expect(bobBlocks3to3.count == 1)
 
         try await alice.processBlock(bobBlocks3to3[0])
-        await #expect(alice.headers == 3)
+        await #expect(alice.headerHeight == 3)
         await #expect(alice.height == 3)
     }
 
@@ -87,14 +87,14 @@ struct BlockchainServiceTests {
     @Test("Mine and spend") func mineAndSpend() async throws {
         // Generate a secret key, corresponding public key, hash and address.
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         // Instantiate a fresh Bitcoin service (regtest).
         let blockchain = try await BlockchainService()
 
         // Mine 100 blocks so block 1's coinbase output reaches maturity.
         for _ in 0..<100 {
-            await blockchain.generateTo(Script.payToPubkeyHash(pubkey))
+            try await blockchain.generateBlock(to: Script.payToPubkeyHash(pubkey))
         }
 
         // Grab block 1's coinbase transaction and output.
@@ -112,11 +112,11 @@ struct BlockchainServiceTests {
             ])
 
         // Sign the transaction by first calculating the signature hash.
-        let sighash = SignatureHash(tx: unsignedTx, input: 0, sighashType: .all, scriptCode: prevout.script.data).data
+        let sighash = try unsignedTx.legacySignatureHash(input: 0, sighashType: .all, scriptCode: prevout.script)
 
         // Obtain the signature using our secret key and append the signature hash type.
-        let sig = ECDSASignature(hash: sighash, secretKey: secretKey)
-        let sigData = ECDSASignature.Extended(sig, sighashType: .all).data
+        let sig = secretKey.ecdsaSignature(forHash: sighash)
+        let sigData = ECDSASignature.Extended(sig, sighashType: .all).serialized
 
         // Sign our input by including the signature and public key.
         let signedInput = Transaction.Input(
@@ -136,7 +136,7 @@ struct BlockchainServiceTests {
             outs: unsignedTx.outs)
 
         // Make sure the transaction was signed correctly by verifying the scripts.
-        #expect(signedTx.verifyScripts(prevouts: [prevout]))
+        try signedTx.verifyScripts(prevouts: [prevout])
 
         // Submit the signed transaction to the mempool.
         try await blockchain.addTransaction(signedTx)
@@ -144,12 +144,12 @@ struct BlockchainServiceTests {
         #expect(mempoolBefore == 1)
 
         // Let's mine another block to confirm our transaction.
-        let lastBlock = try #require(await blockchain.generateTo(pubkey))
+        let lastBlock = try await blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
         let mempoolAfter = await blockchain.mempool.count
 
         // Verify the mempool is empty once again.
         #expect(mempoolAfter == 0)
-        let blocks = await blockchain.headers + 1
+        let blocks = await blockchain.headerHeight + 1
         #expect(blocks == 102)
         // Verify our transaction was confirmed in a block.
         #expect(lastBlock.txs[1] == signedTx)
@@ -159,10 +159,10 @@ struct BlockchainServiceTests {
     @Test("Coin index excludes provably unspendable outputs")
     func coinIndexExcludesUnspendableOutputs() async throws {
         let secretKey = SecretKey()
-        let pubkey = secretKey.pubkey
+        let pubkey = secretKey.publicKey
 
         let blockchain = try await BlockchainService()
-        let block = try #require(await blockchain.generateTo(pubkey))
+        let block = try await blockchain.generateBlock(to: .payToPubkeyHash(pubkey))
         let coinbaseTx = block.txs[0]
 
         // The coinbase transaction includes a BIP141 witness commitment which is an OP_RETURN data carrier output.
@@ -202,9 +202,9 @@ struct BlockchainServiceTests {
         let genesisBlock = await blockchain.genesisBlock
 
         #expect(consensusParams.powLimit.compact == 0x207f_ffff)
-        #expect(consensusParams.powLimit == Target(hex: "7f" + String(repeating: "ff", count: 31)))
+        #expect(consensusParams.powLimit == Target(displayHex: "7f" + String(repeating: "ff", count: 31)))
 
-        #expect(genesisBlock.target == 0x207f_ffff)
+        #expect(genesisBlock.compactTarget == 0x207f_ffff)
         let genesisDate = genesisBlock.time
         var date = genesisDate
         var calendar = Calendar(identifier: .iso8601)
@@ -218,7 +218,7 @@ struct BlockchainServiceTests {
         for i in 1...15 {
             let minutes = if i < 5 { 4 } else if i < 10 { 2 } else { 4 }
             date = calendar.date(byAdding: .minute, value: minutes, to: date)!
-            let header = try #require(await blockchain.generateTo(pubkey, blockTime: date))
+            let header = try await blockchain.generateBlock(to: .payToPubkeyHash(pubkey), blockTime: date)
             let expectedTarget =
                 if (1...4).contains(i) {
                     0x207f_ffff // 0x7fffff0000000000000000000000000000000000000000000000000000000000
@@ -229,7 +229,7 @@ struct BlockchainServiceTests {
                 } else {
                     0x1f1e_9351 // 0x001e935100000000000000000000000000000000000000000000000000000000
                 }
-            #expect(header.target == expectedTarget)
+            #expect(header.compactTarget == expectedTarget)
         }
     }
 }

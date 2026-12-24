@@ -33,8 +33,8 @@ extension Descriptor {
         if let hash = descriptor.firstIndex(of: "#") {
             body = descriptor[..<hash]
             let checksum = descriptor[descriptor.index(after: hash)...]
-            guard checksum.count == 8, Self.checksum(String(body)) == checksum else { throw .invalidChecksum }
-        } else if Self.checksum(descriptor).isEmpty {
+            guard checksum.count == 8, Self.checksum(String(body)) == String(checksum) else { throw .invalidChecksum }
+        } else if Self.checksum(descriptor) == nil {
             throw .invalidCharacter
         }
         guard let (name, args) = Self.call(body) else { throw .invalidSyntax }

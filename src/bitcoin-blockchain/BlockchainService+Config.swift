@@ -2,6 +2,7 @@ public import struct BitcoinBase.FeeRate
 public import struct BitcoinBase.Transaction
 
 extension BlockchainService {
+    /// How a blockchain service stores its data and which transactions its mempool accepts.
     public struct Config: Sendable {
         /// Where to read and store data from.
         ///

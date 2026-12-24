@@ -19,4 +19,23 @@ enum DifferentialIndex {
         guard index <= max else { throw .outOfRange }
         return index
     }
+
+    /// Returns whether `indexes` can be encoded: ascending, without repeats, from 0 to ``max``.
+    static func isValid(_ indexes: some Sequence<Int>) -> Bool {
+        var previous = -1
+        for index in indexes {
+            guard index > previous, index <= max else { return false }
+            previous = index
+        }
+        return true
+    }
+
+    /// Encodes `indexes` as their differences.
+    static func differences(_ indexes: some Sequence<Int>) -> [VarInt] {
+        var previous = -1
+        return indexes.map { index in
+            defer { previous = index }
+            return VarInt(index - previous - 1)
+        }
+    }
 }

@@ -6,8 +6,8 @@ import struct BinaryParsing.ParserSpan
 /// Bitcoin SCRIPT execution runtime.
 ///
 /// Use a single `ScriptRuntime` instance to run multiple scripts sequentially.
-public struct ScriptRuntime {
-    public init(
+package struct ScriptRuntime {
+    package init(
         _ config: ScriptConfig = .standard, tx: Transaction = .dummy, input: Int = 0, prevouts: [TransactionOutput] = []
     ) {
         self.config = config
@@ -17,13 +17,13 @@ public struct ScriptRuntime {
         self.sigVersion = .base
     }
 
-    public let config: ScriptConfig
-    public let tx: Transaction
-    public let prevouts: [TransactionOutput]
-    public private(set) var sigVersion: SigVersion
+    package let config: ScriptConfig
+    package let tx: Transaction
+    package let prevouts: [TransactionOutput]
+    package private(set) var sigVersion: SigVersion
 
     // Internal state
-    public internal(set) var input: Int {
+    package internal(set) var input: Int {
         didSet {
             reset()
         }
@@ -39,12 +39,12 @@ public struct ScriptRuntime {
 
     let keyVersion: UInt8? = 0
 
-    public private(set) var script: Script = .empty
-    public internal(set) var stack: [[UInt8]] = []
+    package private(set) var script: Script = .empty
+    package internal(set) var stack: [[UInt8]] = []
 
-    public private(set) var programCounter = 0
-    public private(set) var opIndex = 0
-    public internal(set) var nonPushOps = 0
+    package private(set) var programCounter = 0
+    package private(set) var opIndex = 0
+    package internal(set) var nonPushOps = 0
 
     /// BIP342: Tapscript signature operations budget.
     /// Sigops limit The sigops in tapscripts do not count towards the block-wide limit of 80000 (weighted). Instead, there is a per-script sigops budget. The budget equals 50 + the total serialized size in bytes of the transaction input's witness (including the CompactSize prefix). Executing a signature opcode (OP_CHECKSIG, OP_CHECKSIGVERIFY, or OP_CHECKSIGADD) with a non-empty signature decrements the budget by 50. If that brings the budget below zero, the script fails immediately. Signature opcodes with unknown public key type and non-empty signature are also counted.
@@ -99,10 +99,10 @@ public struct ScriptRuntime {
     }
 
     /// Evaluates the script with a new stack. All previous mutable state is reset.
-    public mutating func run(
+    package mutating func run(
         _ newScript: Script, stack newStack: [[UInt8]] = [], sigVersion newSigVersion: SigVersion? = nil,
         leafVersion: UInt8? = nil, tapLeafHash: [UInt8]? = nil
-    ) throws {
+    ) throws(ScriptError) {
         reset()
         script = newScript
         stack = newStack
@@ -183,7 +183,7 @@ public struct ScriptRuntime {
     }
 
     /// Support for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`. Legacy scripts only.
-    func getScriptCode(sigs: [[UInt8]]) throws -> [UInt8] {
+    func getScriptCode(sigs: [[UInt8]]) throws(ScriptError) -> [UInt8] {
         precondition(sigVersion == .base)
         let scriptData = lastCodeSeparatorOffset.map { Array(script.data.dropFirst($0 + 1)) } ?? script.data
 
@@ -194,8 +194,10 @@ public struct ScriptRuntime {
         while offset < bytes.byteCount {
             var input = ParserSpan(bytes.extracting(offset..<bytes.byteCount))
             guard let op = try? Script.Operation(parsing: &input) else {
-                preconditionFailure()
-                // TODO-027: Define scriptCode behavior for undecodable scripts
+                // As in Bitcoin Core's `FindAndDelete` and script code serialization, bytes from the first one that
+                // doesn't parse are kept as they are.
+                scriptCode.append(contentsOf: scriptData[offset...])
+                break
             }
 
             var operationContainsSignature = false
@@ -219,14 +221,15 @@ public struct ScriptRuntime {
     }
 
     /// BIP342
-    mutating func checkSigopBudget() throws {
+    mutating func checkSigopBudget() throws(ScriptError) {
         sigopBudget -= Script.sigopBudgetDecrement
         if sigopBudget < 0 { throw ScriptError.sigopBudgetExceeded }
     }
 
     // TODO-028: Expose public interpreter that enforces script limits
-    private mutating func execute(_ op: Script.Operation) throws {
-        op.operationPreconditions()
+    private mutating func execute(_ op: Script.Operation) throws(ScriptError) {
+        // Parsed operations always are; one built by hand may not be.
+        guard op.isEncodable else { throw ScriptError.unknownOperation }
 
         // If branch consideration
         if !evaluateBranch {
@@ -354,14 +357,14 @@ public struct ScriptRuntime {
         }
     }
 
-    mutating func getUnaryNumericParam() throws -> ScriptNumber {
+    mutating func getUnaryNumericParam() throws(ScriptError) -> ScriptNumber {
         let first = try getUnaryParam()
         let minimal = config.contains(.minimalData)
         let a = try ScriptNumber(first, minimal: minimal)
         return a
     }
 
-    mutating func getUnaryParam(keep: Bool = false) throws -> [UInt8] {
+    mutating func getUnaryParam(keep: Bool = false) throws(ScriptError) -> [UInt8] {
         guard let param = stack.last else {
             throw ScriptError.missingStackArgument
         }
@@ -369,7 +372,7 @@ public struct ScriptRuntime {
         return param
     }
 
-    mutating func getBinaryNumericParams() throws -> (ScriptNumber, ScriptNumber) {
+    mutating func getBinaryNumericParams() throws(ScriptError) -> (ScriptNumber, ScriptNumber) {
         let (first, second) = try getBinaryParams()
         let minimal = config.contains(.minimalData)
         let a = try ScriptNumber(first, minimal: minimal)
@@ -377,7 +380,7 @@ public struct ScriptRuntime {
         return (a, b)
     }
 
-    mutating func getBinaryParams() throws -> ([UInt8], [UInt8]) {
+    mutating func getBinaryParams() throws(ScriptError) -> ([UInt8], [UInt8]) {
         guard stack.count > 1 else {
             throw ScriptError.missingStackArgument
         }
@@ -386,7 +389,7 @@ public struct ScriptRuntime {
         return (first, second)
     }
 
-    mutating func getTernaryNumericParams() throws -> (ScriptNumber, ScriptNumber, ScriptNumber) {
+    mutating func getTernaryNumericParams() throws(ScriptError) -> (ScriptNumber, ScriptNumber, ScriptNumber) {
         let (first, second, third) = try getTernaryParams()
         let minimal = config.contains(.minimalData)
         let a = try ScriptNumber(first, minimal: minimal)
@@ -395,7 +398,7 @@ public struct ScriptRuntime {
         return (a, b, c)
     }
 
-    mutating func getTernaryParams() throws -> ([UInt8], [UInt8], [UInt8]) {
+    mutating func getTernaryParams() throws(ScriptError) -> ([UInt8], [UInt8], [UInt8]) {
         guard stack.count > 2 else {
             throw ScriptError.missingStackArgument
         }
@@ -404,7 +407,7 @@ public struct ScriptRuntime {
         return (first, second, third)
     }
 
-    mutating func getQuaternaryParams() throws -> ([UInt8], [UInt8], [UInt8], [UInt8]) {
+    mutating func getQuaternaryParams() throws(ScriptError) -> ([UInt8], [UInt8], [UInt8], [UInt8]) {
         guard stack.count > 3 else {
             throw ScriptError.missingStackArgument
         }
@@ -413,7 +416,7 @@ public struct ScriptRuntime {
         return (first, second, third, fourth)
     }
 
-    mutating func getSenaryParams() throws -> ([UInt8], [UInt8], [UInt8], [UInt8], [UInt8], [UInt8]) {
+    mutating func getSenaryParams() throws(ScriptError) -> ([UInt8], [UInt8], [UInt8], [UInt8], [UInt8], [UInt8]) {
         guard stack.count > 5 else {
             throw ScriptError.missingStackArgument
         }

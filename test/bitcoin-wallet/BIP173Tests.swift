@@ -21,16 +21,17 @@ struct BIP173Tests {
             "?1ezyfcl",
         ])
     func validChecksum(valid: String) throws {
-        let decoded = try Bech32Decoder(.bech32).decode(valid)
-        #expect(!decoded.hrp.isEmpty, "Empty result for \"\(valid)\"")
-        let recoded = Bech32Encoder(.bech32).encode(decoded.hrp, values: decoded.checksum)
+        let decoded = try Bech32.decode(valid, variant: .bech32)
+        #expect(!decoded.humanReadablePart.isEmpty, "Empty result for \"\(valid)\"")
+        let recoded = try Bech32.encode(
+            humanReadablePart: decoded.humanReadablePart, values: decoded.values, variant: .bech32)
         #expect(valid.lowercased() == recoded.lowercased(), "Roundtrip encoding failed: \(valid) != \(recoded)")
     }
 
     @Test(
         "Invalid checksum",
         arguments: [
-            (" 1nwldj5", Bech32Decoder.Error.nonPrintableCharacter),
+            (" 1nwldj5", Bech32.Error.nonPrintableCharacter),
             ("\u{7f}1axkwrx", .nonPrintableCharacter),
             (
                 "an84characterslonghumanreadablepartthatcontainsthenumber1andtheexcludedcharactersbio1569pvx",
@@ -44,9 +45,9 @@ struct BIP173Tests {
             ("10a06t8", .incorrectHrpSize),
             ("1qzzfhee", .incorrectHrpSize),
         ])
-    func invalidChecksum(encoded: String, reason: Bech32Decoder.Error) {
+    func invalidChecksum(encoded: String, reason: Bech32.Error) {
         #expect(throws: reason) {
-            try Bech32Decoder(.bech32).decode(encoded)
+            try Bech32.decode(encoded, variant: .bech32)
         }
     }
 

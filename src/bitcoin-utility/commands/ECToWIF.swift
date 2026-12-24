@@ -25,7 +25,7 @@ struct ECToWIF: ParsableCommand {
         guard let secretKey = SecretKey(secretKeyData) else {
             throw ValidationError("Invalid secret key data: secretKey")
         }
-        let result = secretKey.toWIF(compressedPubkeys: compressedPubkeys, mainnet: network == .mainnet)
+        let result = SecretKey.WIF(secretKey, isCompressed: compressedPubkeys, mainnet: network == .mainnet).serialized
         print(result)
     }
 }

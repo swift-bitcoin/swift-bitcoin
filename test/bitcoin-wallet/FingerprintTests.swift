@@ -13,7 +13,7 @@ struct FingerprintTests {
         #expect(fingerprint.bytes == [0x34, 0x42, 0x19, 0x3e])
         #expect(fingerprint.description == "3442193e")
         // A child records its parent's fingerprint, and a master key has the zero fingerprint as its parent.
-        #expect(Self.master.derive(child: 0, harden: true).parentFingerprint == fingerprint)
+        #expect(try Self.master.derived(at: 0, hardened: true).parentFingerprint == fingerprint)
         #expect(Self.master.parentFingerprint == .zero)
         #expect(Fingerprint.zero.bytes == [0, 0, 0, 0])
         // The serialized child key has the parent fingerprint's bytes, in order: m/0H of test vector 1.
@@ -35,7 +35,7 @@ struct FingerprintTests {
 
     @Test("A descriptor's key origin and a derivation path have the master key's fingerprint")
     func origins() throws {
-        let account = Self.master.derive(child: 84, harden: true)
+        let account = try Self.master.derived(at: 84, hardened: true)
         let text = "[3442193e/84h]\(account.neutered.serialized)/0/*"
         let key = try DescriptorKey(text)
         #expect(key.origin?.fingerprint == Self.master.fingerprint)

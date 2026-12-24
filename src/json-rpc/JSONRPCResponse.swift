@@ -1,8 +1,8 @@
-public import struct Foundation.UUID
+package import struct Foundation.UUID
 
-public struct JSONRPCResponse: Codable, Sendable {
-    public struct Error: Swift.Error, Codable, Equatable, Sendable {
-        public enum ErrorCode: Int, Codable, Sendable {
+package struct JSONRPCResponse: Codable, Sendable {
+    package struct Error: Swift.Error, Codable, Equatable, Sendable {
+        package enum ErrorCode: Int, Codable, Sendable {
             case parseError = -32700
             case invalidRequest = -32600
             case methodNotFound = -32601
@@ -11,25 +11,25 @@ public struct JSONRPCResponse: Codable, Sendable {
             case other = -32000
         }
 
-        public enum CodingKeys: CodingKey {
+        package enum CodingKeys: CodingKey {
             case code, message, data
         }
 
-        public init(_ code: ErrorCode, _ message: String) {
+        package init(_ code: ErrorCode, _ message: String) {
             self.code = code
             self.message = message
         }
 
-        public init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             code = try container.decode(ErrorCode.self, forKey: .code)
             message = try container.decode(String.self, forKey: .message)
         }
 
-        public var code: ErrorCode
-        public var message: String
+        package var code: ErrorCode
+        package var message: String
 
-        public func encode(to encoder: any Encoder) throws {
+        package func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(code, forKey: .code)
             try container.encode(message, forKey: .message)
@@ -37,23 +37,23 @@ public struct JSONRPCResponse: Codable, Sendable {
         }
     }
 
-    public enum CodingKeys: CodingKey {
+    package enum CodingKeys: CodingKey {
         case jsonrpc, id, result, error
     }
 
-    public init(id: UUID, result: Result) {
+    package init(id: UUID, result: Result) {
         self.id = id
         self.result = result
         self.error = nil
     }
 
-    public init(id: UUID, error: Error) {
+    package init(id: UUID, error: Error) {
         self.id = id
         self.result = nil
         self.error = error
     }
 
-    public init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let jsonrpc = try container.decode(String.self, forKey: .jsonrpc)
         guard jsonrpc == JSONRPCRequest.jsonRPCVersion else {
@@ -70,11 +70,11 @@ public struct JSONRPCResponse: Codable, Sendable {
         error = try container.decodeIfPresent(Error.self, forKey: .error)
     }
 
-    public let id: UUID
-    public let result: Result?
-    public var error: Error?
+    package let id: UUID
+    package let result: Result?
+    package var error: Error?
 
-    public func encode(to encoder: any Encoder) throws {
+    package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(JSONRPCRequest.jsonRPCVersion, forKey: .jsonrpc)
         try container.encode(id, forKey: .id)

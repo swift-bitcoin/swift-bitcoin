@@ -12,20 +12,24 @@ public import struct BitcoinBase.Transaction
 public import struct BitcoinCrypto.PublicKey
 public import struct BitcoinCrypto.SHA256d // Internal
 
+/// The consensus rules of a Bitcoin network: proof of work, subsidy, genesis block and soft fork activation heights.
+///
+/// Use one of the presets, ``mainnet``, ``testnet``, ``regtest`` or ``signet(challenge:)``, to create a
+/// ``BlockchainService``.
 public struct ConsensusParams: Sendable {
-    public struct ChainData: Sendable {
-        public init(time: Int = 0, txCount: Int = 0, txRate: Double = 0) {
+    package struct ChainData: Sendable {
+        package init(time: Int = 0, txCount: Int = 0, txRate: Double = 0) {
             self.time = time
             self.txCount = txCount
             self.txRate = txRate
         }
 
-        public let time: Int
-        public let txCount: Int
-        public let txRate: Double
+        package let time: Int
+        package let txCount: Int
+        package let txRate: Double
     }
 
-    public init(
+    package init(
         chain: String = "mainnet",
         magicBytes: Int = 0xd9b4_bef9, // Sent/stored as little endian `[0xf9, 0xbe, 0xb4, 0xd9]`
         powLimit: InlineArray<32, UInt8> = [
@@ -39,7 +43,7 @@ public struct ConsensusParams: Sendable {
         preventBlockStorms: Bool = false,
         blockSubsidy: Amount = 5_000_000_000,
         genesisMessage: String = "The Times 03/Jan/2009 Chancellor on brink of second bailout for banks",
-        genesisScript: Script = [.pushBytes(PublicKey.satoshi.uncompressedData!), .checkSig],
+        genesisScript: Script = [.pushBytes(PublicKey.satoshi.x963Representation), .checkSig],
         genesisReward: Amount = 5_000_000_000,
         genesisBlockTime: Int = 1_231_006_505,
         genesisBlockNonce: Int = 2_083_236_893,
@@ -109,16 +113,26 @@ public struct ConsensusParams: Sendable {
         self.signetChallenge = signetChallenge
     }
 
-    /// The chain identifier: mainnet, testnet, signet, regtest
+    /// The chain's name: `mainnet`, `testnet4`, `signet` or `regtest`.
     public let chain: String
 
-    /// Used for block files.
+    /// The network magic, which starts every peer-to-peer message and every record in the block files, as a
+    /// little-endian integer.
     public let magicBytes: Int
 
+    /// The easiest target a block may have.
     public let powLimit: Target
+
+    /// The time, in seconds, that a difficulty adjustment interval should take: two weeks on mainnet.
     public let powTargetTimespan: Int
+
+    /// The time, in seconds, that a block should take: 10 minutes.
     public let powTargetSpacing: Int
+
+    /// Whether a block may have the easiest target when it comes more than 20 minutes after its parent, as on testnet.
     public let powAllowMinDifficultyBlocks: Bool
+
+    /// Whether the difficulty never adjusts, as on regtest.
     public let powNoRetargeting: Bool
 
     /// BIP94 rule 2 and 3. Testnet 4's "Block Storm" fix and "Time Warp Attack" mitigation.
@@ -127,25 +141,39 @@ public struct ConsensusParams: Sendable {
     ///
     public let preventBlockStorms: Bool
 
-    /// The initial block subsidy which defaults to 5 billion satoshis or 50 bitcoins.
-    public var blockSubsidy = Amount(5_000_000_000)
+    /// The initial block subsidy: 5 billion satoshis, or 50 bitcoins.
+    public package(set) var blockSubsidy = Amount(5_000_000_000)
 
+    /// The message in the genesis block's coinbase input.
     public let genesisMessage: String
+
+    /// The genesis block's coinbase output script.
     public let genesisScript: Script
+
+    /// The genesis block's coinbase output amount.
     public let genesisReward: Amount
+
+    /// The genesis block's time, in seconds since 1970.
     public let genesisBlockTime: Int
+
+    /// The genesis block's nonce.
     public let genesisBlockNonce: Int
+
+    /// The genesis block's target, in compact form.
     public let genesisBlockTarget: Int
 
+    /// A block whose ancestors' scripts are assumed valid and not verified, or `nil` to verify every script.
     public let assumeValid: BlockHash?
 
-    /// Big endian, 32 bytes (256 bit) number.
-    public var minChainwork: Chainwork // [UInt8] // TODO-031: Use a fixed-width type for minChainwork
+    /// The least total work a chain needs to be considered synchronized; while syncing, headers of a chain with
+    /// less work aren't trusted.
+    public package(set) var minChainwork: Chainwork
     let chainData: ChainData
 
     /// The number of blocks needed to be mined until a coinbase output may be spent. Defaults to 100.
     public let coinbaseMaturity: Int
 
+    /// The number of blocks after which the block subsidy halves: 210,000 on mainnet.
     public let subsidyHalvingInterval: Int
     // consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains
     // consensus.nMinerConfirmationWindow = 144; // Faster than normal for regtest (144 instead of 2016)
@@ -173,13 +201,15 @@ public struct ConsensusParams: Sendable {
     /// Analog to `script_flag_exceptions` in Core
     public let scriptConfigExceptions: [BlockHash: ScriptConfig]
 
-    public var signetChallenge: Script?
+    /// The script that signs a signet block (BIP325), or `nil` when the chain isn't a signet.
+    public package(set) var signetChallenge: Script?
 
+    /// The number of blocks between difficulty adjustments: 2016 on mainnet.
     public var difficultyAdjustmentInterval: Int {
         powTargetTimespan / powTargetSpacing
     }
 
-    public var genesisTxParams: Transaction.GenesisParams {
+    package var genesisTxParams: Transaction.GenesisParams {
         .init(
             timestampMessage: genesisMessage,
             reward: genesisReward,
@@ -187,10 +217,10 @@ public struct ConsensusParams: Sendable {
         )
     }
 
+    /// The main Bitcoin network.
     public static let mainnet = Self()
 
-    /// Testnet (v4)
-    /// BIP94
+    /// Testnet 4 (BIP94).
     public static let testnet = Self(
         chain: "testnet4",
         magicBytes: 0x283f_161c, // Sent/stored as little endian `[0x1c, 0x16, 0x3f, 0x28]`
@@ -233,6 +263,8 @@ public struct ConsensusParams: Sendable {
         scriptConfigExceptions: [:] // For testnet3 there would be one exception but this is testnet 4
     )
 
+    /// The regression test network: trivial proof of work and every soft fork active from the start, for local
+    /// testing.
     public static let regtest = Self(
         chain: "regtest",
         magicBytes: 0xdab5_bffa, // Sent/stored as little endian `[0xfa, 0xbf, 0xb5, 0xda]`
@@ -261,13 +293,16 @@ public struct ConsensusParams: Sendable {
         scriptConfigExceptions: [:]
     )
 
-    public static func signet(options: SignetOptions = .init()) -> Self {
+    /// A signet (BIP325): the default public signet, or a custom one whose blocks `challenge` signs.
+    ///
+    /// - Parameter challenge: The script that signs every block of a custom signet; `nil` for the default signet.
+    public static func signet(challenge: Script? = nil) -> Self {
         let resolvedChallenge: Script
         let assumeValid: BlockHash?
         let minChainwork: InlineArray<32, UInt8>
         let chainData: ChainData
 
-        if let challenge = options.challenge {
+        if let challenge {
             resolvedChallenge = challenge
             assumeValid = nil
             minChainwork = .init(repeating: 0)
@@ -389,10 +424,12 @@ public struct ConsensusParams: Sendable {
     // TODO-034: Add testnet consensus parameters
 }
 
-public struct SignetOptions {
-    public init(challenge: Script? = nil) {
-        self.challenge = challenge
-    }
-
-    let challenge: Script?
+extension PublicKey {
+    /// The uncompressed key that the genesis block's coinbase output pays to.
+    @usableFromInline static let satoshi = PublicKey(uncompressed: [
+        0x04, 0x67, 0x8a, 0xfd, 0xb0, 0xfe, 0x55, 0x48, 0x27, 0x19, 0x67, 0xf1, 0xa6, 0x71, 0x30, 0xb7, 0x10, 0x5c,
+        0xd6, 0xa8, 0x28, 0xe0, 0x39, 0x09, 0xa6, 0x79, 0x62, 0xe0, 0xea, 0x1f, 0x61, 0xde, 0xb6, 0x49, 0xf6, 0xbc,
+        0x3f, 0x4c, 0xef, 0x38, 0xc4, 0xf3, 0x55, 0x04, 0xe5, 0x1e, 0xc1, 0x12, 0xde, 0x5c, 0x38, 0x4d, 0xf7, 0xba,
+        0x0b, 0x8d, 0x57, 0x8a, 0x4c, 0x70, 0x2b, 0x6b, 0xf1, 0x1d, 0x5f,
+    ])!
 }

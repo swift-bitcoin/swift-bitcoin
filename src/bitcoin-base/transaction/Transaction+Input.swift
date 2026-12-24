@@ -1,8 +1,8 @@
 import Foundation
 
-public import struct BinaryParsing.ParserSpan
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
+package import struct BinaryParsing.ParserSpan
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
 
 extension Transaction {
     /// A single input belonging to a ``Transaction``.
@@ -44,20 +44,20 @@ extension Transaction {
 
 /// Binary codable extensions.
 extension Transaction.Input: BinaryCodable {
-    public init(parsing input: inout ParserSpan, format: Never?) throws {
+    package init(parsing input: inout ParserSpan, format: Never?) throws {
         outpoint = try Outpoint(parsing: &input)
         script = try Script(parsing: &input, format: .prefixed)
         sequence = try Sequence(parsing: &input)
         witness = []
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+    package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
         counter.count(outpoint)
         script.countBytes(into: &counter, format: .prefixed)
         counter.count(sequence)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+    package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         try outpoint.encode(into: &out)
         try script.encode(into: &out, format: .prefixed)
         try sequence.encode(into: &out)

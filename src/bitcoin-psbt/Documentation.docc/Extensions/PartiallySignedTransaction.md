@@ -9,8 +9,9 @@
 
 ### Reading and writing PSBTs
 
-- ``init(_:)-([UInt8])``
+- ``init(_:)-(Collection<UInt8>)``
 - ``init(base64:)``
+- ``serialized``
 - ``base64``
 - ``description``
 - ``init(parsing:format:)``
@@ -92,9 +93,4 @@
 ### Taproot fields
 
 - ``TapScriptSignatureKey``
-- ``TapLeafScript``
 - ``TapKeySource``
-- ``TapTreeLeaf``
-- ``ControlBlock``
-- ``TapLeafHash``
-- ``TapNodeHash``

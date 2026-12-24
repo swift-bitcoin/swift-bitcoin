@@ -20,7 +20,7 @@ struct BlockTests {
         let genesisTx = genesisBlock.txs[0]
         let genesisTx2 = Transaction.genesis(ConsensusParams.mainnet.genesisTxParams)
         #expect(genesisTx == genesisTx2)
-        #expect(genesisTx.idHex == expectedGenesisTxHash)
+        #expect(genesisTx.id.displayHex == expectedGenesisTxHash)
 
         let genesisBlockData = genesisBlock.data(binaryFormat: .file(magicBytes: ConsensusParams.mainnet.magicBytes))
         #expect(genesisBlockData.hex == expectedBlockData)
@@ -28,7 +28,7 @@ struct BlockTests {
         let genesisBlockRedeserialized = try Block(
             genesisBlockData, binaryFormat: .file(magicBytes: ConsensusParams.mainnet.magicBytes))
         #expect(genesisBlockRedeserialized == genesisBlock)
-        #expect(genesisBlock.idHex == expectedBlockHash)
+        #expect(genesisBlock.id.displayHex == expectedBlockHash)
     }
 
     /// Tests the creation of the genesis block and genesis coinbase transaction.
@@ -44,14 +44,14 @@ struct BlockTests {
         let genesisBlock = await blockchain.genesisBlock
         let genesisTx = genesisBlock.txs[0]
 
-        #expect(genesisTx.idHex == expectedGenesisTxHash)
+        #expect(genesisTx.id.displayHex == expectedGenesisTxHash)
 
         let genesisBlockData = genesisBlock.data
         #expect(genesisBlockData.hex == expectedBlockData)
 
         let genesisBlockRedeserialized = try Block(genesisBlockData)
         #expect(genesisBlockRedeserialized == genesisBlock)
-        #expect(genesisBlock.idHex == expectedBlockHash)
+        #expect(genesisBlock.id.displayHex == expectedBlockHash)
 
         // Short transaction ID
         // TODO-018: Replace self-derived block IDs with known-good vectors
@@ -187,8 +187,8 @@ struct BlockTests {
             ])) // Testnet p2pkh address  miueyHbQ33FDcjCYZpVJdC7VBbaVQzAUg5
 
         let blockchain = try await BlockchainService()
-        let block = try #require(
-            await blockchain.generateTo(pubkey, blockTime: .init(timeIntervalSince1970: 1_704_890_713)))
+        let block = try await blockchain.generateBlock(
+            to: .payToPubkeyHash(pubkey), blockTime: .init(timeIntervalSince1970: 1_704_890_713))
 
         let coinbaseTx = block.txs[0]
         let expectedWitnessCommitmentHash =
@@ -199,7 +199,7 @@ struct BlockTests {
         #expect(coinbaseTx.data == expectedCoinbaseTxData)
         #expect(block == expectedBlock)
         #expect(block.data == expectedBlockData)
-        #expect(block.idHex == expectedBlockHash)
+        #expect(block.id.displayHex == expectedBlockHash)
 
         // Short transaction ID
         // TODO-018: Replace self-derived block IDs with known-good vectors
@@ -213,10 +213,10 @@ struct BlockTests {
         let emptyBlock = Block(
             previous: .zero,
             merkleRoot: .zero,
-            target: 0x207f_ffff,
+            compactTarget: 0x207f_ffff,
             nonce: 2,
             txs: []
-        )
+        )!
         let blockRoundTrip = try Block(emptyBlock.data)
         #expect(blockRoundTrip == emptyBlock)
     }

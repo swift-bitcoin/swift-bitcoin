@@ -14,10 +14,10 @@ struct DocumentationExampleTests {
     func gettingStarted() throws {
         // The signer holds the key; the wallet knows only its address, and the transaction that paid it.
         let secretKey = SecretKey()
-        let address = SegwitAddress(secretKey.pubkey)
+        let address = SegwitAddress(secretKey.publicKey)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [address.out(100_000)])
-        let recipient = SegwitAddress(SecretKey().pubkey)
-        let change = SegwitAddress(SecretKey().pubkey)
+        let recipient = SegwitAddress(SecretKey().publicKey)
+        let change = SegwitAddress(SecretKey().publicKey)
 
         // Creator.
         let unsigned = Transaction(
@@ -42,7 +42,7 @@ struct DocumentationExampleTests {
         let failures = signed.finalize()
         #expect(failures.isEmpty)
         let transaction = try signed.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [funding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [funding.outs[0]])
     }
 
     @Test("Getting Started: handling errors")
@@ -69,14 +69,14 @@ struct DocumentationExampleTests {
     func multipleSigners() throws {
         let alice = SecretKey()
         let bob = SecretKey()
-        let witnessScript = Script.payToMultisig(2, of: alice.pubkey, bob.pubkey)
+        let witnessScript = Script.payToMultisig(2, of: alice.publicKey, bob.publicKey)!
         let funding = Transaction(
             ins: [.init(outpoint: .coinbase)],
             outs: [.init(value: 100_000, script: .payToWitnessScriptHash(witnessScript))])
         let unsigned = Transaction(
             version: .v2,
             ins: [.init(outpoint: funding.outpoint(0))],
-            outs: [.init(value: 99_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey))])
+            outs: [.init(value: 99_000, script: .payToWitnessPubkeyHash(SecretKey().publicKey))])
 
         // The coordinator creates and updates the PSBT.
         var psbt = try PartiallySignedTransaction(unsigned)
@@ -84,8 +84,8 @@ struct DocumentationExampleTests {
         psbt[input: 0].witnessScript = witnessScript
         let aliceMaster = Fingerprint("d34db33f")! // The fingerprints of their master keys.
         let bobMaster = Fingerprint("b0b0b0b0")!
-        psbt[input: 0].derivationPaths[alice.pubkey] = DerivationPath(fingerprint: aliceMaster, indices: [0, 7])
-        psbt[input: 0].derivationPaths[bob.pubkey] = DerivationPath(fingerprint: bobMaster, indices: [0, 3])
+        psbt[input: 0].derivationPaths[alice.publicKey] = DerivationPath(fingerprint: aliceMaster, indices: [0, 7])
+        psbt[input: 0].derivationPaths[bob.publicKey] = DerivationPath(fingerprint: bobMaster, indices: [0, 3])
 
         // Each signer signs its own copy.
         var signedByAlice = psbt
@@ -98,7 +98,7 @@ struct DocumentationExampleTests {
         #expect(combined.ins[0].partialSignatures.count == 2)
         #expect(combined.finalize().isEmpty)
         let transaction = try combined.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [funding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [funding.outs[0]])
 
         // Conflicts.
         var resigned = psbt
@@ -126,9 +126,10 @@ struct DocumentationExampleTests {
         let bob = SecretKey()
         let alicesFunding = Transaction(
             ins: [.init(outpoint: .coinbase)],
-            outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(alice.pubkey))])
+            outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(alice.publicKey))])
         let bobsFunding = Transaction(
-            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 70_000, script: .payToWitnessPubkeyHash(bob.pubkey))]
+            ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 70_000, script: .payToWitnessPubkeyHash(bob.publicKey))]
         )
 
         // The creator lets constructors add inputs and outputs.
@@ -136,9 +137,9 @@ struct DocumentationExampleTests {
 
         // Alice adds her input and output, and then Bob his.
         try psbt.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPreviousOutput: alicesFunding.outs[0]))
-        try psbt.appendOutput(.init(value: 49_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey)))
+        try psbt.appendOutput(.init(value: 49_000, script: .payToWitnessPubkeyHash(SecretKey().publicKey)))
         try psbt.appendInput(.init(outpoint: bobsFunding.outpoint(0), witnessPreviousOutput: bobsFunding.outs[0]))
-        try psbt.appendOutput(.init(value: 69_000, script: .payToWitnessPubkeyHash(SecretKey().pubkey)))
+        try psbt.appendOutput(.init(value: 69_000, script: .payToWitnessPubkeyHash(SecretKey().publicKey)))
 
         // Done: no more inputs or outputs.
         try psbt.disallowModifying([.inputs, .outputs])
@@ -148,7 +149,7 @@ struct DocumentationExampleTests {
         try psbt.sign(input: 1, using: bob)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]])
     }
 
     @Test("Constructing together: an offer signed before it's complete")
@@ -157,15 +158,16 @@ struct DocumentationExampleTests {
         let bob = SecretKey()
         let alicesFunding = Transaction(
             ins: [.init(outpoint: .coinbase)],
-            outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(alice.pubkey))])
+            outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(alice.publicKey))])
         let bobsFunding = Transaction(
-            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 10_500, script: .payToWitnessPubkeyHash(bob.pubkey))]
+            ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 10_500, script: .payToWitnessPubkeyHash(bob.publicKey))]
         )
 
         // Alice spends 50,000 satoshis to be paid 60,000: she signs her input with only the output it pays.
         var offer = try PartiallySignedTransaction(modifiable: [.inputs, .outputs])
         try offer.appendInput(.init(outpoint: alicesFunding.outpoint(0), witnessPreviousOutput: alicesFunding.outs[0]))
-        try offer.appendOutput(.init(value: 60_000, script: .payToWitnessPubkeyHash(alice.pubkey)))
+        try offer.appendOutput(.init(value: 60_000, script: .payToWitnessPubkeyHash(alice.publicKey)))
         offer[input: 0].sighashType = .sighash(.singleAnyCanPay)
         try offer.sign(input: 0, using: alice, allowing: [.singleAnyCanPay])
         // Inputs may still be added, but no outputs.
@@ -178,21 +180,22 @@ struct DocumentationExampleTests {
 
         #expect(offer.finalize().isEmpty)
         let transaction = try offer.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]]))
+        try transaction.verifyScripts(prevouts: [alicesFunding.outs[0], bobsFunding.outs[0]])
     }
 
     @Test("Constructing together: sequences, unique IDs and versions")
     func constructingVersions() throws {
         let key = SecretKey()
         let funding = Transaction(
-            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(key.pubkey))]
+            ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(key.publicKey))]
         )
         var psbt = try PartiallySignedTransaction(
             fallbackLocktime: .disabled,
             ins: [.init(outpoint: funding.outpoint(0), witnessPreviousOutput: funding.outs[0])],
-            outs: [.init(value: 49_000, script: .payToWitnessPubkeyHash(key.pubkey))])
+            outs: [.init(value: 49_000, script: .payToWitnessPubkeyHash(key.publicKey))])
         let id = try psbt.uniqueID
-        try psbt.setSequence(.init(0xffff_fffd), ofInput: 0)
+        try psbt.setSequence(Transaction.Input.Sequence(rawValue: 0xffff_fffd)!, ofInput: 0)
         #expect(try psbt.uniqueID == id)
 
         // A wallet that only reads version 0 PSBTs.
@@ -206,7 +209,7 @@ struct DocumentationExampleTests {
     @Test("Descriptors: a taproot input, updated from its descriptor")
     func descriptorsTaproot() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let account = master.derive(child: 86, harden: true)
+        let account = try master.derived(at: 86, hardened: true)
         let descriptor = try Descriptor(parsing: "tr(\(account.neutered.serialized)/0/*)").derived(at: 0)
         let previousOutput = TransactionOutput(value: 100_000, script: descriptor.outputScript!)
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [previousOutput])
@@ -223,14 +226,14 @@ struct DocumentationExampleTests {
         try psbt.sign(using: account)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [previousOutput]))
+        try transaction.verifyScripts(prevouts: [previousOutput])
     }
 
     @Test("Descriptors: a Miniscript input, with a timelock")
     func descriptorsMiniscript() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let alice = master.derive(child: 1, harden: true)
-        let bob = master.derive(child: 2, harden: true)
+        let alice = try master.derived(at: 1, hardened: true)
+        let bob = try master.derived(at: 2, hardened: true)
         // Alice and Bob together, or Alice alone after 144 blocks.
         let (aliceXpub, bobXpub) = (alice.neutered.serialized, bob.neutered.serialized)
         let descriptor = try Descriptor(
@@ -240,7 +243,7 @@ struct DocumentationExampleTests {
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [previousOutput])
         let unsigned = Transaction(
             version: .v2,
-            ins: [.init(outpoint: funding.outpoint(0), sequence: .init(0xffff_fffe))],
+            ins: [.init(outpoint: funding.outpoint(0), sequence: .init(rawValue: 0xffff_fffe)!)],
             outs: [.init(value: 99_000, script: previousOutput.script)])
 
         var psbt = try PartiallySignedTransaction(unsigned)
@@ -254,13 +257,13 @@ struct DocumentationExampleTests {
         try psbt.sign(using: bob)
         #expect(psbt.finalize().isEmpty)
         let transaction = try psbt.extractTransaction()
-        #expect(transaction.verifyScripts(prevouts: [previousOutput]))
+        try transaction.verifyScripts(prevouts: [previousOutput])
     }
 
     @Test("Descriptors: describing change")
     func descriptorsChange() throws {
         let master = try ExtendedKey(seed: [UInt8](repeating: 7, count: 32))
-        let account = master.derive(child: 84, harden: true).neutered.serialized
+        let account = try master.derived(at: 84, hardened: true).neutered.serialized
         let change = try Descriptor(parsing: "wpkh(\(account)/1/*)").derived(at: 12)
         let unsigned = Transaction(
             version: .v2,

@@ -233,8 +233,8 @@ struct BIP370Tests {
     func locktime(_ description: String, _ locktime: Int?, _ base64: String) throws {
         let psbt = try PartiallySignedTransaction(try Self.bytes(base64))
         if let locktime {
-            #expect(try psbt.locktime == .init(locktime), "\(description)")
-            #expect(try psbt.unsignedTransaction.locktime == .init(locktime))
+            #expect(try psbt.locktime == .init(rawValue: locktime)!, "\(description)")
+            #expect(try psbt.unsignedTransaction.locktime == .init(rawValue: locktime)!)
         } else {
             #expect(throws: PartiallySignedTransactionError.indeterminateLocktime, "\(description)") {
                 try psbt.locktime
@@ -266,9 +266,9 @@ struct BIP370Tests {
                 "cHNidP8BAgQCAAAAAQMEAAAAAAEEAQEBBQECAQYBBwH7BAIAAAAAAQBSAgAAAAHBqiVuIUuWoYIvk95Cv/O18/+NBRkwbjUV11FaXoBbEgAAAAAA/////wEYxpo7AAAAABYAFLCjrxRCCEEmk8p9FmhStS2wrvBuAAAAAAEBHxjGmjsAAAAAFgAUsKOvFEIIQSaTyn0WaFK1LbCu8G4BDiALCtkhQZwchxlzXXLcc5+eqeBjjR/kwe7w+ZRAhIFfyAEPBAAAAAABEAT+////AREEjI3EYgESBBAnAAAAIgIC1gH4SEamdV93a+AOPZ3o+xCsyTX7g8RfsBYtTK1at5IY9p2HPlQAAIABAACAAAAAgAAAAAAqAAAAAQMIAAivLwAAAAABBBYAFMQw9kxHVtoxDb0aCFVy7ymZJicsACICAuNvv/U91TQHDPj9OWYUaA81epuF23NAvxz6dF0q17NAGPadhz5UAACAAQAAgAAAAIABAAAAZAAAAAEDCIu96wsAAAAAAQQWABRN0ZOslkpWrBueHMqEVP4vR0+FEwA="
             ))
         #expect(allFields.fallbackLocktime == .disabled)
-        #expect(allFields.ins[0].sequence == .init(0xffff_fffe))
-        #expect(allFields.ins[0].requiredTimeLocktime == .init(1_657_048_460))
-        #expect(allFields.ins[0].requiredHeightLocktime == .init(10000))
+        #expect(allFields.ins[0].sequence == .init(rawValue: 0xffff_fffe))
+        #expect(allFields.ins[0].requiredTimeLocktime == .init(rawValue: 1_657_048_460))
+        #expect(allFields.ins[0].requiredHeightLocktime == .init(rawValue: 10000))
     }
 
     @Test(arguments: [

@@ -318,6 +318,6 @@ extension Miniscript {
         var decoder = ScriptDecoder(script.ops, context: context, keys: keys, allowRawKeyHashes: allowRawKeyHashes)
         try self.init(desugared: decoder.decode(), context: context)
         // Only the canonical encoding decodes.
-        guard evaluated == script.ops else { throw .invalidScript }
+        guard compiled == script.ops else { throw .invalidScript }
     }
 }

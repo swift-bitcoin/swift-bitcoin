@@ -219,7 +219,8 @@ package indirect enum ASTNode: Sendable {
         case .arg: 0..<0
         case .fragment(let name, let args):
             switch name {
-            case "pk_k", "pk_h", "expr_raw_pk_h", "sha256", "hash256", "ripemd160", "hash160", "older", "after", "multi",
+            case "pk_k", "pk_h", "expr_raw_pk_h", "sha256", "hash256", "ripemd160", "hash160", "older", "after",
+                "multi",
                 "multi_a":
                 0..<0
             case "thresh": 1..<args.count

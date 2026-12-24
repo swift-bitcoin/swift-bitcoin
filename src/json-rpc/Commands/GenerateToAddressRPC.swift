@@ -1,26 +1,26 @@
 /// Mine to a specified address and return the block hashes.
-public struct GenerateToAddressRPC: RPCCommand, Sendable {
-    public struct Params: Codable, Sendable {
-        public init(blocks: Int, address: String, maxTries: Int? = nil) {
+package struct GenerateToAddressRPC: RPCCommand, Sendable {
+    package struct Params: Codable, Sendable {
+        package init(blocks: Int, address: String, maxTries: Int? = nil) {
             self.blocks = blocks
             self.address = address
             self.maxTries = maxTries
         }
 
-        public let blocks: Int
-        public let address: String
-        public let maxTries: Int?
+        package let blocks: Int
+        package let address: String
+        package let maxTries: Int?
     }
 
-    public typealias Result = [String]
+    package typealias Result = [String]
 
-    public init(_ params: Params) {
+    package init(_ params: Params) {
         self.params = params
     }
 
-    public let params: Params
+    package let params: Params
 
-    public static let method = "generate-to-address"
-    public static let params = "<blocks> <address> [maxTries]"
-    public static let description = "Mine to a specified address and return the block hashes."
+    package static let method = "generate-to-address"
+    package static let params = "<blocks> <address> [maxTries]"
+    package static let description = "Mine to a specified address and return the block hashes."
 }

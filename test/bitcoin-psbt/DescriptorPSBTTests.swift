@@ -9,7 +9,7 @@ import Testing
 /// finalizer builds witnesses that the script interpreter accepts.
 struct DescriptorPSBTTests {
     static let master = try! ExtendedKey(seed: [UInt8](repeating: 3, count: 32))
-    static func xprv(_ account: Int) -> String { master.derive(child: account, harden: true).serialized }
+    static func xprv(_ account: Int) -> String { try! master.derived(at: account, hardened: true).serialized }
 
     /// A PSBT spending an output of `descriptor`, updated from it.
     static func psbt(_ descriptor: Descriptor, sequence: Int = 0xffff_fffe, legacy: Bool = false) throws -> (
@@ -18,7 +18,8 @@ struct DescriptorPSBTTests {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         let tx = Transaction(
-            version: .v2, ins: [.init(outpoint: funding.outpoint(0), sequence: .init(sequence))],
+            version: .v2,
+            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: sequence)!)],
             outs: [.init(value: 90_000, script: prevout.script)])
         var psbt = try PartiallySignedTransaction(tx)
         if legacy {
@@ -31,7 +32,7 @@ struct DescriptorPSBTTests {
     }
 
     static func verify(_ psbt: PartiallySignedTransaction, _ prevout: TransactionOutput) throws {
-        #expect(try psbt.extractTransaction().verifyScripts(prevouts: [prevout]))
+        try psbt.extractTransaction().verifyScripts(prevouts: [prevout])
     }
 
     @Test func wsh() throws {
@@ -44,7 +45,7 @@ struct DescriptorPSBTTests {
             Issue.record()
             return
         }
-        #expect(psbt.ins[0].witnessScript == Script(try #require(template.miniscript).evaluated))
+        #expect(psbt.ins[0].witnessScript == Script(try #require(template.miniscript).compiled))
         // Without an origin, the derivation starts at the extended key: `/0/4`.
         #expect(psbt.ins[0].derivationPaths.values.map(\.indices) == [[0, 4], [0, 4]])
 
@@ -72,17 +73,15 @@ struct DescriptorPSBTTests {
         let secrets = descriptor.keys.compactMap(\.secretKey)
         var (psbt, prevout) = try Self.psbt(descriptor)
         #expect(psbt.ins[0].tapInternalKey == descriptor.tapInternalKey)
-        #expect(psbt.ins[0].tapMerkleRoot?.data == descriptor.tapMerkleRoot)
+        #expect(psbt.ins[0].tapMerkleRoot == descriptor.tapMerkleRoot)
         #expect(psbt.ins[0].tapLeafScripts.count == 2)
         // Each leaf of a tree of two is one node away from the root: the other leaf.
-        let leafHashes = psbt.ins[0].tapLeafScripts.values.map {
-            PartiallySignedTransaction.TapLeafHash(script: $0.script)
-        }
+        let leafHashes = psbt.ins[0].tapLeafScripts.values.map(\.hash)
         for (controlBlock, leaf) in psbt.ins[0].tapLeafScripts {
             #expect(controlBlock.internalKey == descriptor.tapInternalKey)
-            #expect(controlBlock.leafVersion == leaf.leafVersion)
-            #expect(PartiallySignedTransaction.ControlBlock(controlBlock.data) == controlBlock)
-            let other = try #require(leafHashes.first { $0 != .init(script: leaf.script) })
+            #expect(controlBlock.leafVersion == leaf.version)
+            #expect(ControlBlock(controlBlock.serialized) == controlBlock)
+            let other = try #require(leafHashes.first { $0 != leaf.hash })
             #expect(controlBlock.path == [.init(other)])
         }
         // The internal key is in no leaf; each leaf key is in one.
@@ -144,7 +143,9 @@ struct DescriptorPSBTTests {
         try psbt.update(output: 0, with: change)
         try psbt.update(output: 1, with: wsh)
         #expect(psbt.outs[0].tapInternalKey == change.tapInternalKey)
-        #expect(psbt.outs[0].tapTree?.map(\.depth) == [1, 2, 2])
+        let tree = try #require(psbt.outs[0].tapTree)
+        #expect(PartiallySignedTransaction.leavesWithDepths(tree).map(\.depth) == [1, 2, 2])
+        #expect(tree.leaves.map(\.script) == change.tapLeaves.map(\.script))
         #expect(psbt.outs[0].tapDerivationPaths.count == 4)
         #expect(psbt.outs[1].witnessScript != nil && psbt.outs[1].derivationPaths.count == 1)
         #expect(try PartiallySignedTransaction(psbt.data) == psbt)
@@ -181,8 +182,8 @@ struct DescriptorPSBTTests {
         // The last two bytes end the input and output maps.
         func input(_ entry: [UInt8]) -> [UInt8] { Array(empty.prefix(empty.count - 2)) + entry + [0, 0] }
         func output(_ entry: [UInt8]) -> [UInt8] { Array(empty.prefix(empty.count - 1)) + entry + [0] }
-        let key = [UInt8](SecretKey().taprootInternalKey.xOnlyData)
-        let compressed = SecretKey().pubkey.data
+        let key = [UInt8](SecretKey().xOnlyPublicKey.xOnlyData)
+        let compressed = SecretKey().publicKey.data
         let signature = [UInt8](repeating: 1, count: 64)
         let hash = [UInt8](repeating: 2, count: 32)
         let notAKey = [UInt8](repeating: 0xff, count: 32)
@@ -220,10 +221,10 @@ struct DescriptorPSBTTests {
                 + entry(0x18, [], hash))
         let parsed = try PartiallySignedTransaction(valid)
         #expect(parsed.ins[0].tapLeafScripts.first?.value.script == [.constant(1)])
-        #expect(parsed.ins[0].tapDerivationPaths.first?.value.leafHashes.map(\.data) == [hash])
+        #expect(parsed.ins[0].tapDerivationPaths.first?.value.leafHashes.map(\.bytes) == [hash])
         #expect(parsed.ins[0].tapKeySignature?.sighashType == nil)
         #expect(parsed.ins[0].tapScriptSignatures.first?.value.sighashType == .allAnyCanPay)
-        #expect(parsed.ins[0].tapMerkleRoot?.data == hash)
+        #expect(parsed.ins[0].tapMerkleRoot?.bytes == hash)
         #expect(try PartiallySignedTransaction(parsed.data) == parsed)
     }
 
@@ -234,7 +235,8 @@ struct DescriptorPSBTTests {
 
     /// A watch-only account key of `master` with its origin, as a coordinator has it: `[fingerprint/84h]xpub/0/*`.
     static func account(_ master: ExtendedKey) -> String {
-        return "[\(master.fingerprint)/84h]\(master.derive(child: 84, harden: true).neutered.serialized)/0/*"
+        let xpub = try! master.derived(at: 84, hardened: true).neutered.serialized
+        return "[\(master.fingerprint)/84h]\(xpub)/0/*"
     }
 
     @Test("Each signer signs with its master key, by the key origins") func extendedKeys() throws {

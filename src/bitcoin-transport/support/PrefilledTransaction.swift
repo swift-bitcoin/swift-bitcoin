@@ -1,60 +1,51 @@
-import Foundation
-
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Transaction
-public import typealias BitcoinCrypto.BinaryCodable
-public import struct BitcoinCrypto.BinarySizeCounter
-public import struct BitcoinCrypto.VarInt // Internal
+package import typealias BitcoinCrypto.BinaryCodable
+package import struct BitcoinCrypto.BinarySizeCounter
+package import struct BitcoinCrypto.VarInt
 
-/// BIP152: A `PrefilledTransaction` structure is used in `HeaderAndShortIDs` to provide a list of a few transactions explicitly.
-public struct PrefilledTransaction: Equatable {
-    public init(index: Int, tx: Transaction) {
+/// A transaction that a ``CompactBlockMessage`` sends whole, with its position in the block ([BIP152]).
+///
+/// A compact block always sends its coinbase transaction this way, and may send others that the receiver is unlikely
+/// to have.
+///
+/// [BIP152]: https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki
+public struct PrefilledTransaction: Equatable, Sendable {
+    /// Creates a prefilled transaction.
+    ///
+    /// - Precondition: `index` isn't negative.
+    public init(index: Int, transaction: Transaction) {
+        precondition(index >= 0)
         self.index = index
-        self.tx = tx
+        self.transaction = transaction
     }
 
-    /// The index into the block at which this transaction is.
+    /// The transaction's position in the block.
     ///
-    /// Compact Size, differentially encoded since the last `PrefilledTransaction` in a list.
-    ///
+    /// Sent as the difference from the previous prefilled transaction's index, minus one.
     public let index: Int
 
-    /// The transaction which is in the block at index index.
-    ///
-    /// As encoded in "tx" messages sent in response to getdata `MSG_TX`.
-    ///
-    public let tx: Transaction
+    /// The transaction, with its witness data.
+    public let transaction: Transaction
 }
 
 extension PrefilledTransaction: BinaryCodable {
-    public struct BinaryFormat {
+    package struct BinaryFormat {
         let previousIndex: Int
     }
 
-    public init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
+    package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
         index = try DifferentialIndex.index(parsing: &input, after: format?.previousIndex ?? -1)
-        tx = try Transaction(parsing: &input)
+        transaction = try Transaction(parsing: &input)
     }
 
-    public func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
-        let indexDiff =
-            if let previousIndex = format?.previousIndex {
-                index - previousIndex - 1
-            } else {
-                index
-            }
-        counter.count(VarInt(indexDiff))
-        counter.count(tx)
+    package func countBytes(into counter: inout BinarySizeCounter, format: BinaryFormat?) {
+        counter.count(VarInt(index - (format?.previousIndex ?? -1) - 1))
+        counter.count(transaction)
     }
 
-    public func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
-        let indexDiff =
-            if let previousIndex = format?.previousIndex {
-                index - previousIndex - 1
-            } else {
-                index
-            }
-        try VarInt(indexDiff).encode(into: &out)
-        try tx.encode(into: &out)
+    package func encode(into out: inout OutputRawSpan, format: BinaryFormat?) throws {
+        try VarInt(index - (format?.previousIndex ?? -1) - 1).encode(into: &out)
+        try transaction.encode(into: &out)
     }
 }

@@ -1,4 +1,4 @@
-public import struct BinaryParsing.ParserSpan
+package import struct BinaryParsing.ParserSpan
 public import typealias BitcoinCrypto.BinaryCodable
 public import struct BitcoinCrypto.BinarySizeCounter
 
@@ -9,7 +9,7 @@ extension PartiallySignedTransaction {
     /// PSBTs let constructors add and remove inputs and outputs.
     public enum Version: Int, Equatable, Sendable, BinaryCodable {
         /// Parses a version from its serialization, a 32-bit little-endian integer.
-        public init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTransactionError) {
+        package init(parsing input: inout ParserSpan, format: Never?) throws(PartiallySignedTransactionError) {
             let value: UInt32
             do {
                 value = try .init(parsingLittleEndian: &input)
@@ -33,12 +33,12 @@ extension PartiallySignedTransaction {
         }
 
         /// Counts the bytes of the version's serialization.
-        public func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
+        package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
             counter.count(UInt32.self)
         }
 
         /// Writes the version's serialization, a 32-bit little-endian integer, to `out`.
-        public func encode(into out: inout OutputRawSpan, format: Never?) throws {
+        package func encode(into out: inout OutputRawSpan, format: Never?) throws {
             out.append(value, as: UInt32.self, .littleEndian)
         }
     }

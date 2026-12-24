@@ -92,10 +92,9 @@ struct TestnetTests {
             0x7e, 0xd6,
         ])
         let blockchain = try await BlockchainService(params: .testnet)
-        _ = try #require(
-            await blockchain.generateTo(
-                .payToPubkeyHash(pubkeyHash), initialNonce: 2_918_744_230, maxTries: 0,
-                blockTime: .init(timeIntervalSince1970: 1_715_000_928), tag: "/@wiz/", txVersion: .v1))
+        _ = try await blockchain.generateBlock(
+            to: .payToPubkeyHash(pubkeyHash), initialNonce: 2_918_744_230, maxTries: 0,
+            blockTime: .init(timeIntervalSince1970: 1_715_000_928), tag: "/@wiz/", txVersion: .v1)
         #expect(await blockchain.height == 1)
     }
 }

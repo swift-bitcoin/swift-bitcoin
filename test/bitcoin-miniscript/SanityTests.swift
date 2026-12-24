@@ -20,7 +20,8 @@ struct SanityTests {
         static let p2wshInvalid = Mode(rawValue: 16)
         static let tapscriptInvalid = Mode(rawValue: 32)
         static let invalid: Mode = []
-        static let V: Mode = .valid, VN: Mode = [.valid, .nonMalleable], VNS: Mode = [.valid, .nonMalleable, .needsSignature]
+        static let V: Mode = .valid, VN: Mode = [.valid, .nonMalleable],
+            VNS: Mode = [.valid, .nonMalleable, .needsSignature]
         var testDescription: String { "\(rawValue)" }
     }
 
@@ -32,7 +33,7 @@ struct SanityTests {
         var testDescription: String { miniscript }
     }
 
-    static let keys = (0..<21).map { _ in SecretKey().pubkey }
+    static let keys = (0..<21).map { _ in SecretKey().publicKey }
 
     /// The Miniscript of `template` in `context`, with placeholders replaced.
     static func source(_ template: String, _ context: Miniscript.Context) -> String {
@@ -116,7 +117,8 @@ struct SanityTests {
         .init(
             miniscript: "uuj:and_v(v:multi(2,K1,K2),after(1231488000))", mode: [.VNS, .tapscriptInvalid],
             resources: (14, 5, 7)),
-        .init(miniscript: "or_b(un:multi(2,K1,K2),al:older(16))", mode: [.V, .tapscriptInvalid], resources: (14, 5, 8)),
+        .init(
+            miniscript: "or_b(un:multi(2,K1,K2),al:older(16))", mode: [.V, .tapscriptInvalid], resources: (14, 5, 8)),
         .init(miniscript: "j:and_v(vdv:after(1567547623),older(2016))", mode: .VN, resources: (11, 1, 2)),
         .init(miniscript: "t:and_v(vu:hash256(H),v:sha256(H))", mode: .VN, resources: (12, 3, 4)),
         .init(
@@ -182,15 +184,17 @@ struct SanityTests {
         .init(
             miniscript: "and_v(v:multi_a(2,K1,K2),after(1231488000))", mode: [.VNS, .p2wshInvalid],
             resources: (4, 2, 3)),
-        .init(miniscript: "thresh(2,dv:older(42),s:pk(K1),s:pk(K2))", mode: [.VNS, .p2wshInvalid], resources: (12, 3, 4)),
+        .init(
+            miniscript: "thresh(2,dv:older(42),s:pk(K1),s:pk(K2))", mode: [.VNS, .p2wshInvalid], resources: (12, 3, 4)),
         // More than 20 keys in multi_a.
         .init(
-            miniscript: "multi_a(1,\((1...9).map { "K\($0)" }.joined(separator: ",")),\(String(repeating: "K1,", count: 11))K2)",
+            miniscript:
+                "multi_a(1,\((1...9).map { "K\($0)" }.joined(separator: ",")),\(String(repeating: "K1,", count: 11))K2)",
             mode: [.VNS, .p2wshInvalid], resources: (22, 21, 22)),
     ]
 
     static func operations(_ miniscript: Miniscript) -> Int {
-        miniscript.evaluated.count { !$0.isPush } + miniscript.properties.satisfaction!.multisigKeys
+        miniscript.compiled.count { !$0.isPush } + miniscript.properties.satisfaction!.multisigKeys
     }
 
     @Test(arguments: validity + generated, [Miniscript.Context.p2wsh, .tapscript])
@@ -249,7 +253,7 @@ struct SanityTests {
 
     /// `and_b(pk(K1),a:and_b(pk(K2),a:…pk(Kn)))`
     static func chainOfKeys(_ n: Int, _ context: Miniscript.Context) throws -> Miniscript {
-        let keys = (0..<n).map { _ in SecretKey().pubkey }.map {
+        let keys = (0..<n).map { _ in SecretKey().publicKey }.map {
             context == .p2wsh ? $0.compressedData!.hex : $0.xOnlyData.hex
         }
         var source = "pk(\(keys[n - 1]))"
@@ -266,7 +270,7 @@ struct SanityTests {
         #expect(witness.sanityIssues.contains(.tooManyWitnessElements(count: 110, limit: 100)))
 
         let size = try Self.chainOfKeys(200, .p2wsh)
-        let scriptSize = Script(size.evaluated).binarySize
+        let scriptSize = Script(size.compiled).binarySize
         #expect(scriptSize > 3600)
         #expect(size.sanityIssues.contains(.scriptTooLarge(size: scriptSize, limit: 3600)))
 
@@ -296,7 +300,7 @@ struct SanityTests {
         let depth = 20_000
         let key = Self.source("K1", .tapscript)
         let deep = try Miniscript(String(repeating: "n:", count: depth) + "pk(\(key))", context: .tapscript)
-        #expect(deep.evaluated.count == depth + 2)
+        #expect(deep.compiled.count == depth + 2)
         #expect(deep.isSane)
         #expect(deep.description == String(repeating: "n", count: depth) + ":pk(\(key))")
         // An error deep inside releases the partly parsed expression too.
@@ -310,31 +314,17 @@ struct SanityTests {
     func veryDeepExpressions() throws {
         let depth = 200_000
         let key = Self.keys[1]
-        let deep = try Miniscript(String(repeating: "n:", count: depth) + "pk(\(key.xOnlyData.hex))", context: .tapscript)
+        let deep = try Miniscript(
+            String(repeating: "n:", count: depth) + "pk(\(key.xOnlyData.hex))", context: .tapscript)
         #expect(deep.isSane)
         let satisfaction = try deep.satisfaction(using: Satisfier(signatures: [key: [1]]))
         #expect(satisfaction.witness == [[1]])
-        let decoded = try Miniscript(decoding: Script(deep.evaluated), context: .tapscript)
-        #expect(decoded.evaluated == deep.evaluated)
+        let decoded = try Miniscript(decoding: Script(deep.compiled), context: .tapscript)
+        #expect(decoded.compiled == deep.compiled)
         #expect(decoded.description == deep.description)
     }
 
     @Test func tapscriptSizeLimitFollowsBitcoinCore() {
         #expect(MiniscriptProperties.maxTapscriptSize == 327_860)
-    }
-
-    @Test func dslAndParserAgree() throws {
-        let key1 = Self.keys[1], key2 = Self.keys[2]
-        let sane = P2WSH.miniscript(OrD(PK(key1), AndV(V∶PK(key2), Older(144))))
-        #expect(sane.isSane)
-        #expect(try Miniscript(sane.description).isSane)
-
-        let duplicate = P2WSH.miniscript(AndV(V∶PK(key1), PK(key1)))
-        #expect(duplicate.sanityIssues == [.duplicateKey])
-
-        let malleable = P2WSH.miniscript(OrI(PK(key1), Older(144)))
-        // Non-malleable: the timelock branch can't be stripped of anything, but it needs no signature.
-        #expect(malleable.sanityIssues == [.noSignatureRequired])
-        #expect(try Miniscript(malleable.description).sanityIssues == malleable.sanityIssues)
     }
 }

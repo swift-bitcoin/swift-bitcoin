@@ -3,11 +3,11 @@ import BitcoinCrypto
 import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Outpoint
 import func Foundation.getpagesize
-public import struct LMDB.Cursor // Internal
-public import struct LMDB.Database // Internal
-public import struct LMDB.Environment // Internal
-public import typealias LMDB.LMDBCodable
-public import struct LMDB.LMDBDecodingError
+package import struct LMDB.Cursor
+package import struct LMDB.Database
+package import struct LMDB.Environment
+package import typealias LMDB.LMDBCodable
+package import struct LMDB.LMDBDecodingError
 import struct Logging.Logger
 package import struct _NIOFileSystem.FilePath
 
@@ -82,11 +82,14 @@ actor PersistentCoinIndex: CoinIndex {
                         deleted = try txn.delete(forKey: outpoint, in: byID)
                         // deleted = try byID.delete(outpoint.data)
                     } catch {
-                        logger.error("Could not delete coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
+                        logger.error(
+                            "Could not delete coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
                         throw CoinsError.databaseError(error)
                     }
                     if !deleted {
-                        logger.warning("Attempted to spend a coin missing from the index: \(outpoint.txID.displayHex):\(outpoint.out).")
+                        logger.warning(
+                            "Attempted to spend a coin missing from the index: \(outpoint.txID.displayHex):\(outpoint.out)."
+                        )
                         throw CoinsError.spentCoinNotFound
                     }
                 }
@@ -95,7 +98,8 @@ actor PersistentCoinIndex: CoinIndex {
                         try txn.put(coin, forKey: outpoint, in: byID)
                         // try byID.put(coin.data, key: outpoint.data)
                     } catch {
-                        logger.error("Could not store coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
+                        logger.error(
+                            "Could not store coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
                         throw CoinsError.databaseError(error)
                     }
                 }
@@ -122,7 +126,7 @@ package func initCoinIndexEnv(path: FilePath) throws -> Environment {
 }
 
 extension Outpoint: LMDBCodable {
-    public init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
+    package init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
         var input = ParserSpan.init(bytes)
         do {
             try self.init(parsing: &input)
@@ -131,17 +135,17 @@ extension Outpoint: LMDBCodable {
         }
     }
 
-    public var encodedByteCount: Int {
+    package var encodedByteCount: Int {
         binarySize
     }
 
-    public func encode(into out: inout OutputRawSpan) {
+    package func encode(into out: inout OutputRawSpan) {
         try! self.encode(into: &out, format: nil)
     }
 }
 
 extension UnspentOutput: LMDBCodable {
-    public init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
+    package init(lmdbBytes bytes: RawSpan) throws(LMDBDecodingError) {
         var input = ParserSpan.init(bytes)
         do {
             try self.init(parsing: &input)
@@ -150,11 +154,11 @@ extension UnspentOutput: LMDBCodable {
         }
     }
 
-    public var encodedByteCount: Int {
+    package var encodedByteCount: Int {
         binarySize
     }
 
-    public func encode(into out: inout OutputRawSpan) {
+    package func encode(into out: inout OutputRawSpan) {
         try! self.encode(into: &out, format: nil)
     }
 }
