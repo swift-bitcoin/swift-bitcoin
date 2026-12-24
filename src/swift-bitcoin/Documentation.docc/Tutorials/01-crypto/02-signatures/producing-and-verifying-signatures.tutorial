@@ -21,14 +21,14 @@
         @Steps {
             @Step {
                 Create a `SignMessage` command with a `secretKey` named option (string) and a `message` unnamed argument (string).
-                
+
                 The secret key is parsed and validated the same way as in `DerivePublicKey`.
-                
+
                 @Code(name: "SignMessage.swift", file: c01-t02-s01-01-SignMessage)
             }
             @Step {
                 Sign the message's UTF-8 bytes by calling `ecdsaSignature(for:)` on the secret key. Output the serialized signature using string interpolation.
-                
+
                 The resulting signature is of type `ECDSASignature`.
 
                 @Code(name: "SignMessage.swift", file: c01-t02-s01-02-SignMessage)
@@ -38,45 +38,45 @@
 
             @Step {
                 Run `keytool sign-message --secret-key=… "Hello, Swift Bitcoin."` with your own secret key. The new ECDSA signature is displayed as hex string.
-                
-                > Tip: Create a `keytool` alias to avoid prefixing each call with `swift run`. Type `alias keytool="swift run keytool"` in your Terminal and you're all set for the session. 
-                
+
+                > Tip: Create a `keytool` alias to avoid prefixing each call with `swift run`. Type `alias keytool="swift run keytool"` in your Terminal and you're all set for the session.
+
                 @Image(source: c01-t02-s01-03, alt: "")
             }
             @Step {
                 Create a new command for verifying signatures. Include a named `publicKey` option and two unnamed parameters for the signature and the message.
-                
+
                 To parse the public key, decode the hex string with `Base16.decode(_:)` and pass the bytes to `PublicKey(compressedRepresentation:)`.
-                
+
                 @Code(name: "VerifySignature.swift", file: c01-t02-s01-04-VerifySignature)
             }
-            
+
             > Make sure to add the new subcommands to the `Keytool` command configuration.
 
             @Step {
                 Parse the ECDSA signature the same way: decode the hex string, then call `ECDSASignature(derRepresentation:)`.
-                
+
                 Swift Bitcoin offers different types for different kinds of signatures: ECDSA, recoverable and Schnorr.
-                
+
                 @Code(name: "VerifySignature.swift", file: c01-t02-s01-05-VerifySignature)
             }
             @Step {
                 Call `isValidSignature(_:for:)` on the public key, passing the signature and the message. The function returns `true` if the signature is valid. Print a message with the result.
-                
+
                 @Code(name: "VerifySignature.swift", file: c01-t02-s01-06-VerifySignature)
             }
             @Step {
                 Run the command `keytool verify-signature --public-key=$PUBLIC_KEY $SIGNATURE "Hello, Swift Bitcoin."` replacing placeholder values with your own public key and the signature generated in the previous step.  The message _Signature is valid_ is displayed as a result.
-                
+
                 > Important: You must use the public key that was derived from the secret key used to produce the signature.
-                
+
                 @Image(source: c01-t02-s01-07, alt: "")
             }
             @Step {
                 Repeat the command from the previous step but this time remove the last character – a period symbol – from the message. The result now changes to _Signature is invalid_.
-                
+
                 Altering the message in any way invalidates the signature completely.
-                
+
                 @Image(source: c01-t02-s01-08, alt: "")
             }
         }
@@ -86,7 +86,7 @@
         @ContentAndMedia {
             Produce a digest by applying the Hash-256 (double SHA-256) hash function to a text message. Sign the message hash using a secret key and validate the signature with the corresponding public key.
         }
-        @Steps {            
+        @Steps {
             @Step {
                 Create a new `HashMessage` command with a `message` string argument.
                 @Code(name: "HashMessage.swift", file: c01-t02-s02-01-HashMessage)
@@ -97,8 +97,8 @@
             }
             @Step {
                 Use `SHA256d.hash(data:)` to generate a Hash-256 digest from the message data. Output the digest as a hex string with `Base16.encode(_:)`.
-                
-                > The Hash-256 algorithm consists of applying the SHA256 hashing function twice. 
+
+                > The Hash-256 algorithm consists of applying the SHA256 hashing function twice.
                 @Code(name: "HashMessage.swift", file: c01-t02-s02-03-HashMessage)
             }
             @Step {
@@ -137,16 +137,16 @@
         @ContentAndMedia {
             Hash a public key using the Hash-160 algorithm. Sign a message with a secret key using the recoverable public key option. Validate the signature against the public key hash by recovering the public key from the signature.
         }
-        @Steps {            
+        @Steps {
             @Step {
                 Create a new command named `HashPublicKey` with a `publicKey` argument. Parse the public key the same way as in `VerifySignature`.
-                
+
                 The command will apply the Hash-160 function to the public key.
                 @Code(name: "HashPublicKey.swift", file: c01-t02-s03-01-HashPublicKey)
             }
             @Step {
                 Pass the public key's `compressedRepresentation` to `Hash160.hash(data:)` and print the digest as a hex string with `Base16.encode(_:)`.
-                
+
                 The Hash-160 algorithm is the composition of SHA256 with RIPEMD160
                 @Code(name: "HashPublicKey.swift", file: c01-t02-s03-02-HashPublicKey)
             }
@@ -156,7 +156,7 @@
             }
             @Step {
                 Create a new `recoverable-sign-message` command for producing signatures with recoverable public key.
-            
+
                 The command is similar to the existing `SignMessage` command as it takes the same arguments.
                 @Code(name: "RecoverableSignMessage.swift", file: c01-t02-s03-04-RecoverableSignMessage)
             }
@@ -166,13 +166,13 @@
             }
             @Step {
                 Test the command by signing the same message as in previous steps: `Hello, Swift Bitcoin.`
-                
+
                 Use the same secret key generated in the previous tutorial.
                 @Image(source: c01-t02-s03-06, alt: "")
             }
             @Step {
                 Create a `VerifyRecoverableSignature` command taking a public key hash as an argument.
-                
+
                 The command will recover the public key from the signature and compare its hash against the argument.
                 @Code(name: "VerifyRecoverableSignature.swift", file: c01-t02-s03-07-VerifyRecoverableSignature)
             }
@@ -206,7 +206,7 @@
             }
             @Step {
                 Produce a Schnorr signature by calling `schnorrSignature(for:)` on the secret key. Print out the signature using string interpolation.
-                
+
                 Signing can't fail: any message's UTF-8 bytes can be signed.
                 @Code(name: "SchnorrSignMessage.swift", file: c01-t02-s04-02-SchnorrSignMessage)
             }
@@ -216,19 +216,19 @@
             }
             @Step {
                 Go back to the `SchnorrSignMessage` command and add an optional tweak parameter. Hash the tweak data and pass the hash to `xOnlyTweaked(by:)`. Use the tweaked key instead of the original key to generate the signature.
-                
+
                 > Tip: Tweaked secret keys produce signatures that can be verified with tweaked public keys when using the same tweak data.
                 @Code(name: "SchnorrSignMessage.swift", file: c01-t02-s04-04-SchnorrSignMessage)
             }
             @Step {
                 In the Terminal repeat the last command but this time add the tweak _magicinternetmoney_ using the `--tweak` option.
-                
+
                 You will get a signature that is different from the previous one as this one can only be verified with a tweaked public key.
                 @Image(source: c01-t02-s04-05, alt: "")
             }
             @Step {
                 Create a `VerifySchnorrSignature` command with similar structure to the regular `VerifySignature` command. Parse the public key parameter.
-                
+
                 > Verifying a Schnorr signature does not require information about the tweak. The tweaked public key needs to be passed as argument instead.
                 @Code(name: "VerifySchnorrSignature.swift", file: c01-t02-s04-06-VerifySchnorrSignature)
             }

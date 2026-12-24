@@ -70,7 +70,7 @@ let fee = descriptor.maxWitnessSize! // weight units for the witness, at most
 tx.ins[0].witness = .init(try descriptor.witness(using: Satisfier(signatures: [key1: signature1])))
 ```
 
-Tapscript signatures commit to the leaf they are made for, so `tr()` descriptors take a satisfier per leaf: ``Descriptor/witness(allowMalleable:using:)`` gives each ``Descriptor/TapLeaf``, with its leaf hash and control block, and spends through the leaf with the smallest witness. 
+Tapscript signatures commit to the leaf they are made for, so `tr()` descriptors take a satisfier per leaf: ``Descriptor/witness(allowMalleable:using:)`` gives each ``Descriptor/TapLeaf``, with its leaf hash and control block, and spends through the leaf with the smallest witness.
 
 ## Key expressions and ranged descriptors
 

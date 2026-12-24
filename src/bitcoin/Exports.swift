@@ -6,3 +6,4 @@
 @_exported import BitcoinTransport
 @_exported import BitcoinWallet
 // Not re-exported: `BitcoinRPC` is package-only, plumbing between bcnode and bcutil. See its catalog article on making it a shared client and server API.
+// Not re-exported: `BitcoinMiniscriptBuilder`, this DSL module publishes many global functions which can collide with other consumer side imports.
