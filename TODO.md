@@ -44,7 +44,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 | TODO-027 | Define scriptCode behavior for undecodable scripts | src/bitcoin-base/script/ScriptRuntime.swift:198 |
 | TODO-028 | Expose public interpreter that enforces script limits | src/bitcoin-base/script/ScriptRuntime.swift:227 |
 | TODO-029 | Return 0 for unparsable P2SH redeem scripts | src/bitcoin-base/script/Script.swift:327 |
-| TODO-030 | Support arbitrary numbers of tapscript leaves | src/bitcoin-base/script/TapscriptTree.swift:14 |
 | TODO-031 | Use a fixed-width type for minChainwork | src/bitcoin-blockchain/ConsensusParams.swift:143 |
 | TODO-032 | Define DNS seeds for all networks | src/bitcoin-blockchain/ConsensusParams.swift:288 |
 | TODO-033 | Define assumed chain size and state for all networks | src/bitcoin-blockchain/ConsensusParams.swift:306 |
@@ -378,18 +377,6 @@ DocC tutorial placeholders (for example `// TODO: Sign the message`) are intenti
 **Done when:**
 - The unparsable/missing-redeem-script case is handled per Bitcoin Core semantics (no crash).
 - Tests cover P2SH sigop counting with malformed or non-script last pushes.
-
-### TODO-030 — Support arbitrary numbers of tapscript leaves
-
-**Where:** `src/bitcoin-base/script/TapscriptTree.swift:14`
-
-**What:** `TapscriptTree.init(_:leafVersion:)` currently preconditions that the scripts array is non-empty and has at most 8 elements, then manually builds a tree for counts 1 through 8. The TODO calls for supporting arbitrary numbers of tapscript leaves.
-
-**Context:** BIP341 taproot script trees are Merkle trees over script leaves and do not impose an 8-leaf limit; limiting to 8 prevents representing valid taproot trees. Any generalization must preserve the current tree shape/ordering semantics where they are relied upon (or define a clear construction rule).
-
-**Done when:**
-- `TapscriptTree` can be constructed from any non-empty leaf count (> 8 included).
-- Tests verify merkle root/tweak behavior for larger trees and existing cases remain unchanged.
 
 ### TODO-031 — Use a fixed-width type for minChainwork
 
@@ -946,6 +933,7 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 | TODO-002 | Set fee filter to max money during IBD, reset afterward | src/bitcoin-transport/NodeService.swift:766 |
 | TODO-007 | Apply peer fee filter when relaying inventory | src/bitcoin-transport/PeerState.swift:78 |
 | TODO-013 | Allow fee filter rate to be set via RPC | src/bitcoin-transport/NodeState.swift:10 |
+| TODO-030 | Support arbitrary numbers of tapscript leaves | src/bitcoin-base/script/TapscriptTree.swift:14 |
 | TODO-035 | Reject invalid public keys in witness data during verification | src/bitcoin-base/transaction/Transaction+verify.swift:255 |
 | TODO-045 | Restrict ModU wrapper to tapscript | src/bitcoin-miniscript-builder/dsl/Wrapper.swift:114 |
 | TODO-046 | Resolve conflicting miniscript protocol conformances | src/bitcoin-miniscript-builder/dsl/Fragment.swift:221, src/bitcoin-miniscript-builder/dsl/Fragment.swift:249, src/bitcoin-miniscript-builder/dsl/Fragment.swift:252, src/bitcoin-miniscript-builder/dsl/Fragment.swift:275, src/bitcoin-miniscript-builder/dsl/Fragment.swift:278, src/bitcoin-miniscript-builder/dsl/Fragment.swift:345, src/bitcoin-miniscript-builder/dsl/Fragment.swift:423 |
@@ -1009,6 +997,20 @@ Completed items, kept for history instead of being deleted. The `Where` paths re
 - An RPC can read/update the node's fee filter rate with appropriate validation, and node state/peer notifications use the updated value.
 
 **Resolution:** Superseded by following Bitcoin Core, which has no fee filter setting: it advertises the higher of its mempool's minimum fee rate and its minimum relay fee rate (`-minrelaytxfee`), a startup option. `NodeState.feeFilterRate` is removed, and `NodeService` advertises `NodeParams.minRelayFeeRate`, which defaults to Core's 100 sat/kvB and comes from the node's `minRelayFeeRate` configuration option. The old rate was 1 sat/kvB, documented as 1 sat/vB, and `NodeParams.feeFilterRate` and the `feeRate` option were never read. A minimum fee rate of the mempool's own, raised as it fills, would be a separate item.
+
+#### TODO-030 — Support arbitrary numbers of tapscript leaves
+
+**Where:** `src/bitcoin-base/script/TapscriptTree.swift:14`
+
+**What:** `TapscriptTree.init(_:leafVersion:)` currently preconditions that the scripts array is non-empty and has at most 8 elements, then manually builds a tree for counts 1 through 8. The TODO calls for supporting arbitrary numbers of tapscript leaves.
+
+**Context:** BIP341 taproot script trees are Merkle trees over script leaves and do not impose an 8-leaf limit; limiting to 8 prevents representing valid taproot trees. Any generalization must preserve the current tree shape/ordering semantics where they are relied upon (or define a clear construction rule).
+
+**Done when:**
+- `TapscriptTree` can be constructed from any non-empty leaf count (> 8 included).
+- Tests verify merkle root/tweak behavior for larger trees and existing cases remain unchanged.
+
+**Resolution:** Commit ea43cc0 ("Rework TapscriptTree around scripts and leaves") replaced the version-and-bytes representation with a `Hashable`, `Sendable` tree of `Leaf` values (`Script` plus leaf version, `0xc0` by default), with `init?(_: [Script])` and `init?(_: [Leaf])` building balanced trees from any non-empty collection. `balanced(_:)` puts the largest power of two of the leaves less than their count in the left branch and recurses, so the first leaves are deepest and the leaf order is preserved. `TaprootAddress.init(_:scripts:network:)` dropped its `scripts.count <= 8` and `internalKey.hasEvenY` preconditions and passes the scripts straight to `TapscriptTree(scripts)`; `leaves`, `merkleRoot`, and `controlBlock(forLeafAt:internalKey:)` replaced `calcMerkleRoot()`, `leafs`, and `getOutputKey(secretKey:)`, and branch hashes now compare bytes rather than hex strings. `MalformedInputTests.tapscriptTreeLeaves(count:)` covers 1, 2, 3, 8, 9, and 17 leaves, checking leaf order, control blocks, and that every leaf spends; `taprootOddY` covers odd-Y internal keys. The `script-to-address` help text now describes the leaves as being given in order rather than in breadth-first order.
 
 #### TODO-035 — Reject invalid public keys in witness data during verification
 

@@ -1,7 +1,7 @@
 import Foundation
 import JSONRPC
 import NIOCore
-import NIOFoundationCompat
+import NIOFoundationEssentialsCompat
 
 /// Client side request/response coder.
 struct ResponseDecoder: ByteToMessageDecoder {

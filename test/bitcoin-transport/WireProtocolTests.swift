@@ -214,4 +214,22 @@ struct WireProtocolTests {
                 NetworkMessage(compactBlock, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         }
     }
+
+    @Test("A blocktxn with the wrong number of transactions throws instead of trapping", arguments: [0, 2])
+    func blockTransactionsWrongCount(count: Int) async throws {
+        let (node, id) = try await nodeWithPeer()
+        let block = try await node.blockchain.generateBlock(to: Script([.return]))
+        // Send a compact block with no prefilled transactions, so the node asks for the one short ID
+        // and holds a pending reconstruction until blocktxn arrives.
+        let compactBlock = CompactBlockMessage(block, nonce: 0, prefilledIndices: [])
+        try await node.processMessage(
+            NetworkMessage(compactBlock, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
+
+        let blocktxn = BlockTransactionsMessage(
+            blockHash: block.id, transactions: [Transaction](repeating: block.txs[0], count: count))
+        await #expect(throws: NodeError.invalidPayload) {
+            try await node.processMessage(
+                NetworkMessage(blocktxn, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
+        }
+    }
 }
