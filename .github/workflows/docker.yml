@@ -98,7 +98,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           draft: true
-          prerelase: true
+          prerelease: true
           files: |
             dist/bcnode-linux-amd64-${{ env.TAG }}
             dist/bcnode-linux-arm64-${{ env.TAG }}
