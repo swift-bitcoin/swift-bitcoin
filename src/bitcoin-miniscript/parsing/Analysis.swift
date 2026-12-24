@@ -1,5 +1,6 @@
-public import struct BitcoinBase.Script
 public import BitcoinMiniscriptCore
+
+public import struct BitcoinBase.Script
 
 extension Miniscript {
     /// Worst-case resources spending the expression uses.
@@ -55,7 +56,8 @@ extension Miniscript {
             lines.append("Script: \(resources.scriptSize) bytes")
             witness("Satisfaction", resources.satisfaction)
             witness("Dissatisfaction", resources.dissatisfaction)
-            lines.append(sanityIssues.isEmpty ? "Sane" : "Not sane: \(sanityIssues.map { "\($0)" }.joined(separator: ", "))")
+            lines.append(
+                sanityIssues.isEmpty ? "Sane" : "Not sane: \(sanityIssues.map { "\($0)" }.joined(separator: ", "))")
             for node in subexpressions {
                 let indent = String(repeating: "  ", count: node.depth)
                 lines.append("\(indent)[\(node.properties.summary)] \(node.expression)")

@@ -83,7 +83,8 @@ public struct MiniscriptMacro: ExpressionMacro {
 
     /// How deeply brackets nest in generated code, which has no string literals.
     static func nesting(_ code: String) -> Int {
-        var depth = 0, deepest = 0
+        var depth = 0
+        var deepest = 0
         for character in code.utf8 {
             switch character {
             case UInt8(ascii: "("), UInt8(ascii: "["), UInt8(ascii: "<"):
@@ -170,7 +171,9 @@ struct Generator {
             warnings.append("Not sane: a third party could change some satisfactions (the expression is malleable)")
         }
         if !properties.needsSignature { warnings.append("Not sane: it can be satisfied without a signature") }
-        if !properties.k { warnings.append("Not sane: a satisfaction would need both height- and time-based timelocks") }
+        if !properties.k {
+            warnings.append("Not sane: a satisfaction would need both height- and time-based timelocks")
+        }
         // Interpolated keys are the same key when the same expression is interpolated.
         let desugared = node.desugared
         let keys = desugared.keys.map { key in interpolation(.arg(key)) ?? key.lowercased() }
@@ -234,13 +237,16 @@ struct Generator {
         case "after": return ("BitcoinMiniscriptBuilder.After\(type)(\(try number(args[0])))", [.z])
         case "sha256": return ("BitcoinMiniscriptBuilder.SHA256\(type)(\(try hash(args[0], 32)))", [.o, .n, .d, .u])
         case "hash256": return ("BitcoinMiniscriptBuilder.Hash256\(type)(\(try hash(args[0], 32)))", [.o, .n, .d, .u])
-        case "ripemd160": return ("BitcoinMiniscriptBuilder.RIPEMD160\(type)(\(try hash(args[0], 20)))", [.o, .n, .d, .u])
+        case "ripemd160":
+            return ("BitcoinMiniscriptBuilder.RIPEMD160\(type)(\(try hash(args[0], 20)))", [.o, .n, .d, .u])
         case "hash160": return ("BitcoinMiniscriptBuilder.Hash160\(type)(\(try hash(args[0], 20)))", [.o, .n, .d, .u])
         case "multi", "multi_a":
             let keys = try args.dropFirst().map { arg in try key(arg) }
             let type = name == "multi" ? "Multi" : "MultiA"
             let markers: Set<TypeModifier> = name == "multi" ? [.n, .d, .u] : [.d, .u]
-            return ("BitcoinMiniscriptBuilder.\(type)(\(([try number(args[0])] + keys).joined(separator: ", ")))", markers)
+            return (
+                "BitcoinMiniscriptBuilder.\(type)(\(([try number(args[0])] + keys).joined(separator: ", ")))", markers
+            )
         case "andor":
             let x = try require(try generate(args[0]), [.d, .u])
             let (y, z) = (try generate(args[1]), try generate(args[2]))
@@ -401,7 +407,7 @@ struct Generator {
         case .invalidTopLevelType: "the top-level expression must be of type B"
         case .missingProperty(let mod): "missing property '\(mod)'"
         case .invalidContext(let fragment): "'\(fragment)' isn't available in this script context"
-        case .invalidScript, .unknownKeyHash: "not a Miniscript script"  // Only from decoding scripts.
+        case .invalidScript, .unknownKeyHash: "not a Miniscript script" // Only from decoding scripts.
         case .rawKeyHashNotAllowed: "raw key hashes (expr_raw_pkh) aren't supported"
         }
     }

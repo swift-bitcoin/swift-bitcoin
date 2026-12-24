@@ -1,5 +1,5 @@
-public import BitcoinMiniscriptCore
 import BitcoinCrypto
+public import BitcoinMiniscriptCore
 
 private typealias Timelocks = MiniscriptProperties.Timelocks
 

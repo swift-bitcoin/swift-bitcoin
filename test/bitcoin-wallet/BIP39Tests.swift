@@ -36,7 +36,10 @@ struct BIP39Tests {
     @Test func simple() throws {
         let phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
         #expect(try MnemonicPhrase(phrase).words.count == 12)
-        #expect(try MnemonicPhrase("  abandon\tabandon abandon abandon abandon abandon abandon abandon abandon abandon abandon\nabout ").phrase == phrase)
+        #expect(
+            try MnemonicPhrase(
+                "  abandon\tabandon abandon abandon abandon abandon abandon abandon abandon abandon abandon\nabout "
+            ).phrase == phrase)
         #expect(throws: MnemonicError.invalidChecksum) {
             _ = try MnemonicPhrase(
                 "about abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon")

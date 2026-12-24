@@ -45,7 +45,9 @@ public indirect enum TapscriptTree: Hashable, Sendable {
         public let version: Int
 
         /// The leaf's hash, the BIP341 `TapLeaf` tagged hash of its version and script.
-        public var hash: TapLeafHash { TapLeafHash(unchecked: tapLeafHash(version: UInt8(version), script: script.data.span)) }
+        public var hash: TapLeafHash {
+            TapLeafHash(unchecked: tapLeafHash(version: UInt8(version), script: script.data.span))
+        }
     }
 
     /// Creates a tree with `scripts` as tapscript leaves, in order.
@@ -95,7 +97,8 @@ public indirect enum TapscriptTree: Hashable, Sendable {
         let (leaves, merkleRoot) = leavesWithPaths()
         guard leaves.indices.contains(index) else { return nil }
         return ControlBlock(
-            unchecked: internalKey.controlBlock(merkleRoot: merkleRoot, leaf: leaves[index].leaf, path: leaves[index].path))
+            unchecked: internalKey.controlBlock(
+                merkleRoot: merkleRoot, leaf: leaves[index].leaf, path: leaves[index].path))
     }
 
     /// Every leaf, from left to right, with its merkle path: the hashes of its siblings, from the leaf up.
@@ -106,9 +109,11 @@ public indirect enum TapscriptTree: Hashable, Sendable {
         case .branch(let left, let right):
             let (leftLeaves, leftHash) = left.leavesWithPaths()
             let (rightLeaves, rightHash) = right.leavesWithPaths()
-            let leaves = leftLeaves.map { ($0.leaf, $0.path + rightHash) } + rightLeaves.map { ($0.leaf, $0.path + leftHash) }
+            let leaves =
+                leftLeaves.map { ($0.leaf, $0.path + rightHash) } + rightLeaves.map { ($0.leaf, $0.path + leftHash) }
             // A branch hashes its children's hashes in byte order.
-            let (first, second) = leftHash.lexicographicallyPrecedes(rightHash) ? (leftHash, rightHash) : (rightHash, leftHash)
+            let (first, second) =
+                leftHash.lexicographicallyPrecedes(rightHash) ? (leftHash, rightHash) : (rightHash, leftHash)
             return (leaves, tapBranchHash(first.span, second.span))
         }
     }

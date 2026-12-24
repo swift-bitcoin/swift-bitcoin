@@ -80,7 +80,9 @@ struct IdentifierTests {
                 #expect(try parsed(wire[...], ID.init(parsing:)) == id)
             }
             for count in [0, 1, 31] {
-                #expect(throws: ParsingError.self) { try parsed([UInt8](repeating: 0, count: count), ID.init(parsing:)) }
+                #expect(throws: ParsingError.self) {
+                    try parsed([UInt8](repeating: 0, count: count), ID.init(parsing:))
+                }
             }
         }
         try check(type)

@@ -29,7 +29,8 @@ struct BitcoinWalletTests {
         let sig = secretKey2.recoverableSignature(for: messageData, compressedPublicKey: decoded.isCompressed)
 
         #expect(
-            sig.base64EncodedString() == "IN97K44jABXPVVQ5dnPo0AcLpmG/Q0b73Yxr6JQvIFtPJJQhshb4NJ2nHjqtRhKIUNGnFGr+tlHxzoOw6xpmJ5I=")
+            sig.base64EncodedString()
+                == "IN97K44jABXPVVQ5dnPo0AcLpmG/Q0b73Yxr6JQvIFtPJJQhshb4NJ2nHjqtRhKIUNGnFGr+tlHxzoOw6xpmJ5I=")
 
         let address = "miueyHbQ33FDcjCYZpVJdC7VBbaVQzAUg5"
         // Decode P2PKH address

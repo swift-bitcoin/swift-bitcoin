@@ -134,21 +134,28 @@ struct PolicyCompiler {
 
     /// The compilations that ``compilations(_:_:_:)`` uses to compile `key`.
     private func subproblems(_ key: CacheKey) -> [CacheKey] {
-        let p = key.satisfaction, q = key.dissatisfaction
+        let p = key.satisfaction
+        let q = key.dissatisfaction
         var keys = [CacheKey]()
         func add(_ policy: Policy, _ p: Double, _ q: Double?) {
             keys.append(CacheKey(policy: policy, satisfaction: p, dissatisfaction: q))
         }
         switch key.policy {
         case .and(let x, let y):
-            add(x, p, q); add(y, p, q); add(y, p, nil); add(x, p, nil)
+            add(x, p, q)
+            add(y, p, q)
+            add(y, p, nil)
+            add(x, p, nil)
         case .or(let v, let x, let w, let y):
             let (lw, rw) = Self.weights(v, w)
             for (a, z, aw, zw) in [(x, y, lw, rw), (y, x, rw, lw)] {
                 if case .and(let a0, let a1) = a {
                     let dissatisfied = Self.andorDissatisfaction(zw, p, q)
-                    add(a0, aw * p, dissatisfied); add(a1, aw * p, dissatisfied)
-                    add(a0, aw * p, nil); add(a1, aw * p, nil); add(z, zw * p, q)
+                    add(a0, aw * p, dissatisfied)
+                    add(a1, aw * p, dissatisfied)
+                    add(a0, aw * p, nil)
+                    add(a1, aw * p, nil)
+                    add(z, zw * p, q)
                 }
             }
             for d in Self.orDissatisfactions(rw, p, q) { add(x, lw * p, d) }
@@ -208,7 +215,9 @@ struct PolicyCompiler {
     }
 
     @inline(never)
-    private mutating func insertCasts(of candidates: [Candidate], into result: inout [Candidate], _ p: Double, _ q: Double?) {
+    private mutating func insertCasts(
+        of candidates: [Candidate], into result: inout [Candidate], _ p: Double, _ q: Double?
+    ) {
         for x in candidates {
             for cast in casts(x) { insertWithCasts(cast, into: &result, p, q) }
         }
@@ -222,12 +231,15 @@ struct PolicyCompiler {
             case .trivial: [one]
             case .key(let key):
                 [
-                    leaf("pk_h", [key], size: 24, satisfaction: signatureSize + Double(keySize),
+                    leaf(
+                        "pk_h", [key], size: 24, satisfaction: signatureSize + Double(keySize),
                         dissatisfaction: 1 + Double(keySize)),
                     leaf("pk_k", [key], size: keySize, satisfaction: signatureSize, dissatisfaction: 1),
                 ]
-            case .after(let n): [leaf("after", ["\(n)"], size: numberSize(n) + 1, satisfaction: 0, dissatisfaction: nil)]
-            case .older(let n): [leaf("older", ["\(n)"], size: numberSize(n) + 1, satisfaction: 0, dissatisfaction: nil)]
+            case .after(let n):
+                [leaf("after", ["\(n)"], size: numberSize(n) + 1, satisfaction: 0, dissatisfaction: nil)]
+            case .older(let n):
+                [leaf("older", ["\(n)"], size: numberSize(n) + 1, satisfaction: 0, dissatisfaction: nil)]
             case .sha256(let h): [leaf("sha256", [h.hex], size: 39, satisfaction: 33, dissatisfaction: 33)]
             case .hash256(let h): [leaf("hash256", [h.hex], size: 39, satisfaction: 33, dissatisfaction: 33)]
             case .ripemd160(let h): [leaf("ripemd160", [h.hex], size: 27, satisfaction: 33, dissatisfaction: 33)]
@@ -241,8 +253,10 @@ struct PolicyCompiler {
 
     @inline(never)
     private mutating func andCompilations(_ x: Policy, _ y: Policy, _ p: Double, _ q: Double?) -> [Candidate] {
-        let left = compilations(x, p, q), right = compilations(y, p, q)
-        let rightNever = compilations(y, p, nil), leftNever = compilations(x, p, nil)
+        let left = compilations(x, p, q)
+        let right = compilations(y, p, q)
+        let rightNever = compilations(y, p, nil)
+        let leftNever = compilations(x, p, nil)
         var result = [Candidate]()
         for (a, b) in [(left, right), (right, left)] {
             for l in a { for r in b { insertIfAny(andB(l, r), into: &result, p, q) } }
@@ -269,7 +283,8 @@ struct PolicyCompiler {
         if case .and(let y0, let y1) = y {
             for candidate in andors(y0, y1, x, rw, lw, p, q) { insertIfAny(candidate, into: &result, p, q) }
         }
-        var l = [[Candidate]](), r = [[Candidate]]()
+        var l = [[Candidate]]()
+        var r = [[Candidate]]()
         for d in Self.orDissatisfactions(rw, p, q) { l.append(compilations(x, lw * p, d)) }
         for d in Self.orDissatisfactions(lw, p, q) { r.append(compilations(y, rw * p, d)) }
         let c = self
@@ -294,7 +309,8 @@ struct PolicyCompiler {
         }
         var result = [Candidate]()
         let (total, totalDissatisfaction) = Self.threshProbabilities(k, n, p, q)
-        var bs = [Candidate](), ws = [Candidate]()
+        var bs = [Candidate]()
+        var ws = [Candidate]()
         for sub in subs {
             guard
                 let b = best(
@@ -307,7 +323,9 @@ struct PolicyCompiler {
         }
         if bs.count == n {
             // The subexpression that costs the least extra as a `B` goes first.
-            let extra = (0..<n).map { bs[$0].cost(total, totalDissatisfaction) - ws[$0].cost(total, totalDissatisfaction) }
+            let extra = (0..<n).map {
+                bs[$0].cost(total, totalDissatisfaction) - ws[$0].cost(total, totalDissatisfaction)
+            }
             let first = extra.indices.min { extra[$0] < extra[$1] }!
             var ordered = ws
             ordered[first] = bs[first]
@@ -320,7 +338,9 @@ struct PolicyCompiler {
     }
 
     /// Inserts the candidate, if there is one, with its casts.
-    private mutating func insertIfAny(_ candidate: Candidate?, into result: inout [Candidate], _ p: Double, _ q: Double?) {
+    private mutating func insertIfAny(
+        _ candidate: Candidate?, into result: inout [Candidate], _ p: Double, _ q: Double?
+    ) {
         if let candidate { insertWithCasts(candidate, into: &result, p, q) }
     }
 
@@ -330,8 +350,10 @@ struct PolicyCompiler {
     ) -> [Candidate?] {
         var andors = [Candidate?]()
         let dissatisfied = Self.andorDissatisfaction(rw, p, q)
-        let a1 = compilations(x0, lw * p, dissatisfied), b1 = compilations(x1, lw * p, dissatisfied)
-        let a2 = compilations(x0, lw * p, nil), b2 = compilations(x1, lw * p, nil)
+        let a1 = compilations(x0, lw * p, dissatisfied)
+        let b1 = compilations(x1, lw * p, dissatisfied)
+        let a2 = compilations(x0, lw * p, nil)
+        let b2 = compilations(x1, lw * p, nil)
         let c = compilations(z, rw * p, q)
         for (xs, ys) in [(a1, b2), (b1, a2)] {
             for x in xs { for y in ys { for zz in c { andors.append(andor(x, y, zz, lw, rw)) } } }
@@ -378,7 +400,8 @@ struct PolicyCompiler {
 
     private func numberSize(_ n: Int) -> Int {
         if n <= 16 { return 1 }
-        var bytes = 0, rest = n
+        var bytes = 0
+        var rest = n
         while rest > 0 {
             bytes += 1
             rest >>= 8
@@ -454,7 +477,8 @@ struct PolicyCompiler {
     private func andor(_ x: Candidate, _ y: Candidate, _ z: Candidate, _ lp: Double, _ rp: Double) -> Candidate? {
         guard let xd = x.dissatisfaction else { return nil }
         let satisfaction =
-            z.node.isZero ? x.satisfaction + y.satisfaction : lp * (x.satisfaction + y.satisfaction) + rp * (xd + z.satisfaction)
+            z.node.isZero
+            ? x.satisfaction + y.satisfaction : lp * (x.satisfaction + y.satisfaction) + rp * (xd + z.satisfaction)
         let dissatisfaction = z.node.isZero ? xd : z.dissatisfaction.map { xd + $0 }
         return fragment("andor", [x, y, z], extra: 3, satisfaction: satisfaction, dissatisfaction: dissatisfaction)
     }
@@ -541,7 +565,9 @@ struct PolicyCompiler {
             wrap("j", extra: 4, satisfaction: x.satisfaction, dissatisfaction: 1),
             // t:X = and_v(X,1).
             fragment("and_v", [x, one], extra: 0, satisfaction: x.satisfaction, dissatisfaction: nil),
-            wrap("s", extra: 1, freeVerify: x.freeVerify, satisfaction: x.satisfaction, dissatisfaction: x.dissatisfaction),
+            wrap(
+                "s", extra: 1, freeVerify: x.freeVerify, satisfaction: x.satisfaction,
+                dissatisfaction: x.dissatisfaction),
             wrap("a", extra: 2, satisfaction: x.satisfaction, dissatisfaction: x.dissatisfaction),
             wrap("n", extra: 1, satisfaction: x.satisfaction, dissatisfaction: x.dissatisfaction),
         ].compactMap { $0 }

@@ -1,6 +1,7 @@
 public import BitcoinCrypto
-public import struct BitcoinBase.Transaction
 import Crypto
+
+public import struct BitcoinBase.Transaction
 
 /// Whether a satisfier can provide a value: a signature or a preimage.
 public enum Availability<Value: Sendable>: Sendable {

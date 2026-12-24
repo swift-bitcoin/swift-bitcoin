@@ -1,5 +1,6 @@
-public import struct BitcoinBase.Script
 import BitcoinMiniscriptCore
+
+public import struct BitcoinBase.Script
 
 /// A type-checked Miniscript expression, parsed from text or decoded from a script.
 public struct Miniscript: Equatable, Sendable, CustomStringConvertible {

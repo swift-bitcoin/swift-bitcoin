@@ -409,7 +409,8 @@ extension PartiallySignedTransaction {
                 try unsignedTransaction.legacySignatureHash(input: i, sighashType: sighashType, scriptCode: script)
             }
         }
-        ins[i].partialSignatures[key] = ECDSASignature.Extended(secretKey.ecdsaSignature(forHash: sighash), sighashType: sighashType)
+        ins[i].partialSignatures[key] = ECDSASignature.Extended(
+            secretKey.ecdsaSignature(forHash: sighash), sighashType: sighashType)
     }
 
     /// Signs a taproot input by its key path and every leaf with the key (BIP371).
@@ -421,7 +422,8 @@ extension PartiallySignedTransaction {
         let unsignedTransaction = try unsignedTransaction
         let key = secretKey.xOnlyPublicKey
         if let internalKey = ins[i].tapInternalKey, internalKey == key {
-            guard let tweaked = secretKey.xOnlyTweaked(by: key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.bytes ?? [])) else {
+            guard let tweaked = secretKey.xOnlyTweaked(by: key.tapTweak(merkleRoot: ins[i].tapMerkleRoot?.bytes ?? []))
+            else {
                 preconditionFailure("A BIP341 tweak, a tagged hash, is invalid with negligible probability")
             }
             let sighash = try signatureHash { () throws(Transaction.SignatureHashError) in

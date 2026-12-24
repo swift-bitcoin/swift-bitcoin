@@ -240,7 +240,8 @@ extension ScriptRuntime {
 
             // Validation failure in this case immediately terminates script execution with failure.
             // As in Bitcoin Core, a key that isn't on the curve is checked last, and fails like a bad signature.
-            guard let pubkeyObj = PublicKey(xOnly: pubkey), pubkeyObj.isValidSignature(extendedSig.signature, forHash: sighash)
+            guard let pubkeyObj = PublicKey(xOnly: pubkey),
+                pubkeyObj.isValidSignature(extendedSig.signature, forHash: sighash)
             else {
                 throw ScriptError.invalidSchnorrSignature
             }

@@ -1,6 +1,7 @@
-public import struct BitcoinBase.Transaction
 import BitcoinCrypto
 import BitcoinMiniscriptCore
+
+public import struct BitcoinBase.Transaction
 
 /// What a policy or Miniscript expression allows, without weights or encoding: keys, timelocks and hashes combined by
 /// thresholds. Lifting an expression (``Miniscript/lifted()``) gives its semantic policy, for analysis.
@@ -39,7 +40,8 @@ public indirect enum SemanticPolicy: Hashable, Sendable, CustomStringConvertible
         let unsatisfiable = normalized.count { $0 == .unsatisfiable }
         let n = normalized.count - trivial - unsatisfiable
         let m = max(0, k - trivial)
-        let isAnd = m == n, isOr = m == 1
+        let isAnd = m == n
+        let isOr = m == 1
         var result = [Self]()
         for sub in normalized {
             switch sub {
@@ -192,7 +194,7 @@ extension Miniscript {
             switch node {
             case .arg("0"): return .unsatisfiable
             case .arg("1"): return .trivial
-            case .arg: return .trivial  // A key, hash or number, used by its fragment below.
+            case .arg: return .trivial // A key, hash or number, used by its fragment below.
             case .wrapper: return children[0]
             case .fragment(let name, let args):
                 func argument(_ i: Int) -> String { if case .arg(let value) = args[i] { value } else { "" } }
@@ -208,7 +210,8 @@ extension Miniscript {
                 case "andor": return .thresh(1, [.thresh(2, [children[0], children[1]]), children[2]])
                 case "or_b", "or_c", "or_d", "or_i": return .thresh(1, children)
                 case "thresh": return .thresh(Int(argument(0))!, Array(children.dropFirst()))
-                case "multi", "multi_a": return .thresh(Int(argument(0))!, args.indices.dropFirst().map { .key(argument($0)) })
+                case "multi", "multi_a":
+                    return .thresh(Int(argument(0))!, args.indices.dropFirst().map { .key(argument($0)) })
                 default: preconditionFailure("Unknown fragment \(name)")
                 }
             }

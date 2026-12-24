@@ -72,7 +72,8 @@ struct CompactSizeLimitTests {
         let block = CompactBlockMessage(
             header: header, nonce: 7, shortIDs: [1, 2],
             prefilledTransactions: [
-                .init(index: 0, transaction: tx), .init(index: 3, transaction: tx), .init(index: 65_535, transaction: tx),
+                .init(index: 0, transaction: tx), .init(index: 3, transaction: tx),
+                .init(index: 65_535, transaction: tx),
             ])
         let parsed = try CompactBlockMessage(block.data)
         #expect(parsed.prefilledTransactions.map(\.index) == [0, 3, 65_535])

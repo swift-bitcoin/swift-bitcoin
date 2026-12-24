@@ -1,7 +1,8 @@
-public import BitcoinMiniscript
-import struct BitcoinBase.Script
 import BitcoinCrypto
+public import BitcoinMiniscript
 import BitcoinMiniscriptCore
+
+import struct BitcoinBase.Script
 
 extension ExpB {
     /// Reasons this expression isn't safe or practical to use as a spending policy; empty when it is sane. See

@@ -46,7 +46,6 @@ extension PartiallySignedTransaction {
         /// The master key fingerprint and derivation path of the key.
         public let path: DerivationPath
     }
-
 }
 
 // MARK: Encoding
@@ -129,7 +128,8 @@ extension PartiallySignedTransaction {
             let depth = Int(bytes.removeFirst())
             let version = Int(bytes.removeFirst())
             guard depth <= 128, let length = readCompactSize(&bytes), bytes.count >= length,
-                let script = try? Script(Array(bytes.prefix(length))), let leaf = TapscriptTree.Leaf(script, version: version)
+                let script = try? Script(Array(bytes.prefix(length))),
+                let leaf = TapscriptTree.Leaf(script, version: version)
             else { return nil }
             bytes = bytes.dropFirst(length)
             leaves.append((depth, leaf))

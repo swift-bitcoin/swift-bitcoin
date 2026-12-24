@@ -163,7 +163,8 @@ struct PSBTRoleTests {
     @Test("An outpoint past the previous transaction's outputs") func outpointPastOutputs() throws {
         let secretKey = SecretKey()
         let funding = Transaction(
-            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1000, script: .payToPubkeyHash(secretKey.publicKey))])
+            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 1000, script: .payToPubkeyHash(secretKey.publicKey))]
+        )
         let tx = Transaction(
             version: .v2, ins: [.init(outpoint: .init(tx: funding.id, out: 5)!)],
             outs: [.init(value: 900, script: .payToPubkeyHash(secretKey.publicKey))])

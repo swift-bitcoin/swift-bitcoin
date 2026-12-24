@@ -1,5 +1,6 @@
-package import struct BitcoinCrypto.PublicKey
 public import BitcoinMiniscriptCore
+
+package import struct BitcoinCrypto.PublicKey
 
 extension Miniscript {
     /// The script context a Miniscript is used in.

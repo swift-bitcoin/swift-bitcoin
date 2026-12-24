@@ -1,5 +1,6 @@
-package import struct BinaryParsing.ParserSpan
 import BitcoinBlockchain
+
+package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Block
 public import enum BitcoinBase.DeserializationError
 package import typealias BitcoinCrypto.BinaryCodable

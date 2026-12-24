@@ -1,4 +1,3 @@
-
 /// The subexpressions of a ``Thresh_``, in order: a `Bdu` expression followed by any number of `Wdu` expressions, all
 /// in the same script context.
 ///
@@ -111,7 +110,9 @@ public enum ThreshBuilder<Context: ScriptContext> {
         accumulated previous: Previous, next x: X
     ) -> ThreshInvalid<Context> where X.Context == Context { ThreshInvalid() }
 
-    @available(*, unavailable, message: "thresh subexpressions after the first must be of type W with properties d and u")
+    @available(
+        *, unavailable, message: "thresh subexpressions after the first must be of type W with properties d and u"
+    )
     public static func buildPartialBlock<Previous: ThreshSubexpressions, X: MiniscriptExp>(
         accumulated previous: Previous, next x: X
     ) -> ThreshInvalid<Context> where X.Context == Context { ThreshInvalid() }

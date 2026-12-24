@@ -14,7 +14,9 @@ struct SatisfactionTests {
     /// `hash160(h)`.
     static func source(_ template: String) -> String {
         var source = template
-        for i in (1...9).reversed() { source = source.replacing("K\(i)", with: secrets[i].publicKey.compressedData!.hex) }
+        for i in (1...9).reversed() {
+            source = source.replacing("K\(i)", with: secrets[i].publicKey.compressedData!.hex)
+        }
         for (name, function) in [
             ("sha256(H)", HashFunction.sha256), ("hash256(H)", .hash256), ("ripemd160(h)", .ripemd160),
             ("hash160(h)", .hash160),
@@ -41,7 +43,9 @@ struct SatisfactionTests {
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
             version: .v2, locktime: Transaction.Locktime(rawValue: spend.lockTime)!,
-            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: spend.sequence)!)],
+            ins: [
+                .init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: spend.sequence)!)
+            ],
             outs: [.init(value: 90_000, script: .payToWitnessScriptHash(witnessScript))])
         let sighash = try! tx.segwitSignatureHash(
             input: 0, sighashType: .all, scriptCode: witnessScript, prevout: prevout
@@ -102,7 +106,8 @@ struct SatisfactionTests {
 
     @Test func multiAPutsTheFirstKeysSignatureOnTop() throws {
         let keys = [a, b, c].map(\.publicKey)
-        let exp = try Miniscript("multi_a(2,\(keys.map { $0.xOnlyData.hex }.joined(separator: ",")))", context: .tapscript)
+        let exp = try Miniscript(
+            "multi_a(2,\(keys.map { $0.xOnlyData.hex }.joined(separator: ",")))", context: .tapscript)
         let satisfier = Satisfier(signatures: [keys[0]: [0xa], keys[2]: [0xc]])
         // CHECKSIG for the first key runs first, so its signature is on top; B gets an empty element.
         #expect(try exp.satisfaction(using: satisfier).witness == [[0xc], [], [0xa]])
@@ -117,7 +122,9 @@ struct SatisfactionTests {
         // In P2WSH the parity is part of the key.
         let evenTwin = try #require(PublicKey(xOnly: Array(odd.xOnlyData)))
         let wsh = try Miniscript("pk(\(evenTwin.compressedData!.hex))")
-        #expect(throws: SatisfactionError.unavailable) { try wsh.satisfaction(using: Satisfier(signatures: [odd: [1]])) }
+        #expect(throws: SatisfactionError.unavailable) {
+            try wsh.satisfaction(using: Satisfier(signatures: [odd: [1]]))
+        }
     }
 
     @Test func thresholdsAndTimelocks() throws {
@@ -132,7 +139,9 @@ struct SatisfactionTests {
     }
 
     @Test func hashPreimages() throws {
-        for template in ["and_v(v:sha256(H),pk(K1))", "and_v(v:hash160(h),pk(K1))", "andor(pk(K1),ripemd160(h),pk(K2))"] {
+        for template in [
+            "and_v(v:sha256(H),pk(K1))", "and_v(v:hash160(h),pk(K1))", "andor(pk(K1),ripemd160(h),pk(K2))",
+        ] {
             let exp = try Self.miniscript(template)
             try Self.spend(exp, .init(signers: [a], preimages: [Self.preimage]))
             #expect(throws: SatisfactionError.unavailable, "\(template)") { try Self.spend(exp, .init(signers: [a])) }

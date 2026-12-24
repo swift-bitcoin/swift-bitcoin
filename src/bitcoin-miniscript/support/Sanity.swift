@@ -1,6 +1,7 @@
-package import struct BitcoinBase.Script
 import BitcoinCrypto
 package import BitcoinMiniscriptCore
+
+package import struct BitcoinBase.Script
 
 extension [SanityIssue] {
     package init(

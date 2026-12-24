@@ -26,8 +26,6 @@ struct Base64Tests {
         #expect(Base64.decode(Base64.encode(bytes)) == bytes)
     }
 
-
-
     @Test func rejectsMalformedInput() {
         let malformed = [
             "Z", // Truncated

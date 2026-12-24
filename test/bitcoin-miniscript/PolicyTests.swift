@@ -42,9 +42,14 @@ struct PolicyTests {
 
     /// rust-miniscript's `compile_tr_thresh`.
     @Test func tapscriptThresholds() throws {
-        #expect(try Self.compile("thresh(1,pk(K1),pk(K2),pk(K3))", .tapscript) == (try Miniscript(Self.source("multi_a(1,K1,K2,K3)", .tapscript), context: .tapscript)))
-        #expect(try Self.compile("thresh(2,pk(K1),pk(K2),pk(K3))", .tapscript) == (try Miniscript(Self.source("multi_a(2,K1,K2,K3)", .tapscript), context: .tapscript)))
-        let all = try Miniscript(Self.source("and_v(v:and_v(vc:pk_k(K1),c:pk_k(K2)),c:pk_k(K3))", .tapscript), context: .tapscript)
+        #expect(
+            try Self.compile("thresh(1,pk(K1),pk(K2),pk(K3))", .tapscript)
+                == (try Miniscript(Self.source("multi_a(1,K1,K2,K3)", .tapscript), context: .tapscript)))
+        #expect(
+            try Self.compile("thresh(2,pk(K1),pk(K2),pk(K3))", .tapscript)
+                == (try Miniscript(Self.source("multi_a(2,K1,K2,K3)", .tapscript), context: .tapscript)))
+        let all = try Miniscript(
+            Self.source("and_v(v:and_v(vc:pk_k(K1),c:pk_k(K2)),c:pk_k(K3))", .tapscript), context: .tapscript)
         #expect(try Self.compile("thresh(3,pk(K1),pk(K2),pk(K3))", .tapscript) == all)
     }
 
@@ -125,7 +130,11 @@ struct PolicyTests {
         #expect {
             try policy.compile()
         } throws: { error in
-            if case .limitsExceeded(let issues) = error as? PolicyError, case .scriptTooLarge = issues.first { true } else { false }
+            if case .limitsExceeded(let issues) = error as? PolicyError, case .scriptTooLarge = issues.first {
+                true
+            } else {
+                false
+            }
         }
         #expect(throws: PolicyError.tooDeep) { try Policy(chain(257)) }
     }
@@ -135,7 +144,8 @@ struct PolicyTests {
         ("thresh(0,pk(K0))", .invalidArgument), ("thresh(3,pk(K0),pk(K1))", .invalidArgument),
         ("older(0)", .invalidArgument), ("after(2147483648)", .invalidArgument), ("sha256(abcd)", .invalidArgument),
         ("foo(1)", .invalidSyntax), ("pk(K0)x", .invalidSyntax), ("pk()", .invalidSyntax),
-        ("and(after(10),after(500000000))", .timelockMixing), ("thresh(2,older(10),older(4194305),pk(K0))", .timelockMixing),
+        ("and(after(10),after(500000000))", .timelockMixing),
+        ("thresh(2,older(10),older(4194305),pk(K0))", .timelockMixing),
     ])
     func parseErrors(_ template: String, _ error: PolicyError) {
         #expect(throws: error) { try Policy(Self.source(template)) }
@@ -147,8 +157,11 @@ struct PolicyTests {
             #expect(try Policy(policy.description) == policy)
         }
         // Mixed heights and times are fine in different branches.
-        #expect(throws: Never.self) { try Policy("or(and(pk(\(Self.source("K0"))),after(9)),and(pk(\(Self.source("K1"))),after(1000000000)))") }
-        #expect(try Policy(Self.source("or( pk(K0) , pk(K1) )")) == .or(.key(Self.source("K0")), .key(Self.source("K1"))))
+        #expect(throws: Never.self) {
+            try Policy("or(and(pk(\(Self.source("K0"))),after(9)),and(pk(\(Self.source("K1"))),after(1000000000)))")
+        }
+        #expect(
+            try Policy(Self.source("or( pk(K0) , pk(K1) )")) == .or(.key(Self.source("K0")), .key(Self.source("K1"))))
     }
 
     // MARK: Lifting
@@ -160,14 +173,17 @@ struct PolicyTests {
     }
 
     @Test func normalization() throws {
-        let a = SemanticPolicy.key("A"), b = SemanticPolicy.key("B"), c = SemanticPolicy.key("C")
+        let a = SemanticPolicy.key("A")
+        let b = SemanticPolicy.key("B")
+        let c = SemanticPolicy.key("C")
         #expect(SemanticPolicy.thresh(1, [.thresh(1, [a, b]), c]).normalized == .thresh(1, [a, b, c]))
         #expect(SemanticPolicy.thresh(2, [.thresh(2, [a, b]), c]).normalized == .thresh(3, [a, b, c]))
         #expect(SemanticPolicy.thresh(2, [a, .trivial, b]).normalized == .thresh(1, [a, b]))
         #expect(SemanticPolicy.thresh(2, [a, .unsatisfiable, b]).normalized == .thresh(2, [a, b]))
         #expect(SemanticPolicy.thresh(1, [.trivial, a]).normalized == .trivial)
         #expect(SemanticPolicy.thresh(2, [.unsatisfiable, a]).normalized == .unsatisfiable)
-        #expect(SemanticPolicy.thresh(2, [.thresh(1, [a, b]), c, a]).normalized == .thresh(2, [.thresh(1, [a, b]), c, a]))
+        #expect(
+            SemanticPolicy.thresh(2, [.thresh(1, [a, b]), c, a]).normalized == .thresh(2, [.thresh(1, [a, b]), c, a]))
         #expect(Policy.and(.trivial, .key("A")).lifted == a)
     }
 
@@ -178,7 +194,9 @@ struct PolicyTests {
         #expect(policy.relativeTimelocks == [144])
         #expect(policy.absoluteTimelocks.isEmpty)
         // Before 144 blocks, only the multisig is left.
-        #expect(policy.at(sequence: .init(locktimeBlocks: 143)!) == (try Policy(Self.source("thresh(2,pk(K0),pk(K1),pk(K2))")).lifted))
+        #expect(
+            policy.at(sequence: .init(locktimeBlocks: 143)!)
+                == (try Policy(Self.source("thresh(2,pk(K0),pk(K1),pk(K2))")).lifted))
         #expect(policy.at(sequence: .init(locktimeBlocks: 144)!) == policy)
         #expect(SemanticPolicy.after(100).at(locktime: .init(rawValue: 99)!) == .unsatisfiable)
         #expect(SemanticPolicy.unsatisfiable.minimumKeys == nil)
@@ -209,4 +227,3 @@ struct PolicyTests {
         #expect(throws: SatisfactionError.unavailable) { try raw.satisfaction(using: Satisfier()) }
     }
 }
-

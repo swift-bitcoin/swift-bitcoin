@@ -49,7 +49,7 @@ struct MiniscriptTests {
 
     @Test("One of two keys (equally likely)") func oneOfTwoLikely() throws {
         // The Miniscript
-        let exp = P2WSH.miniscript(OrB(PK(key1), S∶PK(key2)))
+        let exp = P2WSH.miniscript(OrB(PK(key1), S ∶ PK(key2)))
 
         #expect(exp.description == "or_b(pk(\(key1Hex)),s:pk(\(key2Hex)))")
         let asm = Script(exp.compiled).asm()
@@ -92,7 +92,7 @@ struct MiniscriptTests {
         throws
     {
         // The Miniscript
-        let exp = P2WSH.miniscript(AndV(V∶PK(key1), OrD(PK(key2), Older(12960))))
+        let exp = P2WSH.miniscript(AndV(V ∶ PK(key1), OrD(PK(key2), Older(12960))))
 
         #expect(exp.description == "and_v(v:pk(\(key1Hex)),or_d(pk(\(key2Hex)),older(12960)))")
         let asm = Script(exp.compiled).asm()
@@ -113,7 +113,7 @@ struct MiniscriptTests {
 
     @Test("A 3-of-3 that turns into a 2-of-3 after 90 days") func threeOfThree() throws {
         // The Miniscript
-        let exp = P2WSH.miniscript(Thresh(3, PK(key1), S∶PK(key2), S∶PK(key3), SLN∶Older(12960)))
+        let exp = P2WSH.miniscript(Thresh(3, PK(key1), S ∶ PK(key2), S ∶ PK(key3), SLN ∶ Older(12960)))
 
         #expect(exp.description == "thresh(3,pk(\(key1Hex)),s:pk(\(key2Hex)),s:pk(\(key3Hex)),sln:older(12960))")
         let asm = Script(exp.compiled).asm()
@@ -166,7 +166,7 @@ struct MiniscriptTests {
         // H = hash key2
 
         // The Miniscript
-        let exp = P2WSH.miniscript(T∶OrC(PK(key1), AndV(V∶PK(key2), OrC(PK(key3), V∶Hash160(key2HashData)))))
+        let exp = P2WSH.miniscript(T ∶ OrC(PK(key1), AndV(V ∶ PK(key2), OrC(PK(key3), V ∶ Hash160(key2HashData)))))
 
         #expect(
             exp.description
@@ -194,7 +194,8 @@ struct MiniscriptTests {
         ]
 
         // The Miniscript
-        let exp = P2WSH.miniscript(AndOr(PK(key1), OrI(AndV(V∶PKH(key2), Hash160(key2HashData)), Older(1008)), PK(key3)))
+        let exp = P2WSH.miniscript(
+            AndOr(PK(key1), OrI(AndV(V ∶ PKH(key2), Hash160(key2HashData)), Older(1008)), PK(key3)))
         // remote key: key1; local key: key2; revocation:key3
 
         #expect(
@@ -231,7 +232,7 @@ struct MiniscriptTests {
 
     @Test("Valid Wrapper Mashups") func validWrapperMashups() throws {
         // `sc:pk_k(key)` is a `W` expression, so it is used inside a `B` one (top level must be `B`).
-        let exp = P2WSH.miniscript(OrB(PK(key2), SC∶PK_K(key1)))
+        let exp = P2WSH.miniscript(OrB(PK(key2), SC ∶ PK_K(key1)))
 
         #expect(exp.description == "or_b(pk(\(key2Hex)),sc:pk_k(\(key1Hex)))")
         let asm = Script(exp.compiled).asm()

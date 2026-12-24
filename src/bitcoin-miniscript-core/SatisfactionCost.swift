@@ -35,7 +35,8 @@ package struct SatisfactionCost: Equatable, Sendable {
     /// This part, followed by `next`.
     package func then(_ next: Self) -> Self {
         Self(
-            witness: witness + next.witness, size: size + next.size, net: net + next.net, peak: max(peak, net + next.peak),
+            witness: witness + next.witness, size: size + next.size, net: net + next.net,
+            peak: max(peak, net + next.peak),
             multisigKeys: multisigKeys + next.multisigKeys)
     }
 
@@ -47,7 +48,8 @@ package struct SatisfactionCost: Equatable, Sendable {
         guard let a else { return b }
         guard let b else { return a }
         return Self(
-            witness: max(a.witness, b.witness), size: max(a.size, b.size), net: max(a.net, b.net), peak: max(a.peak, b.peak),
+            witness: max(a.witness, b.witness), size: max(a.size, b.size), net: max(a.net, b.net),
+            peak: max(a.peak, b.peak),
             multisigKeys: max(a.multisigKeys, b.multisigKeys))
     }
 }

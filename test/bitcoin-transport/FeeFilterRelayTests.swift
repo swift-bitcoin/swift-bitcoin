@@ -24,9 +24,15 @@ struct FeeFilterRelayTests {
     func addPeer(to node: NodeService, feeFilterRate: FeeRate) async throws -> PeerID {
         let id = await node.addPeer()
         try await node.processMessage(
-            .init(.version, payload: VersionMessage(services: [.network, .witness], nonce: .random(in: 1...UInt64.max), startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
+            .init(
+                .version,
+                payload: VersionMessage(
+                    services: [.network, .witness], nonce: .random(in: 1...UInt64.max), startHeight: 0
+                ).data, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         try await node.processMessage(
-            .init(.feefilter, payload: FeeFilterMessage(feeRate: feeFilterRate).data, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
+            .init(
+                .feefilter, payload: FeeFilterMessage(feeRate: feeFilterRate).data,
+                magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         #expect(await node.state.peers[id]?.feeFilterRate == feeFilterRate)
         return id
     }

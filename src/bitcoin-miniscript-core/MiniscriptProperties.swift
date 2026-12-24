@@ -120,7 +120,8 @@ extension MiniscriptProperties {
     /// The type system counts a 32-byte value that isn't the preimage as a dissatisfaction (`d`), but nobody can
     /// produce one that is known not to be the preimage, so, as in Bitcoin Core, resource costs leave it out.
     package static let hash = Self(.B, [.o, .n, .d, .u], satisfaction: hashCost, dissatisfaction: nil)
-    private static let hashCost = Cost.witness(1, size: 1 + 32).then(.op(1)).then(.op(1)).then(.op(-2)).then(.op(1)).then(.op(-1))
+    private static let hashCost = Cost.witness(1, size: 1 + 32).then(.op(1)).then(.op(1)).then(.op(-2)).then(.op(1))
+        .then(.op(-1))
 
     /// `older(n)`: `1 ≤ n < 2^31`. Bit 22 (the BIP 68 type flag) selects time-based locks.
     package static func older(_ n: Int) throws(ParseError) -> Self {

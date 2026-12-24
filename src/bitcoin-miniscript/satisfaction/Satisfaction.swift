@@ -151,7 +151,9 @@ extension ASTNode {
         _ context: Miniscript.Context
     ) -> (dsat: Candidate, sat: Candidate) {
         func key(_ arg: ASTNode) -> PublicKey {
-            guard case .arg(let hex) = arg, let key = [UInt8](hex: hex).flatMap(context.key) else { preconditionFailure() }
+            guard case .arg(let hex) = arg, let key = [UInt8](hex: hex).flatMap(context.key) else {
+                preconditionFailure()
+            }
             return key
         }
         func number(_ arg: ASTNode) -> Int {
@@ -165,7 +167,7 @@ extension ASTNode {
         switch node {
         case .arg("0"): return (.empty, .invalid)
         case .arg("1"): return (.invalid, .empty)
-        case .arg: return (.invalid, .invalid)  // A key, hash or number: not an expression.
+        case .arg: return (.invalid, .invalid) // A key, hash or number: not an expression.
 
         case .wrapper(let name, _):
             let x = children[0]

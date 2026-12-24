@@ -36,7 +36,8 @@ struct CommandTests {
 
         // Fixing date for to get a stable block ID for comparison
         let fixedTime = 1_739_295_700
-        try await satoshiChain.generateBlock(to: .payToPubkeyHash(pubkey), blockTime: Date(timeIntervalSince1970: TimeInterval(fixedTime)))
+        try await satoshiChain.generateBlock(
+            to: .payToPubkeyHash(pubkey), blockTime: Date(timeIntervalSince1970: TimeInterval(fixedTime)))
 
         let output2 = await GetBlockchainInfoRPC().run(blockchain: satoshiChain)
         #expect(output2.chain == "swift-testing")

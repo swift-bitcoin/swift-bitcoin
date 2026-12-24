@@ -28,7 +28,8 @@ struct MacroExpansionTests {
         )
         expand(
             #"#miniscript("pk(\(key))", context: .tapscript)"#,
-            "BitcoinMiniscriptBuilder.Tapscript.miniscript(BitcoinMiniscriptBuilder.PK<BitcoinMiniscriptBuilder.Tapscript>((key)))")
+            "BitcoinMiniscriptBuilder.Tapscript.miniscript(BitcoinMiniscriptBuilder.PK<BitcoinMiniscriptBuilder.Tapscript>((key)))"
+        )
     }
 
     @Test func insertsVerifiedWhereMarkersCantProveAProperty() {
@@ -49,7 +50,8 @@ struct MacroExpansionTests {
         let bytes = Array(repeating: "0xab", count: 20).joined(separator: ", ")
         expand(
             #"#miniscript("hash160(\#(hash))")"#,
-            "BitcoinMiniscriptBuilder.P2WSH.miniscript(BitcoinMiniscriptBuilder.Hash160<BitcoinMiniscriptBuilder.P2WSH>([\(bytes)]))")
+            "BitcoinMiniscriptBuilder.P2WSH.miniscript(BitcoinMiniscriptBuilder.Hash160<BitcoinMiniscriptBuilder.P2WSH>([\(bytes)]))"
+        )
         let key = "02" + String(repeating: "11", count: 32)
         let keyBytes = (["0x02"] + Array(repeating: "0x11", count: 32)).joined(separator: ", ")
         expand(
@@ -58,7 +60,9 @@ struct MacroExpansionTests {
         )
     }
 
-    func warns(_ source: String, _ expanded: String, _ messages: [String], sourceLocation: SourceLocation = #_sourceLocation) {
+    func warns(
+        _ source: String, _ expanded: String, _ messages: [String], sourceLocation: SourceLocation = #_sourceLocation
+    ) {
         assertMacroExpansion(
             source, expandedSource: expanded,
             diagnostics: messages.map { DiagnosticSpec(message: $0, line: 1, column: 13, severity: .warning) },
@@ -122,7 +126,8 @@ struct MacroExpansionTests {
                 "Not sane: a third party could change some satisfactions (the expression is malleable)",
                 "Not sane: it can be satisfied without a signature",
             ])
-        fails(#"#miniscript("pk(\(k))", checkSanity: maybe)"#, "#miniscript checkSanity must be written as true or false")
+        fails(
+            #"#miniscript("pk(\(k))", checkSanity: maybe)"#, "#miniscript checkSanity must be written as true or false")
     }
 
     @Test func refusesWhatSwiftCantCompile() {
@@ -144,7 +149,9 @@ struct MacroExpansionTests {
         fails(#"#miniscript("older(0)")"#, "Invalid Miniscript: an argument value is out of range")
         fails(#"#miniscript("and_v(pk(\(k)))")"#, "Invalid Miniscript: wrong number of arguments for 'and_v'")
         fails(#"#miniscript("thresh(\(k),pk(\(a)))")"#, "Invalid Miniscript: k in thresh must be a literal number")
-        fails(#"#miniscript("pk(abcd)")"#, "Expected a 33-byte compressed public key in hex, or an interpolated PublicKey")
+        fails(
+            #"#miniscript("pk(abcd)")"#, "Expected a 33-byte compressed public key in hex, or an interpolated PublicKey"
+        )
         fails(#"#miniscript(source)"#, "#miniscript expects a string literal")
         fails(#"#miniscript("sha256(abcd)")"#, "Expected a 32-byte hash in hex, or an interpolated [UInt8]")
         fails(#"#miniscript("pk(\(a: k))")"#, "#miniscript interpolations take a single unlabeled value")

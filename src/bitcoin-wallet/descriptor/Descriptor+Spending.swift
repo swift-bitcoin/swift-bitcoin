@@ -35,7 +35,8 @@ extension Descriptor {
         }
         return leaves.enumerated().map { i, miniscript in
             TapLeaf(
-                miniscript: miniscript, script: Script(miniscript.compiled), leafHash: TapLeafHash(unchecked: leafHashes[i]),
+                miniscript: miniscript, script: Script(miniscript.compiled),
+                leafHash: TapLeafHash(unchecked: leafHashes[i]),
                 controlBlock: ControlBlock(unchecked: controlBlocks[i]), depth: depths[i])
         }
     }

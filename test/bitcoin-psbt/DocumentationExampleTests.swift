@@ -128,7 +128,8 @@ struct DocumentationExampleTests {
             ins: [.init(outpoint: .coinbase)],
             outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(alice.publicKey))])
         let bobsFunding = Transaction(
-            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 70_000, script: .payToWitnessPubkeyHash(bob.publicKey))]
+            ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 70_000, script: .payToWitnessPubkeyHash(bob.publicKey))]
         )
 
         // The creator lets constructors add inputs and outputs.
@@ -159,7 +160,8 @@ struct DocumentationExampleTests {
             ins: [.init(outpoint: .coinbase)],
             outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(alice.publicKey))])
         let bobsFunding = Transaction(
-            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 10_500, script: .payToWitnessPubkeyHash(bob.publicKey))]
+            ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 10_500, script: .payToWitnessPubkeyHash(bob.publicKey))]
         )
 
         // Alice spends 50,000 satoshis to be paid 60,000: she signs her input with only the output it pays.
@@ -185,7 +187,8 @@ struct DocumentationExampleTests {
     func constructingVersions() throws {
         let key = SecretKey()
         let funding = Transaction(
-            ins: [.init(outpoint: .coinbase)], outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(key.publicKey))]
+            ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 50_000, script: .payToWitnessPubkeyHash(key.publicKey))]
         )
         var psbt = try PartiallySignedTransaction(
             fallbackLocktime: .disabled,

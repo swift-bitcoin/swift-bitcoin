@@ -531,7 +531,6 @@ extension OrI: ModD where X: ModD {}
 /// is checked at compile time.
 public struct Thresh_<Context: ScriptContext, Subexpressions: ThreshSubexpressions>: ExpB, ModD, ModU
 where Subexpressions.Context == Context {
-
     /// - Precondition: `1 ≤ k ≤ n`, where `n` is the number of subexpressions.
     public init(_ k: Int, _ subexpressions: Subexpressions) {
         self.k = k

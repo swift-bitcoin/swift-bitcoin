@@ -1,6 +1,5 @@
 import BitcoinCrypto
 
-
 /// Signature hashes: the 32-byte digests a signature in an input signs.
 extension Transaction {
     /// An error that prevents computing a signature hash.

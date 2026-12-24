@@ -143,7 +143,9 @@ extension Transaction {
         }
     }
 
-    private func verifyWitness(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws(ScriptError) {
+    private func verifyWitness(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8])
+        throws(ScriptError)
+    {
         let input = runtime.input
 
         var stack = ins[input].witness.stack
@@ -197,7 +199,9 @@ extension Transaction {
     }
 
     /// BIP341, BIP342
-    private func verifyTaproot(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8]) throws(ScriptError) {
+    private func verifyTaproot(_ runtime: inout ScriptRuntime, witnessVersion: Int, witnessProgram: [UInt8])
+        throws(ScriptError)
+    {
         let input = runtime.input
         let prevouts = runtime.prevouts
         let config = runtime.config
@@ -227,7 +231,8 @@ extension Transaction {
                 sighashCache: &runtime.sighashCache
             ).data
             // As in Bitcoin Core, an output key that isn't on the curve is checked last, and fails like a bad signature.
-            guard let pubkey = PublicKey(xOnly: witnessProgram), pubkey.isValidSignature(extendedSig.signature, forHash: sighash.span)
+            guard let pubkey = PublicKey(xOnly: witnessProgram),
+                pubkey.isValidSignature(extendedSig.signature, forHash: sighash.span)
             else {
                 throw ScriptError.invalidSchnorrSignature
             }

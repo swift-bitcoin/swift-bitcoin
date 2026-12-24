@@ -1,4 +1,5 @@
 public import BitcoinMiniscript
+
 public import struct BitcoinBase.Script
 
 infix operator ∶ : AssignmentPrecedence
@@ -149,7 +150,6 @@ public func D<X: ExpV & ModZ>(_ x: X) -> D_<X> { D_(x) }
 /// `d:X` has the `u` property only in Tapscript, where `IF` requires its argument to be exactly empty or 1.
 public struct D_<X: ExpV & ModZ>: ExpB, ModO, ModN, ModD {
     public typealias Context = X.Context
-
 
     /// Creates `d:x`.
     public init(_ x: X) { self.x = x }

@@ -82,11 +82,14 @@ actor PersistentCoinIndex: CoinIndex {
                         deleted = try txn.delete(forKey: outpoint, in: byID)
                         // deleted = try byID.delete(outpoint.data)
                     } catch {
-                        logger.error("Could not delete coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
+                        logger.error(
+                            "Could not delete coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
                         throw CoinsError.databaseError(error)
                     }
                     if !deleted {
-                        logger.warning("Attempted to spend a coin missing from the index: \(outpoint.txID.displayHex):\(outpoint.out).")
+                        logger.warning(
+                            "Attempted to spend a coin missing from the index: \(outpoint.txID.displayHex):\(outpoint.out)."
+                        )
                         throw CoinsError.spentCoinNotFound
                     }
                 }
@@ -95,7 +98,8 @@ actor PersistentCoinIndex: CoinIndex {
                         try txn.put(coin, forKey: outpoint, in: byID)
                         // try byID.put(coin.data, key: outpoint.data)
                     } catch {
-                        logger.error("Could not store coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
+                        logger.error(
+                            "Could not store coin at outpoint \(outpoint.txID.displayHex):\(outpoint.out): \(error).")
                         throw CoinsError.databaseError(error)
                     }
                 }

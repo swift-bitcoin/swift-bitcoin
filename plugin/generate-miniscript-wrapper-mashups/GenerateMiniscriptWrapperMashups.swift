@@ -83,7 +83,7 @@ struct GenerateMiniscriptWrapperMashups: CommandPlugin {
         let constraint = (["Exp\(innermost.requires)"] + requirements.map { "Mod\($0.rawValue.uppercased())" })
             .joined(separator: " & ")
         let typeName = "\(innermost.requires)" + requirements.map(\.rawValue).joined()
-        let body = chain.map(\.wrapper).joined(separator: "∶") + "(x)"
+        let body = chain.map(\.wrapper).joined(separator: " ∶ ") + "(x)"
         return """
             /// Apply the `\(name):` Miniscript wrapper mashup to a `\(typeName)` expression.
             /// - Parameters:
@@ -154,7 +154,7 @@ enum Wrapper: String, CaseIterable {
         case (.c, .u): .always
         case (.c, let m): .from(m)
 
-        case (.t, .d): .never  // t:X = and_v(X,1), and and_v is never d
+        case (.t, .d): .never // t:X = and_v(X,1), and and_v is never d
         case (.t, .u): .always
         case (.t, let m): .from(m)
 

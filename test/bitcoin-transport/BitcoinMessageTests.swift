@@ -42,7 +42,8 @@ struct BitcoinMessageTests {
 
         let tx = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 100)])
         let header = Block(previous: .zero, merkleRoot: .zero, compactTarget: 0)!
-        let message = CompactBlockMessage(header: header, nonce: 0, shortIDs: [val], prefilledTransactions: [.init(index: 0, transaction: tx)])
+        let message = CompactBlockMessage(
+            header: header, nonce: 0, shortIDs: [val], prefilledTransactions: [.init(index: 0, transaction: tx)])
         let messageData = message.data
         let message2 = try CompactBlockMessage(messageData)
         #expect(message == message2)

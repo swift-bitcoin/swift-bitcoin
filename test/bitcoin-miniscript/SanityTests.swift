@@ -20,7 +20,8 @@ struct SanityTests {
         static let p2wshInvalid = Mode(rawValue: 16)
         static let tapscriptInvalid = Mode(rawValue: 32)
         static let invalid: Mode = []
-        static let V: Mode = .valid, VN: Mode = [.valid, .nonMalleable], VNS: Mode = [.valid, .nonMalleable, .needsSignature]
+        static let V: Mode = .valid, VN: Mode = [.valid, .nonMalleable],
+            VNS: Mode = [.valid, .nonMalleable, .needsSignature]
         var testDescription: String { "\(rawValue)" }
     }
 
@@ -116,7 +117,8 @@ struct SanityTests {
         .init(
             miniscript: "uuj:and_v(v:multi(2,K1,K2),after(1231488000))", mode: [.VNS, .tapscriptInvalid],
             resources: (14, 5, 7)),
-        .init(miniscript: "or_b(un:multi(2,K1,K2),al:older(16))", mode: [.V, .tapscriptInvalid], resources: (14, 5, 8)),
+        .init(
+            miniscript: "or_b(un:multi(2,K1,K2),al:older(16))", mode: [.V, .tapscriptInvalid], resources: (14, 5, 8)),
         .init(miniscript: "j:and_v(vdv:after(1567547623),older(2016))", mode: .VN, resources: (11, 1, 2)),
         .init(miniscript: "t:and_v(vu:hash256(H),v:sha256(H))", mode: .VN, resources: (12, 3, 4)),
         .init(
@@ -182,10 +184,12 @@ struct SanityTests {
         .init(
             miniscript: "and_v(v:multi_a(2,K1,K2),after(1231488000))", mode: [.VNS, .p2wshInvalid],
             resources: (4, 2, 3)),
-        .init(miniscript: "thresh(2,dv:older(42),s:pk(K1),s:pk(K2))", mode: [.VNS, .p2wshInvalid], resources: (12, 3, 4)),
+        .init(
+            miniscript: "thresh(2,dv:older(42),s:pk(K1),s:pk(K2))", mode: [.VNS, .p2wshInvalid], resources: (12, 3, 4)),
         // More than 20 keys in multi_a.
         .init(
-            miniscript: "multi_a(1,\((1...9).map { "K\($0)" }.joined(separator: ",")),\(String(repeating: "K1,", count: 11))K2)",
+            miniscript:
+                "multi_a(1,\((1...9).map { "K\($0)" }.joined(separator: ",")),\(String(repeating: "K1,", count: 11))K2)",
             mode: [.VNS, .p2wshInvalid], resources: (22, 21, 22)),
     ]
 
@@ -310,7 +314,8 @@ struct SanityTests {
     func veryDeepExpressions() throws {
         let depth = 200_000
         let key = Self.keys[1]
-        let deep = try Miniscript(String(repeating: "n:", count: depth) + "pk(\(key.xOnlyData.hex))", context: .tapscript)
+        let deep = try Miniscript(
+            String(repeating: "n:", count: depth) + "pk(\(key.xOnlyData.hex))", context: .tapscript)
         #expect(deep.isSane)
         let satisfaction = try deep.satisfaction(using: Satisfier(signatures: [key: [1]]))
         #expect(satisfaction.witness == [[1]])
@@ -322,5 +327,4 @@ struct SanityTests {
     @Test func tapscriptSizeLimitFollowsBitcoinCore() {
         #expect(MiniscriptProperties.maxTapscriptSize == 327_860)
     }
-
 }

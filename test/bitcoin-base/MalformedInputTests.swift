@@ -158,7 +158,8 @@ struct MalformedInputTests {
         for (i, script) in scripts.enumerated() {
             let controlBlock = try #require(tree.controlBlock(forLeafAt: i, internalKey: internalKey))
             let tx = Transaction(
-                version: .v2, ins: [.init(outpoint: .coinbase, witness: .init([script.serialized, controlBlock.serialized]))],
+                version: .v2,
+                ins: [.init(outpoint: .coinbase, witness: .init([script.serialized, controlBlock.serialized]))],
                 outs: [])
             #expect(throws: Never.self) { try tx.verifyScripts(prevouts: [prevout]) }
         }
@@ -226,7 +227,7 @@ struct MalformedInputTests {
         #expect(controlBlock.path == [TapNodeHash(tree.leaves[1].hash)])
         #expect(ControlBlock(controlBlock.serialized) == controlBlock)
         #expect(ControlBlock(controlBlock.serialized.dropLast()) == nil)
-        #expect(ControlBlock([0xc0] + [UInt8](repeating: 0, count: 32)) == nil)  // Not a point on the curve.
+        #expect(ControlBlock([0xc0] + [UInt8](repeating: 0, count: 32)) == nil) // Not a point on the curve.
         #expect(ControlBlock(controlBlock.serialized + [UInt8](repeating: 1, count: 32 * 128)) == nil)
     }
 

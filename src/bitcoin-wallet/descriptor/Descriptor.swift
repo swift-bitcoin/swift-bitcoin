@@ -1,6 +1,6 @@
-public import struct BitcoinBase.Script
 import BitcoinCrypto
 
+public import struct BitcoinBase.Script
 
 /// An output script descriptor.
 ///
@@ -126,7 +126,9 @@ public enum Descriptor: Equatable, Sendable {
         case .addr, .raw: self
         case .wsh(let miniscript): .wsh(try miniscript.mappingKeys(transform))
         case .tr(let internalKey, let tree):
-            .tr(internalKey: transform(internalKey), tree: try tree?.mappingLeaves { m throws(DescriptorError) in try m.mappingKeys(transform) })
+            .tr(
+                internalKey: transform(internalKey),
+                tree: try tree?.mappingLeaves { m throws(DescriptorError) in try m.mappingKeys(transform) })
         }
     }
 
@@ -150,12 +152,12 @@ public enum Descriptor: Equatable, Sendable {
 
         func polyMod(_ c: UInt64, _ value: Int) -> UInt64 {
             let c0 = c >> 35
-            var c = ((c & 0x7ffffffff) << 5) ^ UInt64(value)
-            if c0 & 1 != 0 { c ^= 0xf5dee51989 }
-            if c0 & 2 != 0 { c ^= 0xa9fdca3312 }
-            if c0 & 4 != 0 { c ^= 0x1bab10e32d }
-            if c0 & 8 != 0 { c ^= 0x3706b1677a }
-            if c0 & 16 != 0 { c ^= 0x644d626ffd }
+            var c = ((c & 0x7_ffff_ffff) << 5) ^ UInt64(value)
+            if c0 & 1 != 0 { c ^= 0xf5_dee5_1989 }
+            if c0 & 2 != 0 { c ^= 0xa9_fdca_3312 }
+            if c0 & 4 != 0 { c ^= 0x1b_ab10_e32d }
+            if c0 & 8 != 0 { c ^= 0x37_06b1_677a }
+            if c0 & 16 != 0 { c ^= 0x64_4d62_6ffd }
             return c
         }
 

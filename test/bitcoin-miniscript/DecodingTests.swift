@@ -33,7 +33,8 @@ struct DecodingTests {
     }
 
     @Test func decodesToTheCanonicalText() throws {
-        let k1 = Self.keys[1].compressedData!.hex, k2 = Self.keys[2].compressedData!.hex
+        let k1 = Self.keys[1].compressedData!.hex
+        let k2 = Self.keys[2].compressedData!.hex
         for source in [
             "and_v(v:pk(\(k1)),or_d(pk(\(k2)),older(12960)))",
             "lltvln:after(1231488000)",
@@ -60,7 +61,9 @@ struct DecodingTests {
     @Test func pkhNeedsItsKey() throws {
         let key = Self.keys[1]
         let script = Script(try Miniscript("pkh(\(key.compressedData!.hex))").compiled)
-        #expect(try Miniscript(decoding: script, keys: [Self.keys[2], key]).description == "pkh(\(key.compressedData!.hex))")
+        #expect(
+            try Miniscript(decoding: script, keys: [Self.keys[2], key]).description == "pkh(\(key.compressedData!.hex))"
+        )
         let hash = [UInt8](Hash160.hash(data: key.compressedData!))
         #expect(throws: ParseError.unknownKeyHash(hash)) { try Miniscript(decoding: script) }
     }
@@ -95,7 +98,8 @@ struct DecodingTests {
     @Test func deepScripts() throws {
         let depth = 20_000
         let key = Self.keys[1].xOnlyData
-        let ops: [Script.Operation] = [.pushBytes(Array(key)), .checkSig] + Array(repeating: .zeroNotEqual, count: depth)
+        let ops: [Script.Operation] =
+            [.pushBytes(Array(key)), .checkSig] + Array(repeating: .zeroNotEqual, count: depth)
         let decoded = try Miniscript(decoding: Script(ops), context: .tapscript)
         #expect(decoded.compiled == ops)
         // An invalid script deep inside.

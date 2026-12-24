@@ -8,7 +8,8 @@ import Testing
 /// The public message types: what a node application that does its own I/O, or crafts its own messages, relies on.
 struct WireProtocolTests {
     static let magicBytes = NodeNetwork.mainnet.magicBytes
-    static let header = Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: 1), compactTarget: 0)!
+    static let header = Block(
+        previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: 1), compactTarget: 0)!
     static let transaction = Transaction(ins: [.init(outpoint: .coinbase)], outs: [.init(value: 100)])
 
     /// Wraps `payload` in a message, frames it, and reads both back as a peer would.
@@ -16,7 +17,8 @@ struct WireProtocolTests {
         let message = NetworkMessage(payload, magicBytes: Self.magicBytes)
         #expect(message.command == P.command)
         let bytes = message.serialized
-        #expect(NetworkMessage.payloadSize(inHeader: bytes.prefix(NetworkMessage.headerSize)) == payload.serialized.count)
+        #expect(
+            NetworkMessage.payloadSize(inHeader: bytes.prefix(NetworkMessage.headerSize)) == payload.serialized.count)
         let received = try NetworkMessage(bytes[...])
         #expect(received == message)
         #expect(received.hasValidChecksum)
@@ -174,7 +176,8 @@ struct WireProtocolTests {
         let chain = try await BlockchainService(params: .swiftTesting)
         let node = await NodeService(blockchain: chain, config: .init(network: .regtest, keepAliveFrequency: nil))
         let id = await node.addPeer()
-        let version = VersionMessage(services: [.network, .witness], nonce: .random(in: 1...UInt64.max), startHeight: 0)
+        let version = VersionMessage(
+            services: [.network, .witness], nonce: .random(in: 1...UInt64.max), startHeight: 0)
         try await node.processMessage(NetworkMessage(version, magicBytes: NodeNetwork.regtest.magicBytes), from: id)
         return (node, id)
     }

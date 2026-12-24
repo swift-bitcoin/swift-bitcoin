@@ -89,11 +89,14 @@ struct WalletAPITests {
         let master = try ExtendedKey(seed: phrase.seed())
         let account = try master.derived(at: 84, hardened: true).derived(at: 0, hardened: true)
             .derived(at: 0, hardened: true)
-        let origin = DerivationPath(fingerprint: master.fingerprint, steps: [.hardened(84), .hardened(0), .hardened(0)])
+        let origin = DerivationPath(
+            fingerprint: master.fingerprint, steps: [.hardened(84), .hardened(0), .hardened(0)])
         let descriptor = try Descriptor(parsing: "wpkh([\(origin)]\(account.neutered.serialized)/0/*)")
         let key = try #require(descriptor.derived(at: 0).keys.first)
         #expect(key.keySource?.description == "\(origin)/0/0")
-        #expect(try key.resolved() == master.derived(at: 84, hardened: true).derived(at: 0, hardened: true)
-            .derived(at: 0, hardened: true).derived(at: 0).derived(at: 0).publicKey)
+        #expect(
+            try key.resolved()
+                == master.derived(at: 84, hardened: true).derived(at: 0, hardened: true)
+                .derived(at: 0, hardened: true).derived(at: 0).derived(at: 0).publicKey)
     }
 }

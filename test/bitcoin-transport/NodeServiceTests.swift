@@ -420,7 +420,9 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
+        let messageHS0_version = NetworkMessage(
+            .version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data,
+            magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 
@@ -445,7 +447,9 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
+        let messageHS0_version = NetworkMessage(
+            .version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data,
+            magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 
@@ -473,7 +477,9 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
+        let messageHS0_version = NetworkMessage(
+            .version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data,
+            magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 
@@ -501,7 +507,9 @@ struct NodeServiceTests: ~Copyable {
         guard let satoshi, let halPeer else { preconditionFailure() }
 
         // … --(version)->> Satoshi
-        let messageHS0_version = NetworkMessage(.version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data, magicBytes: NodeNetwork.regtest.magicBytes)
+        let messageHS0_version = NetworkMessage(
+            .version, payload: VersionMessage(services: [.network, .witness], nonce: 0, startHeight: 0).data,
+            magicBytes: NodeNetwork.regtest.magicBytes)
 
         try await satoshi.processMessage(messageHS0_version, from: halPeer)
 

@@ -53,8 +53,10 @@ struct IPAddressTests {
 
     @Test(
         "Malformed IPv6 addresses are rejected",
-        arguments: ["", ":", ":::", "1:::2", "1::2::3", "1:2:3:4:5:6:7", "1:2:3:4:5:6:7:8:9", "12345::", "g::",
-            "1:2:3:4:5:6:7::8", "::ffff:127.0.0", "fe80::1%en0"])
+        arguments: [
+            "", ":", ":::", "1:::2", "1::2::3", "1:2:3:4:5:6:7", "1:2:3:4:5:6:7:8:9", "12345::", "g::",
+            "1:2:3:4:5:6:7::8", "::ffff:127.0.0", "fe80::1%en0",
+        ])
     func malformedIPv6(_ text: String) {
         #expect(IPv6Address(text) == nil)
     }

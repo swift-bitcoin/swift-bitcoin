@@ -2,7 +2,6 @@
 // Python reference implementation. Expected digests are the 8 output bytes in hex (little-endian).
 
 enum SipHashReferenceVectors {
-
     static let referenceKey: [UInt8] = Array(0..<16)
 
     /// Official vectors: key `00 01 … 0f`, message `00 01 … (n-1)` for n in 0..<64.

@@ -2,8 +2,8 @@ import Crypto
 
 package import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Amount
-public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.ControlBlock
+public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.ScriptBool // Internal
 public import struct BitcoinBase.SighashType

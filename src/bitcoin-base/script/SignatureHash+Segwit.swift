@@ -39,8 +39,9 @@ extension SignatureHash.Segwit {
         self.init(unchecked: tx, input: input, sighashType: sighashType, scriptCode: code, prevout: prevout)
     }
 
-    init(unchecked tx: Transaction, input: Int, sighashType: SighashType, scriptCode: [UInt8], prevout: TransactionOutput) {
-
+    init(
+        unchecked tx: Transaction, input: Int, sighashType: SighashType, scriptCode: [UInt8], prevout: TransactionOutput
+    ) {
         let message = SignatureMessage.Segwit(
             tx: tx, input: input, sighashType: sighashType, scriptCode: scriptCode, prevout: prevout)
         data = [UInt8](SHA256d.hash(data: message.data))

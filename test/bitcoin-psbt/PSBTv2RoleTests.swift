@@ -217,7 +217,8 @@ struct PSBTv2RoleTests {
         }
         try psbt.appendInput(
             .init(
-                outpoint: .coinbase, requiredTimeLocktime: .init(rawValue: 600_000_000), requiredHeightLocktime: .init(rawValue: 200)))
+                outpoint: .coinbase, requiredTimeLocktime: .init(rawValue: 600_000_000),
+                requiredHeightLocktime: .init(rawValue: 200)))
         #expect(psbt.ins.count == 2)
         #expect(try psbt.locktime == .init(rawValue: 200)!)
     }
@@ -240,7 +241,8 @@ struct PSBTv2RoleTests {
         // The lock time is the first input's: removing it would make it the fallback.
         var locked = try PartiallySignedTransaction(
             modifiable: [.inputs, .outputs],
-            ins: [.init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(rawValue: 100))] + psbt.ins, outs: psbt.outs)
+            ins: [.init(outpoint: funding.outpoint(0), requiredHeightLocktime: .init(rawValue: 100))] + psbt.ins,
+            outs: psbt.outs)
         #expect(throws: PartiallySignedTransactionError.locktimeChangesSignedInputs) { try locked.removeInput(at: 0) }
     }
 
@@ -487,9 +489,12 @@ struct PSBTv2RoleTests {
         try back.convert(to: .v0)
         #expect(back.data == v0.data)
 
-        var locked = try PartiallySignedTransaction(ins: [.init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 1))])
+        var locked = try PartiallySignedTransaction(ins: [
+            .init(outpoint: .coinbase, requiredHeightLocktime: .init(rawValue: 1))
+        ])
         #expect(throws: PartiallySignedTransactionError.requiredLocktimesInV0) { try locked.convert(to: .v0) }
-        var unsequenced = try PartiallySignedTransaction(fallbackLocktime: .init(rawValue: 7), ins: [.init(outpoint: .coinbase)])
+        var unsequenced = try PartiallySignedTransaction(
+            fallbackLocktime: .init(rawValue: 7), ins: [.init(outpoint: .coinbase)])
         try unsequenced.convert(to: .v0)
         #expect(try unsequenced.unsignedTransaction.ins[0].sequence == .final)
         #expect(try unsequenced.unsignedTransaction.locktime == .init(rawValue: 7)!)

@@ -696,7 +696,7 @@ extension Script.Operation {
         case 76...Int(UInt8.max): .pushData1(data)
         case (Int(UInt8.max) + 1)...Int(UInt16.max): .pushData2(data)
         case (Int(UInt16.max) + 1)...Int(UInt32.max): .pushData4(data)
-        default: .invalidOpCode  // More data than any push can carry.
+        default: .invalidOpCode // More data than any push can carry.
         }
     }
 }

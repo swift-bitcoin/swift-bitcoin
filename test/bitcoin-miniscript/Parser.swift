@@ -154,10 +154,13 @@ struct Parser {
             }
         }
         let keys = SanityTests.keys
-        let source = "or_d(pk(\(keys[1].compressedData!.hex)),and_v(v:sha256(\(String(repeating: "ab", count: 32))),after(1)))"
+        let source =
+            "or_d(pk(\(keys[1].compressedData!.hex)),and_v(v:sha256(\(String(repeating: "ab", count: 32))),after(1)))"
         let miniscript = try Miniscript(source)
         #expect(try miniscript.satisfaction(using: OnlySignatures(key: keys[1])).witness == [[1]])
-        #expect(throws: SatisfactionError.unavailable) { try miniscript.satisfaction(using: OnlySignatures(key: keys[2])) }
+        #expect(throws: SatisfactionError.unavailable) {
+            try miniscript.satisfaction(using: OnlySignatures(key: keys[2]))
+        }
         #expect(Script(miniscript) == Script(miniscript.compiled))
     }
 }

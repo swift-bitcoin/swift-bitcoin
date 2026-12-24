@@ -21,7 +21,6 @@ private func digest(from bytes: [UInt8]) -> RIPEMD160.Digest? {
 
 @Suite("RIPEMD-160 Known answers")
 struct RIPEMD160KnownAnswerTests {
-
     /// Official vectors from the algorithm authors:
     /// https://homes.esat.kuleuven.be/~bosselae/ripemd160.html
     @Test(
@@ -100,7 +99,6 @@ struct RIPEMD160KnownAnswerTests {
 
 @Suite("RIPEMD-160 Incremental hashing")
 struct RIPEMD160IncrementalTests {
-
     @Test("Every two-way split of every length 0…200 matches the one-shot result")
     func allSplits() {
         for length in 0...200 {
@@ -187,7 +185,6 @@ struct RIPEMD160IncrementalTests {
 
 @Suite("RIPEMD-160 Digest")
 struct RIPEMD160DigestTests {
-
     let abc = RIPEMD160.hash(bytes: Array("abc".utf8).span)
 
     @Test("Sizes")
@@ -260,7 +257,6 @@ struct RIPEMD160DigestTests {
 
 @Suite("RIPEMD-160 HashFunction conformance")
 struct RIPEMD160ConformanceTests {
-
     private func hashGeneric<H: HashFunction>(_: H.Type, _ message: [UInt8]) -> [UInt8] {
         var hasher = H()
         hasher.update(data: message)
@@ -319,7 +315,6 @@ struct RIPEMD160ConformanceTests {
 
 @Suite("Hash160")
 struct Hash160Tests {
-
     /// Generator point G, compressed; its HASH160 is a well-known constant.
     static let generator: [UInt8] = [
         0x02, 0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b,

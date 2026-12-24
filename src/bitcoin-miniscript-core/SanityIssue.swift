@@ -30,7 +30,9 @@ extension MiniscriptProperties {
     /// witness the script could need: 1000 stack elements of up to 65 bytes and a control block of up to 4129 bytes.
     package static let maxTapscriptSize: Int = {
         func compactSizeLength(_ n: Int) -> Int { n < 0xfd ? 1 : n <= 0xffff ? 3 : n <= 0xffff_ffff ? 5 : 9 }
-        let maxStack = 1000, maxElement = 65, maxControlBlock = 33 + 32 * 128
+        let maxStack = 1000
+        let maxElement = 65
+        let maxControlBlock = 33 + 32 * 128
         let maxWitness =
             compactSizeLength(maxStack) + (compactSizeLength(maxElement) + maxElement) * maxStack
             + compactSizeLength(maxControlBlock) + maxControlBlock

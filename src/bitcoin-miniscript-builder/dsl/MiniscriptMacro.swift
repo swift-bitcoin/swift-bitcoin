@@ -1,4 +1,5 @@
 public import BitcoinMiniscript
+
 public import struct BitcoinCrypto.PublicKey
 
 /// Writes a Miniscript in Miniscript's own syntax, checked against the Miniscript type system at compile time.

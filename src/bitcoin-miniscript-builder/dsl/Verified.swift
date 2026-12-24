@@ -1,4 +1,5 @@
 public import BitcoinMiniscript
+
 public import struct BitcoinBase.Script
 
 // Swift allows a single conditional conformance per protocol, so where a Miniscript rule says a property holds under
