@@ -1,0 +1,240 @@
+@Tutorial(time: 45, projectFiles: "bitcoin-miniscript-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Building and spending miniscripts") {
+        This tutorial guides you through building _Bitcoin Miniscript Tool_ — a command-line utility that writes Miniscript as Swift code, wraps it in an output descriptor, and spends it through a PSBT, using Swift Bitcoin's `BitcoinMiniscriptBuilder`, `BitcoinWallet` and `BitcoinPSBT` modules together. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        In <doc:compiling-spending-policies-to-scripts> the compiler chose the expression for you. The builder module goes the other way: you write the expression directly in Swift — `OrD(PK(alice), AndV(V ∶ PKH(bob), Older(144)))` — with the type system checking it as you build it, and the `#miniscript` macro checking Miniscript strings at compile time.
+
+        Then the pieces meet the wallet and PSBT layers: a `wsh(…)` descriptor with extended keys turns the expression into an output script and address, and a PSBT spends it — with the descriptor filling in what signers need and the Miniscript-aware finalizer building the witness, timelocks included.
+
+        Every example uses fixed demo keys and a fixed master seed, so your descriptors, addresses and transactions will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. Consider completing <doc:compiling-spending-policies-to-scripts>, <doc:generating-mnemonics-and-hd-keys> and <doc:collaborative-signing-with-psbts> first.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `mstool` and add dependencies on `BitcoinMiniscriptBuilder`, `BitcoinMiniscript`, `BitcoinWallet`, `BitcoinPSBT`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            This tutorial crosses module boundaries on purpose: the builder DSL writes the expression, the wallet turns it into a descriptor with real keys, and the PSBT layer spends it.
+
+            @Image(source: c07-t02-s01-arch, alt: "Architecture diagram showing the mstool package depending on BitcoinMiniscriptBuilder, BitcoinWallet and BitcoinPSBT, which depend on BitcoinMiniscript, BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c07-t02-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `mstool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/mstool/mstool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c07-t02-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `mstool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c07-t02-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinMiniscriptTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link all six Swift Bitcoin products to the `mstool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose APIs match every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c07-t02-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `Mstool.swift` in `Sources/mstool/` containing the root command.
+
+                Annotate `Mstool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"mstool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "Mstool.swift", file: c07-t02-s01-05-Mstool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `mstool` directory) and run `swift run mstool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c07-t02-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "The builder DSL") {
+
+        @ContentAndMedia {
+            Build a `build` subcommand that writes the demo expression directly in Swift and cross-checks it.
+
+            The DSL mirrors Miniscript fragments with Swift types: `PK`, `PKH`, `Older`, `After`, and combinators `AndV`, `OrD`, `AndOr`, `Thresh`. Wrappers such as `v:` apply with the `∶` operator (the ratio sign, U+2236 — copy it from the code below). Each fragment carries its script context as a generic parameter: `P2WSH.PK(…)` fixes the whole expression to P2WSH, and `Tapscript` types switch it to x-only keys and `multi_a`.
+
+            The `#miniscript` macro checks a Miniscript string at compile time: a malformed expression fails the build, not the run.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/mstool/DemoKeys.swift` with a `DemoKeys` enum holding three fixed `SecretKey` values named `alice`, `bob` and `carol`.
+
+                A secp256k1 secret key is a 32-byte big-endian integer, so keys `1`, `2` and `3` are 31 zero bytes followed by `01`, `02` and `03`.
+
+                > Important: Never use fixed or guessable keys like `1`, `2` and `3` to protect real funds. They are hard-coded here solely so every reader produces identical scripts.
+
+                @Code(name: "DemoKeys.swift", file: c07-t02-s02-01-DemoKeys)
+            }
+
+            @Step {
+                Create `Sources/mstool/Build.swift` with a `Build` command that writes the demo expression with the DSL.
+
+                Wrap `OrD(PK(alice), AndV(V ∶ PKH(bob), Older(144)))` in `P2WSH.miniscript(…)` to fix the context, then print the expression's `description` and its compiled script's assembly — the same expression the policy compiler produced in <doc:compiling-spending-policies-to-scripts>.
+
+                @Code(name: "Build.swift", file: c07-t02-s02-02-Build)
+            }
+
+            @Step {
+                Cross-check the DSL against the macro and the parser.
+
+                Build the same expression with `#miniscript("or_d(pk(\(publicKey)),…)")` — the macro type-checks the string at compile time and interpolates runtime `PublicKey` values — and parse the DSL's text form with `Miniscript(…)`. Print whether both agree, and the parsed expression's sanity.
+
+                @Code(name: "Build.swift", file: c07-t02-s02-03-Build)
+            }
+
+            @Step {
+                Register `Build.self` in the `subcommands` array of `Mstool.swift`.
+
+                @Code(name: "Mstool.swift", file: c07-t02-s02-04-Mstool)
+            }
+
+            @Step {
+                Run `swift run mstool build`.
+
+                The DSL expression, the macro's string and the parser's round-trip all agree — one expression, three ways to write it, all checked. The compiled script is identical to the policy compiler's output in the previous tutorial.
+
+                @Code(name: "Terminal", file: c07-t02-s02-05-Run)
+            }
+        }
+    }
+
+    @Section(title: "Descriptors with extended keys") {
+
+        @ContentAndMedia {
+            Add a `describe` subcommand that turns the expression into a wallet-level output descriptor.
+
+            A descriptor adds the keys to the policy: `wsh(or_d(pk(xprv…/0/*), and_v(v:pkh(xprv…/0/*), older(144))))` pays to the Miniscript with keys derived from two accounts of one master key. The `/0/*` range marks receive-chain keys; `derived(at: 4)` instantiates the range at index 4. The descriptor's checksum (after `#`) catches typos when it's written down.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/mstool/Workflow.swift` with a `Workflow` enum holding the deterministic master key and the descriptor.
+
+                The master key comes from a fixed seed (32 bytes of `3`), and two accounts are derived from it: `m/1h` and `m/2h`. The descriptor string embeds their serialized `xprv` values, and `derived(at: 4)` fixes the wildcard at index 4.
+
+                @Code(name: "Workflow.swift", file: c07-t02-s03-01-Workflow)
+            }
+
+            @Step {
+                Create `Sources/mstool/Describe.swift` with a `Describe` command that prints the keys and the descriptor.
+
+                Print each account's serialized private key and the descriptor's `description` — which includes its checksum, the `#…` suffix wallets append.
+
+                @Code(name: "Describe.swift", file: c07-t02-s03-02-Describe)
+            }
+
+            @Step {
+                Complete the command: print the output script and its address.
+
+                `descriptor.outputScript` compiles the descriptor at index 4 into the P2WSH script `0020<sha256>`. A `SegwitAddress` of that script gives the bech32 address a wallet would show.
+
+                @Code(name: "Describe.swift", file: c07-t02-s03-03-Describe)
+            }
+
+            @Step {
+                Register `Describe.self` in the `subcommands` array of `Mstool.swift`.
+
+                @Code(name: "Mstool.swift", file: c07-t02-s03-04-Mstool)
+            }
+
+            @Step {
+                Run `swift run mstool describe`.
+
+                The output script is the 34-byte P2WSH script and the address starts with `bc1q`. Notice the descriptor text keeps the full `xprv` strings: a real watch-only wallet would carry the `xpub` counterparts — the derivation works identically from either.
+
+                @Code(name: "Terminal", file: c07-t02-s03-05-Run)
+            }
+        }
+    }
+
+    @Section(title: "Spending through a PSBT") {
+
+        @ContentAndMedia {
+            Finally, add a `spend` subcommand that spends the descriptor's output through a PSBT — the Miniscript, wallet and PSBT layers working together.
+
+            The PSBT's updater role is one call: `psbt.update(input: 0, with: descriptor)` fills in the witness script and the key origins from the descriptor itself. Signing uses the descriptor's derived secret keys. And the finalizer is Miniscript-aware: it satisfies the expression from the partial signatures and the transaction's timelocks, rejecting anything malleable, and builds the final witness.
+
+            @Image(source: c07-t02-s04-psbt, alt: "Diagram of the PSBT flow: the descriptor feeds psbt.update, signers add partial signatures, the Miniscript finalizer builds the witness and extractTransaction produces the verified transaction, with notes on why descriptors and PSBTs fit together.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/mstool/Spend.swift` with a `Spend` command and a `--timelock` flag.
+
+                Build the funding output from `descriptor.outputScript`, the unsigned transaction — paying Carol 99,000 satoshis with the input's sequence set to `144` when spending through the timelock branch — and the PSBT. Update it from the descriptor and print the witness script and derivation paths it filled in.
+
+                @Code(name: "Spend.swift", file: c07-t02-s04-01-Spend)
+            }
+
+            @Step {
+                Complete the command: sign, finalize, extract and verify.
+
+                Take the secret keys from `descriptor.keys`, sign input 0 (Alice's key by default; Bob's key for `--timelock`), then `finalize()` — checking it returned no errors — and `extractTransaction()`. Print the facts and verify the extracted transaction against the funding output.
+
+                @Code(name: "Spend.swift", file: c07-t02-s04-02-Spend)
+            }
+
+            @Step {
+                Register `Spend.self` in the `subcommands` array of `Mstool.swift` to complete all three subcommands.
+
+                @Code(name: "Mstool.swift", file: c07-t02-s04-03-Mstool)
+            }
+
+            @Step {
+                Run `swift run mstool spend` — the immediate branch.
+
+                One partial signature (Alice's) was enough for the finalizer to satisfy `or_d`'s left branch: the final witness has two items — her signature and the witness script. The descriptor even derived her key for the signer; verification passes.
+
+                @Code(name: "Terminal", file: c07-t02-s04-04-Run)
+            }
+
+            @Step {
+                Run `swift run mstool spend --timelock` — the timelock branch.
+
+                The input's sequence is now `144` (visible in the serialized transaction's `90000000`), Bob's signature alone satisfies the right branch, and the finalizer built a different witness for the same output — four items, Alice's branch dissatisfied, Bob's signature, the script and its push.
+
+                @Code(name: "Terminal", file: c07-t02-s04-05-RunTimelock)
+
+                > Tip: Explore next steps: split the signing across parties with <doc:collaborative-signing-with-psbts>, go back to the policy language with <doc:compiling-spending-policies-to-scripts>, or learn where the derived keys came from in <doc:generating-mnemonics-and-hd-keys>.
+            }
+        }
+    }
+}

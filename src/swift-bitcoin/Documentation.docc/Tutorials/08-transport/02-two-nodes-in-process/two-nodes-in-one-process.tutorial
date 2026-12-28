@@ -1,0 +1,188 @@
+@Tutorial(time: 35, projectFiles: "bitcoin-net-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Two nodes in one process") {
+        This tutorial guides you through building _Bitcoin Net Tool_ — a command-line utility that runs two complete Bitcoin nodes in one process and connects them over the peer-to-peer protocol, using Swift Bitcoin's `BitcoinTransport` and `BitcoinBlockchain` modules together. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        In <doc:crafting-wire-messages> you framed the messages by hand. A `NodeService` is the layer that sends and receives them: each of your two nodes owns a real in-memory `BlockchainService`, and you relay their messages between them with `popMessage` and `processMessage` — no TCP sockets, but every byte of the protocol.
+
+        You'll build `handshake` to run the version handshake message by message, and `sync` to let one node download and validate the other's mined blocks — ending with two chains in agreement.
+
+        The message sequence — every command, in order, both directions — is deterministic, so your output will match the sample line for line. No real network connection is made.
+
+        You can download the completed Swift package at any time using the project files download button. Consider completing <doc:crafting-wire-messages> and <doc:working-with-blocks-and-chain-state> first.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `nettool` and add dependencies on `BitcoinTransport`, `BitcoinBlockchain`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            This tutorial crosses module boundaries on purpose: `NodeService` needs a `BlockchainService` to serve blocks from, and the messages it exchanges are the ones you crafted in <doc:crafting-wire-messages>.
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c08-t02-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `nettool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/nettool/nettool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c08-t02-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `nettool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c08-t02-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinNetTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinTransport`, `BitcoinBlockchain`, `BitcoinBase` and `BitcoinCrypto` products to the `nettool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose APIs match every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c08-t02-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `NetTool.swift` in `Sources/nettool/` containing the root command.
+
+                Annotate `NetTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"nettool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "NetTool.swift", file: c08-t02-s01-05-NetTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `nettool` directory) and run `swift run nettool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c08-t02-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "The handshake, message by message") {
+
+        @ContentAndMedia {
+            Build a `handshake` subcommand that connects the two nodes and runs the whole handshake.
+
+            Each node gets a peer: Alice's is outgoing (she initiates), Bob's incoming. `connect(_:)` queues Alice's first messages; from then on, `popMessage(for:)` takes what a node has queued for a peer, and `processMessage(_:from:)` delivers a message to a node — which may queue answers. Relaying in a loop, the full exchange unfolds.
+
+            @Image(source: c08-t02-s02-handshake, alt: "Ladder diagram of the version handshake between Alice and Bob: version, wtxidrelay and sendaddrv2 each way, verack to complete it, then sendcmpct, ping, pong, getheaders and feefilter.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/nettool/DemoKeys.swift` with a `DemoKeys` enum holding one fixed `SecretKey`.
+
+                A secp256k1 secret key is a 32-byte big-endian integer, so key `1` is 31 zero bytes followed by a `1` byte. Bob's coinbases pay its public key's hash.
+
+                > Important: Never use fixed or guessable keys like `1` to protect real funds. It is hard-coded here solely so every reader produces identical coinbases.
+
+                @Code(name: "DemoKeys.swift", file: c08-t02-s02-01-DemoKeys)
+            }
+
+            @Step {
+                Create `Sources/nettool/Nodes.swift` with a `Nodes` enum that builds the pair and relays their messages.
+
+                `make(bobBlocks:)` creates Alice's chain and node, adds Bob as her outgoing peer, then Bob's chain and node (mining blocks when asked) with Alice as his incoming peer. `relay(_:alicePeer:bobPeer:)` pops from either outbox, prints the direction and command, and processes the message into the other node — until the exchange goes quiet.
+
+                @Code(name: "Nodes.swift", file: c08-t02-s02-02-Nodes)
+            }
+
+            @Step {
+                Create `Sources/nettool/Handshake.swift` with a `Handshake` command.
+
+                Connect Alice's peer, pop her first queued message — always a `version` — and print it, then print both chains' heights.
+
+                @Code(name: "Handshake.swift", file: c08-t02-s02-03-Handshake)
+            }
+
+            @Step {
+                Complete the command: relay the whole exchange.
+
+                Replace the single pop with `Nodes.relay(…)`, which prints every message as it flows — the handshake, the feature negotiation, the keep-alives — until both nodes fall silent.
+
+                @Code(name: "Handshake.swift", file: c08-t02-s02-04-Handshake)
+            }
+
+            @Step {
+                Register `Handshake.self` in the `subcommands` array of `NetTool.swift`.
+
+                @Code(name: "NetTool.swift", file: c08-t02-s02-05-NetTool)
+            }
+
+            @Step {
+                Run `swift run nettool handshake`.
+
+                Twenty-two messages flow: `version`, `wtxidrelay` and `sendaddrv2` each way, `verack` to complete the handshake, then `sendcmpct`, `ping`/`pong`, `getheaders` and `feefilter`. Both chains are empty — heights stay at 0 — but the connection is fully established.
+
+                @Code(name: "Terminal", file: c08-t02-s02-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Syncing blocks between the nodes") {
+
+        @ContentAndMedia {
+            Add a `sync` subcommand: Bob starts with three mined blocks, and Alice downloads and validates them.
+
+            Alice's `getheaders` (already flowing after the handshake) brings Bob's headers; her `getdata` requests the blocks; Bob sends each as a `block` message; Alice validates them in her chain's background tasks — after which more messages follow. The relay loop runs until the chains agree.
+
+            @Image(source: c08-t02-s03-sync, alt: "Sync flow diagram: getheaders from Alice, headers from Bob, sendheaders and getdata from Alice, three block messages from Bob, and a final feefilter once Alice leaves initial block download.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/nettool/Sync.swift` with a `Sync` command.
+
+                Make the nodes with three blocks pre-mined on Bob's chain, connect, relay, and print both heights. Bob's blocks mine at the current time — a chain whose tip is older than 24 hours stays in initial block download, and nodes in IBD don't serve blocks.
+
+                @Code(name: "Sync.swift", file: c08-t02-s03-01-Sync)
+            }
+
+            @Step {
+                Complete the command: keep relaying while Alice validates, and report the outcome.
+
+                After each quiet exchange, give Alice's background validation time to finish and relay again. Then print the heights, whether Alice's tip matches Bob's, and whether she's left initial block download.
+
+                @Code(name: "Sync.swift", file: c08-t02-s03-02-Sync)
+            }
+
+            @Step {
+                Register `Sync.self` in the `subcommands` array of `NetTool.swift` to complete the tool.
+
+                @Code(name: "NetTool.swift", file: c08-t02-s03-03-NetTool)
+            }
+
+            @Step {
+                Run `swift run nettool sync`.
+
+                After the handshake, three `block` messages flow from Bob to Alice. Alice's height reaches 3, her tip matches Bob's, and she leaves initial block download — the same messages, validation and state machine a real sync uses, all inside one process. (Block hashes depend on when Bob mined, but the message sequence is always the same.)
+
+                @Code(name: "Terminal", file: c08-t02-s03-04-Run)
+
+                > Tip: Explore next steps: run the same protocol between two real processes with <doc:connecting-two-local-nodes-over-p2p>, review the messages' byte-level format in <doc:crafting-wire-messages>, or learn where Bob's blocks came from in <doc:working-with-blocks-and-chain-state>.
+            }
+        }
+    }
+}

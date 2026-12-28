@@ -1,0 +1,210 @@
+@Tutorial(time: 40, projectFiles: "bitcoin-join-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Constructing a transaction together") {
+        This tutorial guides you through building _Bitcoin Join Tool_ — a command-line utility where two parties construct one transaction on a version 2 PSBT, then sign and extract it, using Swift Bitcoin's `BitcoinPSBT` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        In <doc:collaborative-signing-with-psbts> a version 0 PSBT wrapped one fixed, unsigned transaction. Version 2 (BIP370) changes the model: the PSBT itself holds each input and output in its own map, so _constructors_ — the parties funding a shared payment — can append theirs one by one. You'll build `build` to run that construction, `show` to inspect the result, `sign` to let each party sign its inputs with a single call from its master key, and `finish` to combine, finalize and extract.
+
+        Every example uses fixed seeds, so your extended keys, unique IDs, signatures and transaction identifiers will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. Consider completing <doc:collaborative-signing-with-psbts> and <doc:generating-mnemonics-and-hd-keys> first.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `jointool` and add dependencies on `BitcoinPSBT`, `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            Version 2 PSBTs are the same module as version 0: the `PartiallySignedTransaction` type, with `Modifiable` flags, `appendInput`/`appendOutput` constructors and `sign(using:)` for extended keys.
+
+            @Image(source: c06-t02-s01-arch, alt: "Architecture diagram showing the jointool package depending on BitcoinPSBT with constructors, signers and combiner columns, which depend on BitcoinWallet, BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c06-t02-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `jointool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/jointool/jointool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c06-t02-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `jointool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c06-t02-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinJoinTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinPSBT`, `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` products to the `jointool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose PSBT API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c06-t02-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `Jointool.swift` in `Sources/jointool/` containing the root command.
+
+                Annotate `Jointool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"jointool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "Jointool.swift", file: c06-t02-s01-05-Jointool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `jointool` directory) and run `swift run jointool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c06-t02-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Constructors: building on the PSBT") {
+
+        @ContentAndMedia {
+            Build a `build` subcommand where Alice and Bob each append their input and output to one version 2 PSBT.
+
+            A v0 PSBT's transaction is fixed at creation; a v2 PSBT starts empty with `Modifiable` flags saying what constructors may add. Alice appends her funding input — with the **origin** of the key that will sign it, as BIP32 wallets record — and her output; Bob does the same; then `disallowModifying` locks the transaction, and the `uniqueID` identifies it from here on.
+
+            @Image(source: c06-t02-s02-construct, alt: "Construction diagram: the empty v2 PSBT with both modifiable flags, Alice and Bob each appending an input with its origin and an output, then disallowModifying locking the result, with a note on what version 2 changes.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/jointool/Parties.swift` with a `Parties` enum holding the two wallets and their funding outputs.
+
+                Each party has a master key from a fixed seed (32 bytes of `1` for Alice, of `2` for Bob). Their funding output is the first key of `m/84h/0h/0/0` — the standard BIP84 receive path — paid 100,000 satoshis by a simulated coinbase. The shared payment is 97,500 satoshis to Carol's P2WPKH key, twice, leaving a 5,000 sat fee.
+
+                @Code(name: "Parties.swift", file: c06-t02-s02-01-Parties)
+            }
+
+            @Step {
+                Create `Sources/jointool/Build.swift` with a `Build` command that takes the output file name.
+
+                Create the PSBT with `try PartiallySignedTransaction(modifiable: [.inputs, .outputs])`, append Alice's input with `appendInput(.init(outpoint:witnessPreviousOutput:))`, record her key's origin with `psbt[input: 0].derivationPaths`, append her output, and print the counts.
+
+                @Code(name: "Build.swift", file: c06-t02-s02-02-Build)
+            }
+
+            @Step {
+                Complete the command: Bob appends his input and output, the transaction locks, and the file is written.
+
+                Repeat the appends for Bob (input 1), call `disallowModifying([.inputs, .outputs])`, print the `uniqueID` and the `fee`, and write the base64 PSBT to the file.
+
+                @Code(name: "Build.swift", file: c06-t02-s02-03-Build)
+            }
+
+            @Step {
+                Create `Sources/jointool/Show.swift` with a `Show` command that reads a PSBT file and reports its state, and register `Build.self` and `Show.self` in `Jointool.swift`.
+
+                @Code(name: "Show.swift", file: c06-t02-s02-04-Show)
+
+                @Code(name: "Jointool.swift", file: c06-t02-s02-05-Jointool)
+            }
+
+            @Step {
+                Run `swift run jointool build shared.psbt` and `swift run jointool show shared.psbt`.
+
+                The PSBT grows from empty to two inputs and two outputs — one transaction, two funders, no party seeing the other's key. `show` lists the inputs with their derivation paths and the outputs with their values.
+
+                @Code(name: "Terminal", file: c06-t02-s02-06-RunBuild)
+
+                @Code(name: "Terminal", file: c06-t02-s02-07-RunShow)
+            }
+        }
+    }
+
+    @Section(title: "Signers: one call per wallet") {
+
+        @ContentAndMedia {
+            Add a `sign` subcommand where each party signs its inputs with a single call from its master key.
+
+            BIP174's signer with a BIP32 wallet doesn't pick keys by hand: `sign(using:)` walks the input maps' **origins**, derives every key whose path starts at the given extended key's fingerprint, and signs the inputs it can — returning the indices it signed. Signing also clears the `Modifiable` flags, so nothing can be added afterwards.
+
+            @Image(source: c06-t02-s03-sign, alt: "Diagram of signing by origin: the PSBT's derivation paths lead a master key to derive and sign its inputs, one copy per party, with the flags cleared on signing.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/jointool/Sign.swift` with a `Sign` command that takes input and output file names and a `--party` option.
+
+                Parse the PSBT, call `try psbt.sign(using: party.master)` — the single call a BIP32 signer makes — and print the indices it returned before writing the signed copy to its own file.
+
+                @Code(name: "Sign.swift", file: c06-t02-s03-01-Sign)
+            }
+
+            @Step {
+                Register `Sign.self` in the `subcommands` array of `Jointool.swift`.
+
+                @Code(name: "Jointool.swift", file: c06-t02-s03-02-Jointool)
+            }
+
+            @Step {
+                Sign a copy as each party, from the same `shared.psbt`.
+
+                Alice's master signs input 0 — her origin leads there — and Bob's signs input 1. Two files, each with one signature, exactly as if two hardware wallets had each received the PSBT.
+
+                @Code(name: "Terminal", file: c06-t02-s03-03-RunAlice)
+
+                @Code(name: "Terminal", file: c06-t02-s03-04-RunBob)
+            }
+        }
+    }
+
+    @Section(title: "Combiner, finalizer, extractor") {
+
+        @ContentAndMedia {
+            Finally, add a `finish` subcommand that completes the workflow — the same roles as version 0, on a version 2 PSBT.
+
+            The combiner merges the two signed copies (matching `uniqueID`s), the finalizer turns each input's partial signature into its witness, and the extractor produces the transaction — verified against both funding outputs.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/jointool/Finish.swift` with a `Finish` command that takes the two signed files.
+
+                Combine with `combined(with:)`, finalize (checking for no errors), extract the transaction, and verify it with `verifyScripts(prevouts:config:)` against both parties' funding outputs.
+
+                @Code(name: "Finish.swift", file: c06-t02-s04-01-Finish)
+            }
+
+            @Step {
+                Register `Finish.self` in the `subcommands` array of `Jointool.swift` to complete all four subcommands.
+
+                @Code(name: "Jointool.swift", file: c06-t02-s04-02-Jointool)
+            }
+
+            @Step {
+                Run `swift run jointool finish alice.psbt bob.psbt`.
+
+                Both signatures merge, both inputs finalize, and the extracted transaction verifies: a shared payment two parties built, funded and signed together — with no coordinator ever holding a key.
+
+                @Code(name: "Terminal", file: c06-t02-s04-03-Run)
+
+                > Tip: Explore next steps: put policies inside the constructors' inputs with <doc:building-and-spending-miniscripts>, review the v0 workflow this one builds on in <doc:collaborative-signing-with-psbts>, or take the extracted transaction to a node with <doc:mempool-fees-and-the-first-spend>.
+            }
+        }
+    }
+}

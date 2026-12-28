@@ -1,0 +1,228 @@
+@Tutorial(time: 35, projectFiles: "bitcoin-wire-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Crafting wire messages") {
+        This tutorial guides you through building _Bitcoin Wire Tool_ — a command-line utility that crafts and decodes Bitcoin peer-to-peer messages using Swift Bitcoin's `BitcoinTransport` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        Bitcoin nodes talk in messages: a 24-byte header that names the network and the command, a checksum, and the command's payload. You'll build `frame` to serialize a version handshake and a ping/pong pair, `inventory` and `headers` to announce blocks the way nodes do, and `decode` to parse a message from its raw bytes back into typed fields.
+
+        Every example uses fixed fields and the standard test networks, so your serialized bytes will match the sample output character for character — including a hand-built mainnet genesis header whose hash is the one printed on every Bitcoin block explorer. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you haven't worked with blocks yet, consider starting with <doc:working-with-blocks-and-chain-state>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `wiretool` and add dependencies on `BitcoinTransport`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            `BitcoinTransport` implements the wire protocol: `NetworkMessage` for the framed message, one payload type per command, and — behind the scenes of every `bcnode` — the `NodeService` that speaks them.
+
+            @Image(source: c08-t01-s01-arch, alt: "Architecture diagram showing the wiretool package depending on BitcoinTransport with NetworkMessage, message payload and NodeService columns, which depend on BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c08-t01-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `wiretool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/wiretool/wiretool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c08-t01-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `wiretool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c08-t01-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinWireTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinTransport`, `BitcoinBase` and `BitcoinCrypto` products to the `wiretool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose `BitcoinTransport` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c08-t01-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `WireTool.swift` in `Sources/wiretool/` containing the root command.
+
+                Annotate `WireTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"wiretool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "WireTool.swift", file: c08-t01-s01-05-WireTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `wiretool` directory) and run `swift run wiretool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c08-t01-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Framing a handshake and a keep-alive") {
+
+        @ContentAndMedia {
+            Build a `frame` subcommand that serializes the first message of every connection — the version — and the ping/pong keep-alive pair.
+
+            A version message carries the sender's protocol version, services, current time, a random connection nonce, its user agent and best height. Ping and pong exchange an 8-byte nonce: the pong echoes the ping's nonce back, proving the connection is alive.
+
+            @Image(source: c08-t01-s02-wire, alt: "Anatomy of the 24-byte wire message header: 4 magic bytes for the network, a 12-byte command name, a 4-byte payload size and a 4-byte checksum, followed by the payload — shown with a real regtest ping message.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/wiretool/Frame.swift` with a `Frame` command.
+
+                Create a `VersionMessage` with fixed fields — services, a fixed timestamp, a fixed nonce and `startHeight: 0` — wrap it with `NetworkMessage(_:magicBytes:)` using regtest's magic bytes, and print its command, serialized hex and `hasValidChecksum`.
+
+                @Code(name: "Frame.swift", file: c08-t01-s02-01-Frame)
+            }
+
+            @Step {
+                Complete the command: add a ping, its answering pong, and decode both back.
+
+                Create a `PingMessage` with a fixed nonce and a `PongMessage(answering:)`, print their serializations, then decode the version and pong payloads back with `decodedPayload(as:)` — the round-trip proves the bytes parse into the same typed values.
+
+                @Code(name: "Frame.swift", file: c08-t01-s02-02-Frame)
+            }
+
+            @Step {
+                Register `Frame.self` in the `subcommands` array of `WireTool.swift`.
+
+                @Code(name: "WireTool.swift", file: c08-t01-s02-03-WireTool)
+            }
+
+            @Step {
+                Run `swift run wiretool frame`.
+
+                The regtest magic bytes `fabfb5da` open every message; the command name `version` is padded to 12 bytes; the payload size and checksum follow. Both messages decode back to the exact fields they were built from.
+
+                @Code(name: "Terminal", file: c08-t01-s02-04-Run)
+            }
+        }
+    }
+
+    @Section(title: "Announcing blocks: inventory and headers") {
+
+        @ContentAndMedia {
+            Add an `inventory` subcommand for the messages nodes use to tell each other about objects, and a `headers` command that frames the most famous header of all.
+
+            An `inv` message announces items by type and hash; the peer answers with `getdata` requesting the ones it wants. A `headers` message delivers block headers — up to 2,000 at a time — so a node can compare chains without downloading blocks. On the wire, hashes travel in their internal (little-endian) byte order, the reverse of how they're usually written.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/wiretool/Inventory.swift` with an `Inventory` command.
+
+                Build the regtest genesis block hash — reversing the hex string's bytes, because the wire carries internal byte order — as an `InventoryItem` of type `.block`, frame it in an `InventoryMessage`, and print the serialization.
+
+                @Code(name: "Inventory.swift", file: c08-t01-s03-01-Inventory)
+            }
+
+            @Step {
+                Complete the command: request the block back and decode.
+
+                Frame the same item in a `GetDataMessage`, print both serializations, and decode the `inv` payload to show its item count and hash (printed in display order, matching the hex you started from).
+
+                @Code(name: "Inventory.swift", file: c08-t01-s03-02-Inventory)
+            }
+
+            @Step {
+                Create `Sources/wiretool/Headers.swift` with a `Headers` command that builds the mainnet genesis block header by hand.
+
+                The famous constants: version 1, no parent, the Merkle root `4a5e1e4b…`, timestamp `1231006505` (January 3, 2009), compact target `1d00ffff` and nonce `2083236893`. Build the `Block` from them and print its ID — the double SHA-256 of the 80 header bytes.
+
+                @Code(name: "Headers.swift", file: c08-t01-s03-03-Headers)
+            }
+
+            @Step {
+                Register `Inventory.self` in the `subcommands` array of `WireTool.swift` (Headers comes next).
+
+                @Code(name: "WireTool.swift", file: c08-t01-s03-04-WireTool)
+            }
+
+            @Step {
+                Run `swift run wiretool inventory` and `swift run wiretool headers`.
+
+                The inv and getdata serializations differ only in their command names — same payload. The genesis block ID is `000000000019d668…`, the hash on every block explorer, and the headers message framing it decodes back to the same 80 bytes.
+
+                @Code(name: "Terminal", file: c08-t01-s03-05-RunInventory)
+
+                @Code(name: "Terminal", file: c08-t01-s03-06-RunHeaders)
+            }
+        }
+    }
+
+    @Section(title: "Decoding messages from the wire") {
+
+        @ContentAndMedia {
+            Finally, add a `decode` subcommand that parses any message from its raw bytes — the reading half of the protocol.
+
+            `NetworkMessage(bytes)` throws unless the bytes hold exactly one well-formed message. The header tells you which network it's for and which command it carries; the checksum tells you the payload arrived intact; and the command tells you which payload type to decode.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/wiretool/Decode.swift` with a `Decode` command that takes the hex serialization as an argument.
+
+                Decode the hex with `Base16.decode`, parse the message, and print its magic bytes, command, payload size and checksum validity.
+
+                @Code(name: "Decode.swift", file: c08-t01-s04-01-Decode)
+            }
+
+            @Step {
+                Complete the command: decode the payload by command.
+
+                Switch on `message.command` and decode the payload as the matching type — ping and pong nonces, inventory items, requested items and headers — falling through to a note for commands without payloads.
+
+                @Code(name: "Decode.swift", file: c08-t01-s04-02-Decode)
+            }
+
+            @Step {
+                Register `Decode.self` in the `subcommands` array of `WireTool.swift` to complete all four subcommands.
+
+                @Code(name: "WireTool.swift", file: c08-t01-s04-03-WireTool)
+            }
+
+            @Step {
+                Decode the ping you framed earlier: copy its serialized hex from `wiretool frame`'s output and pass it to `decode`.
+
+                The magic bytes print little-endian (`dab5bffa` for regtest's `fabfb5da`), the checksum verifies, and the nonce matches the one `frame` built.
+
+                @Code(name: "Terminal", file: c08-t01-s04-04-RunPing)
+            }
+
+            @Step {
+                Decode the headers message too: pass the genesis framing from `wiretool headers`.
+
+                One header, and its block ID is the genesis hash — decoded from nothing but bytes, the same way a node reads everything it ever receives.
+
+                @Code(name: "Terminal", file: c08-t01-s04-05-RunHeaders)
+
+                > Tip: Explore next steps: put these messages to work between two live nodes in <doc:two-nodes-in-one-process>, see the blocks they carry built and mined in <doc:working-with-blocks-and-chain-state>, or run the same protocol between real processes with <doc:connecting-two-local-nodes-over-p2p>.
+            }
+        }
+    }
+}

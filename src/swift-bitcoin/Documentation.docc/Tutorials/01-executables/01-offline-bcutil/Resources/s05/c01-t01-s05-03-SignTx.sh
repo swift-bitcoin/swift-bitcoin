@@ -1,0 +1,8 @@
+SIGNED_TX=$(bcutil sign-transaction \
+    --input 0 \
+    --prevout "$PREVOUT" \
+    --secret-key "$SECRET_KEY" \
+    "$UNSIGNED_TX")
+echo "$SIGNED_TX"
+# Sample output (signature bytes vary; length and structure stay the same):
+# 01000000010100000000000000000000000000000000000000000000000000000000000000000000006a47304402201e6901bf531897a4a608297249b0e319f7b4e7709bab0dab63e7a83df5a858450220771bfbbeeefd7de62c7441cb49ca87fcdd90ec23f276f28d5b3253375e9abc240121021d343ad09c3dfa49b27bde12fe56c4ca2bb3b66e59948dbd784ce5fac3f9fa5effffffff0150c30000000000001976a91475b7afd8bcbd37ed48c67e52bb3f11d48ce927a488ac00000000

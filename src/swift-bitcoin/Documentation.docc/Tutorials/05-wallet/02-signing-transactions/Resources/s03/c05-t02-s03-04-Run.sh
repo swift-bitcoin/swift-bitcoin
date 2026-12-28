@@ -1,0 +1,11 @@
+swift run spendtool multisig
+# Funding txid: c3d90cf4c73e64e51afd377c6aa325522b2fac5f6bb165edc4ef0067ee8f8510
+# Outpoint: c3d90cf4c73e64e51afd377c6aa325522b2fac5f6bb165edc4ef0067ee8f8510:0
+# Witness script: 2 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5 02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9 3 OP_CHECKMULTISIG
+# Unsigned txid: a323b79bc84a7a221144e023629468c38819f0e7767b2cb4cafe72041030426b
+# Signed txid: a323b79bc84a7a221144e023629468c38819f0e7767b2cb4cafe72041030426b
+# Signed wtxid: 5c94c55b142bda8d36601ba3a06ab7ad125e47b399c76c6a520a908731e5973a
+# Witness items: 4
+# Weight: 594 Virtual size: 149
+# Serialized bytes: 339
+# Verification: passed

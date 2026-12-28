@@ -1,0 +1,242 @@
+@Tutorial(time: 45, projectFiles: "bitcoin-psbt-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Collaborative signing with PSBTs") {
+        This tutorial guides you through building _Bitcoin PSBT Tool_ — a command-line utility that walks through the whole _partially signed Bitcoin transaction_ (PSBT) workflow using Swift Bitcoin's `BitcoinPSBT` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        In <doc:signing-transactions-with-a-wallet> one signer held the transaction and the previous outputs at once. Real wallets rarely can: a multisig payment needs several parties, none of whom trusts the others with their keys. A PSBT (BIP174 and its version 2 successor, BIP370) is the envelope that travels between them — carrying the unsigned transaction, everything signers need to sign safely, and the partial signatures they produce.
+
+        You'll build `create` to act as the creator and updater, `show` to inspect a PSBT at any stage, `sign` to sign a copy as one of two parties, and `combine` to merge the signed copies, finalize them and extract the finished transaction.
+
+        Every example uses fixed demo secret keys (`1`, `2` and `3`) and deterministic signatures, so your transaction identifiers and serialized bytes will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you haven't signed transactions with Swift Bitcoin yet, consider starting with <doc:signing-transactions-with-a-wallet>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `psbttool` and add dependencies on `BitcoinPSBT`, `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            `BitcoinPSBT` provides `PartiallySignedTransaction` — the PSBT itself, with its per-input and per-output maps — together with signing, combining and finalization. A PSBT travels as binary or Base64 text; this tool uses Base64 files as the transport between commands, exactly as wallets exchange them.
+
+            @Image(source: c06-t01-s01-arch, alt: "Architecture diagram showing the psbttool package depending on BitcoinPSBT with PSBT maps, signing and combining columns, which depend on BitcoinWallet, BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c06-t01-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `psbttool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/psbttool/psbttool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c06-t01-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `psbttool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c06-t01-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinPSBTTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinPSBT`, `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` products to the `psbttool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose `BitcoinPSBT` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c06-t01-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `PsbtTool.swift` in `Sources/psbttool/` containing the root command.
+
+                Annotate `PsbtTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"psbttool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "PsbtTool.swift", file: c06-t01-s01-05-PsbtTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `psbttool` directory) and run `swift run psbttool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c06-t01-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Creating and updating the PSBT") {
+
+        @ContentAndMedia {
+            Build the `create` subcommand, which plays the first two BIP174 roles: the _creator_ makes a PSBT of an unsigned transaction, and the _updater_ fills in what signers need per input.
+
+            The example spends a 2-of-2 Pay-to-Witness-Script-Hash output — Alice and Bob must both sign, and neither can do it alone. From the P2WSH output alone a signer can't even see the multisig script, so the updater must attach the spent output (`witnessPreviousOutput`), the script it commits to (`witnessScript`) and the signers' key origins (`derivationPaths`).
+
+            @Image(source: c06-t01-s02-workflow, alt: "Workflow diagram: psbttool create writes unsigned.psbt, which both sign commands read; each writes a signed copy that combine merges into the final transaction, with the BIP174 roles listed below.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/psbttool/DemoKeys.swift` with a `DemoKeys` enum holding three fixed `SecretKey` values named `alice`, `bob` and `carol`.
+
+                A secp256k1 secret key is a 32-byte big-endian integer, so keys `1`, `2` and `3` are 31 zero bytes followed by `01`, `02` and `03`.
+
+                > Important: Never use fixed or guessable keys like `1`, `2` and `3` to protect real funds. They are hard-coded here solely so every reader produces identical signatures.
+
+                @Code(name: "DemoKeys.swift", file: c06-t01-s02-01-DemoKeys)
+            }
+
+            @Step {
+                Create `Sources/psbttool/Workflow.swift` with a `Workflow` enum that holds the whole example in one place.
+
+                The funding transaction pays 100,000 satoshis to a 2-of-2 P2WSH output of Alice and Bob; the unsigned transaction spends it, paying Carol 99,000 satoshis and leaving 1,000 as the fee. `origins()` maps each signer's public key to the fingerprint and derivation path a hardware wallet would identify it by.
+
+                @Code(name: "Workflow.swift", file: c06-t01-s02-02-Workflow)
+            }
+
+            @Step {
+                Create `Sources/psbttool/Create.swift` with a `Create` command that takes the output file name.
+
+                Create the PSBT with `try PartiallySignedTransaction(Workflow.unsigned)`, set the first input's `witnessPreviousOutput`, and print the unsigned transaction ID, the fee (`psbt.fee`) and the PSBT version. Write `psbt.base64` to the file.
+
+                @Code(name: "Create.swift", file: c06-t01-s02-03-Create)
+            }
+
+            @Step {
+                Complete the updater's work: attach the witness script and the key origins.
+
+                Set `psbt[input: 0].witnessScript` and `psbt[input: 0].derivationPaths`. A signer that receives this file can now check that the script hashes to the output's SHA-256 and find its own key — the checks `sign` performs before signing.
+
+                @Code(name: "Create.swift", file: c06-t01-s02-04-Create)
+            }
+
+            @Step {
+                Create `Sources/psbttool/Show.swift` with a `Show` command that reads a PSBT file and reports its state.
+
+                Parse with `try PartiallySignedTransaction(base64:)`, then print the version, input and output counts, the unsigned transaction's ID, the fee, whether it's finalized, and the first input's map: the prevout script, witness script assembly, derivation path count, partial signature count and final witness size.
+
+                @Code(name: "Show.swift", file: c06-t01-s02-05-Show)
+            }
+
+            @Step {
+                Register `Create.self` and `Show.self` in the `subcommands` array of `PsbtTool.swift`.
+
+                @Code(name: "PsbtTool.swift", file: c06-t01-s02-06-PsbtTool)
+            }
+
+            @Step {
+                Create the PSBT and inspect it.
+
+                `create unsigned.psbt` writes the Base64 file; `show` reports the 2-of-2 witness script and the two derivation paths, with zero partial signatures — the PSBT is ready for the signers.
+
+                @Code(name: "Terminal", file: c06-t01-s02-07-Run)
+            }
+        }
+    }
+
+    @Section(title: "Signing in parallel") {
+
+        @ContentAndMedia {
+            Add a `sign` subcommand and run it twice — once per signer, each on its own copy of the unsigned PSBT.
+
+            The signers never see each other's copies or keys. Each reads `unsigned.psbt`, verifies the input's witness script and sighash type with `checkForSigning`, adds a partial signature keyed by public key, and writes a new file. The two signatures accumulate only later, when the copies are combined.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/psbttool/Sign.swift` with a `Sign` command that takes input and output file names and a `--signer` option.
+
+                Parse the PSBT, call `try psbt.sign(input: 0, using: signer.secretKey)`, print the partial signature count, and write the signed Base64 to the output file.
+
+                @Code(name: "Sign.swift", file: c06-t01-s03-01-Sign)
+            }
+
+            @Step {
+                Confirm the write with a final message and register `Sign.self` in `PsbtTool.swift`.
+
+                @Code(name: "Sign.swift", file: c06-t01-s03-02-Sign)
+
+                @Code(name: "PsbtTool.swift", file: c06-t01-s03-03-PsbtTool)
+            }
+
+            @Step {
+                Sign a copy as Alice.
+
+                `sign` checks the witness script against the output's hash before signing. Alice's copy now carries one partial signature, keyed by her public key; `show` reports `Partial signatures: 1`.
+
+                @Code(name: "Terminal", file: c06-t01-s03-04-RunAlice)
+            }
+
+            @Step {
+                Sign a copy as Bob from the same unsigned file.
+
+                Bob's copy also has exactly one partial signature — his. Neither file is complete: each is missing the other party's signature, which is the whole point of the workflow.
+
+                @Code(name: "Terminal", file: c06-t01-s03-05-RunBob)
+            }
+        }
+    }
+
+    @Section(title: "Combining, finalizing and extracting") {
+
+        @ContentAndMedia {
+            Add a `combine` subcommand that finishes the workflow: combiner, finalizer and extractor.
+
+            The combiner merges PSBTs of the same transaction — maps union, signatures accumulated. The finalizer turns the signatures into the input's final witness: the `OP_0` dummy, both signatures and the witness script. The extractor then produces the network-ready transaction, which this tool verifies against the spent output as a last check.
+
+            @Image(source: c06-t01-s04-inputmap, alt: "Diagram of one PSBT input map: witnessPreviousOutput, witnessScript and derivationPaths set by the updater, partialSignatures added by signers, and the finalScriptWitness built by the finalizer.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/psbttool/Combine.swift` with a `Combine` command that takes the two signed files.
+
+                Parse both PSBTs, merge them with `try first.combined(with: second)`, print the combined partial signature count, then call `combined.finalize()` — which returns a dictionary of finalization errors per input — and extract the transaction with `try combined.extractTransaction()`, printing its ID.
+
+                @Code(name: "Combine.swift", file: c06-t01-s04-01-Combine)
+            }
+
+            @Step {
+                Complete the command: print the transaction facts and verify it.
+
+                Print the `wtxid`, witness item count and the hex serialization. Then take the spent output back from `combined[input: 0].witnessPreviousOutput` and verify the extracted transaction with `verifyScripts(prevouts:config:)`.
+
+                @Code(name: "Combine.swift", file: c06-t01-s04-02-Combine)
+            }
+
+            @Step {
+                Register `Combine.self` in the `subcommands` array of `PsbtTool.swift` to complete all four subcommands.
+
+                @Code(name: "PsbtTool.swift", file: c06-t01-s04-03-PsbtTool)
+            }
+
+            @Step {
+                Run the combiner and inspect the result.
+
+                The two partial signatures merged into two; after finalization the input's witness has four items (the `OP_0` dummy, both signatures and the witness script); the extracted transaction's `txid` matches the unsigned one, and verification passes against the funding output. The serialized transaction is ready to broadcast — no signer ever saw another signer's key.
+
+                @Code(name: "Terminal", file: c06-t01-s04-04-Run)
+
+                > Tip: Explore next steps: send the extracted transaction to a node with <doc:running-a-regtest-node-with-bcnode>, review how the signatures inside it were computed in <doc:signing-transactions-with-a-wallet>, see the UTXO it spends in <doc:working-with-blocks-and-chain-state>, or express spending policies as Miniscript in <doc:building-and-spending-miniscripts>.
+            }
+        }
+    }
+}

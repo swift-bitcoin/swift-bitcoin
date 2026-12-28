@@ -1,0 +1,239 @@
+@Tutorial(time: 40, projectFiles: "bitcoin-policy-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Compiling spending policies to scripts") {
+        This tutorial guides you through building _Bitcoin Policy Tool_ — a command-line utility that compiles spending policies to Miniscript and Bitcoin scripts using Swift Bitcoin's `BitcoinMiniscript` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        A _policy_ says who can spend an output and when — Alice any time, or Bob after 144 blocks — without saying how to encode it in a script. Miniscript is the structured middle layer: a composable, analyzable subset of Bitcoin Script that a compiler can generate from a policy. You'll build `compile` to run that compiler, `analyze` to inspect what an expression costs and means, and `spend` to build a witness that spends a real P2WSH output through the expression — verified with the script interpreter.
+
+        Every example uses fixed demo secret keys (`1` and `2`) and deterministic signatures, so your scripts, witnesses and transaction identifiers will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you haven't built scripts and transactions yet, consider starting with <doc:working-with-scripts-and-transactions>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `policytool` and add dependencies on `BitcoinMiniscript`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            `BitcoinMiniscript` implements the Miniscript specification: it parses and type-checks expressions, compiles policies, analyzes costs and semantics, and builds satisfactions. It builds on `BitcoinBase`'s `Script` and `Transaction` types.
+
+            @Image(source: c07-t01-s01-arch, alt: "Architecture diagram showing the policytool package depending on BitcoinMiniscript with policy, miniscript and satisfaction columns, which depend on BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c07-t01-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `policytool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/policytool/policytool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c07-t01-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `policytool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c07-t01-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinPolicyTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinMiniscript`, `BitcoinBase` and `BitcoinCrypto` products to the `policytool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose `BitcoinMiniscript` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c07-t01-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `PolicyTool.swift` in `Sources/policytool/` containing the root command.
+
+                Annotate `PolicyTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"policytool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "PolicyTool.swift", file: c07-t01-s01-05-PolicyTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `policytool` directory) and run `swift run policytool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c07-t01-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Compiling a policy") {
+
+        @ContentAndMedia {
+            Build a `compile` subcommand that turns a policy into Miniscript and then into a real Bitcoin script.
+
+            The demo policy is `or(99@pk(A), 1@and(pk(B), older(144)))`: Alice can spend any time, or Bob together with a 144-block relative timelock. The `99@` and `1@` weights tell the compiler which branch a spend usually takes, so it minimizes the expected cost — not just the script size.
+
+            @Image(source: c07-t01-s02-policy, alt: "Diagram of the policy or(99@pk(A),1@and(pk(B),older(144))) flowing through the policy compiler to the Miniscript or_d(pk(A),and_v(v:pkh(B),older(144))) and its compiled script, with notes on why compilation matters.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/policytool/DemoKeys.swift` with a `DemoKeys` enum holding two fixed `SecretKey` values named `alice` and `bob`.
+
+                A secp256k1 secret key is a 32-byte big-endian integer, so keys `1` and `2` are 31 zero bytes followed by `01` and `02`.
+
+                > Important: Never use fixed or guessable keys like `1` and `2` to protect real funds. They are hard-coded here solely so every reader produces identical scripts.
+
+                @Code(name: "DemoKeys.swift", file: c07-t01-s02-01-DemoKeys)
+            }
+
+            @Step {
+                Create `Sources/policytool/Workflow.swift` with a `Workflow` enum that builds the demo policy with the keys' hex in it.
+
+                The policy source embeds each key's compressed public key hex — the form Miniscript itself uses. `policy` parses and validates it; `miniscript` compiles it.
+
+                @Code(name: "Workflow.swift", file: c07-t01-s02-02-Workflow)
+            }
+
+            @Step {
+                Create `Sources/policytool/Compile.swift` with a `Compile` command that takes an optional policy argument (defaulting to the demo policy).
+
+                Parse the policy with `try Policy(source)` and print it. The policy echoes back in canonical form, weights included.
+
+                @Code(name: "Compile.swift", file: c07-t01-s02-03-Compile)
+            }
+
+            @Step {
+                Complete the command: compile the policy and print the script.
+
+                `try policy.compile()` returns a `Miniscript` — the cheapest sound expression for the policy. Print its `description` (the Miniscript text), its compiled script's assembly, and `isSane`, which applies Bitcoin Core's `IsSane` checks on top of the type system.
+
+                @Code(name: "Compile.swift", file: c07-t01-s02-04-Compile)
+            }
+
+            @Step {
+                Register `Compile.self` in the `subcommands` array of `PolicyTool.swift`.
+
+                @Code(name: "PolicyTool.swift", file: c07-t01-s02-05-PolicyTool)
+            }
+
+            @Step {
+                Run `swift run policytool compile` with the default policy.
+
+                The compiler chose `or_d(pk(A), and_v(v:pkh(B), older(144)))`. In script form: Alice's `OP_CHECKSIG`, an `OP_IFDUP OP_NOTIF` branch, and Bob's hashed key with `OP_CHECKSIGVERIFY` and `144 OP_CHECKSEQUENCEVERIFY`. Alice's branch comes first because her weight is 99 — her witness is the one the compiler made cheap.
+
+                @Code(name: "Terminal", file: c07-t01-s02-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Analyzing and lifting") {
+
+        @ContentAndMedia {
+            Add an `analyze` subcommand that inspects what an expression costs and what it means.
+
+            Miniscript's value isn't just safe composition — it's analysis. `miniscript.analysis` reports the worst-case satisfaction and dissatisfaction costs (witness elements, bytes, stack size, operations) and the type and properties of every subexpression. `lifted()` recovers the semantic policy from the script alone: what can actually spend it, independent of encoding.
+
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/policytool/Analyze.swift` with an `Analyze` command that takes an optional Miniscript argument (defaulting to the compiled demo policy).
+
+                Parse with `try Miniscript(source)` and print the expression followed by its analysis report.
+
+                @Code(name: "Analyze.swift", file: c07-t01-s03-01-Analyze)
+            }
+
+            @Step {
+                Lift the expression to its semantic policy and print what it implies.
+
+                `lifted()` returns a `SemanticPolicy`: print its description, `minimumKeys` (one signature is enough) and `relativeTimelocks` (`[144]`). Notice the lifted policy drops the `1@` weight — semantics don't carry probabilities.
+
+                @Code(name: "Analyze.swift", file: c07-t01-s03-02-Analyze)
+            }
+
+            @Step {
+                Register `Analyze.self` in the `subcommands` array of `PolicyTool.swift`.
+
+                @Code(name: "PolicyTool.swift", file: c07-t01-s03-03-PolicyTool)
+            }
+
+            @Step {
+                Run `swift run policytool analyze` on the compiled demo policy.
+
+                The report shows the satisfaction costing 3 elements and 108 bytes and the dissatisfaction being impossible — no one can spend this output without one of the two keys. Each subexpression's properties print in the specification's notation, and the whole thing is `Sane`.
+
+                @Code(name: "Terminal", file: c07-t01-s03-04-Run)
+            }
+        }
+    }
+
+    @Section(title: "Spending with the satisfier") {
+
+        @ContentAndMedia {
+            Finally, add a `spend` subcommand that spends a P2WSH output of the compiled expression — the interaction of Miniscript with `BitcoinBase`'s signing and verification.
+
+            The BIP143 signature hash of a P2WSH spend uses the witness script as its script code; you sign it with `ecdsaSignature(forHash:)` as in earlier tutorials. Then Miniscript takes over: `Satisfier` states what's available (whose signatures, which relative lock), and `satisfaction(using:)` builds the witness — choosing the non-malleable branch, exactly as Bitcoin Core's algorithm does.
+
+            @Image(source: c07-t01-s04-satisfaction, alt: "Diagram of the two spending branches of or_d(pk(A),and_v(v:pkh(B),older(144))): Alice's one-signature witness any time, or Bob's signature with sequence 144 after 144 blocks, with notes about the satisfier's algorithm.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/policytool/Spend.swift` with a `Spend` command and a `--timelock` flag.
+
+                Compile the demo policy, wrap its script as the P2WSH witness script, and create the funding transaction paying 100,000 satoshis to its hash. Build the unsigned spend paying Bob 99,000, with the input's sequence set to `144` when `--timelock` is passed. Finally compute the BIP143 signature hash over the witness script and produce the chosen signer's extended signature.
+
+                @Code(name: "Spend.swift", file: c07-t01-s04-01-Spend)
+            }
+
+            @Step {
+                Complete the command: satisfy, assemble the witness and verify.
+
+                Create a `Satisfier` with the one signature and the sequence, call `miniscript.satisfaction(using:)`, and set the input's witness to the satisfaction's elements followed by the serialized witness script. Print the transaction, then verify it against the funding output with `verifyScripts(prevouts:config:)`.
+
+                @Code(name: "Spend.swift", file: c07-t01-s04-02-Spend)
+            }
+
+            @Step {
+                Register `Spend.self` in the `subcommands` array of `PolicyTool.swift` to complete all three subcommands.
+
+                @Code(name: "PolicyTool.swift", file: c07-t01-s04-03-PolicyTool)
+            }
+
+            @Step {
+                Run `swift run policytool spend` — the immediate branch, with Alice's signature.
+
+                The satisfier picks Alice's branch: one witness element (her signature) plus the witness script. Verification passes under the standard policy flags — the interpreter runs the very script the compiler emitted.
+
+                @Code(name: "Terminal", file: c07-t01-s04-04-Run)
+            }
+
+            @Step {
+                Run `swift run policytool spend --timelock` — the timelock branch, with Bob's signature.
+
+                The sequence is now `144`, so the satisfier satisfies Bob's `and_v(v:pkh(B), older(144))` branch instead: the witness carries Bob's signature, a placeholder for Alice's failed `OP_CHECKSIG` branch, and the script. A different branch, the same output, the same command.
+
+                @Code(name: "Terminal", file: c07-t01-s04-05-RunTimelock)
+
+                > Tip: Explore next steps: write the same expression as Swift code with compile-time checks in <doc:building-and-spending-miniscripts>, coordinate the signatures of several signers with <doc:collaborative-signing-with-psbts>, or review how the underlying signature hash is computed in <doc:signing-transactions-with-a-wallet>.
+            }
+        }
+    }
+}

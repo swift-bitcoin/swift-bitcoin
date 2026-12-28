@@ -1,0 +1,232 @@
+@Tutorial(time: 40, projectFiles: "bitcoin-descriptor-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Working with output descriptors") {
+        This tutorial guides you through building _Bitcoin Descriptor Tool_ — a command-line utility that reads, derives from and infers output descriptors using Swift Bitcoin's `BitcoinWallet` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        A descriptor is one string that describes a wallet's outputs completely: the script type, the keys with their origins, the address chains and the checksum that catches typos. You'll build `parse` to read one and verify its checksum, `derive` to split a multipath descriptor into its receiving and change chains and derive addresses at each index, `watch` to compare a private descriptor with its public, watch-only form, and `decode` to infer a descriptor from an output script found on chain.
+
+        Every example uses one deterministic master key — the same fixed seed as the Miniscript tutorial — so your extended keys, checksums and addresses will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you haven't derived keys from a seed before, consider starting with <doc:generating-mnemonics-and-hd-keys>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `desctool` and add dependencies on `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            Descriptors live in `BitcoinWallet`: the `Descriptor` type with its `DescriptorKey` expressions, built on `BitcoinBase`'s scripts and `BitcoinCrypto`'s `ExtendedKey`s.
+
+            @Image(source: c05-t03-s01-arch, alt: "Architecture diagram showing the desctool package depending on BitcoinWallet with Descriptor, DescriptorKey and output columns, which depend on BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c05-t03-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `desctool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/desctool/desctool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c05-t03-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `desctool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c05-t03-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinDescriptorTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` products to the `desctool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose descriptor API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c05-t03-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `Desctool.swift` in `Sources/desctool/` containing the root command.
+
+                Annotate `Desctool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"desctool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "Desctool.swift", file: c05-t03-s01-05-Desctool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `desctool` directory) and run `swift run desctool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c05-t03-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Reading a descriptor") {
+
+        @ContentAndMedia {
+            Build a `parse` subcommand that reads a descriptor string, verifies its checksum and reports its keys.
+
+            The demo descriptor is a BIP84 wallet in one string: `wpkh([3442193e/84h/0h]xpub…/<0;1>/*)` — the origin (the master key's fingerprint and path), the account's extended public key, a multipath tuple for receiving and change (BIP389), and the range `/*` for every index. A `#` checksum may follow; parsing checks it when present.
+
+            @Image(source: c05-t03-s02-anatomy, alt: "Anatomy of the demo descriptor: the wpkh function, the origin with fingerprint and path, the xpub key, the multipath tuple, the wildcard range and the checksum, each labeled.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/desctool/Demo.swift` with a `Demo` enum holding the deterministic master key and the demo descriptor strings.
+
+                The master key comes from a fixed seed (32 bytes of `3`, as in the Miniscript tutorial); its fingerprint is `3442193e`. The BIP84 account `m/84h/0h` provides the keys: its `xprv` for private forms and its neutered `xpub` for public ones, plus a BIP86 account for Taproot.
+
+                @Code(name: "Demo.swift", file: c05-t03-s02-01-Demo)
+            }
+
+            @Step {
+                Create `Sources/desctool/Parse.swift` with a `Parse` command that takes an optional descriptor argument (defaulting to the public demo descriptor).
+
+                Parse with `try Descriptor(parsing:)` — a wrong checksum throws before anything else — and print the full `description` (body plus checksum), the `body` alone, and the checksum computed by `Descriptor.checksum`.
+
+                @Code(name: "Parse.swift", file: c05-t03-s02-02-Parse)
+            }
+
+            @Step {
+                Complete the command: report the keys and the paths.
+
+                For each `DescriptorKey`, print its expression, its origin (`keySource`) and whether it's ranged or multipath; then the descriptor's own `isRanged`/`isMultipath` and, for a multipath descriptor, every `singlePathDescriptors` body.
+
+                @Code(name: "Parse.swift", file: c05-t03-s02-03-Parse)
+            }
+
+            @Step {
+                Register `Parse.self` in the `subcommands` array of `Desctool.swift` (making the root `AsyncParsableCommand`).
+
+                @Code(name: "Desctool.swift", file: c05-t03-s02-04-Desctool)
+            }
+
+            @Step {
+                Run `swift run desctool parse`.
+
+                One key expression carries the whole wallet: the origin `3442193e/84h/0h` says where the key came from, `/<0;1>` says it stands for two chains, and `/*` says every index. The two single-path bodies make the split explicit: `…/0/*` and `…/1/*`.
+
+                @Code(name: "Terminal", file: c05-t03-s02-05-Run)
+            }
+        }
+    }
+
+    @Section(title: "Splitting chains and deriving addresses") {
+
+        @ContentAndMedia {
+            Add a `derive` subcommand that splits the multipath descriptor and derives concrete addresses.
+
+            `singlePathDescriptors` yields the receiving and change descriptors; `derived(at:)` fixes every range at an index; and `outputScript`/`address(network:)` turn the result into the bytes and the address a wallet shows. A `--type tr` option runs the same flow on a Taproot descriptor — `tr()` tweaking the internal key into a different `bc1p…` address at every index.
+
+            @Image(source: c05-t03-s03-derive, alt: "Diagram of derivation: the multipath descriptor splits into the receiving and change chains, and derived(at: 0, 1, 2) yields each index's script and bech32 address.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/desctool/Derive.swift` with a `Derive` command taking `--type` and `--count` options.
+
+                Parse the private demo descriptor, split it into single paths, and derive `count` indices of the receiving branch — printing each index's output script assembly.
+
+                @Code(name: "Derive.swift", file: c05-t03-s03-01-Derive)
+            }
+
+            @Step {
+                Complete the command: label the branches, print the addresses, and support Taproot.
+
+                Label each single-path descriptor (receiving, change), print each index's `address()` next to its script, and for `--type tr` derive the Taproot demo descriptor directly — it has no multipath tuple.
+
+                @Code(name: "Derive.swift", file: c05-t03-s03-02-Derive)
+            }
+
+            @Step {
+                Register `Derive.self` in the `subcommands` array of `Desctool.swift`.
+
+                @Code(name: "Desctool.swift", file: c05-t03-s03-03-Desctool)
+            }
+
+            @Step {
+                Run `swift run desctool derive` and then `--type tr`.
+
+                The wpkh run derives three receiving addresses (`bc1q…`) from the same descriptor string that described both chains; the tr run derives three Taproot addresses (`bc1p…`), each index a different tweak of the account key.
+
+                @Code(name: "Terminal", file: c05-t03-s03-04-Run)
+
+                @Code(name: "Terminal", file: c05-t03-s03-05-RunTr)
+            }
+        }
+    }
+
+    @Section(title: "Watch-only wallets and inference") {
+
+        @ContentAndMedia {
+            Finally, add a `watch` subcommand comparing the private and public forms, and a `decode` subcommand that infers a descriptor from a script.
+
+            Swapping the `xprv` for its neutered `xpub` changes nothing about the outputs — same scripts, same addresses — but takes away the ability to sign: that's a watch-only wallet. In the other direction, `Descriptor(script:)` infers the closest descriptor of a script found on chain: `pk`, `multi` and `rawtr` recover their keys, while hash-based outputs fall back to `addr(…)`.
+
+            @Image(source: c05-t03-s04-infer, alt: "Inference table: P2PK maps to pk, bare multisig to multi, Taproot to rawtr, P2PKH to the addr fallback with only the hash known, and any other script to raw.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/desctool/Watch.swift` with a `Watch` command.
+
+                Parse the private and public demo descriptors, derive index 0 of the receiving branch from each, and compare the output scripts and addresses. Then print how many keys each form can sign with at that index.
+
+                @Code(name: "Watch.swift", file: c05-t03-s04-01-Watch)
+            }
+
+            @Step {
+                Create `Sources/desctool/Decode.swift` with a `Decode` command that takes an optional script hex argument.
+
+                With an argument, infer that script's descriptor with `Descriptor(script:)`. Without one, run three demos: a Taproot output (the output key is in the script, so it becomes `rawtr`), a bare 2-of-2 multisig (its keys are in the script, so it becomes `multi`), and a P2PKH output (only the hash is known, so it falls back to `addr`).
+
+                @Code(name: "Decode.swift", file: c05-t03-s04-02-Decode)
+            }
+
+            @Step {
+                Register `Watch.self` and `Decode.self` in the `subcommands` array of `Desctool.swift` to complete all four subcommands.
+
+                @Code(name: "Desctool.swift", file: c05-t03-s04-03-Desctool)
+            }
+
+            @Step {
+                Run `swift run desctool watch`.
+
+                The two forms derive identical scripts and identical addresses — but the private form can sign at index 0 and the public form cannot. Everything a watch-only wallet does, it does with the `xpub` alone.
+
+                @Code(name: "Terminal", file: c05-t03-s04-04-RunWatch)
+            }
+
+            @Step {
+                Run `swift run desctool decode`.
+
+                Three scripts, three inferences: `rawtr(da4710…)` keeps the Taproot output key, `multi(2,0279be…,02c604…)` keeps both multisig keys, and the P2PKH script — whose key the chain never reveals — becomes `addr(1BgGZ9…)`, exactly as Bitcoin Core's `InferDescriptor` falls back.
+
+                @Code(name: "Terminal", file: c05-t03-s04-05-RunDecode)
+
+                > Tip: Explore next steps: put a Miniscript policy inside a `wsh()` descriptor with <doc:building-and-spending-miniscripts>, spend descriptor outputs through a PSBT with <doc:collaborative-signing-with-psbts>, or learn where the master key's seed comes from in <doc:generating-mnemonics-and-hd-keys>.
+            }
+        }
+    }
+}

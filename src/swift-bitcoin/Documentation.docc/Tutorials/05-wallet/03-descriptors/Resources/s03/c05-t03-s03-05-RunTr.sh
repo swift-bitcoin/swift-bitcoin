@@ -1,0 +1,8 @@
+swift run desctool derive --type tr
+# Descriptor: tr([3442193e/86h/0h]xprv9wwzHGYqPL2Udu7zfRvMKkWhG9A3A1LmFTxDGjWM3rhzeekwCWjKNmQsdN7WxyXpdjRoq2XifJ4WXg9HTsFZ6VoLY9N1DjfgwvFZPFJprjo/0/*)#cu7tqte0
+# Index 0: 1 1a62848b63fa6f8b849c35f0f67355c399e5f6678281e74c021a2ae4604eb28e
+#   address: bc1prf3gfzmrlfhchpyuxhc0vu64cwv7tan8s2q7wnqzrg4wgczwk28qrtcf8c
+# Index 1: 1 d6649ea23ee84a26e9767b0962f3fa712f0429d392c785bf4de7c7338cf2e2ef
+#   address: bc1p6ejfag37ap9zd6tk0vyk9ul6wyhsg2wnjtrct06dulrn8r8juthsz3uzff
+# Index 2: 1 30ed51b1a518a1c525697bd1fbec0e5a76734e1f66257d4be24eeb8374b51346
+#   address: bc1pxrk4rvd9rzsu2ftf00glhmqwtfm8xnslvcjh6jlzfm4cxa94zdrq9sum3g

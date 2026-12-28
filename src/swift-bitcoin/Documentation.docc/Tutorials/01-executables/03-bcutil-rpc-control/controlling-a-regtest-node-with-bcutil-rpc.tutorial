@@ -1,0 +1,120 @@
+@Tutorial(time: 25) {
+
+    @Intro(title: "Controlling a running node with bcutil RPC") {
+        Once a `bcnode` instance is running, `bcutil` becomes its command-line control surface. Every `bcutil node` subcommand is a JSON-RPC client call: it connects to the node, sends a request, and prints the JSON response.
+
+        In this tutorial you'll run a regtest node, point `bcutil` at it explicitly, mine blocks, inspect headers, blocks, transactions and chain tips, and use the generic `send-command` escape hatch. You'll also see the service-control commands that start and stop P2P networking and shut the node down.
+
+        You'll need two Terminal windows and the built `bcnode`/`bcutil` executables from <doc:running-a-regtest-node-with-bcnode>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Targeting the right node") {
+        @ContentAndMedia {
+            `bcutil node` needs to know which node to talk to. By default it targets `0.0.0.0` on the selected network's default RPC port (`8332` for mainnet, and the matching default for each other network). When you run a node on a non-default host or port, pass the same connection options to every `bcutil node` call.
+
+            The key options are `-n`/`--network` (network context, defaults to `mainnet`), `-h`/`--host` (RPC host, defaults to `0.0.0.0`) and `-p`/`--port` (RPC port, defaults to the network's default).
+        }
+
+        @Steps {
+            @Step {
+                Start a regtest node in the first Terminal window and leave it running.
+
+                This is the same local-only configuration used in <doc:running-a-regtest-node-with-bcnode>: regtest network, localhost RPC and P2P ports, in-memory data, and no automatic public-peer connections.
+
+                @Code(name: "Terminal", file: c01-t03-s01-01-StartNode)
+            }
+
+            @Step {
+                In a second Terminal window, confirm the node is reachable and inspect the RPC service status.
+
+                The `rpcStatus` and `p2pStatus` blocks report whether each service is listening, which host/port it is bound to, and how many connections it has handled. `p2pClientStatus` lists outgoing peer connections initiated by this node.
+
+                @Code(name: "Terminal", file: c01-t03-s01-02-Status)
+            }
+
+            @Step {
+                Use the built-in help to discover command-specific arguments.
+
+                Each RPC subcommand has its own usage line. For example, `generate-to-address` takes a block count and a destination address, while `get-block` and `get-header` take a block identifier.
+
+                @Code(name: "Terminal", file: c01-t03-s01-03-Help)
+            }
+        }
+    }
+
+    @Section(title: "Mining and inspecting chain data") {
+        @ContentAndMedia {
+            Regtest is ideal for RPC exploration because you can create chain state on demand. Mining a block confirms transactions, advances the chain height and gives you real block and transaction data to inspect.
+        }
+
+        @Steps {
+            @Step {
+                Create a regtest mining address with `bcutil`'s offline key commands and mine one block to it.
+
+                The `generate-to-address` command returns the new block hash. The mining reward goes to the address you pass — a normal Bitcoin address produced locally by `bcutil`.
+
+                @Code(name: "Terminal", file: c01-t03-s02-01-MineOne)
+            }
+
+            @Step {
+                Read the chain tip and the block header.
+
+                `get-blockchain-info` summarizes the node's current view of the chain. `get-header` returns the header for a specific block hash, including its height, previous-block hash, Merkle root, difficulty/target bits, timestamps and validation status.
+
+                @Code(name: "Terminal", file: c01-t03-s02-02-Header)
+            }
+
+            @Step {
+                Inspect the full block and its coinbase transaction.
+
+                `get-block` includes the block's transaction IDs in `txs`. Pass a transaction ID to `get-transaction` to see the decoded inputs and outputs. For a coinbase transaction, the single input references the null outpoint (`tx` all zeros, `output` `4294967295`) and the outputs carry the block reward (and, on this node, a witness-commitment OP_RETURN output).
+
+                @Code(name: "Terminal", file: c01-t03-s02-03-BlockAndTx)
+            }
+
+            @Step {
+                Mine a few more blocks and inspect chain tips and the mempool.
+
+                `get-chain-tips` reports the known tip(s) of the block tree. On a healthy single-node regtest chain you'll see one `active` tip at the current height. `get-mempool` shows transactions waiting to be mined; after mining with no submitted user transactions it is empty.
+
+                @Code(name: "Terminal", file: c01-t03-s02-04-TipsAndMempool)
+            }
+        }
+    }
+
+    @Section(title: "Generic RPC commands and service control") {
+        @ContentAndMedia {
+            `bcutil node` also exposes service-control commands and a generic `send-command` escape hatch. The generic form is useful when you know the JSON-RPC method name and want to pass parameters directly.
+        }
+
+        @Steps {
+            @Step {
+                Call `get-blockchain-info` through the generic `send-command` subcommand.
+
+                `send-command` takes the RPC method name as its first argument and an optional parameters argument. For methods with no parameters, the method name is enough.
+
+                @Code(name: "Terminal", file: c01-t03-s03-01-SendCommand)
+            }
+
+            @Step {
+                Control the P2P service and submit raw transactions when needed.
+
+                `start-p2p` and `stop-p2p` toggle inbound peer-to-peer listening without stopping the whole node. `send-transaction` accepts a hex-encoded raw transaction — the same kind of signed transaction you built offline in <doc:offline-bitcoin-operations-with-bcutil> — and submits it to the node's mempool/relay logic. `get-transaction` can then be used to look up known transactions by ID.
+
+                @Code(name: "Terminal", file: c01-t03-s03-02-ServiceControl)
+            }
+
+            @Step {
+                Stop the node when you are finished.
+
+                The `stop` command asks the node to shut down gracefully. Because `bcnode` also handles `Control-C`, either approach is fine during local development.
+
+                @Code(name: "Terminal", file: c01-t03-s03-03-Stop)
+
+                > Tip: Continue with <doc:connecting-two-local-nodes-over-p2p> to bring up a second regtest node and watch blocks propagate between peers. For a code-first view of the same transaction and script primitives, see <doc:working-with-scripts-and-transactions>.
+            }
+        }
+    }
+}

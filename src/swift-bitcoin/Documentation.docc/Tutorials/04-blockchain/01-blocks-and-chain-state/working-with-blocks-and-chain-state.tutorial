@@ -1,0 +1,336 @@
+@Tutorial(time: 50, projectFiles: "bitcoin-chain-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Working with blocks and chain state") {
+        This tutorial guides you through building _Bitcoin Chain Tool_ — a command-line utility that explores Bitcoin blocks, proof-of-work and chain state using Swift Bitcoin's `BitcoinBlockchain` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        You'll build `genesis` to inspect the regtest genesis block and check its proof of work, `mine` to mine blocks deterministically in memory, `inspect` to dissect a block's header and coinbase transaction, `utxo` to query the unspent transaction output set and the coinbase maturity rule, and `fork` to trigger a chain reorganization and undo a block.
+
+        Everything runs on a private regtest chain held entirely in memory — no network connection, no data directories, and no real coins. Every example uses fixed demo secret keys and fixed block timestamps, so your block hashes, transaction identifiers and printed values will match the sample output character for character.
+
+        You can download the completed Swift package at any time using the project files download button. If you haven't worked with Swift Bitcoin's lower layers yet, consider starting with <doc:working-with-scripts-and-transactions>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `chaintool` and add dependencies on `BitcoinBlockchain`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            `BitcoinBlockchain` provides the `BlockchainService` actor — a complete in-memory blockchain with consensus parameters, block validation, a mempool and an unspent-output set — built on top of `BitcoinBase`'s `Block`, `Transaction` and `Script` types.
+
+            @Image(source: c04-t01-s01-arch, alt: "Architecture diagram showing the chaintool package depending on BitcoinBlockchain with BlockchainService, ConsensusParams and chain state columns, which depend on BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c04-t01-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `chaintool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/chaintool/chaintool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c04-t01-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `chaintool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c04-t01-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinChainTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinBlockchain`, `BitcoinBase` and `BitcoinCrypto` products to the `chaintool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose `BitcoinBlockchain` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c04-t01-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `ChainTool.swift` in `Sources/chaintool/` containing the root command.
+
+                Annotate `ChainTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"chaintool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "ChainTool.swift", file: c04-t01-s01-05-ChainTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `chaintool` directory) and run `swift run chaintool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c04-t01-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "The genesis block") {
+
+        @ContentAndMedia {
+            Build a `genesis` subcommand that starts a `BlockchainService` and inspects the block every chain begins with.
+
+            A `BlockchainService` is a Swift actor that owns an entire blockchain: its block index, UTXO set and mempool. Calling `try await BlockchainService()` creates one with regtest consensus parameters and in-memory storage by default — nothing is written to disk and nothing connects to the network. Because the service is an actor, every access from outside needs `await`.
+
+            @Image(source: c04-t01-s02-header, alt: "Anatomy of the 80-byte block header: version, previous hash, merkle root, time, compact target and nonce, hashed with double SHA-256 to produce the block ID, which must be below the target for valid proof of work.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/chaintool/Genesis.swift` with a `Genesis` command conforming to `AsyncParsableCommand`.
+
+                Unlike the root command, subcommands that talk to the service need asynchronous `run()`, so they conform to `AsyncParsableCommand`. Initialize the service with `try await BlockchainService()` and print the chain name from `chain.params` (a `ConsensusParams` value with regtest preset data).
+
+                @Code(name: "Genesis.swift", file: c04-t01-s02-01-Genesis)
+            }
+
+            @Step {
+                Read the genesis block from `chain.genesisBlock` and print its header fields.
+
+                The genesis block is a `Block` from `BitcoinBase` — 80 header bytes plus transactions. `id` is the block's double-SHA-256 hash, `compactTarget` is the proof-of-work target in its compact on-disk encoding (known as _nBits_), and `target` decodes it into the full 256-bit number miners must beat.
+
+                @Code(name: "Genesis.swift", file: c04-t01-s02-02-Genesis)
+            }
+
+            @Step {
+                Complete the command with the remaining header fields, chain facts and an explicit proof-of-work check.
+
+                `satisfiesProofOfWork(compact:powLimit:)` compares the block ID against the target, bounded by the network's `powLimit` — the easiest target a block may use. Also print `height`, `tip` (the best block hash, still the genesis block), and `difficulty` derived from the target.
+
+                @Code(name: "Genesis.swift", file: c04-t01-s02-03-Genesis)
+            }
+
+            @Step {
+                Register the subcommand in `ChainTool.swift` by adding `Genesis.self` to the `subcommands` array.
+
+                Now that the root command hosts an asynchronous subcommand, make `ChainTool` itself conform to `AsyncParsableCommand` so the generated entry point can await the subcommand's `run()`.
+
+                @Code(name: "ChainTool.swift", file: c04-t01-s02-04-ChainTool)
+            }
+
+            @Step {
+                Run the subcommand with `swift run chaintool genesis`.
+
+                The regtest genesis block was created on February 2, 2011 (`1296688602`) with the easiest possible target `207fffff` and nonce `2` — and it reuses the same coinbase transaction as mainnet's genesis, which is why the Merkle root `4a5e1e4b…` matches. The proof-of-work check passes: the ID, read as a big number, is below the decoded target.
+
+                @Code(name: "Terminal", file: c04-t01-s02-05-Run)
+            }
+        }
+    }
+
+    @Section(title: "Mining deterministic blocks") {
+
+        @ContentAndMedia {
+            Add a `mine` subcommand that mines regtest blocks in memory and watches the chain grow.
+
+            On regtest the difficulty is trivial — a laptop finds a valid nonce almost instantly — and the difficulty never retargets, so every block uses the same target as the genesis block. `generateBlocks(_:to:blockTime:)` creates coinbase transactions paying the 50 BTC block subsidy to a script you choose and searches nonces starting from zero. Because both the coinbase script and the block time are fixed, the whole run is deterministic.
+
+            @Image(source: c04-t01-s03-chain, alt: "A chain diagram showing the genesis block and three mined blocks linked by hashes, each adding chainwork, with notes about constant regtest difficulty and deterministic timestamps.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/chaintool/DemoKeys.swift` with a `DemoKeys` enum holding two fixed `SecretKey` values named `alice` and `bob`.
+
+                A secp256k1 secret key is a 32-byte big-endian integer, so keys `1` and `2` are 31 zero bytes followed by `01` and `02`. The coinbase scripts in this tutorial only need the public keys.
+
+                > Important: Never use fixed or guessable keys like `1` and `2` to protect real funds. They are hard-coded here solely so every reader produces identical blocks.
+
+                @Code(name: "DemoKeys.swift", file: c04-t01-s03-01-DemoKeys)
+            }
+
+            @Step {
+                Create `Sources/chaintool/Mine.swift` with a `Mine` command that accepts a block `count` argument and a `timestamp` option.
+
+                Mine with `try await chain.generateBlocks(count, to: script, blockTime: blockTime)` — the script is Alice's Pay-to-Public-Key-Hash script — and print the hash of each generated block.
+
+                @Code(name: "Mine.swift", file: c04-t01-s03-02-Mine)
+            }
+
+            @Step {
+                After mining, print the chain's new state: `height`, `tip`, `difficulty`, `chainwork` and the `blockInfo` of the last block.
+
+                `chainwork` is the total proof-of-work accumulated in the chain (encoded as a 256-bit hex number); each block adds the same amount on regtest. `blockInfo(for:)` returns a `BlockInfo` with the height, confirmations and validation status — the last block always has exactly `1` confirmation and `active` status.
+
+                @Code(name: "Mine.swift", file: c04-t01-s03-03-Mine)
+            }
+
+            @Step {
+                Register `Mine.self` in the `subcommands` array of `ChainTool.swift`.
+
+                @Code(name: "ChainTool.swift", file: c04-t01-s03-04-ChainTool)
+            }
+
+            @Step {
+                Run `swift run chaintool mine 3` to mine three blocks.
+
+                Your block hashes match the sample exactly: the coinbase script, timestamps and nonce search are all deterministic. The service also logs mining progress to standard error (with varying timestamps), so the samples below show standard output only. Notice the nonce found for block 1 is `2` — the second try already satisfies the enormous regtest target.
+
+                @Code(name: "Terminal", file: c04-t01-s03-05-Run)
+            }
+        }
+    }
+
+    @Section(title: "Inspecting a mined block") {
+
+        @ContentAndMedia {
+            Add an `inspect` subcommand that mines up to a height and then dissects the block at that height.
+
+            `chain.block(at:)` fetches a fully validated block. Its header carries the BIP9 version-bits prefix `0x20000000` (`536870912`), the previous block's hash, and a Merkle root committing to the block's transactions — for a single-transaction block, the root equals that transaction's ID.
+
+            Every mined block's coinbase has two outputs: the block reward paid to the mining script, and a zero-value `OP_RETURN` output carrying the SegWit witness commitment.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/chaintool/Inspect.swift` with an `Inspect` command that takes a `height` argument.
+
+                Mine deterministically up to that height, fetch the block with `chain.block(at:)` and print its ID, previous hash, Merkle root and transaction count.
+
+                @Code(name: "Inspect.swift", file: c04-t01-s04-01-Inspect)
+            }
+
+            @Step {
+                Complete the command with the full header, the proof-of-work check and the coinbase details.
+
+                Print `version`, `time`, `compactTarget`, `target`, `nonce` and `weight`, then verify the block's proof of work with `satisfiesProofOfWork(compact:powLimit:)`. The coinbase is `block.txs[0]`: print its ID, output count, amount, locking script assembly and the witness commitment output.
+
+                @Code(name: "Inspect.swift", file: c04-t01-s04-02-Inspect)
+            }
+
+            @Step {
+                Register `Inspect.self` in the `subcommands` array of `ChainTool.swift`.
+
+                @Code(name: "ChainTool.swift", file: c04-t01-s04-03-ChainTool)
+            }
+
+            @Step {
+                Run `swift run chaintool inspect 1` to inspect block 1.
+
+                The Merkle root equals the coinbase ID because block 1 contains a single transaction. The coinbase pays 5,000,000,000 satoshis (50 BTC) to Alice's P2PKH script — note her public key hash `751e76e8…`, the same key `1` used in earlier tutorials — and the second output commits to the witness Merkle root with `OP_RETURN aa21a9ed…`.
+
+                @Code(name: "Terminal", file: c04-t01-s04-04-Run)
+            }
+        }
+    }
+
+    @Section(title: "UTXOs and coinbase maturity") {
+
+        @ContentAndMedia {
+            Add a `utxo` subcommand that queries the chain's unspent transaction outputs — its _chainstate_.
+
+            `chain.unspentOutput(for:)` returns an `UnspentOutput` for a given outpoint: the output itself, the height of the block that created it, and whether it came from a coinbase. Coinbase outputs are special: they can only be spent after `coinbaseMaturity` confirmations (100 blocks on regtest and mainnet), a rule that prevents miners from spending rewards on a chain that later gets reorganized away.
+
+            @Image(source: c04-t01-s05-utxo, alt: "Diagram of a coinbase transaction feeding an UnspentOutput with value, height and isCoinbase, passing a maturity gate requiring 100 confirmations before the output becomes spendable.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/chaintool/Utxo.swift` with a `Utxo` command that takes the block `height` and coinbase `vout`, plus a `--blocks` option for how many blocks to mine first.
+
+                Mine `--blocks` blocks (defaulting to the block's own height), take the coinbase transaction `block.txs[0]`, build its outpoint with `coinbase.outpoint(vout)` and query `chain.unspentOutput(for:)`. Print the value, creation height and `isCoinbase`.
+
+                @Code(name: "Utxo.swift", file: c04-t01-s05-01-Utxo)
+            }
+
+            @Step {
+                Add the maturity calculation: confirmations equal the current height minus the creation height plus one.
+
+                Fetch `coinbaseMaturity` from `chain.params` and print whether the output is spendable — `confirmations >= maturity`.
+
+                @Code(name: "Utxo.swift", file: c04-t01-s05-02-Utxo)
+            }
+
+            @Step {
+                Register `Utxo.self` in the `subcommands` array of `ChainTool.swift`.
+
+                @Code(name: "ChainTool.swift", file: c04-t01-s05-03-ChainTool)
+            }
+
+            @Step {
+                Run `swift run chaintool utxo 1` with the default block count.
+
+                With only block 1 mined, the coinbase output has a single confirmation — far short of the 100-block maturity — so it is not spendable yet.
+
+                @Code(name: "Terminal", file: c04-t01-s05-04-RunImmature)
+            }
+
+            @Step {
+                Mine 100 blocks first by passing `--blocks 100`, then run the same lookup again.
+
+                Now the output has exactly 100 confirmations and `Spendable` flips to `true`. The 99 extra blocks mine in a blink on regtest.
+
+                @Code(name: "Terminal", file: c04-t01-s05-05-RunMature)
+            }
+        }
+    }
+
+    @Section(title: "Forks, reorganizations and undo") {
+
+        @ContentAndMedia {
+            Finally, add a `fork` subcommand that runs two independent in-memory chains and makes them compete.
+
+            When two nodes (or two chains) extend the same parent with different blocks, a _fork_ appears. `processBlock(_:)` delivers a block to a chain; if the new branch accumulates more work than the active one, the chain _reorganizes_: the old tip becomes `stale` and the new branch's tip becomes `active`. `chainTips` reports every known tip with its `ValidationStatus` — `header`, `merkle`, `active`, `stale` or `invalid` — and `undoLastBlock()` disconnects the best block, which also turns it stale.
+
+            @Image(source: c04-t01-s06-fork, alt: "Fork diagram with a shared genesis, chain B's two-block branch ending in a stale tip, chain A's three-block branch ending in an active tip, processBlock delivery arrows and an undoLastBlock note.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/chaintool/Fork.swift` with a `Fork` command that spins up two `BlockchainService` instances.
+
+                Chain A mines 3 blocks paying Alice starting at the fixed tutorial timestamp; chain B mines 2 blocks paying Bob 100 seconds later. Print each chain's height and tip.
+
+                @Code(name: "Fork.swift", file: c04-t01-s06-01-Fork)
+            }
+
+            @Step {
+                Deliver chain A's blocks to chain B one at a time with `processBlock(_:)`, printing the chain tips after each arrival.
+
+                Blocks 1 and 2 of chain A compete with chain B's own branch without immediately beating it (the arriving branch shows up as `merkle` — transactions known and checked against the Merkle root, but not yet connected). When block 3 arrives, the A branch is longer: chain B reorganizes onto it and its own 2-block branch turns `stale`. Then disconnect the new tip with `undoLastBlock()` and print the tips once more.
+
+                @Code(name: "Fork.swift", file: c04-t01-s06-02-Fork)
+            }
+
+            @Step {
+                Register `Fork.self` in the `subcommands` array of `ChainTool.swift` to complete all five subcommands of `chaintool`.
+
+                @Code(name: "ChainTool.swift", file: c04-t01-s06-03-ChainTool)
+            }
+
+            @Step {
+                Run `swift run chaintool fork` and watch the reorganization unfold.
+
+                After the final `processBlock`, chain B's tip matches chain A's exactly. After `undoLastBlock()`, the height drops back to 2 and both known tips are `stale` — the disconnected block 3 and the abandoned B branch.
+
+                @Code(name: "Terminal", file: c04-t01-s06-04-Run)
+            }
+
+            @Step {
+                Review the finished tool with `swift run chaintool --help`, which lists all five subcommands with their descriptions.
+
+                Explore next steps: spend the matured coinbase with `TransactionSigner` after learning keys and signatures in <doc:generating-secret-and-public-keys> and <doc:producing-and-verifying-signatures>, see how scripts and transactions are built and verified in <doc:working-with-scripts-and-transactions>, or put a whole node behind the same mining and RPC commands in <doc:running-a-regtest-node-with-bcnode>.
+
+                @Code(name: "Terminal", file: c04-t01-s06-05-Help)
+            }
+        }
+    }
+}

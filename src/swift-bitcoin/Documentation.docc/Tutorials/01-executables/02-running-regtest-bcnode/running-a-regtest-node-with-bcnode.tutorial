@@ -1,0 +1,150 @@
+@Tutorial(time: 25) {
+
+    @Intro(title: "Running a regtest Bitcoin node with bcnode") {
+        In <doc:offline-bitcoin-operations-with-bcutil> you used `bcutil` to generate keys, addresses and transactions entirely offline. In this tutorial you'll put that foundation to work by running _bcnode_, Swift Bitcoin's full Bitcoin node, on your own machine.
+
+        You'll start `bcnode` on the `regtest` network — a private, local Bitcoin network where you control block production — mine blocks to an address you generate with `bcutil`, and inspect the resulting chain state through the node's JSON-RPC interface. Nothing you do here connects to mainnet or testnet, and no real coins are involved.
+
+        You'll need two Terminal windows: one to keep `bcnode` running in the foreground and another to issue `bcutil` commands. If you haven't built the executables yet, complete the first section of <doc:offline-bitcoin-operations-with-bcutil> first.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Starting bcnode on regtest") {
+        @ContentAndMedia {
+            `bcnode` is the Swift Bitcoin node executable. By default it is configured for mainnet and will try to connect to public peers, so for a local tutorial you override a few options: select the `regtest` network, bind RPC and peer-to-peer services to localhost on fixed ports, keep data in memory, and disable automatic peer connections.
+
+            The `start` subcommand launches the node; running `bcnode` with no subcommand does the same because `start` is the default.
+        }
+
+        @Steps {
+            @Step {
+                In a Terminal window, change to the root of your Swift Bitcoin checkout and make sure the debug executables are built.
+
+                If you already built `bcutil` in release mode during <doc:offline-bitcoin-operations-with-bcutil>, that's fine too — the important part is having both `bcnode` and `bcutil` available. This tutorial uses the debug binaries from `.build/debug/`.
+
+                @Code(name: "Terminal", file: c01-t02-s01-01-Build)
+            }
+
+            @Step {
+                Inspect the `bcnode` command-line interface.
+
+                `bcnode` exposes two subcommands: `start` (the default) launches a node instance, and `check-config` validates a configuration file without starting the node.
+
+                @Code(name: "Terminal", file: c01-t02-s01-02-NodeHelp)
+            }
+
+            @Step {
+                Review the options accepted by `bcnode start`.
+
+                The flags you'll use most often in local development are `--network` to pick `mainnet`, `testnet`, `regtest` or `signet`; `--rpc-host` and `--rpc-port` for the JSON-RPC service; `--bind` for the peer-to-peer listen address; `--data-location in-memory` for an ephemeral chain that disappears when the node stops; and `--auto-connect false` to prevent the node from dialing random public peers.
+
+                @Code(name: "Terminal", file: c01-t02-s01-03-StartHelp)
+            }
+
+            @Step {
+                Start a regtest node on localhost. Leave this command running — it owns the foreground of this Terminal window.
+
+                The node announces the P2P and RPC endpoints as it comes up. In-memory mode means no data directory is created and the chain starts fresh every time. If you want a persistent regtest chain instead, replace `--data-location in-memory` with `--data-location default-path` (or a custom path), and keep using the same `--network regtest` value so the data stays isolated from mainnet.
+
+                @Code(name: "Terminal", file: c01-t02-s01-04-StartRegtest)
+
+                > Important: `--auto-connect` defaults to `true`. On `regtest` there are no public peers to discover, so always pass `--auto-connect false` (or point `--connect` at a peer you control) when running a local regtest node.
+            }
+        }
+    }
+
+    @Section(title: "Querying node status with bcutil") {
+        @ContentAndMedia {
+            With `bcnode` running, open a **second** Terminal window for `bcutil`. The `bcutil node` subcommand group is a JSON-RPC client: it connects to a running node and prints the response as JSON.
+
+            Every `bcutil node` command accepts `-n`/`--network` to select the default port for a network, plus `-h`/`--host` and `-p`/`--port` when you need to target a specific node. Because this node listens on RPC port `18443`, the examples below pass `-n regtest -h 127.0.0.1 -p 18443` (regtest's default RPC port is also `18443`, but spelling the port out makes the connection explicit).
+        }
+
+        @Steps {
+            @Step {
+                In the second Terminal window, change to the Swift Bitcoin checkout and confirm `bcutil` can reach the node.
+
+                `status` reports the P2P and RPC services in one response. You can see that the node is listening for peer-to-peer connections on port `18444` and for RPC on port `18443`, with no peers connected yet.
+
+                @Code(name: "Terminal", file: c01-t02-s02-01-Status)
+            }
+
+            @Step {
+                Query the chain state with `get-blockchain-info`.
+
+                A fresh regtest chain starts at height 0 with only the genesis block. `initialBlockDownload` is `true` before any blocks beyond genesis are processed on this run, and `bestBlockHash` is the regtest genesis block hash.
+
+                @Code(name: "Terminal", file: c01-t02-s02-02-BlockchainInfo)
+            }
+
+            @Step {
+                List the available `bcutil node` RPC subcommands.
+
+                The node client covers chain queries (`get-blockchain-info`, `get-block-hash`, `get-block`, `get-header`, `get-chain-tips`), mempool and transaction inspection (`get-mempool`, `get-transaction`, `send-transaction`), mining on regtest (`generate-to-address`), peer management (`connect`, `disconnect-peer`, `get-peer-info`) and service control (`status`, `stop`, `start-p2p`, `stop-p2p`).
+
+                @Code(name: "Terminal", file: c01-t02-s02-03-NodeHelp)
+            }
+        }
+    }
+
+    @Section(title: "Mining blocks and inspecting the chain") {
+        @ContentAndMedia {
+            Regtest gives you a private chain whose difficulty is low enough to mine blocks instantly on a laptop. The `generate-to-address` RPC mines a requested number of blocks and pays each block reward to a Bitcoin address.
+
+            Because `bcnode` does not include a built-in wallet in this tutorial flow, you'll create the mining address with `bcutil`'s offline commands — the same ones you learned in <doc:offline-bitcoin-operations-with-bcutil>.
+        }
+
+        @Steps {
+            @Step {
+                Generate a fresh regtest bech32 address to receive block rewards.
+
+                Keep the secret key around if you want to spend these coins later; for this tutorial the address alone is enough. Notice the `bcrt1…` prefix — that's the regtest bech32 human-readable prefix.
+
+                @Code(name: "Terminal", file: c01-t02-s03-01-MiningAddress)
+            }
+
+            @Step {
+                Mine three blocks to your address.
+
+                `generate-to-address` returns the hash of each newly generated block in order. On regtest this completes almost instantly.
+
+                @Code(name: "Terminal", file: c01-t02-s03-02-Generate)
+            }
+
+            @Step {
+                Check the chain state again.
+
+                The node now reports height 3, and `bestBlockHash` matches the last hash returned by `generate-to-address`. `initialBlockDownload` flips to `false` once the node has processed blocks beyond the initial state.
+
+                @Code(name: "Terminal", file: c01-t02-s03-03-BlockchainInfoAfter)
+            }
+
+            @Step {
+                Look up a block by height, then inspect its contents.
+
+                `get-block-hash` resolves a height to a block hash. `get-block` returns the block header fields plus transaction IDs (`txs`) and summary data such as `transactionCount`, `size`, `weight` and `confirmations`.
+
+                @Code(name: "Terminal", file: c01-t02-s03-04-GetBlock)
+            }
+
+            @Step {
+                Inspect the coinbase transaction and the mempool.
+
+                `get-transaction` returns the decoded transaction, including its inputs, outputs (amount in satoshis, script hex and raw output bytes) and witness identifier. A freshly mined regtest chain with no wallet activity has an empty mempool, which `get-mempool` confirms.
+
+                @Code(name: "Terminal", file: c01-t02-s03-05-TransactionAndMempool)
+            }
+
+            @Step {
+                Stop the node from the second Terminal window when you're done.
+
+                The `stop` RPC asks the node to shut down its services gracefully. You can also press `Control-C` in the Terminal window that's running `bcnode`.
+
+                @Code(name: "Terminal", file: c01-t02-s03-06-Stop)
+
+                > Tip: Next, use <doc:controlling-a-regtest-node-with-bcutil-rpc> to drive a running node through a full mining and inspection workflow, then connect two local nodes in <doc:connecting-two-local-nodes-over-p2p>. For the full list of `bcnode` options, including persistent data locations and metrics, see <doc:Running>.
+            }
+        }
+    }
+}

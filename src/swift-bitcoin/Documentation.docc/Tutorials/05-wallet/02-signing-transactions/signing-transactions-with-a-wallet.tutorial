@@ -1,0 +1,206 @@
+@Tutorial(time: 40, projectFiles: "bitcoin-spend-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Signing transactions with a wallet") {
+        This tutorial guides you through building _Bitcoin Spend Tool_ — a command-line utility that signs Bitcoin transactions with Swift Bitcoin's `BitcoinWallet` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        In <doc:working-with-scripts-and-transactions> you signed a SegWit transaction by hand: computing the signature hash yourself, creating the extended signature and assembling the witness. `BitcoinWallet`'s `TransactionSigner` does all of that in one call — and it covers every standard single-key script type (P2PKH, P2WPKH and Taproot key-path with a Schnorr signature) plus multisig outputs.
+
+        You'll build `spend` to sign and verify a single-key spend for any of the three script types, and `multisig` to collect two of three signatures for a 2-of-3 Pay-to-Witness-Script-Hash output.
+
+        Every example uses fixed demo secret keys (`1`, `2` and `3`) and deterministic signatures, so your transaction identifiers and serialized bytes will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you haven't worked with transactions yet, consider starting with <doc:working-with-scripts-and-transactions>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `spendtool` and add dependencies on `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            `BitcoinWallet`'s signing engine, `TransactionSigner`, decides the signature hash algorithm, signature scheme and unlocking-data layout from the previous outputs' scripts — the same data you'd otherwise pass around by hand.
+
+            @Image(source: c05-t02-s01-arch, alt: "Architecture diagram showing the spendtool package depending on BitcoinWallet with TransactionSigner, signature hashes and signature columns, which depend on BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c05-t02-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `spendtool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/spendtool/spendtool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c05-t02-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `spendtool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c05-t02-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinSpendTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` products to the `spendtool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose `BitcoinWallet` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c05-t02-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `SpendTool.swift` in `Sources/spendtool/` containing the root command.
+
+                Annotate `SpendTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"spendtool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "SpendTool.swift", file: c05-t02-s01-05-SpendTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `spendtool` directory) and run `swift run spendtool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c05-t02-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Signing a single-key spend") {
+
+        @ContentAndMedia {
+            Build a `spend` subcommand that creates a funded output, spends it with one signature, and proves the signature protects the funds.
+
+            Like the offline `spend` section of <doc:working-with-scripts-and-transactions>, the funding is simulated — a one-input transaction paying Alice 100,000 satoshis to a script of the chosen type. Unlike that tutorial, the signing itself is a single call: `TransactionSigner(tx:prevouts:).sign(input:with:)`.
+
+            @Image(source: c05-t02-s02-signer, alt: "Pipeline diagram: prevouts feed the signature hash by script type (legacy, segwit or taproot), producing an ECDSA or Schnorr signature, assembled into unlocking data and verified with verifyScripts.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/spendtool/DemoKeys.swift` with a `DemoKeys` enum holding three fixed `SecretKey` values named `alice`, `bob` and `carol`.
+
+                A secp256k1 secret key is a 32-byte big-endian integer, so keys `1`, `2` and `3` are 31 zero bytes followed by `01`, `02` and `03`.
+
+                > Important: Never use fixed or guessable keys like `1`, `2` and `3` to protect real funds. They are hard-coded here solely so every reader produces identical signatures.
+
+                @Code(name: "DemoKeys.swift", file: c05-t02-s02-01-DemoKeys)
+            }
+
+            @Step {
+                Create `Sources/spendtool/Spend.swift` with a `Spend` command whose `--type` option selects the output type.
+
+                Build the locking script per type — `payToPubkeyHash`, `payToWitnessPubkeyHash` or `payToTaproot(internalKey:)` — then create the funding transaction paying Alice 100,000 satoshis and the unsigned spend paying Bob 99,000 (the 1,000 difference is the fee). Print the funding outpoint and both transaction IDs.
+
+                @Code(name: "Spend.swift", file: c05-t02-s02-02-Spend)
+            }
+
+            @Step {
+                Sign the input with a single call and print the signed transaction.
+
+                Initialize `TransactionSigner(tx:prevouts:)` with the unsigned transaction and the spent outputs, then call `sign(input: 0, with: alice)`. Print the signed `txid`, `wtxid`, the input's `script` assembly, its `witness.stack.count`, `weight`, `virtualSize` and serialized size.
+
+                @Code(name: "Spend.swift", file: c05-t02-s02-03-Spend)
+            }
+
+            @Step {
+                Verify the signed transaction and prove a tampered copy fails.
+
+                Round-trip the serialized bytes into a fresh `Transaction`, call `verifyScripts(prevouts:config:)`, then decrease an output's value by one satoshi and verify again — catching the error this time. One satoshi changes the signature hash, so the signature no longer matches.
+
+                @Code(name: "Spend.swift", file: c05-t02-s02-04-Spend)
+            }
+
+            @Step {
+                Register `Spend.self` in the `subcommands` array of `SpendTool.swift` (making the root `AsyncParsableCommand`).
+
+                @Code(name: "SpendTool.swift", file: c05-t02-s02-05-SpendTool)
+            }
+
+            @Step {
+                Run the SegWit spend with `swift run spendtool spend`.
+
+                The witness holds two items (signature and public key), the scriptSig is empty, and the unsigned and signed transactions share a `txid` — signatures only affect the `wtxid`. The tampered copy fails with `signatureNotEmpty`: the standard-policy `NULLFAIL` rule rejects non-empty signatures that don't verify.
+
+                @Code(name: "Terminal", file: c05-t02-s02-06-RunSegwit)
+            }
+
+            @Step {
+                Run the Taproot spend with `--type taproot`.
+
+                The Taproot output script holds the BIP341-tweaked output key (starting `da47…`, not Alice's raw x-only key), and the witness carries just **one** item: a 64-byte Schnorr signature with no public key at all. Tampering now fails with `invalidSchnorrSignature` — a Taproot-specific error.
+
+                @Code(name: "Terminal", file: c05-t02-s02-07-RunTaproot)
+            }
+
+            @Step {
+                Run the legacy spend with `--type legacy`.
+
+                The scriptSig pushes the DER-encoded signature and Alice's compressed public key, there is no witness data, and `txid` equals `wtxid`. The transaction is smaller than the SegWit one here — legacy spends don't carry the marker, flag and witness — but they pay full fees for their size.
+
+                @Code(name: "Terminal", file: c05-t02-s02-08-RunLegacy)
+            }
+        }
+    }
+
+    @Section(title: "Signing a 2-of-3 multisig spend") {
+
+        @ContentAndMedia {
+            Add a `multisig` subcommand that spends a Pay-to-Witness-Script-Hash output with two of three keys.
+
+            The P2WSH output commits to the SHA-256 of a 2-of-3 multisig script; the script itself only appears in the witness when the output is spent. `TransactionSigner` signs all multisig inputs with `sign(input:redeemScript:witnessScript:with:)`, producing the signature stack — including the famous `OP_0` dummy that `OP_CHECKMULTISIG` consumes due to a historical bug.
+
+            @Image(source: c05-t02-s03-multisig, alt: "Diagram of the P2WSH witness stack: OP_0 dummy, Alice's signature, Carol's signature and the witness script, with notes about the CHECKMULTISIG dummy bug and the two-of-three threshold.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/spendtool/Multisig.swift` with a `Multisig` command.
+
+                Build the 2-of-3 script with `Script.payToMultisig(2, of:)` over Alice, Bob and Carol's public keys, wrap it in `.payToWitnessScriptHash(multisigScript)`, then create the simulated funding transaction and the unsigned spend paying Bob 99,000 satoshis. Print the funding outpoint and the witness script's assembly.
+
+                @Code(name: "Multisig.swift", file: c05-t02-s03-01-Multisig)
+            }
+
+            @Step {
+                Sign with two of the three keys and verify the result.
+
+                Call `sign(input: 0, witnessScript: multisigScript, with: [alice, carol])` — Bob's key stays unused, proving the threshold — then print the transaction facts and verify with `verifyScripts`.
+
+                @Code(name: "Multisig.swift", file: c05-t02-s03-02-Multisig)
+            }
+
+            @Step {
+                Register `Multisig.self` in the `subcommands` array of `SpendTool.swift` to complete the tool.
+
+                @Code(name: "SpendTool.swift", file: c05-t02-s03-03-SpendTool)
+            }
+
+            @Step {
+                Run `swift run spendtool multisig` and inspect the witness.
+
+                The witness stack has four items: the `OP_0` dummy, two signatures (Alice's and Carol's, in script key order) and the serialized witness script. The signer computed the BIP143 signature hash over the script code, not the (empty) scriptSig — exactly what `verifyScripts` re-checks when validation passes.
+
+                @Code(name: "Terminal", file: c05-t02-s03-04-Run)
+
+                > Tip: Explore next steps: put these signed transactions on a chain with <doc:working-with-blocks-and-chain-state>, generate the keys from a mnemonic with <doc:generating-mnemonics-and-hd-keys>, run a real node to broadcast to with <doc:running-a-regtest-node-with-bcnode>, or take signing full circle through the low-level primitives in <doc:producing-and-verifying-signatures>.
+            }
+        }
+    }
+}

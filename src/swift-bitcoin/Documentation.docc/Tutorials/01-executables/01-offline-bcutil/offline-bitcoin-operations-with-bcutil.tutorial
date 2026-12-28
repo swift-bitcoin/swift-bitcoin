@@ -1,0 +1,288 @@
+@Tutorial(time: 35) {
+
+    @Intro(title: "Offline Bitcoin operations with bcutil") {
+        Swift Bitcoin isn't only a set of libraries: it also ships two command-line executables — _bcnode_, a full Bitcoin node, and _bcutil_, an all-purpose Bitcoin utility. You don't need to write any Swift code to use them.
+
+        _bcutil_ serves two roles. Its `node` subcommand talks over JSON-RPC to a running `bcnode` instance, while all of its other subcommands perform cryptographic and wallet operations entirely offline on your machine. In this tutorial you will explore those offline capabilities: generating keys, WIF strings and addresses, working with BIP39 mnemonic phrases and BIP32 hierarchical deterministic (HD) keys, inspecting scripts, signing messages, and building and signing raw transactions by hand.
+
+        You need a Swift Toolchain installed so that you can build the `bcutil` executable from source, along with a basic familiarity with running commands in Terminal. Nothing you do in this tutorial connects to the Bitcoin network or spends real coins.
+
+        > Important: Treat every key, seed and mnemonic generated in this tutorial as a disposable toy. Never use tutorial mnemonics or passphrases to secure real funds.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Getting and running bcutil") {
+        @ContentAndMedia {
+            Build the `bcutil` release executable from source and make it available on your shell's `PATH` so you can run it from any directory.
+
+            If you prefer not to build a release binary, `swift run bcutil …` from the package root works as well — see <doc:Running> for details, including Docker options.
+
+            To install or update Swift on Linux or macOS, follow the instructions at [swift.org/install](https://www.swift.org/install). On macOS you can also install Xcode from [Apple's developer downloads](https://developer.apple.com/download/). See <doc:Building> for Linux (`swiftly`) and Docker setups.
+        }
+
+        @Steps {
+            @Step {
+                Open a Terminal window and check that you have Swift 6.4.2 or later installed.
+
+                @Code(name: "Terminal", file: c01-t01-s01-01-CheckSwift)
+            }
+
+            @Step {
+                Clone the Swift Bitcoin repository and build the `bcutil` executable in release mode. If you already have a local copy of the repository, simply change (`cd`) into its root directory and run the `swift build` command.
+
+                The first release build compiles all dependencies and can take several minutes. Subsequent builds are much faster.
+
+                @Code(name: "Terminal", file: c01-t01-s01-02-BuildBcutil)
+            }
+
+            @Step {
+                Inspect `bcutil`'s top-level help message.
+
+                Notice that `node` is marked as the default subcommand — those are the JSON-RPC client commands used to query or control a running `bcnode` instance, which we leave for a later tutorial. Every other subcommand listed (`ec-new`, `mnemonic-new`, `hd-private`, and so on) runs locally without a node.
+
+                @Code(name: "Terminal", file: c01-t01-s01-03-Help)
+            }
+
+            @Step {
+                Add the release build directory to `PATH` for your current Terminal session and verify the executable runs.
+
+                This lets us type `bcutil` directly for the rest of the tutorial. If you close this Terminal window, run the `export` line again from the repository root before continuing. (Alternatively, you can define `alias bcutil="$(pwd)/.build/release/bcutil"`.)
+
+                @Code(name: "Terminal", file: c01-t01-s01-04-Path)
+            }
+        }
+    }
+
+    @Section(title: "Secret keys, WIF and addresses") {
+        @ContentAndMedia {
+            Start from a random elliptic curve secret key and turn it into a public key, a WIF string and Bitcoin addresses for different script types and networks.
+
+            Because these variables live in your shell session, keep this Terminal window open as you move through the rest of the tutorial.
+        }
+
+        @Steps {
+            @Step {
+                Generate a new secret key and store it in the `SECRET_KEY` shell variable.
+
+                The output is 32 bytes encoded as 64 hexadecimal characters. Keep it private: anyone who knows this value controls the coins sent to its addresses.
+
+                @Code(name: "Terminal", file: c01-t01-s02-01-SecretKey)
+            }
+
+            @Step {
+                Derive the corresponding public key from your secret key.
+
+                The result is a compressed secp256k1 public key: 33 bytes (66 hex characters) starting with `02` or `03`. Unlike a secret key, a public key is safe to share.
+
+                @Code(name: "Terminal", file: c01-t01-s02-02-PublicKey)
+            }
+
+            @Step {
+                Encode the secret key in Wallet Import Format (WIF) and then convert it back to hexadecimal.
+
+                WIF wraps the raw key bytes in Base58Check encoding with a network/version byte and a checksum, making it harder to mistype when copied by hand. A compressed mainnet WIF typically starts with `K` or `L`.
+
+                @Code(name: "Terminal", file: c01-t01-s02-03-WIF)
+            }
+
+            @Step {
+                Create a legacy address from your public key.
+
+                By default `ec-to-address` uses `--sig-version base`, producing a Pay-to-Public-Key-Hash (P2PKH) address in Base58Check format that starts with `1` on mainnet.
+
+                @Code(name: "Terminal", file: c01-t01-s02-04-LegacyAddress)
+            }
+
+            @Step {
+                Derive SegWit v0 and Taproot (SegWit v1) addresses from the same public key.
+
+                Passing `witnessV0` to `--sig-version` (`-s`) produces a bech32 Pay-to-Witness-Public-Key-Hash (`bc1q…`) address, while `witnessV1` produces a bech32m Taproot (`bc1p…`) address. These three values — `base`, `witnessV0` and `witnessV1` — are the supported signature versions for `ec-to-address` and `script-to-address`.
+
+                @Code(name: "Terminal", file: c01-t01-s02-05-SegwitTaproot)
+            }
+
+            @Step {
+                See how the `--network` (`-n`) option changes encodings without changing the underlying key.
+
+                Test networks and regtest use different version bytes and bech32 prefixes: legacy addresses start with `m` or `n` (or `2` for P2SH), SegWit v0 addresses use `tb1` (testnet) or `bcrt1` (regtest), and test-network WIF strings start with `c` (or `9` for uncompressed keys). `testnet`, `regtest` and `signet` share these address prefixes.
+
+                @Code(name: "Terminal", file: c01-t01-s02-06-Networks)
+            }
+
+            @Step {
+                Decode your legacy address into its components.
+
+                The JSON output shows the decoded 20-byte `hash` (the Hash160 of your public key), whether it belongs to `mainnet` (test networks report `false`), and whether `script` is `true` (a script hash / P2SH address) or `false` (a public key hash / P2PKH address).
+
+                @Code(name: "Terminal", file: c01-t01-s02-07-DecodeAddress)
+
+                > Important: Currently `address-decode` only accepts legacy Base58 addresses (`1…` or `3…` on mainnet, `m…`/`n…`/`2…` on test networks). Passing a bech32 SegWit or Taproot address fails with `Error: Invalid address format: address`.
+            }
+        }
+    }
+
+    @Section(title: "Mnemonic phrases and HD wallets") {
+        @ContentAndMedia {
+            A single HD wallet can derive billions of child keys from one backup phrase. Here you'll go from raw random entropy to a BIP39 mnemonic phrase, stretch it into a seed, and derive BIP32 master and child extended keys — both privately and in watch-only (public-only) mode.
+        }
+
+        @Steps {
+            @Step {
+                Generate 16 bytes (128 bits) of cryptographically secure random entropy using `seed --bytes 16`.
+
+                Running `bcutil seed` without options generates 32 bytes (256 bits), which maps to a 24-word phrase. BIP39 supports entropy lengths of 16, 20, 24, 28 or 32 bytes, corresponding to 12, 15, 18, 21 or 24 words.
+
+                @Code(name: "Terminal", file: c01-t01-s03-01-Entropy)
+            }
+
+            @Step {
+                Convert your entropy into a BIP39 mnemonic phrase and confirm that invalid byte lengths are rejected.
+
+                BIP39 appends a checksum to your entropy and maps the resulting bits to words from a 2048-word list. `bcutil` supports ten languages via `-l` / `--language`: `en` (default), `es`, `fr`, `it`, `pt`, `cs`, `ja` (or `jp`), `ko`, `zh-Hans` (or `zh`) and `zh-Hant`.
+
+                @Code(name: "Terminal", file: c01-t01-s03-02-Mnemonic)
+            }
+
+            @Step {
+                Stretch the mnemonic phrase into a 512-bit (64-byte) BIP39 seed, and see how a passphrase changes it.
+
+                BIP39 uses PBKDF2 with HMAC-SHA512 to turn the phrase (plus an optional passphrase) into the seed. This step also validates the mnemonic's words and checksum — a misspelled or misordered phrase fails with `Error: Invalid mnemonic value: mnemonic`.
+
+                > Important: A BIP39 passphrase acts as a "25th word": it is not stored anywhere and cannot be recovered if forgotten. Anyone who has your phrase _but not_ your passphrase gets a valid-looking but different wallet.
+
+                @Code(name: "Terminal", file: c01-t01-s03-03-Seed)
+            }
+
+            @Step {
+                Create a BIP32 master extended private key from the seed.
+
+                `hd-new` serializes the master key in Base58Check as an `xprv…` string on mainnet. Passing `-n testnet` (also used for regtest and signet) serializes the exact same underlying key with the `tprv…` test prefix.
+
+                @Code(name: "Terminal", file: c01-t01-s03-04-MasterKey)
+            }
+
+            @Step {
+                Neuter the master extended private key to obtain an extended public key.
+
+                Extended public keys (`xpub…`, or `tpub…` on test networks) carry the public key and chain code needed to derive child _public_ keys, but cannot spend funds. They are the foundation of watch-only wallets.
+
+                @Code(name: "Terminal", file: c01-t01-s03-05-ExtendedPublic)
+            }
+
+            @Step {
+                Derive a hardened child private key at index 0 (`m/0'`).
+
+                In BIP32 notation a `'` (or `h`) marks a hardened index. Hardened derivation mixes in the parent private key so a child key compromise cannot escalate up the tree using the parent extended public key. Non-hardened derivation (omitting `--harden`) allows deriving public children directly from an `xpub`.
+
+                @Code(name: "Terminal", file: c01-t01-s03-06-HardenedChild)
+
+                > Tip: On `hd-private`, `-h` is bound to `--harden` rather than help, so always write `--harden` explicitly. To read help for this subcommand use `bcutil help hd-private`.
+            }
+
+            @Step {
+                Verify that non-hardened public derivation and private derivation produce the same key.
+
+                Derive the extended public key of `m/0'`, then derive non-hardened child index `1` (`m/0'/1`) two ways: from `ACCOUNT_XPUB` with `hd-public`, and from `ACCOUNT_KEY` with `hd-private` followed by `hd-to-public` — both extended public keys are identical. Notice that hardened indices cannot be derived from an extended public key, which is why BIP32 wallets use hardened steps for account boundaries (such as `m/84'/0'/0'`) and non-hardened steps for receiving and change addresses (`/0/*` and `/1/*`).
+
+                @Code(name: "Terminal", file: c01-t01-s03-07-PublicDerivation)
+            }
+        }
+    }
+
+    @Section(title: "Scripts and signed messages") {
+        @ContentAndMedia {
+            Bitcoin transactions lock coins inside small stack-based programs called _scripts_ (scriptPubKey). To spend them, a transaction input provides an unlocking script (scriptSig) or witness data that satisfies the script.
+
+            In this section you'll inspect standard locking scripts, turn scripts into script-hash addresses, and sign and verify an off-chain message.
+        }
+
+        @Steps {
+            @Step {
+                Extract the 20-byte public key hash from your legacy address using `address-decode` and `sed`.
+
+                Hash160 is the composition of SHA-256 followed by RIPEMD-160. Storing only this 20-byte hash on-chain (rather than the full 33-byte public key) keeps legacy outputs compact.
+
+                @Code(name: "Terminal", file: c01-t01-s04-01-PubkeyHash)
+            }
+
+            @Step {
+                Build a Pay-to-Public-Key-Hash (P2PKH) script in hex and disassemble it with `script-decode`.
+
+                In hex, `76` is `OP_DUP`, `a9` is `OP_HASH160`, `14` pushes the next 20 bytes onto the stack, `88` is `OP_EQUALVERIFY` and `ac` is `OP_CHECKSIG`. Together they require the spender to supply a public key matching the hash and a valid signature from its private key. You can also decode a SegWit v0 witness program (`0014…`), passing `--version witnessV0` so `OP_0` displays as `0`.
+
+                @Code(name: "Terminal", file: c01-t01-s04-02-ScriptDecode)
+            }
+
+            @Step {
+                Generate addresses _from a script_ using `script-to-address` and compare with `ec-to-address`.
+
+                `script-to-address` hashes the script bytes themselves: with the default `base` signature version it creates a Pay-to-Script-Hash (P2SH) address starting with `3` (and `address-decode` reports `"script" : true`), while with `-s witnessV0` it creates a Pay-to-Witness-Script-Hash (P2WSH) bech32 address whose 32-byte program is the SHA-256 of the script. Notice how this differs from `ec-to-address`, which hashes the _public key_ (producing a P2PKH `1…` or P2WPKH `bc1q…` address) — for script-hash addresses you must keep the original script and share it with whoever wants to pay you. `script-to-address` also supports Taproot script trees with `-s witnessV1`, `--pubkey` (the internal public key) and one or more script leaves.
+
+                @Code(name: "Terminal", file: c01-t01-s04-03-ScriptAddress)
+            }
+
+            @Step {
+                Sign an arbitrary text message using your WIF-encoded secret key from earlier.
+
+                `message-sign` uses Bitcoin's standard signed-message scheme (recoverable ECDSA) and prints a Base64-encoded signature. Observe that it requires the secret key in **WIF format**, not raw hex — passing hex returns `Invalid WIF-encoded secret key`.
+
+                @Code(name: "Terminal", file: c01-t01-s04-04-SignMessage)
+            }
+
+            @Step {
+                Verify the signature against your legacy address, then try altering the message or using a non-legacy address.
+
+                `message-verify` recovers the public key directly from the signature, hashes it and checks that the hash matches the one inside your address — so you don't even need to pass the public key itself. Changing a single character makes verification print `false`.
+
+                @Code(name: "Terminal", file: c01-t01-s04-05-VerifyMessage)
+
+                > Important: `message-verify` currently requires a legacy P2PKH address (`1…` on mainnet or `m`/`n` on test networks). It rejects bech32 SegWit and Taproot addresses with `Invalid P2PKH address: address`.
+            }
+        }
+    }
+
+    @Section(title: "Building and signing raw transactions offline") {
+        @ContentAndMedia {
+            Finally, combine everything into an unsigned Bitcoin transaction and sign its input — all without a node or network connection.
+
+            Bitcoin transactions spend specific existing outputs, identified by an _outpoint_: a transaction ID (`txid`) plus the output index (`vout`) within that transaction. Every input must eventually supply a valid signature (or other unlocking data) and the total value of outputs plus the miner fee must equal the value of the spent inputs.
+
+            To keep everything runnable offline, we'll simulate an existing 100,000-satoshi output paying to your public key hash. The resulting transaction is structurally and cryptographically real — it simply references a coinbase/funding outpoint that only exists in our example.
+        }
+
+        @Steps {
+            @Step {
+                Create an unsigned transaction that spends output `0` of your placeholder `TXID` and pays 50,000 satoshis to your legacy address.
+
+                Any difference between input value and output sum becomes the transaction fee. Notice the raw transaction layout: after the 4-byte version (`01000000`) and input count (`01`), the `txid` appears in internal little-endian byte order (`0100…00` for our display-order `…0001`), followed by the 4-byte output index, an empty script length (`00` — it isn't signed yet), and sequence `ffffffff`, while the output value `50c30000` is 50,000 in 8-byte little-endian satoshis. Always give amounts in satoshis via `--amount` (or `-s`), and prefer long option names when scripting to avoid mixing up `-s` here (amount) with `-s` in `sign-transaction` (secret key).
+
+                @Code(name: "Terminal", file: c01-t01-s05-01-CreateTx)
+
+                > Important: `create-transaction` currently only accepts legacy Base58 destination addresses (`1…` or `3…` on mainnet). SegWit and Taproot destination addresses are rejected by this subcommand.
+            }
+
+            @Step {
+                Construct the serialized bytes of the _previous output_ (`prevout`) you are pretending to spend.
+
+                `sign-transaction` doesn't look up previous transactions on a blockchain — you must give it the exact transaction outputs being spent so it can sign them safely. Each serialized output consists of its 8-byte little-endian satoshi value followed by a compact-size script length and the scriptPubKey bytes; here `a086010000000000` encodes 100,000 satoshis (`0x0186a0` little-endian) and `19` is hex `0x19` = 25 decimal, the byte length of a 25-byte P2PKH script. When working with real UTXOs from a `bcnode` RPC query, this value is the output's `raw` field from `get-transaction`.
+
+                @Code(name: "Terminal", file: c01-t01-s05-02-Prevout)
+            }
+
+            @Step {
+                Sign input `0` of the unsigned transaction using your raw hex `SECRET_KEY`.
+
+                Unlike `message-sign`, `sign-transaction` takes the secret key in **hex** via `--secret-key` (`-s`). Compare the output with `UNSIGNED_TX`: the empty input script has been replaced by `6a` (106 bytes of scriptSig), which pushes a DER-encoded ECDSA signature and your compressed public key. If a transaction has several inputs, pass `--prevout` once for each previous output in input order so the signer has all spent outputs available.
+
+                @Code(name: "Terminal", file: c01-t01-s05-03-SignTx)
+
+                > Tip: Your hex-encoded signed transaction is ready to broadcast with `bcutil` `send-transaction` to a running `bcnode`. In upcoming tutorials in this chapter you'll run a local `bcnode` on regtest, mine blocks to a real address from `bcutil ec-to-address`, and sign real outputs before putting them on-chain.
+            }
+
+            @Step {
+                Explore next steps: learn to run and configure `bcnode` in <doc:Running>, or switch from the terminal to Swift code with <doc:generating-secret-and-public-keys> to perform these same key and address operations using Swift Bitcoin's libraries.
+            }
+        }
+    }
+}

@@ -1,0 +1,287 @@
+@Tutorial(time: 45, projectFiles: "bitcoin-unlock-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Spending Taproot, multisig and timelocked outputs") {
+        This tutorial guides you through building _Bitcoin Unlock Tool_ — a command-line utility that spends the advanced output types of `BitcoinBase`: Taproot outputs through both of their spending paths, 2-of-3 multisig outputs in all their wrappers, and timelocked outputs. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        <doc:working-with-scripts-and-transactions> left off at single-key SegWit and legacy spends. Here you'll go further with `taproot`: a key-path spend with a single Schnorr signature; `tapscript`: a script-path spend through one leaf of a two-leaf tree, control block included; `multisig`: a 2-of-3 spend as bare, P2SH and P2WSH; and `timelock`: absolute and relative locks with `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` — including the failures you get when you spend too early.
+
+        Every example uses fixed demo secret keys (`1`, `2` and `3`) and deterministic signatures, so your transaction identifiers and serialized bytes will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you haven't worked with transactions and signature hashes yet, consider starting with <doc:working-with-scripts-and-transactions>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `unlocktool` and add dependencies on `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            Like the first `BitcoinBase` tutorial's `scripttool`, this tool stays on the foundation layer: everything — the Taproot key tweaks, the multisig signature hashes, the timelock checks — happens with `Script`, `Transaction` and `verifyScripts(prevouts:config:)` alone.
+
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c03-t02-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `unlocktool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/unlocktool/unlocktool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c03-t02-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `unlocktool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c03-t02-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinUnlockTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinBase` and `BitcoinCrypto` products to the `unlocktool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose `BitcoinBase` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c03-t02-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `UnlockTool.swift` in `Sources/unlocktool/` containing the root command.
+
+                Annotate `UnlockTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"unlocktool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "UnlockTool.swift", file: c03-t02-s01-05-UnlockTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `unlocktool` directory) and run `swift run unlocktool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c03-t02-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "The Taproot key path") {
+
+        @ContentAndMedia {
+            Build a `taproot` subcommand that spends a Taproot output the direct way: one Schnorr signature.
+
+            A Taproot output commits to an _output key_ — the internal key tweaked by the merkle root of an optional script tree. With no tree, the tweaked key is the only spending path: the transaction's BIP341 signature hash is signed with the tweaked secret key (`taprootSecretKey()` derives it), and the witness holds just the bare 64-byte signature.
+
+            @Image(source: c03-t02-s02-taproot, alt: "Diagram of the Taproot key path: the internal key tweaked by an empty merkle root becomes the output key in the script, and the witness carries a single 64-byte Schnorr signature.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/unlocktool/DemoKeys.swift` with a `DemoKeys` enum holding three fixed `SecretKey` values named `alice`, `bob` and `carol`, and `Sources/unlocktool/Support.swift` with the shared `Workflow` helpers.
+
+                A secp256k1 secret key is a 32-byte big-endian integer, so keys `1`, `2` and `3` are 31 zero bytes followed by `01`, `02` and `03`. `Workflow` builds the simulated funding transaction paying a locking script 100,000 satoshis, the unsigned spend paying Bob 99,000, and the deterministic ECDSA helpers over legacy and BIP143 script codes.
+
+                > Important: Never use fixed or guessable keys like `1`, `2` and `3` to protect real funds. They are hard-coded here solely so every reader produces identical signatures.
+
+                @Code(name: "DemoKeys.swift", file: c03-t02-s02-01-DemoKeys)
+
+                @Code(name: "Support.swift", file: c03-t02-s02-02-Support)
+            }
+
+            @Step {
+                Create `Sources/unlocktool/Taproot.swift` with a `Taproot` command that funds and spends a key-only Taproot output.
+
+                Build the locking script with `.payToTaproot(internalKey: alice.publicKey)`, create the funding and unsigned transactions, and compute the BIP341 signature hash with `taprootSignatureHash(input:sighashType:prevouts:)` — passing `nil` as the sighash type for `SIGHASH_DEFAULT`.
+
+                @Code(name: "Taproot.swift", file: c03-t02-s02-03-Taproot)
+            }
+
+            @Step {
+                Complete the command: sign and verify.
+
+                Derive the tweaked signing key with `taprootSecretKey()`, sign with `schnorrSignature(forHash:)`, and wrap it with `SchnorrSignature.Extended` — with `SIGHASH_DEFAULT` there's no type byte, so the signature is exactly 64 bytes. Put it in the witness alone, and verify.
+
+                @Code(name: "Taproot.swift", file: c03-t02-s02-04-Taproot)
+            }
+
+            @Step {
+                Register `Taproot.self` in the `subcommands` array of `UnlockTool.swift` (making the root `AsyncParsableCommand`).
+
+                @Code(name: "UnlockTool.swift", file: c03-t02-s02-05-UnlockTool)
+            }
+
+            @Step {
+                Run `swift run unlocktool taproot`.
+
+                The output script is the SegWit v1 form `1 <32-byte output key>`, the witness holds one element, and verification passes. Note the funding txid matches the Taproot funding from <doc:signing-transactions-with-a-wallet> — same keys, same script, same tweak.
+
+                @Code(name: "Terminal", file: c03-t02-s02-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "The Taproot script path") {
+
+        @ContentAndMedia {
+            Add a `tapscript` subcommand that spends the same kind of output through a leaf of its script tree.
+
+            The tree has two leaves — Bob's key and Carol's key, each as a tapscript — and its merkle root tweaks the output key. Spending a leaf means proving it's in the tree: the witness carries the signature, the leaf's script and a _control block_ (the leaf version and parity bit, the internal key, and the sibling hashes on the path to the root). The signature commits to the leaf through the `TapscriptExtension`.
+
+            @Image(source: c03-t02-s03-tapscript, alt: "Diagram of the Taproot script path: a two-leaf tree under Alice's internal key, the three-item witness of signature, leaf script and control block, and the tapscript rules including x-only keys.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/unlocktool/Tapscript.swift` with a `Tapscript` command that takes a `--leaf` option.
+
+                Build the two leaf scripts with each signer's **x-only** key — tapscript requires 32-byte keys; a 33-byte compressed key fails the script — and the tree with `TapscriptTree.branch(.leaf(…), .leaf(…))`. Fund the P2TR output with the tree, print its script and leaf count, and fetch the control block with `tree.controlBlock(forLeafAt:internalKey:)`.
+
+                @Code(name: "Tapscript.swift", file: c03-t02-s03-01-Tapscript)
+            }
+
+            @Step {
+                Complete the command: sign over the leaf and verify.
+
+                Create the `TapscriptExtension(tapLeafHash:)` for the chosen leaf, pass it to `taprootSignatureHash(_:input:sighashType:prevouts:tapscriptExtension:)`, sign with the leaf's key, and assemble the witness: signature, leaf script, control block.
+
+                @Code(name: "Tapscript.swift", file: c03-t02-s03-02-Tapscript)
+            }
+
+            @Step {
+                Register `Tapscript.self` in the `subcommands` array of `UnlockTool.swift`.
+
+                @Code(name: "UnlockTool.swift", file: c03-t02-s03-03-UnlockTool)
+            }
+
+            @Step {
+                Run `swift run unlocktool tapscript` — Bob's leaf — and `--leaf 1` for Carol's.
+
+                Each leaf spends the same output with its own signature; the control blocks differ only in the sibling hash they carry. Both verifications pass: the interpreter re-derives the merkle root from the control block and checks it against the tweaked output key.
+
+                @Code(name: "Terminal", file: c03-t02-s03-04-Run)
+
+                @Code(name: "Terminal", file: c03-t02-s03-05-RunLeaf1)
+            }
+        }
+    }
+
+    @Section(title: "Multisig: bare, P2SH and P2WSH") {
+
+        @ContentAndMedia {
+            Add a `multisig` subcommand that spends a 2-of-3 multisig output through each of its three wrappers.
+
+            The multisig script is the same in all three: `2 <pk A> <pk B> <pk C> 3 OP_CHECKMULTISIG`. What differs is where it lives — in the open for bare multisig, behind a hash for P2SH and P2WSH — and therefore what the spender reveals: nothing for bare, the script in the scriptSig for P2SH, and the script in the witness for P2WSH, where the signature hash follows BIP143 over the script.
+
+            @Image(source: c03-t02-s04-multisig, alt: "Diagram of the three multisig wrappers: bare spends with OP_0 and two signatures in the scriptSig, P2SH appends the script, and P2WSH carries the dummy, signatures and script in the witness, with a note on the CHECKMULTISIG dummy bug.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/unlocktool/Multisig.swift` with a `Multisig` command whose `--type` option selects the wrapper.
+
+                Build the multisig script with `Script.payToMultisig(2, of:)`, wrap it per type, fund the output and create the unsigned spend. Print the script and both transactions' facts.
+
+                @Code(name: "Multisig.swift", file: c03-t02-s04-01-Multisig)
+            }
+
+            @Step {
+                Complete the command: sign with Alice and Carol, and unlock per type.
+
+                Alice and Carol sign in script key order (Bob's slot stays empty) — over the multisig script as the legacy script code for bare and P2SH, and over the BIP143 script code with the prevout for P2WSH. Assemble the unlocking data: the `OP_0` dummy plus signatures for bare, the script appended for P2SH, and the dummy, signatures and script in the witness for P2WSH.
+
+                @Code(name: "Multisig.swift", file: c03-t02-s04-02-Multisig)
+            }
+
+            @Step {
+                Register `Multisig.self` in the `subcommands` array of `UnlockTool.swift`.
+
+                @Code(name: "UnlockTool.swift", file: c03-t02-s04-03-UnlockTool)
+            }
+
+            @Step {
+                Run all three wrappers: `--type bare`, `--type p2sh` and `--type p2wsh`.
+
+                The scriptSig grows from bare (two signatures and the dummy) to P2SH (the script revealed on spend), while P2WSH keeps the scriptSig empty and moves everything to the witness. All three verify — and all three would fail if the signatures weren't in script key order.
+
+                @Code(name: "Terminal", file: c03-t02-s04-04-RunBare)
+
+                @Code(name: "Terminal", file: c03-t02-s04-05-RunP2sh)
+
+                @Code(name: "Terminal", file: c03-t02-s04-06-RunP2wsh)
+            }
+        }
+    }
+
+    @Section(title: "Timelocks: CLTV and CSV") {
+
+        @ContentAndMedia {
+            Finally, add a `timelock` subcommand that spends a timelocked P2WSH output — and fails on purpose when it spends too early.
+
+            The script pattern is `<n> OP_CHECKLOCKTIMEVERIFY|OP_CHECKSEQUENCEVERIFY OP_DROP <key> OP_CHECKSIG`. CLTV compares `n` with the **transaction's** locktime (a height, enabled only when some input's sequence is non-final); CSV compares it with the **input's** sequence — the number of blocks since the output was created. Both checks run inside `verifyScripts` under the standard policy flags.
+
+            @Image(source: c03-t02-s05-timelock, alt: "Diagram of the two timelocks: CLTV compares the value with the transaction's locktime and needs a non-final sequence; CSV compares it with the input's sequence, with the failure errors for spending too early.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/unlocktool/Timelock.swift` with a `Timelock` command taking `--type`, `--value` and an `--early` flag.
+
+                Build the timelocked script with `.encodeMinimally(value)`, `.checkLocktimeVerify` or `.checkSequenceVerify`, `.drop` and Alice's key check. Wrap it in P2WSH, fund it, and prepare the unsigned spend with the right enabling fields: the transaction's locktime for CLTV, the input's sequence for CSV — both skipped when `--early` is passed.
+
+                @Code(name: "Timelock.swift", file: c03-t02-s05-01-Timelock)
+            }
+
+            @Step {
+                Complete the command: sign over the timelock script and verify.
+
+                Sign the BIP143 script code (the timelock script) with Alice's key and put the signature and script in the witness. Verification prints the outcome — passed, or the specific error.
+
+                @Code(name: "Timelock.swift", file: c03-t02-s05-02-Timelock)
+            }
+
+            @Step {
+                Register `Timelock.self` in the `subcommands` array of `UnlockTool.swift` to complete all four subcommands.
+
+                @Code(name: "UnlockTool.swift", file: c03-t02-s05-03-UnlockTool)
+            }
+
+            @Step {
+                Run the CLTV spend at height 500,000 — then with `--early`.
+
+                With the transaction's locktime set to 500,000 the spend verifies; skipping it fails with `lockTimeHeightEarly`. The same output, the same signature — only the transaction's own field decides.
+
+                @Code(name: "Terminal", file: c03-t02-s05-04-RunCltv)
+
+                @Code(name: "Terminal", file: c03-t02-s05-05-RunCltvEarly)
+            }
+
+            @Step {
+                Run the CSV spend after 144 blocks — then with `--early`.
+
+                The input's sequence carries the relative lock: 144 blocks verifies, and a non-final-but-disabled sequence fails with `sequenceLocktimeDisabled`.
+
+                @Code(name: "Terminal", file: c03-t02-s05-06-RunCsv)
+
+                @Code(name: "Terminal", file: c03-t02-s05-07-RunCsvEarly)
+
+                > Tip: Explore next steps: these are the primitives behind <doc:compiling-spending-policies-to-scripts>'s `older(n)` policies and <doc:building-and-spending-miniscripts>'s descriptors; coordinate the signatures across signers with <doc:collaborative-signing-with-psbts>; or let `TransactionSigner` handle the single-key cases for you in <doc:signing-transactions-with-a-wallet>.
+            }
+        }
+    }
+}
