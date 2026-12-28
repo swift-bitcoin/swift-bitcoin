@@ -1,0 +1,264 @@
+@Tutorial(time: 40, projectFiles: "bitcoin-hd-keys.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Generating mnemonics and HD keys") {
+        This tutorial guides you through building _Bitcoin Key Tool_ — a command-line utility that explores mnemonic phrases, hierarchical deterministic (HD) keys and Bitcoin addresses using Swift Bitcoin's `BitcoinWallet` module. You'll create a Swift Package from scratch, add subcommands one by one, and run each in the Terminal as you go.
+
+        You'll build `mnemonic` to turn entropy into a BIP39 mnemonic phrase and seed, `master` to create the BIP32 master key from a seed, `derive` to walk a derivation path one step at a time, and `addresses` to produce Pay-to-Public-Key-Hash, SegWit and Taproot addresses for a derived key on any network.
+
+        Every example uses the standard BIP39 and BIP32 test vectors — fixed entropy, the famous "abandon…about" phrase, the `TREZOR` passphrase and the seed `000102…0f` — so your phrases, seeds, extended keys and addresses will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you're new to Bitcoin's cryptographic primitives in Swift, consider starting with <doc:generating-secret-and-public-keys>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `keytool` and add dependencies on `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            `BitcoinWallet` builds on `BitcoinBase` and `BitcoinCrypto` and provides BIP39 mnemonic phrases, BIP32 extended keys, derivation paths and typed addresses for every standard script type.
+
+            @Image(source: c05-t01-s01-arch, alt: "Architecture diagram showing the keytool package depending on BitcoinWallet with MnemonicPhrase, ExtendedKey, addresses and TransactionSigner columns, which depend on BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c05-t01-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `keytool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/keytool/keytool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c05-t01-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `keytool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c05-t01-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinKeyTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` products to the `keytool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose `BitcoinWallet` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c05-t01-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `KeyTool.swift` in `Sources/keytool/` containing the root command.
+
+                Annotate `KeyTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"keytool"` and start with an empty `subcommands` list — you will register each subcommand as you create it.
+
+                @Code(name: "KeyTool.swift", file: c05-t01-s01-05-KeyTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `keytool` directory) and run `swift run keytool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c05-t01-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Mnemonic phrases and seeds") {
+
+        @ContentAndMedia {
+            Build a `mnemonic` subcommand that creates a BIP39 mnemonic phrase from entropy and derives its seed.
+
+            A mnemonic phrase encodes 128–256 bits of entropy as 12–24 words, with a checksum baked in, so a wallet backup can be written down by hand. The phrase alone isn't a secret key: together with an optional passphrase it feeds PBKDF2-HMAC-SHA512 to produce the 64-byte _seed_ from which HD keys grow.
+
+            @Image(source: c05-t01-s02-mnemonic, alt: "BIP39 flow diagram: 16 bytes of entropy become 12 mnemonic words with a checksum, and the words plus passphrase derive a 64-byte seed through PBKDF2-HMAC-SHA512.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/keytool/Mnemonic.swift` with a `Mnemonic` command conforming to `ParsableCommand`.
+
+                Decode the `--entropy-hex` option with `Base16.decode` (throwing a `ValidationError` for invalid hex), create the phrase with `try MnemonicPhrase(entropy:)`, and print the entropy, the phrase and the word count.
+
+                @Code(name: "Mnemonic.swift", file: c05-t01-s02-01-Mnemonic)
+            }
+
+            @Step {
+                Derive the seed from the phrase with `seed(passphrase:)` and verify the phrase round-trips.
+
+                Call `mnemonic.seed(passphrase:)` to get the 64-byte seed, then re-create a phrase from the words with `try MnemonicPhrase(mnemonic.phrase)` — which re-validates the checksum — and compare it for equality.
+
+                @Code(name: "Mnemonic.swift", file: c05-t01-s02-02-Mnemonic)
+            }
+
+            @Step {
+                Register the subcommand by adding `Mnemonic.self` to the `subcommands` array in `KeyTool.swift`.
+
+                @Code(name: "KeyTool.swift", file: c05-t01-s02-03-KeyTool)
+            }
+
+            @Step {
+                Run `swift run keytool mnemonic` with the default options.
+
+                The all-zeros entropy produces the famous 12-word BIP39 test vector: "abandon abandon … abandon about". With the passphrase `TREZOR`, the seed `c55257c360…` is exactly the standard BIP39 English test vector — your output matches published vectors to the byte.
+
+                @Code(name: "Terminal", file: c05-t01-s02-04-Run)
+            }
+        }
+    }
+
+    @Section(title: "The BIP32 master key") {
+
+        @ContentAndMedia {
+            Add a `master` subcommand that creates the root of an HD wallet from a seed.
+
+            `ExtendedKey(seed:)` interprets the seed with HMAC-SHA512: the left half becomes the master secret key, the right half its chain code. Serializing produces the familiar `xprv…` string (Base58Check with version, depth, fingerprint, chain code and key), and `neutered` derives the corresponding public `xpub…` that can safely be shared.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/keytool/Master.swift` with a `Master` command that takes the seed in hex via `--seed-hex`.
+
+                Decode the seed, create the master key with `try ExtendedKey(seed:)` and print its `serialized` private form and the `neutered.serialized` public form.
+
+                @Code(name: "Master.swift", file: c05-t01-s03-01-Master)
+            }
+
+            @Step {
+                Print the master key's metadata and check that serialization round-trips.
+
+                The fingerprint (`3442193e`) is the first four bytes of the public key's HASH160 — wallets use it to identify keys in derivation paths. The master key sits at `depth` 0 with no parent. Parsing the `xprv…` string back with `try ExtendedKey(master.serialized)` yields an equal key.
+
+                @Code(name: "Master.swift", file: c05-t01-s03-02-Master)
+            }
+
+            @Step {
+                Register `Master.self` in the `subcommands` array of `KeyTool.swift`.
+
+                @Code(name: "KeyTool.swift", file: c05-t01-s03-03-KeyTool)
+            }
+
+            @Step {
+                Run `swift run keytool master` with the default seed.
+
+                The default `--seed-hex 000102…0f` is BIP32 test vector 1, so the printed `xprv`/`xpub` pair is exactly the vector's chain `m`.
+
+                @Code(name: "Terminal", file: c05-t01-s03-04-Run)
+            }
+        }
+    }
+
+    @Section(title: "Deriving descendant keys") {
+
+        @ContentAndMedia {
+            Add a `derive` subcommand that walks a derivation path one BIP32 step at a time.
+
+            Each step derives a child key from a parent with `derived(at:hardened:)`. Hardened steps (suffixed `h` or `'`) require the parent's secret key, while normal steps can be derived from an `xpub` alone. Wallets standardize paths per script type: `44h/0h/0h/0/0` for P2PKH, `49h/0h/0h/0/0` for P2SH-wrapped SegWit, `84h/0h/0h/0/0` for native SegWit and `86h/0h/0h/0/0` for Taproot.
+
+            @Image(source: c05-t01-s04-derive, alt: "Derivation tree diagram: the master key m with fingerprint 3442193e deriving 0h, then 0h/1, then 0h/1/2h, then 0h/1/2h/2 with xprv values, alongside a note contrasting hardened and normal steps.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/keytool/Derive.swift` with a `Derive` command that takes the path as an argument.
+
+                Parse the path into steps with a small helper that handles an optional `m/` prefix, `h` or `'` hardened suffixes and the index limit of 2³¹. Then create the master key from `--seed-hex` and, for each step, derive the child with `try key.derived(at:hardened:)` and print the path so far with the new key's serialization.
+
+                @Code(name: "Derive.swift", file: c05-t01-s04-01-Derive)
+            }
+
+            @Step {
+                Complete the command by printing the final key's public form and fingerprint.
+
+                The final `neutered` serialization is the `xpub` a watch-only wallet could import, and the fingerprint identifies the final key as the origin for further derivation.
+
+                @Code(name: "Derive.swift", file: c05-t01-s04-02-Derive)
+            }
+
+            @Step {
+                Register `Derive.self` in the `subcommands` array of `KeyTool.swift`.
+
+                @Code(name: "KeyTool.swift", file: c05-t01-s04-03-KeyTool)
+            }
+
+            @Step {
+                Run `swift run keytool derive 0h/1/2h/2` with the default seed.
+
+                The four printed keys are exactly BIP32 test vector 1's chains `m/0H`, `m/0H/1`, `m/0H/1/2H` and `m/0H/1/2H/2` — alternating hardened and normal steps, each serialization matching the published vector.
+
+                @Code(name: "Terminal", file: c05-t01-s04-04-Run)
+            }
+        }
+    }
+
+    @Section(title: "Addresses for every script type") {
+
+        @ContentAndMedia {
+            Finally, add an `addresses` subcommand that turns a derived key into Bitcoin addresses.
+
+            `BitcoinWallet` provides one address type per script family: `LegacyAddress` for P2PKH (Base58Check, `1…` on mainnet), `SegwitAddress` for P2WPKH (bech32, `bc1q…`) and `TaprootAddress` for P2TR (bech32m, `bc1p…`). Each takes a public key and a `WalletNetwork`, and each can decode its own string form back.
+
+            @Image(source: c05-t01-s05-addresses, alt: "Diagram of one derived public key producing P2PKH, P2WPKH and Taproot addresses, with mainnet and regtest examples of each format.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/keytool/Addresses.swift` with an `Addresses` command.
+
+                Reuse `Derive.parse` for the `--path` option, derive the final key, and print P2PKH and P2WPKH addresses built with `LegacyAddress(publicKey, network:)` and `SegwitAddress(publicKey, network:)`. The `--network` option uses a local `Network` enum that maps to `WalletNetwork`.
+
+                @Code(name: "Addresses.swift", file: c05-t01-s05-01-Addresses)
+            }
+
+            @Step {
+                Add the Taproot address and decode one address back into its hash.
+
+                `TaprootAddress(publicKey, network:)` tweaks the key into an output key and encodes it with bech32m. Then decode the P2WPKH address string with `SegwitAddress(segwit.description)` and print its 20-byte `hash` in hex.
+
+                @Code(name: "Addresses.swift", file: c05-t01-s05-02-Addresses)
+            }
+
+            @Step {
+                Register `Addresses.self` in the `subcommands` array of `KeyTool.swift` to complete all four subcommands.
+
+                @Code(name: "KeyTool.swift", file: c05-t01-s05-03-KeyTool)
+            }
+
+            @Step {
+                Run `swift run keytool addresses` with the default BIP84 receive path on mainnet.
+
+                The default path `84h/0h/0h/0/0` derives the first native SegWit receive key of BIP32 test vector 1's wallet — the first key any BIP84 wallet generates.
+
+                @Code(name: "Terminal", file: c05-t01-s05-04-Run)
+            }
+
+            @Step {
+                Run the same command for the regtest network to see the prefixes change.
+
+                Regtest addresses use `m` or `n` for P2PKH and the `bcrt1` bech32 prefix — the same key, different encodings. Try `--path 44h/0h/0h/0/0 --network testnet` as well to derive the classic BIP44 first address with `tb1` and `n`-prefixed forms.
+
+                @Code(name: "Terminal", file: c05-t01-s05-05-RunNetworks)
+
+                > Tip: Explore next steps: use these keys and addresses to sign transactions with `TransactionSigner` in <doc:signing-transactions-with-a-wallet>, see how the same test-vector seed anchors the cryptography in <doc:generating-secret-and-public-keys>, or take your wallet on-chain with <doc:running-a-regtest-node-with-bcnode>.
+            }
+        }
+    }
+}

@@ -1,0 +1,9 @@
+swift run unlocktool multisig --type p2wsh
+# Multisig script: 2 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5 02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9 3 OP_CHECKMULTISIG
+# Funding txid: c3d90cf4c73e64e51afd377c6aa325522b2fac5f6bb165edc4ef0067ee8f8510
+# Output script: 0 12c2ffbc6ec1cf5d746dfbd49b1063356212ea55f43023ffc0145934af20c572
+# Signatures: 2
+# ScriptSig: 
+# Witness items: 4
+# Signed txid: fe783b0650c39a74871b26a51546483363c2be6c5eddff7a949114bfe4328bd2
+# Verification: passed

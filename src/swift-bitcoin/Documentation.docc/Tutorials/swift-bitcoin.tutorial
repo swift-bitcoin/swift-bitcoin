@@ -1,18 +1,84 @@
 @Tutorials(name: "Swift Bitcoin") {
 
     @Intro(title: "Introducing Swift Bitcoin") {
-        Swift Bitcoin is a modern way to develop multi-platform Bitcoin applications. Add simple wallet features or full node capabilities using an idiomatic Swift API.
+        Swift Bitcoin is a modern way to use and develop Bitcoin applications. Run a full node and explore Bitcoin from your terminal with `bcnode` and `bcutil`, or build multi-platform applications in Swift with an idiomatic API — from simple wallet features to full node capabilities.
 
         @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
     }
 
-    @Chapter(name: "Bitcoin cryptography") {
-        Learn how to use Swift Bitcoin to generate, serialize and parse keys, hash and sign messages and verify signatures using the ECDSA or Schnorr schemes.
+    @Chapter(name: "Using the command-line tools") {
+        For tech-savvy users who want to work with Bitcoin directly from a terminal — no Swift programming required. Explore keys, addresses, mnemonics and offline transaction signing with `bcutil` before putting them to work on a live `bcnode`.
 
-        @Image(source: c01-t01, alt: "Diagram of how entropy is used to generate a secret key which is used to derive a public key.")
+        @Image(source: c01-terminal, alt: "A terminal window running bcutil commands to generate keys, addresses and mnemonics")
+
+        @TutorialReference(tutorial: "doc:offline-bitcoin-operations-with-bcutil")
+        @TutorialReference(tutorial: "doc:running-a-regtest-node-with-bcnode")
+        @TutorialReference(tutorial: "doc:controlling-a-regtest-node-with-bcutil-rpc")
+        @TutorialReference(tutorial: "doc:connecting-two-local-nodes-over-p2p")
+    }
+
+    @Chapter(name: "Bitcoin cryptography") {
+        For developers: learn how to use Swift Bitcoin's crypto library to generate, serialize and parse keys, hash and sign messages and verify signatures using the ECDSA or Schnorr schemes.
+
+        @Image(source: c02-t01, alt: "Diagram of Bitcoin Cryptography building blocks: secret and public keys, hashes and signatures, and key recovery with tweaks.")
 
         @TutorialReference(tutorial: "doc:generating-secret-and-public-keys")
         @TutorialReference(tutorial: "doc:producing-and-verifying-signatures")
+    }
+
+    @Chapter(name: "Bitcoin Base") {
+        For developers: work directly with Bitcoin scripts, stacks, standard output templates, transactions and script verification rules in Swift using the `BitcoinBase` module.
+
+        @Image(source: c03-t01, alt: "Diagram of Bitcoin Base building blocks: locking scripts and builders, the stack interpreter and transactions with signature hashes and verification.")
+
+        @TutorialReference(tutorial: "doc:working-with-scripts-and-transactions")
+        @TutorialReference(tutorial: "doc:spending-taproot-multisig-and-timelocks")
+    }
+
+    @Chapter(name: "Bitcoin Blockchain") {
+        For developers: mine deterministic regtest blocks, inspect headers and proof-of-work, query the unspent output set and watch chain reorganizations using the `BitcoinBlockchain` module.
+
+        @Image(source: c04-t01, alt: "Diagram of Bitcoin Blockchain building blocks: blocks and headers, mining and proof-of-work, and chain state with reorganizations.")
+
+        @TutorialReference(tutorial: "doc:working-with-blocks-and-chain-state")
+        @TutorialReference(tutorial: "doc:mempool-fees-and-the-first-spend")
+    }
+
+    @Chapter(name: "Bitcoin Wallet") {
+        For developers: create BIP39 mnemonic phrases and seeds, derive BIP32 hierarchical deterministic keys and generate addresses for every script type using the `BitcoinWallet` module.
+
+        @Image(source: c05-t01, alt: "Diagram of Bitcoin Wallet building blocks: mnemonics and seeds, hierarchical deterministic keys, and addresses for every script type.")
+
+        @TutorialReference(tutorial: "doc:generating-mnemonics-and-hd-keys")
+        @TutorialReference(tutorial: "doc:signing-transactions-with-a-wallet")
+        @TutorialReference(tutorial: "doc:working-with-output-descriptors")
+    }
+
+    @Chapter(name: "Bitcoin PSBT") {
+        For developers: coordinate multi-party transaction signing with partially signed transactions — creating, updating, signing in parallel, combining and finalizing — using the `BitcoinPSBT` module.
+
+        @Image(source: c06-t01, alt: "Diagram of the PSBT workflow: a creator and updater prepare the transaction, signers add partial signatures, and a combiner, finalizer and extractor produce the broadcastable transaction.")
+
+        @TutorialReference(tutorial: "doc:collaborative-signing-with-psbts")
+        @TutorialReference(tutorial: "doc:constructing-a-transaction-together")
+    }
+
+    @Chapter(name: "Bitcoin Miniscript") {
+        For developers: express spending policies as sound, analyzable scripts — compile them from policies or write them with the type-checked Swift DSL, then spend them through descriptors and PSBTs using the `BitcoinMiniscript` and `BitcoinMiniscriptBuilder` modules.
+
+        @Image(source: c07-t01, alt: "Diagram of Bitcoin Miniscript building blocks: policies and compilation, analysis and satisfaction, and the builder DSL with descriptors and PSBTs.")
+
+        @TutorialReference(tutorial: "doc:compiling-spending-policies-to-scripts")
+        @TutorialReference(tutorial: "doc:building-and-spending-miniscripts")
+    }
+
+    @Chapter(name: "Bitcoin Transport") {
+        For developers: speak the peer-to-peer wire protocol — craft and decode messages, then connect two in-process nodes and watch them shake hands and sync blocks using the `BitcoinTransport` module.
+
+        @Image(source: c08-t01, alt: "Diagram of Bitcoin Transport building blocks: wire messages with their 24-byte header, inventory and headers announcements, and two nodes connected in one process.")
+
+        @TutorialReference(tutorial: "doc:crafting-wire-messages")
+        @TutorialReference(tutorial: "doc:two-nodes-in-one-process")
     }
 
     @Resources {
@@ -20,6 +86,10 @@
 
         @Downloads(destination: "https://www.swift.org/install") {
             Get the latest Swift Toolchain –for Linux, macOS or Windows– from the official Swift.org website.
+        }
+
+        @Downloads(destination: "https://github.com/swift-bitcoin/swift-bitcoin") {
+            Download or clone the Swift Bitcoin source code to build bcnode, bcutil and the Swift libraries.
         }
     }
 }

@@ -1,0 +1,104 @@
+@Tutorial(time: 25) {
+
+    @Intro(title: "Connecting two local nodes over P2P") {
+        A Bitcoin node becomes much more interesting once it has peers. In this tutorial you'll run two `bcnode` instances on regtest, connect them over the peer-to-peer network, mine a block on one node, and watch the other node receive and validate it.
+
+        This is a local-only simulation: both nodes run on your machine, use regtest, and never contact public Bitcoin peers. You'll use three Terminal windows — one for each node and one for `bcutil` commands.
+
+        Complete <doc:running-a-regtest-node-with-bcnode> first so you have built binaries and are comfortable starting a regtest node.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Starting two regtest nodes") {
+        @ContentAndMedia {
+            Two processes can't listen on the same TCP port, so the second node needs its own P2P and RPC ports. You'll also give each node an explicit role: Node B listens for incoming peers, and Node A connects to Node B at startup using `--connect`.
+        }
+
+        @Steps {
+            @Step {
+                In Terminal window 1, start Node A. Configure it to connect to Node B's P2P port (`18445`) on localhost and disable automatic public-peer discovery.
+
+                Node A uses RPC port `18443` and P2P port `18444`. Because Node B isn't running yet, Node A will keep its configured outbound connection target and you can start Node B next.
+
+                @Code(name: "Terminal", file: c01-t04-s01-01-StartNodeA)
+            }
+
+            @Step {
+                In Terminal window 2, start Node B on different ports.
+
+                Node B listens for P2P connections on `18445` and serves RPC on `18453`. Leave both node processes running.
+
+                @Code(name: "Terminal", file: c01-t04-s01-02-StartNodeB)
+            }
+
+            @Step {
+                In Terminal window 3, confirm both nodes are up and connected to each other.
+
+                Query each node's `status` endpoint separately by pointing `bcutil` at the right RPC port. Node A shows an outgoing P2P client connection in `p2pClientStatus`; Node B shows one active inbound connection in `p2pStatus`.
+
+                @Code(name: "Terminal", file: c01-t04-s01-03-Status)
+            }
+        }
+    }
+
+    @Section(title: "Observing peer information") {
+        @ContentAndMedia {
+            The `get-peer-info` RPC returns the node's peer list. It is the quickest way to confirm that two nodes are actually connected and to see the direction of each connection.
+        }
+
+        @Steps {
+            @Step {
+                Ask each node for its peer list.
+
+                From Node A's perspective the connection to Node B is `outgoing`. From Node B's perspective the same connection is `incoming`. The peer `id` is local to each node.
+
+                @Code(name: "Terminal", file: c01-t04-s02-01-PeerInfo)
+            }
+
+            @Step {
+                If you prefer to connect nodes manually, use `bcutil node connect`.
+
+                The `connect` RPC tells a running node to dial a peer. It takes `--peer-host` (or `-i`) and `--peer-port` (or `-q`). This is the manual alternative to starting a node with `--connect host:port`; it's useful when both nodes are already running.
+
+                @Code(name: "Terminal", file: c01-t04-s02-02-ManualConnect)
+
+                > Tip: To make a manual connection work cleanly, start both nodes without `--connect`, make sure the target node is listening (`status` shows `p2pStatus.listening: true`), then run `connect` against the node that should initiate the outgoing connection.
+            }
+        }
+    }
+
+    @Section(title: "Mining on one node and syncing the other") {
+        @ContentAndMedia {
+            Once peers are connected, blocks propagate across the network. When Node A mines a regtest block, it announces it to Node B; Node B validates the block and extends its own active chain.
+        }
+
+        @Steps {
+            @Step {
+                Mine one block on Node A.
+
+                Use a fresh regtest address as the mining reward destination. The RPC returns the hash of the new block.
+
+                @Code(name: "Terminal", file: c01-t04-s03-01-MineOnA)
+            }
+
+            @Step {
+                Query both nodes for their chain tip.
+
+                After a short moment, Node B reports the same `bestBlockHash`, height and chainwork as Node A. That means the block propagated over P2P and was accepted by both nodes.
+
+                @Code(name: "Terminal", file: c01-t04-s03-02-CompareTips)
+            }
+
+            @Step {
+                Stop both nodes.
+
+                Shut each node down through its own RPC port. You can also press `Control-C` in each node's Terminal window.
+
+                @Code(name: "Terminal", file: c01-t04-s03-03-Stop)
+
+                > Tip: You've now used `bcnode` and `bcutil` as a local regtest toolkit: offline key and transaction operations, a running node, RPC control, and peer-to-peer block propagation. For deeper protocol and wallet development, continue with the library tutorials starting at <doc:generating-secret-and-public-keys> and <doc:working-with-scripts-and-transactions>.
+            }
+        }
+    }
+}

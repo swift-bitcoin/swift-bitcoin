@@ -1,0 +1,188 @@
+@Tutorial(time: 35, projectFiles: "bitcoin-pay-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Mempool, fees and the first spend") {
+        This tutorial guides you through building _Bitcoin Pay Tool_ — a command-line utility that closes the `BitcoinBlockchain` chapter's arc: mining to maturity, spending the coinbase through the mempool, and confirming the spend in a block. You'll create a Swift Package from scratch, build the command step by step, and run it in the Terminal as you go.
+
+        <doc:working-with-blocks-and-chain-state> left its coinbase matured but unspent. Here you'll finish the story with `BitcoinWallet`'s `TransactionSigner` and `BitcoinBlockchain`'s mempool: check the maturity rule that guards the reward, build and sign the spend, hand it to `addTransaction` — which checks everything a node checks — read its fee and virtual size from the mempool entry, and mine the block that confirms it. A `--early` run spends an immature coinbase on purpose, to watch the mempool reject it.
+
+        Every example uses fixed demo keys and mines at the current time, so your transaction identifiers, fees and amounts will match the sample output character for character (block hashes vary with the clock; nothing printed depends on them). No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. Consider completing <doc:working-with-blocks-and-chain-state> and <doc:signing-transactions-with-a-wallet> first.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `paytool` and add dependencies on `BitcoinBlockchain`, `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            The chain provides the mempool and the UTXO set; the wallet layer signs the spend. The two modules meet in one short command.
+
+            @Image(source: c04-t02-s01-arch, alt: "Architecture diagram showing the paytool package depending on BitcoinBlockchain and BitcoinWallet with chain state, mempool and signing columns, which depend on BitcoinBase and BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c04-t02-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `paytool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/paytool/paytool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c04-t02-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `paytool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c04-t02-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinPayTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinBlockchain`, `BitcoinWallet`, `BitcoinBase` and `BitcoinCrypto` products to the `paytool` target, keep the `ArgumentParser` dependency, and remove the now-unneeded `testTarget`.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin, whose APIs match every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c04-t02-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `PayTool.swift` in `Sources/paytool/` containing the root command.
+
+                Annotate `PayTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"paytool"` and start with an empty `subcommands` list.
+
+                @Code(name: "PayTool.swift", file: c04-t02-s01-05-PayTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `paytool` directory) and run `swift run paytool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its help message — with no subcommands registered yet.
+
+                @Code(name: "Terminal", file: c04-t02-s01-06-Run)
+            }
+        }
+    }
+
+    @Section(title: "Mining to maturity") {
+
+        @ContentAndMedia {
+            Build the `pay` subcommand's first stage: the chain, the coinbase every block pays, and the maturity check.
+
+            A coinbase output can't be spent until `coinbaseMaturity` confirmations — 100 blocks — have buried it, because a reorganization could otherwise erase the block paying it. Mining 101 blocks leaves the first coinbase with 101 confirmations: matured, and still unspent in the UTXO set.
+
+            @Image(source: c04-t02-s02-maturity, alt: "Timeline of the coinbase from block 1 to block 102: mature at 100 confirmations, spendable from height 101, with a note on why coinbase outputs wait.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/paytool/DemoKeys.swift` with the fixed demo keys, and `Sources/paytool/Pay.swift` with the `Pay` command's first stage.
+
+                Alice's P2WPKH script is every coinbase's destination. Mine 101 blocks, print the height and `params.coinbaseMaturity`, then look up block 1's coinbase output with `unspentOutput(for:)` and print its value, height and confirmations.
+
+                > Important: Never use fixed or guessable keys like `1` and `2` to protect real funds. They are hard-coded here solely so every reader produces identical transactions.
+
+                @Code(name: "DemoKeys.swift", file: c04-t02-s02-01-DemoKeys)
+
+                @Code(name: "Pay.swift", file: c04-t02-s02-02-Pay)
+            }
+
+            @Step {
+                Register `Pay.self` in the `subcommands` array of `PayTool.swift` (making the root `AsyncParsableCommand`), and run the command.
+
+                The first coinbase is worth 50 BTC at height 1; at height 101 it has 101 confirmations — one more than the maturity. Blocks mine at the current time (the service logs that to stderr), because a chain whose tip is older than 24 hours never leaves initial block download.
+
+                @Code(name: "PayTool.swift", file: c04-t02-s02-03-PayTool)
+
+                @Code(name: "Terminal", file: c04-t02-s02-04-Run)
+            }
+        }
+    }
+
+    @Section(title: "The spend and the mempool") {
+
+        @ContentAndMedia {
+            Add the second stage: build the spend, sign it, and hand it to the mempool.
+
+            The spend pays all but 1,000 satoshis of the coinbase to Bob's P2WPKH — `TransactionSigner` handles the signature, as in the wallet chapter. Then `addTransaction` runs every check a node runs: standardness, finality, inputs known and unspent, coinbases matured, fee above the relay rate. Its `MempoolEntry` reports the fee and virtual size a miner would weigh it by.
+
+            @Image(source: c04-t02-s03-mempool, alt: "Lifecycle diagram of the spend: sign, addTransaction with the mempool's checks, the mempool entry's fee and virtual size, the confirming block packing it, and the UTXO it creates.")
+        }
+
+        @Steps {
+
+            @Step {
+                Extend `Pay.swift`: build the unsigned spend, sign it, and add it to the mempool.
+
+                Build the transaction with the helpers (one output to Bob, leaving the 1,000 sat fee), sign input 0 with `TransactionSigner`, call `try await chain.addTransaction(tx)`, and print the mempool size and the entry's fee and virtual size.
+
+                @Code(name: "Pay.swift", file: c04-t02-s03-01-Pay)
+            }
+
+            @Step {
+                Register and run the command at this stage.
+
+                The mempool accepts the spend: size 1, fee 1,000 sats, 110 virtual bytes. The txid matches run after run — the transaction depends on its inputs and outputs, not on the clock.
+
+                @Code(name: "PayTool.swift", file: c04-t02-s03-02-PayTool)
+
+                @Code(name: "Terminal", file: c04-t02-s03-03-Run)
+            }
+        }
+    }
+
+    @Section(title: "Confirmation and the maturity guard") {
+
+        @ContentAndMedia {
+            Complete the command: mine the confirming block, watch the mempool empty, and try to break the maturity rule.
+
+            `generateBlock` packs the mempool's transactions beside its own coinbase — the fee becomes part of the reward — and the spend's output enters the UTXO set as an ordinary coin. The `--early` flag spends the freshest coinbase instead (one confirmation), and the mempool rejects it with `prematureCoinbaseSpend`.
+        }
+
+        @Steps {
+
+            @Step {
+                Complete `Pay.swift`: add the `--early` flag and the confirming block.
+
+                After the mempool stage, mine one more block and print the new height, the emptied mempool, the confirming block's transaction count, and Bob's new UTXO with its height and `isCoinbase` flag. With `--early`, spend the coinbase of block 101 instead and catch the rejection.
+
+                @Code(name: "Pay.swift", file: c04-t02-s04-01-Pay)
+            }
+
+            @Step {
+                Register the final command and run the full arc.
+
+                The confirming block has two transactions — its coinbase and the spend — the mempool empties, and Bob's 4,999,999,000 satoshis are an unspent coin at height 102. The whole arc runs in a couple of seconds on regtest.
+
+                @Code(name: "PayTool.swift", file: c04-t02-s04-02-PayTool)
+
+                @Code(name: "Terminal", file: c04-t02-s04-03-Run)
+            }
+
+            @Step {
+                Run the same command with `--early` to attack the maturity rule.
+
+                The fresh coinbase has one confirmation; the mempool refuses it with `prematureCoinbaseSpend`. No script fails — the transaction's scripts are perfectly valid — the chain itself stops a spend that a reorganization could erase.
+
+                @Code(name: "Terminal", file: c04-t02-s04-04-RunEarly)
+
+                > Tip: Explore next steps: broadcast the spend to a real node with <doc:running-a-regtest-node-with-bcnode> and <doc:controlling-a-regtest-node-with-bcutil-rpc>, coordinate a two-party version of this payment in <doc:constructing-a-transaction-together>, or learn where the keys behind the UTXO came from in <doc:generating-mnemonics-and-hd-keys>.
+            }
+        }
+    }
+}

@@ -1,0 +1,416 @@
+@Tutorial(time: 50, projectFiles: "bitcoin-script-tool.zip") {
+
+    @XcodeRequirement(title: "Xcode 27", destination: "https://developer.apple.com/download/")
+
+    @Intro(title: "Working with scripts and transactions") {
+        This tutorial guides you through building _Bitcoin Script Tool_ — a command-line utility that explores Bitcoin scripts and transactions using Swift Bitcoin's `BitcoinBase` module. You'll create a Swift Package from scratch and add subcommands one by one, running each in the Terminal as you go.
+
+        You'll build `inspect` to decode script hex and inspect its operations and witness program, `templates` to construct standard output scripts and recognize them with `OutputTemplate`, `eval` to execute scripts on a stack with the script interpreter, `spend` to build, sign and verify legacy and SegWit transactions, and `policy` to compare mandatory and standard-policy script verification flags.
+
+        Every example uses fixed demo secret keys (`1`, `2` and `3`) and deterministic ECDSA signatures, so your hex scripts, signatures, transaction identifiers and serialized bytes will match the sample output character for character. No node or network connection is required.
+
+        You can download the completed Swift package at any time using the project files download button. If you're new to keys and signing in Swift Bitcoin, consider starting with <doc:generating-secret-and-public-keys>.
+
+        @Image(source: SwiftBitcoinLogo, alt: "Swift Bitcoin logo")
+    }
+
+    @Section(title: "Swift Package configuration") {
+
+        @ContentAndMedia {
+            Create a new Swift Package with an executable target named `scripttool` and add dependencies on `BitcoinBase` and `BitcoinCrypto` from Swift Bitcoin alongside Argument Parser.
+
+            `BitcoinBase` builds on `BitcoinCrypto` and provides scripts (`Script`, `Script.Operation` and `OutputTemplate`), the script interpreter (`script.run` and `ScriptConfig`), and transactions (`Transaction`, `TransactionOutput` and signature hashes).
+
+            @Image(source: c03-t01-s01-arch, alt: "Architecture diagram showing the scripttool package depending on BitcoinBase for Script, Script interpreter and Transaction types, which in turn depend on BitcoinCrypto.")
+        }
+
+        @Steps {
+
+            Open a Terminal window to perform the following steps.
+
+            @Step {
+                Type `swift --version` into the Terminal and verify that you have Swift version 6.4.2 or higher installed on your system.
+
+                @Code(name: "Terminal", file: c03-t01-s01-01-CheckSwift)
+
+                > Important: To install the latest Swift Toolchain for your platform go to [swift.org/install](https://www.swift.org/install) and follow the instructions. On macOS you can also install Xcode 27 or later.
+            }
+
+            @Step {
+                Create a directory named `scripttool`, change into it and initialize a tool package with `swift package init --type tool`.
+
+                Remove the generated `Tests` directory and the placeholder `Sources/scripttool/scripttool.swift` file so you can replace them with your own code. Deleting the placeholder is important because it contains a `@main` type that would conflict with the one you are about to write.
+
+                @Code(name: "Terminal", file: c03-t01-s01-02-CreatePackage)
+            }
+
+            @Step {
+                Open and inspect `Package.swift` in your favorite source code editor.
+
+                Notice that `swift package init --type tool` already added the `ArgumentParser` package and an executable target named `scripttool` depending on `ArgumentParser`.
+
+                @Code(name: "Package.swift", file: c03-t01-s01-03-Package)
+            }
+
+            @Step {
+                Replace the contents of `Package.swift` with the manifest below to name the package `BitcoinScriptTool`, require macOS 27 and add `https://github.com/swift-bitcoin/swift-bitcoin` as a package dependency.
+
+                Link the `BitcoinBase` and `BitcoinCrypto` products to the `scripttool` target. Keep the `ArgumentParser` dependency and remove the now-unneeded `testTarget` and its `ApproachableConcurrency` settings.
+
+                > Important: If you're building for the Mac you need to specify macOS 27 or higher in `platforms` as per Swift Bitcoin's platform requirements. The `from: "0.1.0"` requirement resolves to the latest 0.1.x release of Swift Bitcoin (`0.1.9` at the time of writing), whose `BitcoinBase` API matches every command in this tutorial.
+
+                @Code(name: "Package.swift", file: c03-t01-s01-04-Package)
+            }
+
+            @Step {
+                Create a new file named `ScriptTool.swift` in `Sources/scripttool/` containing the root command.
+
+                Annotate `ScriptTool` with `@main` and conform to `ParsableCommand`. Set `commandName` to `"scripttool"` and start with an empty `subcommands` list — you will add each subcommand to this list as you create it.
+
+                @Code(name: "ScriptTool.swift", file: c03-t01-s01-05-ScriptTool)
+            }
+
+            @Step {
+                Return to the Terminal (making sure you are inside the `scripttool` directory) and run `swift run scripttool`.
+
+                The first build fetches and compiles Swift Bitcoin and its dependencies, which can take several minutes. Once the build finishes, the tool runs and prints its overview and usage information with no subcommands listed yet.
+
+                @Code(name: "Terminal", file: c03-t01-s01-06-Help)
+            }
+        }
+    }
+
+    @Section(title: "Inspecting serialized scripts") {
+
+        @ContentAndMedia {
+            Build an `inspect` subcommand that decodes a hex string into a `Script` and prints its assembly, operations, size and properties.
+
+            A Bitcoin script is a byte sequence of opcodes and pushed data. `Script` parses the bytes into an array of `Script.Operation` values in `ops`, and keeps any trailing bytes it could not parse in `unparsable` so serialization never loses data. For example, a legacy Pay-to-Public-Key-Hash (P2PKH) script is 25 bytes long but has only 5 operations, because the 20-byte public key hash is a single push operation.
+
+            @Image(source: c03-t01-s02-bytes, alt: "Byte breakdown of the 25-byte P2PKH script 76a914...88ac into OP_DUP, OP_HASH160, a 20-byte push, OP_EQUALVERIFY and OP_CHECKSIG, plus the truncated OP_PUSHDATA1 script 4c05aa.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/scripttool/Inspect.swift` with an `Inspect` command conforming to `ParsableCommand`.
+
+                Declare a `@Argument` named `hex` to receive script bytes in hexadecimal, and give the command an abstract description that will appear in `--help` output. Start with a minimal `run()` placeholder.
+
+                @Code(name: "Inspect.swift", file: c03-t01-s02-01-Inspect)
+            }
+
+            @Step {
+                Decode the hex string with `Base16.decode(_:)` from `BitcoinCrypto`. Declare `run()` with typed throws (`throws(ValidationError)`) and throw a `ValidationError` if the input isn't valid hexadecimal.
+
+                Initialize `Script(bytes)` from the decoded bytes and print `script.asm()` (human-readable assembly), `script.ops.count` (the number of parsed operations) and `script.serialized.count` (the script length in bytes).
+
+                @Code(name: "Inspect.swift", file: c03-t01-s02-02-Inspect)
+            }
+
+            @Step {
+                Print the hex encoding of `script.serialized` so you can compare it with the input, and check `script.unparsable`.
+
+                When a script ends in an incomplete operation — such as a push opcode that promises more bytes than remain — `Script` preserves those bytes in `unparsable` and re-emits them unchanged in `serialized`. Print them only when `unparsable` is non-empty.
+
+                @Code(name: "Inspect.swift", file: c03-t01-s02-03-Inspect)
+            }
+
+            @Step {
+                Add convenience predicates from `Script` to recognize common script shapes without writing your own byte comparisons.
+
+                Print `isPushOnly`, `isUnspendable`, `isPayToScriptHash` and `isSegwit`. If `witnessVersionProgram` returns a tuple, print its `version` (`Int`), the byte length of `program` and the hex-encoded program itself.
+
+                @Code(name: "Inspect.swift", file: c03-t01-s02-04-Inspect)
+            }
+
+            @Step {
+                Open `ScriptTool.swift` and add `Inspect.self` to the `subcommands` array so Argument Parser exposes `inspect` as a subcommand.
+
+                @Code(name: "ScriptTool.swift", file: c03-t01-s02-05-ScriptTool)
+            }
+
+            @Step {
+                Run `inspect` on a P2PKH output script and on a Pay-to-Witness-Public-Key-Hash (P2WPKH) script. Both scripts use the hash of demo key `1`'s public key.
+
+                For P2PKH (`76a914…88ac`), notice `Operations: 5` (three opcode operations plus one 20-byte push counted once and one trailing opcode — `OP_DUP`, `OP_HASH160`, push, `OP_EQUALVERIFY`, `OP_CHECKSIG`) and `Push-only: false` because `OP_DUP` is an opcode rather than a data push. For P2WPKH (`0014…`), the script is only 22 bytes: `OP_0` (`00`) followed by a 20-byte push (`14` is decimal 20). That compact `OP_0 <20 bytes>` shape makes `isPushOnly` and `isSegwit` both `true` and returns a witness version `0` program.
+
+                @Code(name: "Terminal", file: c03-t01-s02-06-RunInspect)
+            }
+
+            @Step {
+                Inspect a Taproot output script starting with `5120`.
+
+                In assembly, `0x51` is `OP_1` (witness version 1) and `0x20` is a 32-byte push. Taproot programs are 32-byte x-only public keys rather than the 20-byte hashes used by P2WPKH, so the whole script is 34 bytes long and `witnessVersionProgram` reports `version 1`.
+
+                @Code(name: "Terminal", file: c03-t01-s02-08-Taproot)
+            }
+
+            @Step {
+                Now feed `inspect` a deliberately malformed script: `4c05aa`. The first byte `0x4c` is `OP_PUSHDATA1`, which reads a 1-byte length (`05` = 5 bytes) and expects 5 data bytes to follow, but only one byte (`aa`) is present.
+
+                `Script` cannot form a complete operation here, so `ops` is empty (`Operations: 0`), `asm()` falls back to hex text and `unparsable` holds all three bytes. Because `serialized` includes `unparsable`, `Hex` still round-trips to `4c05aa`, and `Push-only` is `false`.
+
+                @Code(name: "Terminal", file: c03-t01-s02-07-Unparsable)
+            }
+        }
+    }
+
+    @Section(title: "Building standard output scripts") {
+
+        @ContentAndMedia {
+            Rather than assembling raw bytes by hand, `Script` provides static builder methods for standard locking scripts such as `payToPubkeyHash`, `payToWitnessPubkeyHash`, `payToTaproot(internalKey:)`, `dataCarrier`, `payToScriptHash` and `payToWitnessScriptHash`, plus `payToMultisig` for multi-signature scripts.
+
+            In the other direction, `script.outputTemplate` classifies any script into an `OutputTemplate` value — a Swift `enum` with cases for each standard template, unknown witness programs (`witnessUnknown`) and `nonStandard`. Combining builders and `outputTemplate` lets you construct and recognize scripts with full type safety.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/scripttool/DemoKeys.swift` with a `DemoKeys` enum holding three fixed `SecretKey` values named `alice`, `bob` and `carol`.
+
+                A secp256k1 secret key is a 32-byte big-endian integer in `1…n-1`, so keys `1`, `2` and `3` are 31 zero bytes followed by `01`, `02` and `03`. `SecretKey(rawRepresentation:)` returns an optional, which you force-unwrap here because these constants are always valid. Incidentally, secret key `1` corresponds to secp256k1's base point G, whose compressed public key starts with `0279be667e…`.
+
+                > Important: Never use fixed or guessable keys like `1`, `2` and `3` to protect real funds. They are hard-coded here solely so every reader produces identical scripts and transactions.
+
+                @Code(name: "DemoKeys.swift", file: c03-t01-s03-01-DemoKeys)
+            }
+
+            @Step {
+                Create `Sources/scripttool/Templates.swift` with a `Templates` command. In `run()`, get Alice's `PublicKey` from `DemoKeys.alice.publicKey` and build an array of `(name: String, script: Script)` tuples containing P2PKH and P2WPKH scripts.
+
+                Loop over `examples` and print a header with each script's name followed by its assembly and hex serialization. Notice how concise the builders are compared with typing `76a914…88ac` manually.
+
+                @Code(name: "Templates.swift", file: c03-t01-s03-02-Templates)
+            }
+
+            @Step {
+                Add a Taproot output with `Script.payToTaproot(internalKey: alice)` and a data-carrying output with `Script.dataCarrier("Swift Bitcoin")` to the `examples` array.
+
+                `payToTaproot(internalKey:)` accepts Alice's full `PublicKey` as the internal key and applies the BIP341 Taproot tweak internally to compute the output key — so you don't need to tweak keys yourself. `dataCarrier(_:)` creates an `OP_RETURN` script that pushes the UTF-8 bytes of a string, which provably unspendable scripts use to store small amounts of data.
+
+                @Code(name: "Templates.swift", file: c03-t01-s03-03-Templates)
+            }
+
+            @Step {
+                Get Bob's and Carol's public keys and build a bare 2-of-3 multi-signature script with `Script.payToMultisig(2, of: [alice, bob, carol])`, plus P2SH and P2WSH scripts that wrap that multisig script.
+
+                `payToMultisig(_:of:)` returns an optional `Script` — it returns `nil` if the threshold or key count is invalid — so you can force-unwrap for this fixed 2-of-3 configuration. Wrapping multisig in `.payToScriptHash(multisig)` commits to its 20-byte `HASH160` in a compact 23-byte script, while `.payToWitnessScriptHash(multisig)` commits to its 32-byte `SHA256` hash for SegWit.
+
+                @Code(name: "Templates.swift", file: c03-t01-s03-04-Templates)
+            }
+
+            @Step {
+                Print `example.script.outputTemplate` for each example by adding a `describe(_:)` helper method that switches over `OutputTemplate`.
+
+                Handling every case of the enum — including `.payToAnchor`, `.witnessUnknown` and `.nonStandard` even though the current examples don't produce them — keeps your switch exhaustive and future-proof as you test other scripts later. Several cases carry associated values, such as the public key bytes, hash bytes, threshold and key list, or Taproot output key.
+
+                @Code(name: "Templates.swift", file: c03-t01-s03-05-Templates)
+            }
+
+            @Step {
+                Add `Templates.self` to the `subcommands` array in `ScriptTool.swift`.
+
+                @Code(name: "ScriptTool.swift", file: c03-t01-s03-06-ScriptTool)
+            }
+
+            @Step {
+                In the Terminal, run `swift run scripttool templates` and compare the generated scripts and recognized templates.
+
+                Notice several details: Alice's P2PKH hex (`76a914751e…`) matches what you inspected in Section 2. The Taproot assembly starts with `1` and program `da471096…`, which is the *tweaked* output key rather than Alice's untweaked x-only coordinate `79be667e…`. The bare multisig script starts with `52` (`OP_2`) and ends with `53ae` (`OP_3 OP_CHECKMULTISIG`) and is 105 bytes long, whereas its P2SH wrapper is only 23 bytes (`a914…87`, `payToScriptHash`) and its P2WSH wrapper is 34 bytes (`0020…`, `payToWitnessScriptHash`). Finally, the `OP_RETURN` script is recognized as `nullData`.
+
+                @Code(name: "Terminal", file: c03-t01-s03-07-Templates)
+            }
+        }
+    }
+
+    @Section(title: "Running scripts with the interpreter") {
+
+        @ContentAndMedia {
+            Bitcoin Script is a stack-based language. The `Script.run(_:tx:input:prevouts:stack:sigVersion:)` method executes a script with a given `ScriptConfig` and starting stack of byte strings (`[[UInt8]]`) and returns the resulting stack.
+
+            `script.run` runs one script in isolation: by default it uses `.standard` flags, a dummy single-input transaction, legacy script semantics (`sigVersion: .base`) and an empty initial stack. It returns whatever stack remains when execution finishes — checking that the final stack has a single truthy item is done by higher-level transaction verification (`verifyScripts`), not by `script.run` itself. For example, an `OP_EQUAL` mismatch simply leaves an empty byte string (`0` in script numbers) on top of the stack without throwing.
+
+            @Image(source: c03-t01-s04-stack, alt: "Stack snapshots for OP_2, OP_3, OP_ADD, OP_5 and OP_NUMEQUAL showing the stack evolving from empty to 2 and 3, then 5, then 5 and 5, and finally 1.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/scripttool/Eval.swift` with an `Eval` command that accepts a script hex `@Argument` and a repeatable `@Option` named `stack`.
+
+                Because `stack` is a `[String]` array, callers can pass `--stack` multiple times to push several hex-encoded items onto the initial stack (listed bottom first, so the last `--stack` item ends up on top). Decode each item with `Base16.decode`, pass the resulting `[[UInt8]]` as `stack:` to `try script.run(.standard, stack: initialStack)` and print the stack depth and each item's hex (or `<empty>` when an item is zero-length).
+
+                @Code(name: "Eval.swift", file: c03-t01-s04-01-Eval)
+            }
+
+            @Step {
+                Expand `Eval` to interpret stack values and handle script failures cleanly.
+
+                Wrap `script.run` in a `do` block. For each returned item, use `try? ScriptNumber(item)` to display its decoded integer value (`ScriptNumber.value`) when it is a valid script number. Add a private `castToBool(_:)` helper implementing Bitcoin's truthiness rule: a byte string is false only if all bytes are zero or its only non-zero byte is `0x80` in the last position (the negative-zero encoding); otherwise it is true. In the `catch` block, print the thrown error and throw `ExitCode.failure` so the process exits with a non-zero status.
+
+                @Code(name: "Eval.swift", file: c03-t01-s04-02-Eval)
+            }
+
+            @Step {
+                Add `Eval.self` to `subcommands` in `ScriptTool.swift`.
+
+                @Code(name: "ScriptTool.swift", file: c03-t01-s04-03-ScriptTool)
+            }
+
+            @Step {
+                Run a short arithmetic script `525393559c` on an empty initial stack.
+
+                Reading the hex bytes as opcodes gives `52` (`OP_2`), `53` (`OP_3`), `93` (`OP_ADD`), `55` (`OP_5`) and `9c` (`OP_NUMEQUAL`). `OP_2` and `OP_3` push script numbers 2 and 3, `OP_ADD` pops both and pushes their sum 5 (`0x05` on stack), `OP_5` pushes another 5 and `OP_NUMEQUAL` pops the two numbers, compares them for equality and pushes `01` — numeric value 1 and truthy.
+
+                @Code(name: "Terminal", file: c03-t01-s04-04-Arithmetic)
+            }
+
+            @Step {
+                Test a hash-preimage style check script, `a914bb1be98c142444d7a56aa3981c3942a978e4dc3387`, which runs `OP_HASH160` on the top stack item and compares it with the `HASH160` of `"abc"`. Pass `--stack 616263` (hex for UTF-8 `"abc"`) first, then again with `--stack 646566` (`"def"`).
+
+                With the right preimage, `OP_EQUAL` leaves `01` on the stack and `Top is truthy` is `true`. With the wrong preimage, `OP_EQUAL` still runs to completion — it does **not** throw an error! Instead it pushes an empty byte string (`<empty>`, numeric value `0`) and `Top is truthy` reports `false`. In a real transaction, `verifyScripts` checks that final truthiness after running scripts, whereas `script.run` gives you the raw stack for inspection.
+
+                @Code(name: "Terminal", file: c03-t01-s04-05-HashStack)
+            }
+
+            @Step {
+                Now run `OP_ADD` (`93`) all by itself on the default empty stack, and print the process exit code with `echo $?`.
+
+                `OP_ADD` needs two operands on the stack, so the interpreter throws `ScriptError.missingStackArgument`. Your `catch` block prints `Script failed: missingStackArgument` and throws `ExitCode.failure`, which Argument Parser turns into process exit status `1`.
+
+                @Code(name: "Terminal", file: c03-t01-s04-06-Failure)
+            }
+        }
+    }
+
+    @Section(title: "Signing and verifying transactions") {
+
+        @ContentAndMedia {
+            Put scripts to work inside transactions. A transaction spends outputs from previous transactions — referenced by an `Outpoint` (`txID` plus output index `out`) — and proves ownership by placing unlocking data in `script` (`scriptSig`) for legacy outputs or in `witness` for SegWit outputs.
+
+            Because Bitcoin uses elliptic-curve signatures rather than encrypting scripts, each input signs a _signature hash_ (sighash) of the transaction computed according to its output type. You'll simulate a funding transaction paying Alice 100,000 satoshis, spend 99,000 satoshis to Bob's P2WPKH address and leave 1,000 satoshis as a mining fee — then verify everything locally with `verifyScripts(prevouts:config:)`.
+
+            @Image(source: c03-t01-s05-tx, alt: "Flow diagram for spending a previous output: build the unsigned transaction, compute legacy or SegWit sighash and sign it, attach scriptSig or witness data, then call verifyScripts.")
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/scripttool/Spend.swift` with a `SpendType` string enum (`legacy` and `segwit`) and a `Spend` command with a `--type` / `-t` option defaulting to `.segwit`.
+
+                Conforming `SpendType` to `String`, `CaseIterable` and `ExpressibleByArgument` lets Argument Parser parse `--type legacy` or `--type segwit` and validate invalid values automatically. Build Alice's locking script (`payToPubkeyHash` or `payToWitnessPubkeyHash` depending on `type`), then create a simulated `funding` transaction with one coinbase input and one `TransactionOutput(value: 100_000, script: lockingScript)` output. Amount literals are in satoshis (`Amount`). Extract `prevout = funding.outs[0]` and `outpoint = funding.outpoint(0)` and print them.
+
+                @Code(name: "Spend.swift", file: c03-t01-s05-01-Spend)
+            }
+
+            @Step {
+                Build the unsigned spending transaction `tx` with version `.v2`, a single input referencing `outpoint` and a single output paying `99_000` satoshis to Bob's P2WPKH script.
+
+                Compute the fee as `prevout.value - tx.valueOut` — `Amount` conforms to `AdditiveArithmetic`, and `tx.valueOut` sums all output values — and print the outpoint, fee in satoshis (`fee.satoshis`) and `tx.id` (`txid`).
+
+                @Code(name: "Spend.swift", file: c03-t01-s05-02-Spend)
+            }
+
+            @Step {
+                Compute the signature hash for input `0` and sign it with Alice's secret key.
+
+                Legacy P2PKH uses `tx.legacySignatureHash(input:sighashType:scriptCode:)` with `prevout.script` as the script code, while SegWit v0 P2WPKH uses BIP143 `tx.segwitSignatureHash(input:sighashType:prevout:)` passing the whole previous `TransactionOutput`. Sign the resulting hash bytes with `key.ecdsaSignature(forHash:)` (deterministic RFC 6979 ECDSA from `BitcoinCrypto`) and encode it with `ECDSASignature.Extended(_:sighashType:).serialized`, which wraps the DER signature and appends the single-byte sighash type (`01` for `.all`). Print both hex strings.
+
+                @Code(name: "Spend.swift", file: c03-t01-s05-03-Spend)
+            }
+
+            @Step {
+                Change `let tx` to `var tx` and attach the unlocking data in the right field for each output type, using `key.publicKey.compressedRepresentation` (33 bytes) for the public key.
+
+                For legacy `.legacy`, set `tx.ins[0].script` to a `Script` array literal containing `.pushBytes(signature)` and `.pushBytes(pubkeyBytes)` so the input's `scriptSig` pushes signature then public key (matching `OP_DUP OP_HASH160 … OP_CHECKSIG` in the P2PKH scriptPubKey). For SegWit `.segwit`, leave `script` empty and set `tx.ins[0].witness = [signature, pubkeyBytes]` — `Transaction.Witness` accepts an array literal of `[UInt8]` stack items. Print `scriptSig` assembly and the witness item count to see the difference.
+
+                @Code(name: "Spend.swift", file: c03-t01-s05-04-Spend)
+            }
+
+            @Step {
+                Print `tx.id` (`txid`), `tx.witnessID` (`wtxid`), `tx.weight`, `tx.virtualSize` (rounded up from `weight / 4`) and the hex-encoded serialized transaction `tx.serialized`.
+
+                Then deserialize those exact bytes with `try Transaction(tx.serialized)` and print whether `decoded == tx` is `true`, proving lossless round-trip serialization. Notice that for SegWit transactions `txid` and `wtxid` differ because `wtxid` hashes witness data while `txid` doesn't (and the serialized bytes include the `0001` marker and flag after version `02000000`), whereas for non-SegWit transactions they are identical.
+
+                @Code(name: "Spend.swift", file: c03-t01-s05-05-Spend)
+            }
+
+            @Step {
+                Verify the deserialized transaction with `try decoded.verifyScripts(prevouts: [prevout], config: .standard)`, passing the spent previous outputs in input order.
+
+                `verifyScripts` runs each input's unlocking script together with its previous output's locking script, applies witness rules and checks final stack truthiness. Next, prove signatures really protect outputs: make a mutable copy `var tampered = decoded`, decrease `tampered.outs[0].value` by 1 satoshi and try verifying again inside a `do`/`catch`. Switch exhaustively over `Transaction.ScriptVerificationError` (`case .scriptFailure(let input, let scriptError)` and `case .prevoutsMismatch`) to print which input failed and with which `ScriptError`. A 1-satoshi change alters the sighash so `OP_CHECKSIG` fails, and under the `NULLFAIL` rule in `.standard` a non-empty signature that fails verification throws `signatureNotEmpty`.
+
+                @Code(name: "Spend.swift", file: c03-t01-s05-06-Spend)
+            }
+
+            @Step {
+                Add `Spend.self` to `subcommands` in `ScriptTool.swift`.
+
+                @Code(name: "ScriptTool.swift", file: c03-t01-s05-07-ScriptTool)
+            }
+
+            @Step {
+                Run `swift run scripttool spend` (which defaults to SegWit) and examine the output.
+
+                The simulated funding transaction has txid `f0af7b83…` (in display order; its bytes appear reversed in little-endian order inside the serialized transaction). `scriptSig` is empty and `Witness items` is `2`. `txid` (`dd9c0d6c…`) differs from `wtxid` (`e0d9a05f…`), weight is 437 (virtual size 110, and 191 total serialized bytes). Round-trip decoding, `.standard` verification and rejection of the 1-satoshi tampered copy all behave exactly as predicted — including the exact DER signature, which is reproducible because RFC 6979 ECDSA is deterministic.
+
+                @Code(name: "Terminal", file: c03-t01-s05-08-SegwitSpend)
+            }
+
+            @Step {
+                Run the legacy P2PKH version with `swift run scripttool spend --type legacy` (or `-t legacy`).
+
+                Because the funding transaction now pays to a P2PKH script, its txid and outpoint change (`ed176c60…:0`). Unlocking data moves from witness to `scriptSig` (`Witness items: 0` and a long assembly line pushing the signature and public key). With no witness data, `txid` and `wtxid` are both `e29d52e4…`, weight is 752 (4 × 188 bytes), virtual size is 188 and the serialized transaction is 188 bytes — slightly smaller than the 191-byte SegWit serialization here even though P2PKH is an older format.
+
+                @Code(name: "Terminal", file: c03-t01-s05-09-LegacySpend)
+            }
+        }
+    }
+
+    @Section(title: "Comparing script verification flags") {
+
+        @ContentAndMedia {
+            Script verification in Bitcoin distinguishes block consensus from network relay policy. Some rules are required for a transaction to be valid at all, while others (known as _standardness_ rules) are policies nodes apply when accepting transactions into their mempools and relaying them.
+
+            In `BitcoinBase`, these rules live in `ScriptConfig`, an `OptionSet` of verification flags. `ScriptConfig.mandatory` holds the flags all new transactions must satisfy (strict DER signatures, `NULLDUMMY`, P2SH, CLTV, CSV, SegWit and Taproot), whereas `ScriptConfig.standard` includes those plus policy flags such as `minimalData`, `lowS` and `cleanStack`. Pass either value to `verifyScripts(prevouts:config:)` to see the difference directly.
+        }
+
+        @Steps {
+
+            @Step {
+                Create `Sources/scripttool/Policy.swift` with a `Policy` command that builds a legacy P2PKH spend signed with Alice's key, deliberately pushing the 33-byte public key non-minimally.
+
+                Normally `.pushBytes(pubkeyBytes)` serializes a 33-byte push with its minimal 1-byte length prefix (`21`). By using `Script.Operation.pushData1(key.publicKey.compressedRepresentation)` instead, you force an explicit `OP_PUSHDATA1` opcode (`4c 21`) that takes an extra byte without changing the data pushed onto the stack or the signature itself. Run `verifyScripts` twice in a loop — once with `ScriptConfig.mandatory` and once with `ScriptConfig.standard` — catching and printing any error for each.
+
+                @Code(name: "Policy.swift", file: c03-t01-s06-01-Policy)
+            }
+
+            @Step {
+                Add `Policy.self` to the `subcommands` array in `ScriptTool.swift` to complete all five subcommands of `scripttool`.
+
+                @Code(name: "ScriptTool.swift", file: c03-t01-s06-02-ScriptTool)
+            }
+
+            @Step {
+                Run `swift run scripttool policy` in the Terminal.
+
+                The exact same signature and public key are accepted under `ScriptConfig.mandatory` because pushing with `OP_PUSHDATA1` is valid for those flags, but rejected under `ScriptConfig.standard` with `nonMinimalPush` because `.minimalData` is part of the standard policy set. That's why a non-standard transaction can fail mempool relay checks with a policy `ScriptError` even when its cryptographic signature is perfectly valid.
+
+                @Code(name: "Terminal", file: c03-t01-s06-03-Policy)
+            }
+
+            @Step {
+                Run `swift run scripttool --help` to review all five subcommands together and confirm each has its own description.
+
+                You can also run `swift run scripttool help <subcommand>` (for example `help spend` or `help eval`) to inspect the options and arguments generated from your `ParsableCommand` properties. Compare your files against the downloadable project files if anything differs — they contain the complete solution.
+
+                @Code(name: "Terminal", file: c03-t01-s06-04-Help)
+            }
+
+            @Step {
+                Explore next steps: deepen your cryptography knowledge with <doc:producing-and-verifying-signatures> to learn about Schnorr signatures and Taproot key tweaking (you can pair them with `taprootSignatureHash(input:sighashType:prevouts:tapscriptExtension:)` to add a Taproot `spend` case), or return to the command line with <doc:offline-bitcoin-operations-with-bcutil> to see these same scripts, addresses and transactions handled by `bcutil`.
+            }
+        }
+    }
+}
