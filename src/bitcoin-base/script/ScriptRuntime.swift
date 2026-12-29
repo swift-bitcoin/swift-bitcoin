@@ -234,6 +234,11 @@ package struct ScriptRuntime {
         // If branch consideration
         if !evaluateBranch {
             switch op {
+            // Bitcoin Core skips most opcodes when the branch isn't executed, and only runs the ones that
+            // manage the branch nesting — plus, unconditionally, the disabled ones (checked below) and
+            // `OP_VERIF`/`OP_VERNOTIF`, which are within `OP_IF`…`OP_ENDIF`'s opcode range.
+            case .success(let k) where !Script.Operation.disabledOpSuccesses.contains(k):
+                return
             case .if, .notIf, .else, .endIf, .verIf, .verNotIf, .codeSeparator, .success(_):
                 break
             default: return
@@ -244,9 +249,11 @@ package struct ScriptRuntime {
         case .zero: opConstant(0)
         case .pushBytes(let d), .pushData1(let d), .pushData2(let d), .pushData4(let d): try opPushBytes(data: d)
         case .oneNegate: op1Negate()
-        case .success(_):
+        case .success(let k):
             if sigVersion == .base || sigVersion == .witnessV0 {
-                if op.opCode == 80 || op.opCode == 98 || op.opCode == 137 || op.opCode == 138 {
+                // The disabled opcodes fail everywhere; the others — `OP_RESERVED`, `OP_VER`, `OP_RESERVED1`,
+                // `OP_RESERVED2` and the unassigned ones — only fail the script when executed.
+                if Script.Operation.disabledOpSuccesses.contains(k) {
                     throw ScriptError.disabledOperation
                 } else {
                     throw ScriptError.unknownOperation

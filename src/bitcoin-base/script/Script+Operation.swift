@@ -370,6 +370,15 @@ extension Script.Operation {
         }
     }
 
+    /// The `OP_SUCCESSx` opcode values that Bitcoin Core disables everywhere — including in unexecuted
+    /// branches — rather than only when executed: `OP_CAT`, `OP_SUBSTR`, `OP_LEFT`, `OP_RIGHT`, `OP_INVERT`,
+    /// `OP_AND`, `OP_OR`, `OP_XOR`, `OP_2MUL`, `OP_2DIV`, `OP_MUL`, `OP_DIV`, `OP_MOD`, `OP_LSHIFT` and
+    /// `OP_RSHIFT`. All other `OP_SUCCESSx` values — `OP_RESERVED`, `OP_VER`, `OP_RESERVED1`, `OP_RESERVED2`
+    /// and the unassigned ones — only fail the script when executed.
+    static let disabledOpSuccesses: Set<UInt8> = [
+        126, 127, 128, 129, 131, 132, 133, 134, 141, 142, 149, 150, 151, 152, 153,
+    ]
+
     /// The opcode; meaningful only when ``isEncodable``.
     var opCode: UInt8 {
         switch self {
