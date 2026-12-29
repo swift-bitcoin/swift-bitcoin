@@ -2,7 +2,7 @@ version: 1
 builder:
   configs:
     - documentation_targets:
-      - Bitcoin
+      - SwiftBitcoin
       custom_documentation_parameters:
       - --target
       - BitcoinCrypto
@@ -12,6 +12,8 @@ builder:
       - BitcoinBlockchain
       - --target
       - BitcoinMiniscript
+      - --target
+      - BitcoinMiniscriptBuilder
       - --target
       - BitcoinWallet
       - --target
@@ -27,7 +29,7 @@ builder:
       - --source-service
       - github
       - --source-service-base-url
-      - https://github.com/swift-bitcoin/swift-bitcoin/blob/develop
+      - https://github.com/swift-bitcoin/swift-bitcoin/blob/release
       - --checkout-path
       - .
       - --enable-experimental-combined-documentation
