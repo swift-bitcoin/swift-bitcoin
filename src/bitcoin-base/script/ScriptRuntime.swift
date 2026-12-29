@@ -155,6 +155,12 @@ package struct ScriptRuntime {
         guard script.unparsable.isEmpty else { throw ScriptError.unknownOperation }
 
         for op in script.ops {
+            // A push of more than 520 bytes fails the script wherever it appears, executed or not: Bitcoin Core
+            // checks the read push data before any branch or execution consideration (PUSH_SIZE).
+            if let pushedData = op.pushedData, pushedData.count > Script.maxStackElementSize {
+                throw ScriptError.stackMaxElementSizeExceeded
+            }
+
             // .success(80) == .reserved for base and witnessV0
             if (sigVersion == .base || sigVersion == .witnessV0) && !op.isPush && op != .success(80) {
                 nonPushOps += 1
@@ -167,8 +173,8 @@ package struct ScriptRuntime {
             try execute(op)
 
             // BIP141
-            // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains.
-            if sigVersion != .base && stack.count + altStack.count > Script.maxStackElements {
+            // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains — in every script version, as in Bitcoin Core.
+            if stack.count + altStack.count > Script.maxStackElements {
                 throw ScriptError.stacksLimitExceeded
             }
             programCounter += op.binarySize
