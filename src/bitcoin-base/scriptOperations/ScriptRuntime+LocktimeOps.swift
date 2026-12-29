@@ -34,17 +34,17 @@ extension ScriptRuntime {
         let first = try getUnaryParam(keep: true)
         let sequence64 = try ScriptNumber(first, extendedLength: true, minimal: config.contains(.minimalData)).value
 
+        // Bitcoin Core accepts any non-negative argument of up to 5 bytes: one that doesn't fit the sequence
+        // field is truncated to it, so only its disable, type and mask bits count (BIP112).
         guard
             first.count < 6,
-            sequence64 >= 0,
-            sequence64 <= Transaction.Input.Sequence.maxCSVArgument
+            sequence64 >= 0
         else { throw ScriptError.invalidSequenceArgument }
 
-        // Up to 5 bytes, so it may not fit an input's sequence field; only its flag and mask bits count (BIP112).
         let sequence = Transaction.Input.Sequence(unchecked: sequence64)
         if sequence.isLocktimeDisabled { return }
 
-        if tx.version == .v1 { throw ScriptError.minimumTxVersionRequired }
+        if tx.version < .v2 { throw ScriptError.minimumTxVersionRequired }
 
         let txSequence = tx.ins[input].sequence
         if txSequence.isLocktimeDisabled { throw ScriptError.sequenceLocktimeDisabled }
