@@ -129,6 +129,12 @@ extension Transaction {
             }
         }
 
+        // BIP141: under the witness rules, a witness on an input whose previous output isn't a witness program
+        // is unexpected, and fails verification.
+        if config.contains(.witness), !isSegwit, !ins[input].witness.stack.isEmpty {
+            throw ScriptError.unexpectedWitness
+        }
+
         // BIP141
         if isSegwit {
             guard let witnessVersion, let witnessProgram else { preconditionFailure() }

@@ -91,6 +91,9 @@ public enum ScriptError: Error, Equatable, Sendable {
     /// A native segwit input with an input script.
     case scriptSigNotEmpty
 
+    /// A witness on an input whose previous output isn't a witness program (BIP141).
+    case unexpectedWitness
+
     /// The script ended with false on the stack, or a witness script with other than one true item.
     case falseReturned
 
