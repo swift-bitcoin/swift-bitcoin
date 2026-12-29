@@ -149,6 +149,11 @@ package struct ScriptRuntime {
             throw ScriptError.initialStackMaxElementSizeExceeded
         }
 
+        // A script whose tail doesn't parse — such as a push announcing more data than follows it — fails when
+        // run, in every script version: Bitcoin Core's GetOp fails reading it (BAD_OPCODE). An OP_SUCCESSx
+        // opcode, checked above for tapscripts, takes precedence and succeeds without reading the tail.
+        guard script.unparsable.isEmpty else { throw ScriptError.unknownOperation }
+
         for op in script.ops {
             // .success(80) == .reserved for base and witnessV0
             if (sigVersion == .base || sigVersion == .witnessV0) && !op.isPush && op != .success(80) {

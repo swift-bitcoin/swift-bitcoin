@@ -252,13 +252,14 @@ struct MalformedInputTests {
         }
     }
 
-    @Test("A legacy signature check in a script with unparsable bytes runs")
+    @Test("A script with unparsable bytes fails to run, as in Bitcoin Core's BAD_OPCODE")
     func unparsableScriptCode() {
         var script = Script([.pushBytes(SecretKey().publicKey.compressedRepresentation), .checkSig])
         script.unparsable = [0x05]
         // A well-formed DER signature with the SIGHASH_ALL byte, which doesn't match.
         let signature: [UInt8] = [0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x01]
-        #expect(throws: Never.self) { try script.run([], stack: [signature]) }
+        // Bitcoin Core's GetOp fails reading the unparsable tail before any signature check runs.
+        #expect(throws: ScriptError.unknownOperation) { try script.run([], stack: [signature]) }
     }
 
     @Test(
