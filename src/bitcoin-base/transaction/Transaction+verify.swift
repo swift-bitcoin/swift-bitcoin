@@ -95,8 +95,9 @@ extension Transaction {
                 var stack = stackTmp
                 guard let data = stack.popLast(), let redeemScript = try? Script(data) else { preconditionFailure() }
 
-                // BIP141 - P2SH witness program
-                if redeemScript.isSegwit {
+                // BIP141 - P2SH witness program. Bitcoin Core only interprets the redeem script as one under the
+                // `witness` flag; without it the redeem script runs as an ordinary script.
+                if config.contains(.witness), redeemScript.isSegwit {
                     isSegwit = true
                     witnessVersion = redeemScript.witnessVersion
                     witnessProgram = redeemScript.witnessProgram
