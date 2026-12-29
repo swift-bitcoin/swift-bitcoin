@@ -2,7 +2,6 @@ import BitcoinCrypto
 
 import struct BinaryParsing.ParserSpan
 public import struct BitcoinBase.Outpoint
-import func Foundation.getpagesize
 package import struct LMDB.Cursor
 package import struct LMDB.Database
 package import struct LMDB.Environment
@@ -10,6 +9,11 @@ package import typealias LMDB.LMDBCodable
 package import struct LMDB.LMDBDecodingError
 import struct Logging.Logger
 package import struct _NIOFileSystem.FilePath
+#if canImport(Android)
+    import Android
+#else
+    import func Foundation.getpagesize
+#endif
 
 /// An index plus in-memory storage for coins.
 actor PersistentCoinIndex: CoinIndex {

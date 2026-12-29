@@ -1,5 +1,5 @@
 {
-  "originHash" : "173552aeac21d48511b13651815cbed30cb7f3cdf3c8036cd90975136b931b64",
+  "originHash" : "40b8602f73f99be49a1a393416cb090fa4913632b9512b5ceb1d76ec46fb6b6f",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -265,10 +265,10 @@
     {
       "identity" : "swift-otel",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-otel/swift-otel",
+      "location" : "https://github.com/swift-bitcoin/swift-otel",
       "state" : {
-        "revision" : "c656bfdb7a22e703d1440abded3de5d1cebe36be",
-        "version" : "1.6.1"
+        "revision" : "387ad56e1612858265b6e8996566904c4540bc31",
+        "version" : "1.6.2"
       }
     },
     {
@@ -337,10 +337,10 @@
     {
       "identity" : "swift-system-metrics",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-system-metrics",
+      "location" : "https://github.com/swift-bitcoin/swift-system-metrics",
       "state" : {
-        "revision" : "4827531361d1627bd8dec6070534cfb0b477af1c",
-        "version" : "1.3.1"
+        "revision" : "daf8c3f5157529df5bcc50c7e267a5f13bc9fc28",
+        "version" : "1.4.1"
       }
     },
     {

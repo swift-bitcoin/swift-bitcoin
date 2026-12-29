@@ -6,7 +6,6 @@ public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Hash256 // Internal
 public import struct BitcoinBase.Target // Internal
 import struct Collections.Deque
-import func Foundation.getpagesize
 package import struct LMDB.Cursor
 package import struct LMDB.Database
 package import struct LMDB.Environment
@@ -15,6 +14,11 @@ package import struct LMDB.LMDBDecodingError
 package import struct LMDB.ReadTransaction
 import struct Logging.Logger
 package import struct _NIOFileSystem.FilePath
+#if canImport(Android)
+    import Android
+#else
+    import func Foundation.getpagesize
+#endif
 
 /// Hybrid in-memory / database block index service implementation.
 actor PersistentBlockIndex: BlockIndex {
