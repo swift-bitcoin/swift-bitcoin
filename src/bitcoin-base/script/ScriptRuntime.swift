@@ -63,11 +63,9 @@ package struct ScriptRuntime {
     /// Support for `OP_TOALTSTACK` and `OP_FROMALTSTACK`.
     var altStack = [[UInt8]]()
 
-    /// Support for `OP_IF`, `OP_NOTIF`, `OP_ELSE` and `OP_ENDIF`.
+    /// Support for `OP_IF`, `OP_NOTIF`, `OP_ELSE` and `OP_ENDIF`. Each entry is whether that branch level runs,
+    /// or `nil` inside a branch that an outer level kept from running.
     var pendingIfOps = [Bool?]()
-
-    // Whether else is pending to appear for the last IF
-    var pendingElseOps = [Bool]()
 
     /// We keep the sighash cache instance inbetween resets / runs / input index updates.
     var sighashCache = SignatureMessage.Taproot.Cache()
@@ -180,7 +178,7 @@ package struct ScriptRuntime {
             programCounter += op.binarySize
             opIndex += 1
         }
-        guard pendingIfOps.isEmpty, pendingElseOps.isEmpty else {
+        guard pendingIfOps.isEmpty else {
             throw ScriptError.malformedIfElseEndIf
         }
     }
@@ -197,7 +195,6 @@ package struct ScriptRuntime {
         lastCodeSeparatorIndex = copy.lastCodeSeparatorIndex
         altStack = copy.altStack
         pendingIfOps = copy.pendingIfOps
-        pendingElseOps = copy.pendingElseOps
     }
 
     /// Support for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`. Legacy scripts only.

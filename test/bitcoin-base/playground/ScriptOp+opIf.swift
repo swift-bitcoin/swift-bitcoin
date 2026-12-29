@@ -266,15 +266,20 @@ struct OpIfTests {
         stack = []
         #expect(throws: (any Error).self) { try script.run(&stack) }
 
-        // Too many else's
+        // Multiple else's are valid — each one inverts the branch again, as in Bitcoin Core: "Multiple ELSE's
+        // are valid and execution inverts on each ELSE encountered."
         script = [.constant(1), .if, .constant(2), .else, .constant(3), .else, .constant(4), .endIf]
         stack = []
-        #expect(throws: (any Error).self) { try script.run(&stack) }
+        try script.run(&stack)
+        // IF(1) runs, the first ELSE stops, the second ELSE runs again: 2 and 4.
+        #expect(stack == .withConstants([2, 4]))
 
-        // Too many else's (else branch evaluated)
+        // (else branch evaluated)
         script = [.zero, .if, .constant(2), .else, .constant(3), .else, .constant(4), .endIf]
         stack = []
-        #expect(throws: (any Error).self) { try script.run(&stack) }
+        try script.run(&stack)
+        // IF(0) skips, the first ELSE runs, the second ELSE stops: only 3.
+        #expect(stack == .withConstants([3]))
 
         // interlaced
         script = [
@@ -291,18 +296,24 @@ struct OpIfTests {
             .endIf,
         ]
         stack = []
-        #expect(throws: (any Error).self) { try script.run(&stack) }
+        try script.run(&stack)
+        // The inner IF(1) runs, its ELSEs toggle: 2 and 4.
+        #expect(stack == .withConstants([2, 4]))
 
         script = [
             .zero, .if, .constant(1), .if, .constant(2), .else, .constant(3), .else, .constant(4), .endIf, .endIf,
         ]
         stack = []
-        #expect(throws: (any Error).self) { try script.run(&stack) }
+        try script.run(&stack)
+        // The outer IF(0) keeps the whole inner branch from running.
+        #expect(stack == [])
 
         script = [
             .constant(1), .if, .zero, .if, .constant(2), .else, .constant(3), .else, .constant(4), .endIf, .endIf,
         ]
         stack = []
-        #expect(throws: (any Error).self) { try script.run(&stack) }
+        try script.run(&stack)
+        // The inner IF(0) skips, its first ELSE runs: only 3.
+        #expect(stack == .withConstants([3]))
     }
 }
