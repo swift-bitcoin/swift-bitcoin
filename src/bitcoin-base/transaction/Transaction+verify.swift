@@ -85,7 +85,8 @@ extension Transaction {
 
             // scriptSig and scriptPubKey must be evaluated sequentially on the same stack rather than being simply concatenated (see CVE-2010-5141)
             try runtime.run(scriptPubKey, stack: stackTmp)
-            if let last = runtime.stack.last, !ScriptBool(last).value {
+            // Bitcoin Core requires a non-empty stack whose top element is true (EVAL_FALSE_NO_RESULT / EVAL_FALSE).
+            guard let last = runtime.stack.last, ScriptBool(last).value else {
                 throw ScriptError.falseReturned
             }
 
@@ -94,8 +95,9 @@ extension Transaction {
                 var stack = stackTmp
                 guard let data = stack.popLast(), let redeemScript = try? Script(data) else { preconditionFailure() }
 
-                // BIP141 - P2SH witness program
-                if redeemScript.isSegwit {
+                // BIP141 - P2SH witness program. Bitcoin Core only interprets the redeem script as one under the
+                // `witness` flag; without it the redeem script runs as an ordinary script.
+                if config.contains(.witness), redeemScript.isSegwit {
                     isSegwit = true
                     witnessVersion = redeemScript.witnessVersion
                     witnessProgram = redeemScript.witnessProgram
@@ -111,7 +113,8 @@ extension Transaction {
                     witnessProgram = nil
 
                     try runtime.run(redeemScript, stack: stack)
-                    if let last = runtime.stack.last, !ScriptBool(last).value {
+                    // Bitcoin Core requires a non-empty stack whose top element is true (EVAL_FALSE_NO_RESULT / EVAL_FALSE).
+                    guard let last = runtime.stack.last, ScriptBool(last).value else {
                         throw ScriptError.falseReturned
                     }
                 }
@@ -124,6 +127,12 @@ extension Transaction {
             if !isSegwit && config.contains(.cleanStack) && runtime.stack.count != 1 { // BIP62, BIP16
                 throw ScriptError.uncleanStack
             }
+        }
+
+        // BIP141: under the witness rules, a witness on an input whose previous output isn't a witness program
+        // is unexpected, and fails verification.
+        if config.contains(.witness), !isSegwit, !ins[input].witness.stack.isEmpty {
+            throw ScriptError.unexpectedWitness
         }
 
         // BIP141
@@ -301,6 +310,9 @@ extension Transaction {
         // If execution fails for any reason, fail.
         try runtime.run(
             tapscript, stack: stack, sigVersion: .witnessV1, leafVersion: leafVersion, tapLeafHash: tapLeafHash)
+
+        // An `OP_SUCCESSx` opcode made the script succeed before executing (BIP342): no final stack check applies.
+        if runtime.tapscriptSucceeded { return }
 
         // If the execution results in anything but exactly one element on the stack which evaluates to true with CastToBool(), fail.
         guard runtime.stack.count == 1, let last = runtime.stack.last, ScriptBool(last).value else {

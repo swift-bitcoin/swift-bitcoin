@@ -147,15 +147,11 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     }
 
     package init?(uncompressed data: [UInt8], skipCheck: Bool) {
-        guard
-            data.count == PublicKey.uncompressedLength && data.first! == Self.pubkeySerializationTagUncompressed
-        else { return nil }
-        self.data = data
-        if !skipCheck && !check() { return nil }
+        self.init(uncompressed: data.span, skipCheck: skipCheck)
     }
 
     package init?(uncompressed data: Span<UInt8>, skipCheck: Bool) {
-        guard data.count == PublicKey.uncompressedLength && data[0] == Self.pubkeySerializationTagUncompressed else {
+        guard data.count == PublicKey.uncompressedLength, Self.isUncompressedHeader(data[0]) else {
             return nil
         }
         self.data = [UInt8](data.bytes)
@@ -473,6 +469,13 @@ public struct PublicKey: Equatable, Hashable, Sendable, CustomStringConvertible 
     private static let pubkeySerializationTagEven = UInt8(SECP256K1_TAG_PUBKEY_EVEN)
     private static let pubkeySerializationTagOdd = UInt8(SECP256K1_TAG_PUBKEY_ODD)
     private static let pubkeySerializationTagUncompressed = UInt8(SECP256K1_TAG_PUBKEY_UNCOMPRESSED)
+
+    /// The headers a 65-byte key encoding can carry: `0x04` uncompressed, or the `0x06`/`0x07` hybrid form
+    /// OpenSSL defined, which libsecp256k1 parses like an uncompressed key. Bitcoin's `STRICTENC` policy
+    /// rejects hybrids, but consensus doesn't: a `P2PK` spend with a hybrid key verifies.
+    private static func isUncompressedHeader(_ header: UInt8) -> Bool {
+        header == pubkeySerializationTagUncompressed || header == 0x06 || header == 0x07
+    }
 }
 
 private func compressedToUncompressed(_ pubkeyData: [UInt8]) -> [UInt8]? {

@@ -159,6 +159,13 @@ extension ScriptRuntime {
     private func checkSigECDSA(_ sig: [UInt8], _ pubkeyData: [UInt8], scriptCode: [UInt8]) throws(ScriptError) -> Bool {
         // Check public key
         if config.contains(.strictEncoding) {
+            // Bitcoin Core's IsCompressedOrUncompressedPubKey rejects hybrid encodings (0x06/0x07) under
+            // STRICTENC, though parsing them like uncompressed keys is fine for consensus.
+            if pubkeyData.count == PublicKey.uncompressedLength,
+                pubkeyData.first! == 0x06 || pubkeyData.first! == 0x07
+            {
+                throw ScriptError.invalidPublicKeyEncoding
+            }
             guard PublicKey(pubkeyData, skipCheck: true) != nil else {
                 throw ScriptError.invalidPublicKeyEncoding
             }

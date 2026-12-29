@@ -5,14 +5,15 @@ extension ScriptRuntime {
     /// If the top stack value is not False, the statements are executed. The top stack value is removed.
     /// For the `isNotIf` variant, if the top stack value is False, the statements are executed. The top stack value is removed.
     mutating func opIf(isNotIf: Bool = false) throws(ScriptError) {
-        pendingElseOps.append(true)
         guard evaluateBranch else {
             pendingIfOps.append(nil)
             return
         }
         let first = try getUnaryParam()
+        // BIP342 makes MINIMALIF a consensus rule of tapscript; in segwit v0 it stays a policy rule behind the
+        // `minimalIf` flag.
         let condition =
-            if sigVersion == .witnessV0 && config.contains(.minimalIf) {
+            if sigVersion == .witnessV1 || (sigVersion == .witnessV0 && config.contains(.minimalIf)) {
                 try ScriptBool(minimalData: first)
             } else {
                 ScriptBool(first)
@@ -22,14 +23,15 @@ extension ScriptRuntime {
     }
 
     /// If the preceding `OP_IF` or `OP_NOTIF` or `OP_ELSE` was not executed then these statements are and if the preceding `OP_IF` or `OP_NOTIF` or `OP_ELSE` was executed then these statements are not.
+    ///
+    /// Multiple `OP_ELSE`s are valid — each one inverts the branch again, as in Bitcoin Core. Inside a branch
+    /// that didn't run because an outer one didn't, `OP_ELSE` does nothing.
     mutating func opElse() throws(ScriptError) {
-        guard pendingElseOps.count == pendingIfOps.count, let waitingForElse = pendingElseOps.last, waitingForElse
-        else {
+        guard let lastEvaluatedIfResult = pendingIfOps.last else {
             throw ScriptError.malformedIfElseEndIf // Else with no corresponding previous if
         }
-        pendingElseOps[pendingIfOps.endIndex - 1] = false
-        guard let lastEvaluatedIfResult = pendingIfOps.last, let lastEvaluatedIfResult else {
-            return
+        guard let lastEvaluatedIfResult else {
+            return // The surrounding branch isn't executed, so this one's contents never run either way.
         }
         pendingIfOps[pendingIfOps.endIndex - 1] = !lastEvaluatedIfResult
     }
@@ -40,7 +42,6 @@ extension ScriptRuntime {
             throw ScriptError.malformedIfElseEndIf // End if with no corresponding previous if
         }
         pendingIfOps.removeLast()
-        pendingElseOps.removeLast()
     }
 
     /// All of the signature checking words will only match signatures to the data after the most recently-executed `OP_CODESEPARATOR`

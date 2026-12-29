@@ -50,6 +50,10 @@ package struct ScriptRuntime {
     /// Sigops limit The sigops in tapscripts do not count towards the block-wide limit of 80000 (weighted). Instead, there is a per-script sigops budget. The budget equals 50 + the total serialized size in bytes of the transaction input's witness (including the CompactSize prefix). Executing a signature opcode (OP_CHECKSIG, OP_CHECKSIGVERIFY, or OP_CHECKSIGADD) with a non-empty signature decrements the budget by 50. If that brings the budget below zero, the script fails immediately. Signature opcodes with unknown public key type and non-empty signature are also counted.
     var sigopBudget = 0
 
+    /// BIP342: Whether an `OP_SUCCESSx` opcode made the last run tapscript succeed before executing, skipping
+    /// the final stack check.
+    package private(set) var tapscriptSucceeded = false
+
     /// Support for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`.
     var lastCodeSeparatorOffset = Int?.none
 
@@ -59,11 +63,9 @@ package struct ScriptRuntime {
     /// Support for `OP_TOALTSTACK` and `OP_FROMALTSTACK`.
     var altStack = [[UInt8]]()
 
-    /// Support for `OP_IF`, `OP_NOTIF`, `OP_ELSE` and `OP_ENDIF`.
+    /// Support for `OP_IF`, `OP_NOTIF`, `OP_ELSE` and `OP_ENDIF`. Each entry is whether that branch level runs,
+    /// or `nil` inside a branch that an outer level kept from running.
     var pendingIfOps = [Bool?]()
-
-    // Whether else is pending to appear for the last IF
-    var pendingElseOps = [Bool]()
 
     /// We keep the sighash cache instance inbetween resets / runs / input index updates.
     var sighashCache = SignatureMessage.Taproot.Cache()
@@ -122,9 +124,21 @@ package struct ScriptRuntime {
             throw ScriptError.scriptSizeLimitExceeded
         }
 
-        // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains. It is extended to also apply to the size of initial stack.
-        if (sigVersion != .base && sigVersion != .witnessV0) && stack.count > Script.maxStackElements {
-            throw ScriptError.initialStackLimitExceeded
+        // BIP342: `OP_SUCCESS` — Bitcoin Core's `ExecuteWitnessScript` scans for it before anything else, so it
+        // overrides even the initial stack limits, and the final stack check doesn't apply afterwards.
+        if sigVersion == .witnessV1 {
+            if script.ops.contains(where: { if case .success(_) = $0 { true } else { false } }) {
+                if config.contains(.discourageOpSuccess) {
+                    throw ScriptError.disallowedOpSuccess
+                }
+                tapscriptSucceeded = true
+                return // Do not run the script.
+            }
+
+            // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains. It is extended to also apply to the size of initial stack.
+            if stack.count > Script.maxStackElements {
+                throw ScriptError.initialStackLimitExceeded
+            }
         }
 
         // BIP141: The witnessScript is deserialized, and executed after normal script evaluation with the remaining witness stack (≤ 520 bytes for each stack item).
@@ -133,17 +147,18 @@ package struct ScriptRuntime {
             throw ScriptError.initialStackMaxElementSizeExceeded
         }
 
-        // BIP342: `OP_SUCCESS`
-        if sigVersion != .base && sigVersion != .witnessV0
-            && script.ops.contains(where: { if case .success(_) = $0 { true } else { false } })
-        {
-            if config.contains(.discourageOpSuccess) {
-                throw ScriptError.disallowedOpSuccess
-            }
-            return // Do not run the script.
-        }
+        // A script whose tail doesn't parse — such as a push announcing more data than follows it — fails when
+        // run, in every script version: Bitcoin Core's GetOp fails reading it (BAD_OPCODE). An OP_SUCCESSx
+        // opcode, checked above for tapscripts, takes precedence and succeeds without reading the tail.
+        guard script.unparsable.isEmpty else { throw ScriptError.unknownOperation }
 
         for op in script.ops {
+            // A push of more than 520 bytes fails the script wherever it appears, executed or not: Bitcoin Core
+            // checks the read push data before any branch or execution consideration (PUSH_SIZE).
+            if let pushedData = op.pushedData, pushedData.count > Script.maxStackElementSize {
+                throw ScriptError.stackMaxElementSizeExceeded
+            }
+
             // .success(80) == .reserved for base and witnessV0
             if (sigVersion == .base || sigVersion == .witnessV0) && !op.isPush && op != .success(80) {
                 nonPushOps += 1
@@ -156,14 +171,14 @@ package struct ScriptRuntime {
             try execute(op)
 
             // BIP141
-            // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains.
-            if sigVersion != .base && stack.count + altStack.count > Script.maxStackElements {
+            // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains — in every script version, as in Bitcoin Core.
+            if stack.count + altStack.count > Script.maxStackElements {
                 throw ScriptError.stacksLimitExceeded
             }
             programCounter += op.binarySize
             opIndex += 1
         }
-        guard pendingIfOps.isEmpty, pendingElseOps.isEmpty else {
+        guard pendingIfOps.isEmpty else {
             throw ScriptError.malformedIfElseEndIf
         }
     }
@@ -175,11 +190,11 @@ package struct ScriptRuntime {
         opIndex = copy.opIndex
         nonPushOps = copy.nonPushOps
         sigopBudget = copy.sigopBudget
+        tapscriptSucceeded = copy.tapscriptSucceeded
         lastCodeSeparatorOffset = copy.lastCodeSeparatorOffset
         lastCodeSeparatorIndex = copy.lastCodeSeparatorIndex
         altStack = copy.altStack
         pendingIfOps = copy.pendingIfOps
-        pendingElseOps = copy.pendingElseOps
     }
 
     /// Support for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`. Legacy scripts only.

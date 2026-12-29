@@ -365,6 +365,8 @@ extension Script.Operation {
             return data.count > 75
         case .pushData2(let data):
             return data.count > UInt8.max
+        case .pushData4(let data):
+            return data.count > UInt16.max
         default:
             return true
         }

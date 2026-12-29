@@ -2171,6 +2171,12 @@ extension BlockchainService {
         if block.previous == BlockHash.zero {
             return
         }
+        // A chain without a challenge script requires no block signatures. Bitcoin Core's signet has no way to
+        // configure an empty challenge — `-signetchallenge` falls back to the default one — so this is a
+        // Swift Bitcoin extension; without it, an empty challenge is just a script no empty solution satisfies.
+        if challenge.ops.isEmpty && challenge.unparsable.isEmpty {
+            return
+        }
         //static constexpr script_verify_flags BLOCK_SCRIPT_VERIFY_FLAGS = SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_DERSIG | SCRIPT_VERIFY_NULLDUMMY;
 
         let (toSpend, spending) = try createSignetTransactions(block: block, challenge: challenge)
@@ -2288,13 +2294,16 @@ extension BlockchainService {
     }
 
     // Helper to find the witness commitment output index in a coinbase transaction per BIP141.
+    // As in Bitcoin Core's GetWitnessCommitmentIndex, the last commitment found wins: a block may carry
+    // several, and everything before the last is ignored.
     private func witnessCommitmentOutputIndex(in coinbase: Transaction) -> Int? {
+        var commitmentIndex: Int?
         for (i, out) in coinbase.outs.enumerated() {
             if out.script.isWitnessCommitment {
-                return i
+                commitmentIndex = i
             }
         }
-        return nil
+        return commitmentIndex
     }
 }
 
@@ -2309,10 +2318,12 @@ extension BlockchainService {
             do {
                 try await connectBlock(next)
             } catch {
-                // Clear the latch on failure: leaving it set would make every later `processBlock()` return
-                // early, silently stopping validation of the whole chain — across restarts, too.
-                currentlyValidating = nil
-                throw error
+                // A block whose transactions are known but fail to connect is permanently invalid, as in
+                // Bitcoin Core: mark it so headers building on it are rejected and validation moves on, instead
+                // of failing on the same block over and over with nothing past it ever validating.
+                logger.error(
+                    "Failed to connect block \(next.header.id.displayHex), marking it as invalid: \(error)")
+                await blockIndex.markInvalid(next)
             }
             guard !Task.isCancelled else {
                 break // Break while-loop otherwise could be stuck trying to connect same block over and over
@@ -2696,8 +2707,8 @@ extension BlockchainService {
         let target = await getNextWorkRequired(lastHeader: activeTip, newBlockTime: blockTime, params: params)
         var nonce = initialNonce
 
-        // Signet
-        if let challenge = params.signetChallenge {
+        // Signet: an empty challenge disables block signatures, so there is nothing to sign.
+        if let challenge = params.signetChallenge, !challenge.ops.isEmpty || !challenge.unparsable.isEmpty {
             do throws(BlockchainError) {
                 try signCoinbase(
                     &coinbaseTx, signetChallenge: challenge, signetSecretKey: signetSecretKey,

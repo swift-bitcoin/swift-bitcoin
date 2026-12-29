@@ -21,7 +21,8 @@ public enum ScriptError: Error, Equatable, Sendable {
     /// `OP_PICK` or `OP_ROLL` with an index outside the stack.
     case invalidStackOperation
 
-    /// An unknown opcode, or an operation with no encoding, ran.
+    /// An unknown opcode or an operation with no encoding ran, or the script's tail doesn't parse — such as a push
+    /// announcing more data than follows it.
     case unknownOperation
 
     /// A disabled opcode, like `OP_CAT`, appears in the script, even if it doesn't run.
@@ -89,6 +90,9 @@ public enum ScriptError: Error, Equatable, Sendable {
 
     /// A native segwit input with an input script.
     case scriptSigNotEmpty
+
+    /// A witness on an input whose previous output isn't a witness program (BIP141).
+    case unexpectedWitness
 
     /// The script ended with false on the stack, or a witness script with other than one true item.
     case falseReturned

@@ -80,7 +80,9 @@ public struct Script: Hashable, Sendable {
 
     /// BIP141
     public var isSegwit: Bool {
-        if binarySize >= 3 && binarySize <= 41,
+        // Bitcoin Core's WitnessVersionProgram: a witness program script is 4 to 42 bytes — the version
+        // opcode, a length byte and a program of 2 to 40 bytes.
+        if binarySize >= 4 && binarySize <= 42,
             ops.count == 2,
             case .pushBytes(_) = ops[1]
         {
