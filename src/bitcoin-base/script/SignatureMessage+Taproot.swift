@@ -2,6 +2,8 @@ import BitcoinCrypto
 import Crypto
 import Foundation
 
+package import struct BitcoinCrypto.VarInt
+
 extension SignatureMessage {
     /// BIP341: SegWit v1 (Schnorr / TapRoot) signature message (sigMsg). More at https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#common-signature-message .
     /// https://github.com/bitcoin/bitcoin/blob/58da1619be7ac13e686cb8bbfc2ab0f836eb3fa5/src/script/interpreter.cpp#L1477
@@ -151,8 +153,8 @@ extension SignatureMessage.Taproot {
         // If an annex is present (the lowest bit of spend_type is set):
         if let annex {
             // sha_annex (32): the SHA256 of (compact_size(size of annex) || annex), where annex includes the mandatory 0x50 prefix.
-            // TODO-022: Confirm VarInt length prefix in taproot sighash
             var hasher = SHA256()
+            hasher.update(bytes: VarInt(annex.count).data.span.bytes)
             hasher.update(bytes: annex.span.bytes)
             inputData.append(contentsOf: hasher.finalize())
         }
