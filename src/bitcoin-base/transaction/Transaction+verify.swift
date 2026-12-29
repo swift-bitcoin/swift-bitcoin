@@ -85,7 +85,8 @@ extension Transaction {
 
             // scriptSig and scriptPubKey must be evaluated sequentially on the same stack rather than being simply concatenated (see CVE-2010-5141)
             try runtime.run(scriptPubKey, stack: stackTmp)
-            if let last = runtime.stack.last, !ScriptBool(last).value {
+            // Bitcoin Core requires a non-empty stack whose top element is true (EVAL_FALSE_NO_RESULT / EVAL_FALSE).
+            guard let last = runtime.stack.last, ScriptBool(last).value else {
                 throw ScriptError.falseReturned
             }
 
@@ -111,7 +112,8 @@ extension Transaction {
                     witnessProgram = nil
 
                     try runtime.run(redeemScript, stack: stack)
-                    if let last = runtime.stack.last, !ScriptBool(last).value {
+                    // Bitcoin Core requires a non-empty stack whose top element is true (EVAL_FALSE_NO_RESULT / EVAL_FALSE).
+                    guard let last = runtime.stack.last, ScriptBool(last).value else {
                         throw ScriptError.falseReturned
                     }
                 }

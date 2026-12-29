@@ -2171,6 +2171,12 @@ extension BlockchainService {
         if block.previous == BlockHash.zero {
             return
         }
+        // A chain without a challenge script requires no block signatures. Bitcoin Core's signet has no way to
+        // configure an empty challenge — `-signetchallenge` falls back to the default one — so this is a
+        // Swift Bitcoin extension; without it, an empty challenge is just a script no empty solution satisfies.
+        if challenge.ops.isEmpty && challenge.unparsable.isEmpty {
+            return
+        }
         //static constexpr script_verify_flags BLOCK_SCRIPT_VERIFY_FLAGS = SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_DERSIG | SCRIPT_VERIFY_NULLDUMMY;
 
         let (toSpend, spending) = try createSignetTransactions(block: block, challenge: challenge)
@@ -2696,8 +2702,8 @@ extension BlockchainService {
         let target = await getNextWorkRequired(lastHeader: activeTip, newBlockTime: blockTime, params: params)
         var nonce = initialNonce
 
-        // Signet
-        if let challenge = params.signetChallenge {
+        // Signet: an empty challenge disables block signatures, so there is nothing to sign.
+        if let challenge = params.signetChallenge, !challenge.ops.isEmpty || !challenge.unparsable.isEmpty {
             do throws(BlockchainError) {
                 try signCoinbase(
                     &coinbaseTx, signetChallenge: challenge, signetSecretKey: signetSecretKey,
