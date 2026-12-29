@@ -2318,10 +2318,12 @@ extension BlockchainService {
             do {
                 try await connectBlock(next)
             } catch {
-                // Clear the latch on failure: leaving it set would make every later `processBlock()` return
-                // early, silently stopping validation of the whole chain — across restarts, too.
-                currentlyValidating = nil
-                throw error
+                // A block whose transactions are known but fail to connect is permanently invalid, as in
+                // Bitcoin Core: mark it so headers building on it are rejected and validation moves on, instead
+                // of failing on the same block over and over with nothing past it ever validating.
+                logger.error(
+                    "Failed to connect block \(next.header.id.displayHex), marking it as invalid: \(error)")
+                await blockIndex.markInvalid(next)
             }
             guard !Task.isCancelled else {
                 break // Break while-loop otherwise could be stuck trying to connect same block over and over

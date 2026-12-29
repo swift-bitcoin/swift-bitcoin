@@ -35,6 +35,10 @@ protocol BlockIndex: Sendable {
 
     mutating func updateHeader(_ ref: BlockRef, locator: BlockStorageLocator) async -> BlockRef
 
+    /// Marks a merkle-checked block as invalid: one whose transactions are known but fail to connect. Headers
+    /// building on it are rejected, and validation moves on to other candidates, as in Bitcoin Core.
+    mutating func markInvalid(_ ref: BlockRef) async -> BlockRef
+
     func get(_ id: BlockHash) async -> BlockRef?
 
     /// Gets the block reference at the specified height which is part of the active chain.

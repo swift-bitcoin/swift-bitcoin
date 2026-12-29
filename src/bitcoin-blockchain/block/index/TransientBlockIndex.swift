@@ -150,6 +150,15 @@ struct TransientBlockIndex: BlockIndex {
         return update(ref, locator: locator, status: .merkle, chainTxCount: nil)
     }
 
+    /// Marks a merkle-checked block as invalid: one whose transactions are known but fail to connect.
+    mutating func markInvalid(_ ref: BlockRef) -> BlockRef {
+        precondition(ref.status == .merkle)
+        var blockRef = ref
+        blockRef.status = .invalid
+        byID[ref.header.id] = blockRef
+        return blockRef
+    }
+
     private mutating func update(
         _ ref: BlockRef, locator: BlockStorageLocator, status: ValidationStatus, chainTxCount: Int?
     ) -> BlockRef {

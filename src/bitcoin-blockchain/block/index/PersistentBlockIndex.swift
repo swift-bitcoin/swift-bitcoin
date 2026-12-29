@@ -14,6 +14,7 @@ package import struct LMDB.LMDBDecodingError
 package import struct LMDB.ReadTransaction
 import struct Logging.Logger
 package import struct _NIOFileSystem.FilePath
+
 #if canImport(Android)
     import Android
 #else
@@ -242,6 +243,16 @@ actor PersistentBlockIndex: BlockIndex {
     func updateHeader(_ ref: BlockRef, locator: BlockStorageLocator) -> BlockRef {
         precondition(!locator.isPlaceholder && !locator.hasUndoOffset)
         return update(ref, locator: locator, status: .merkle, chainTxCount: nil)
+    }
+
+    /// Marks a merkle-checked block as invalid: one whose transactions are known but fail to connect.
+    func markInvalid(_ ref: BlockRef) -> BlockRef {
+        precondition(ref.status == .merkle)
+        var newRef = ref
+        newRef.status = .invalid
+        cache[ref.header.id] = newRef
+        updatePersistent(newRef)
+        return newRef
     }
 
     private func update(_ ref: BlockRef, locator: BlockStorageLocator, status: ValidationStatus, chainTxCount: Int?)
