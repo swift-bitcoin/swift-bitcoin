@@ -11,8 +11,10 @@ extension ScriptRuntime {
             return
         }
         let first = try getUnaryParam()
+        // BIP342 makes MINIMALIF a consensus rule of tapscript; in segwit v0 it stays a policy rule behind the
+        // `minimalIf` flag.
         let condition =
-            if sigVersion == .witnessV0 && config.contains(.minimalIf) {
+            if sigVersion == .witnessV1 || (sigVersion == .witnessV0 && config.contains(.minimalIf)) {
                 try ScriptBool(minimalData: first)
             } else {
                 ScriptBool(first)
