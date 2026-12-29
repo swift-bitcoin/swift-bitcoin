@@ -2294,13 +2294,16 @@ extension BlockchainService {
     }
 
     // Helper to find the witness commitment output index in a coinbase transaction per BIP141.
+    // As in Bitcoin Core's GetWitnessCommitmentIndex, the last commitment found wins: a block may carry
+    // several, and everything before the last is ignored.
     private func witnessCommitmentOutputIndex(in coinbase: Transaction) -> Int? {
+        var commitmentIndex: Int?
         for (i, out) in coinbase.outs.enumerated() {
             if out.script.isWitnessCommitment {
-                return i
+                commitmentIndex = i
             }
         }
-        return nil
+        return commitmentIndex
     }
 }
 
