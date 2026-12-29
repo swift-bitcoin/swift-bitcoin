@@ -20,7 +20,7 @@ let package = Package(
         .iOS(.v27),
         .tvOS(.v27),
         .visionOS(.v27),
-        //.watchOS(.v26),
+        .watchOS(.v27),
     ],
     products: [
         .library(name: "Bitcoin", targets: ["Bitcoin"]),
