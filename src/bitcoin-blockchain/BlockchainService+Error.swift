@@ -45,6 +45,10 @@ public enum BlockchainError: Error, Equatable, Sendable {
     case coinbaseTransactionOverspends
     /// The block's merkle root doesn't match its transactions.
     case wrongMerkleRoot
+    /// The block's transaction list is mutated (CVE-2012-2459): duplicates paired in the merkle tree produce
+    /// the same root as the honest list. The header is not at fault, so it stays valid and another — honest —
+    /// copy of the block may still be accepted.
+    case mutatedMerkleRoot
     /// The block has no transactions, or it weighs more than ``BitcoinBase/Block/maxWeight`` without witnesses.
     case badBlockSize
     /// The block's signature operation cost is over the limit.

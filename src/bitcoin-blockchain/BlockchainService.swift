@@ -8,6 +8,7 @@ public import struct BitcoinBase.Block
 public import struct BitcoinBase.BlockHash
 public import struct BitcoinBase.Chainwork
 public import struct BitcoinBase.Hash256 // Internal
+public import struct BitcoinBase.MerkleRoot // Internal
 public import struct BitcoinBase.Outpoint
 public import struct BitcoinBase.Script
 public import struct BitcoinBase.ScriptConfig // Internal
@@ -2008,8 +2009,14 @@ extension BlockchainService {
             try checkSignetBlockSolution(block, challenge: challengeScript)
         }
 
-        // Verify merkle root
-        let expectedMerkleRoot = calculateMerkleRoot(block.txs)
+        // Verify merkle root, checking for mutation (CVE-2012-2459): a list with duplicated transactions can
+        // have the same merkle root as the honest one. As in Bitcoin Core's CheckBlock (`bad-txns-duplicate`),
+        // the body is rejected without marking the header invalid, so the honest block is still accepted later.
+        let (expectedMerkleRoot, isMutated) = MerkleRoot.compute(transactionIdentifiers: block.txs.map(\.id))
+        guard !isMutated else {
+            logger.error("Mutated merkle root")
+            throw .mutatedMerkleRoot
+        }
         guard block.merkleRoot == expectedMerkleRoot else {
             logger.error("Wrong merkle root")
             throw .wrongMerkleRoot
@@ -2299,7 +2306,14 @@ extension BlockchainService {
         var maybeNext: BlockRef? = await nextBlockToValidate()
         while let next = maybeNext {
             currentlyValidating = next.header.id
-            try await connectBlock(next)
+            do {
+                try await connectBlock(next)
+            } catch {
+                // Clear the latch on failure: leaving it set would make every later `processBlock()` return
+                // early, silently stopping validation of the whole chain — across restarts, too.
+                currentlyValidating = nil
+                throw error
+            }
             guard !Task.isCancelled else {
                 break // Break while-loop otherwise could be stuck trying to connect same block over and over
             }

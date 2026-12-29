@@ -92,9 +92,6 @@ extension Transaction.Input.Sequence {
     /// The longest relative lock time in time: 65,535 × 512 seconds, about 388 days.
     public static let maxLocktimeSeconds = Self(unchecked: locktimeClockFlag | locktimeMask)
 
-    /// BIP112
-    static let maxCSVArgument = 0x01_8000_0000 // 3 << 31
-
     private static let locktimeMask = 0xffff
     private static let locktimeClockFlag = 0x400000 // 1 << 22
     private static let locktimeDisableFlag = 0x8000_0000 // 1 << 31

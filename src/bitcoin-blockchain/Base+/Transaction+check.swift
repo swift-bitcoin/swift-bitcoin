@@ -628,10 +628,12 @@ public enum PolicyViolation: Swift.Error, Equatable {
 private func witnessSigops(witnessVersion: Int, witnessProgram: [UInt8], witnessStack: [[UInt8]]) -> Int {
     // size_t static WitnessSigOps(int witversion, const std::vector<unsigned char>& witprogram, const CScriptWitness& witness)
     if witnessVersion == 0 {
-        if witnessProgram.count == SHA256.Digest.byteCount /* WITNESS_V0_KEYHASH_SIZE */ {
+        // A pay-to-witness-public-key-hash program: a single signature operation.
+        if witnessProgram.count == Hash160.Digest.byteCount /* WITNESS_V0_KEYHASH_SIZE */ {
             return 1
         }
-        if witnessProgram.count == Hash160.Digest.byteCount /* WITNESS_V0_SCRIPTHASH_SIZE */,
+        // A pay-to-witness-script-hash program: the witness script's own signature operations.
+        if witnessProgram.count == SHA256.Digest.byteCount /* WITNESS_V0_SCRIPTHASH_SIZE */,
             let lastStackElement = witnessStack.last, let subScript = try? Script(lastStackElement)
         {
             return subScript.sigopCount(accurate: true)
