@@ -50,6 +50,10 @@ package struct ScriptRuntime {
     /// Sigops limit The sigops in tapscripts do not count towards the block-wide limit of 80000 (weighted). Instead, there is a per-script sigops budget. The budget equals 50 + the total serialized size in bytes of the transaction input's witness (including the CompactSize prefix). Executing a signature opcode (OP_CHECKSIG, OP_CHECKSIGVERIFY, or OP_CHECKSIGADD) with a non-empty signature decrements the budget by 50. If that brings the budget below zero, the script fails immediately. Signature opcodes with unknown public key type and non-empty signature are also counted.
     var sigopBudget = 0
 
+    /// BIP342: Whether an `OP_SUCCESSx` opcode made the last run tapscript succeed before executing, skipping
+    /// the final stack check.
+    package private(set) var tapscriptSucceeded = false
+
     /// Support for `OP_CHECKSIG` and `OP_CHECKSIGVERIFY`.
     var lastCodeSeparatorOffset = Int?.none
 
@@ -122,25 +126,27 @@ package struct ScriptRuntime {
             throw ScriptError.scriptSizeLimitExceeded
         }
 
-        // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains. It is extended to also apply to the size of initial stack.
-        if (sigVersion != .base && sigVersion != .witnessV0) && stack.count > Script.maxStackElements {
-            throw ScriptError.initialStackLimitExceeded
+        // BIP342: `OP_SUCCESS` — Bitcoin Core's `ExecuteWitnessScript` scans for it before anything else, so it
+        // overrides even the initial stack limits, and the final stack check doesn't apply afterwards.
+        if sigVersion == .witnessV1 {
+            if script.ops.contains(where: { if case .success(_) = $0 { true } else { false } }) {
+                if config.contains(.discourageOpSuccess) {
+                    throw ScriptError.disallowedOpSuccess
+                }
+                tapscriptSucceeded = true
+                return // Do not run the script.
+            }
+
+            // BIP342: Stack + altstack element count limit The existing limit of 1000 elements in the stack and altstack together after every executed opcode remains. It is extended to also apply to the size of initial stack.
+            if stack.count > Script.maxStackElements {
+                throw ScriptError.initialStackLimitExceeded
+            }
         }
 
         // BIP141: The witnessScript is deserialized, and executed after normal script evaluation with the remaining witness stack (≤ 520 bytes for each stack item).
         // BIP342: Stack element size limit The existing limit of maximum 520 bytes per stack element remains, both in the initial stack and in push opcodes.
         guard sigVersion == .base || stack.allSatisfy({ $0.count <= Script.maxStackElementSize }) else {
             throw ScriptError.initialStackMaxElementSizeExceeded
-        }
-
-        // BIP342: `OP_SUCCESS`
-        if sigVersion != .base && sigVersion != .witnessV0
-            && script.ops.contains(where: { if case .success(_) = $0 { true } else { false } })
-        {
-            if config.contains(.discourageOpSuccess) {
-                throw ScriptError.disallowedOpSuccess
-            }
-            return // Do not run the script.
         }
 
         for op in script.ops {
@@ -175,6 +181,7 @@ package struct ScriptRuntime {
         opIndex = copy.opIndex
         nonPushOps = copy.nonPushOps
         sigopBudget = copy.sigopBudget
+        tapscriptSucceeded = copy.tapscriptSucceeded
         lastCodeSeparatorOffset = copy.lastCodeSeparatorOffset
         lastCodeSeparatorIndex = copy.lastCodeSeparatorIndex
         altStack = copy.altStack

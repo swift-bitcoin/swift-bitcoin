@@ -302,6 +302,9 @@ extension Transaction {
         try runtime.run(
             tapscript, stack: stack, sigVersion: .witnessV1, leafVersion: leafVersion, tapLeafHash: tapLeafHash)
 
+        // An `OP_SUCCESSx` opcode made the script succeed before executing (BIP342): no final stack check applies.
+        if runtime.tapscriptSucceeded { return }
+
         // If the execution results in anything but exactly one element on the stack which evaluates to true with CastToBool(), fail.
         guard runtime.stack.count == 1, let last = runtime.stack.last, ScriptBool(last).value else {
             throw ScriptError.falseReturned
