@@ -24,7 +24,8 @@ extension ScriptRuntime {
         guard let top = stack.last else {
             throw ScriptError.missingStackArgument
         }
-        if top.isEmpty {
+        // Bitcoin Core casts to bool, so non-empty encodings of zero (e.g. `0x00` or `0x80`) are not duplicated.
+        if !ScriptBool(top).value {
             return
         }
         try opDup()
