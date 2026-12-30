@@ -1,14 +1,16 @@
-import ArgumentParser
-import JSONRPC
+#if Server // Requires swift-nio/swift-lmdb (DB/Node/Chain functionality), gated by the Server trait: unavailable on WebAssembly.
+    import ArgumentParser
+    import JSONRPC
 
-struct GetMempool: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
-        abstract: GetMempoolRPC.description
-    )
+    struct GetMempool: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: GetMempoolRPC.description
+        )
 
-    @OptionGroup var parent: Node
+        @OptionGroup var parent: Node
 
-    mutating func run() async throws {
-        try await sendRPC(host: parent.host, port: parent.resolvedPort, request: JSONRPCRequest(.getMempool))
+        mutating func run() async throws {
+            try await sendRPC(host: parent.host, port: parent.resolvedPort, request: JSONRPCRequest(.getMempool))
+        }
     }
-}
+#endif

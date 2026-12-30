@@ -12,9 +12,15 @@ public struct TapscriptExtension: Equatable, Sendable {
     ///     counting every operation from 0, or `nil` if none ran.
     /// - Returns: `nil` unless `codeSeparatorPosition` fits 32 bits.
     public init?(tapLeafHash: TapLeafHash, codeSeparatorPosition: Int? = nil) {
-        let position = codeSeparatorPosition ?? Int(UInt32.max)
-        guard (0...Int(UInt32.max)).contains(position) else { return nil }
-        self.init(tapLeafHash: tapLeafHash.bytes, keyVersion: 0, codesepPos: UInt32(position))
+        // The no-code-separator sentinel is `0xffffffff`, beyond 32-bit `Int`'s range.
+        let codesepPos: UInt32
+        if let codeSeparatorPosition {
+            guard let position = UInt32(exactly: codeSeparatorPosition) else { return nil }
+            codesepPos = position
+        } else {
+            codesepPos = .max
+        }
+        self.init(tapLeafHash: tapLeafHash.bytes, keyVersion: 0, codesepPos: codesepPos)
     }
 
     package init(tapLeafHash: Span<UInt8>, keyVersion: UInt8 = 0, codesepPos: UInt32 = 0xffff_ffff) {

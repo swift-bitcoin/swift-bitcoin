@@ -50,10 +50,10 @@ extension PartiallySignedTransaction {
         let requiring = ins.filter { $0.requiredTimeLocktime != nil || $0.requiredHeightLocktime != nil }
         guard !requiring.isEmpty else { return fallback ?? .disabled }
         if requiring.allSatisfy({ $0.requiredHeightLocktime != nil }) {
-            return .init(unchecked: requiring.compactMap(\.requiredHeightLocktime?.rawValue).max()!)
+            return .init(unchecked: requiring.compactMap(\.requiredHeightLocktime?.rawValue32).max()!)
         }
         if requiring.allSatisfy({ $0.requiredTimeLocktime != nil }) {
-            return .init(unchecked: requiring.compactMap(\.requiredTimeLocktime?.rawValue).max()!)
+            return .init(unchecked: requiring.compactMap(\.requiredTimeLocktime?.rawValue32).max()!)
         }
         throw .indeterminateLocktime
     }

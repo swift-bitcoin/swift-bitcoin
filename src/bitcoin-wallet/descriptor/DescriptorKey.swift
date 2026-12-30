@@ -47,16 +47,28 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     /// The key: hex, WIF or extended.
     public let key: Key
     /// The derivation steps after an extended key, with the hardened bit (2³¹) set on hardened steps; a step with
-    /// more than one value is a multipath tuple.
-    let steps: [[Int]]
+    /// more than one value is a multipath tuple. The raw steps span the full `UInt32` range, so they're stored in
+    /// 32 bits whatever the platform's `Int` width.
+    let steps: [[UInt32]]
     /// Whether the derivation ends with a wildcard, and of which kind.
     public let wildcard: Wildcard
     /// Whether hardened steps are written `'` rather than `h`.
     let apostrophe: Bool
 
-    private static let hardenedBit = 1 << 31
+    /// The hardened bit (2³¹) of a raw step. A `UInt32` constant: `1 << 31` as an `Int` doesn't fit the 32-bit
+    /// `Int` of platforms such as wasm32.
+    private static let hardenedBit: UInt32 = 0x8000_0000
 
-    init(origin: DerivationPath?, key: Key, steps: [[Int]] = [], wildcard: Wildcard = .none, apostrophe: Bool = false) {
+    /// Whether `index` is a valid unhardened step index (`0 ≤ index < 2³¹`), checked through `UInt32` so the
+    /// bound holds on 32-bit platforms too.
+    private static func isUnhardened(_ index: Int) -> Bool {
+        guard let raw = UInt32(exactly: index) else { return false }
+        return raw < hardenedBit
+    }
+
+    init(
+        origin: DerivationPath?, key: Key, steps: [[UInt32]] = [], wildcard: Wildcard = .none, apostrophe: Bool = false
+    ) {
         self.origin = origin
         self.key = key
         self.steps = steps
@@ -106,7 +118,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         }
         guard let extended = try? ExtendedKey(encoded) else { throw .invalidKey }
         key = .extended(extended)
-        var steps = [[Int]]()
+        var steps = [[UInt32]]()
         var wildcard = Wildcard.none
         for (i, part) in parts.dropFirst().enumerated() {
             let isLast = i == parts.count - 2
@@ -116,7 +128,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
                 // One tuple per key, of distinct values.
                 guard !steps.contains(where: { $0.count > 1 }) else { throw .invalidKey }
                 let values = part.dropFirst().dropLast().split(separator: ";", omittingEmptySubsequences: false)
-                var tuple = [Int]()
+                var tuple = [UInt32]()
                 for value in values { tuple.append(try Self.step(value)) }
                 guard tuple.count >= 2, Set(tuple).count == tuple.count else { throw .invalidKey }
                 steps.append(tuple)
@@ -142,14 +154,14 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     private static func origin(_ text: Substring) throws(DescriptorError) -> DerivationPath {
         let parts = text.split(separator: "/", omittingEmptySubsequences: false)
         guard let fingerprint = Fingerprint(String(parts[0])) else { throw .invalidKey }
-        var indices = [Int]()
+        var indices = [UInt32]()
         for part in parts.dropFirst() { indices.append(try step(part)) }
         return DerivationPath(
             fingerprint: fingerprint, indices: indices)
     }
 
     /// `NUM`, `NUMh` or `NUM'`, below 2³¹.
-    private static func step(_ text: Substring) throws(DescriptorError) -> Int {
+    private static func step(_ text: Substring) throws(DescriptorError) -> UInt32 {
         var digits = text
         var hardened = false
         if let last = digits.last, last == "h" || last == "'" {
@@ -157,7 +169,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
             hardened = true
         }
         guard !digits.isEmpty, digits.allSatisfy(\.isASCII), digits.allSatisfy(\.isNumber),
-            let n = Int(digits), n < hardenedBit
+            let n = UInt32(digits), n < hardenedBit
         else { throw .invalidKey }
         return hardened ? n | hardenedBit : n
     }
@@ -197,7 +209,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         return text
     }
 
-    private func step(_ index: Int) -> String {
+    private func step(_ index: UInt32) -> String {
         index & Self.hardenedBit == 0 ? "\(index)" : "\(index & ~Self.hardenedBit)" + (apostrophe ? "'" : "h")
     }
 
@@ -227,14 +239,15 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     /// - Precondition: The key has a single path, and `index` is below 2³¹.
     public func derived(at index: Int) -> DescriptorKey {
         precondition(!isMultipath, "Use singlePathKeys to choose a path first")
-        precondition(index >= 0 && index < Self.hardenedBit)
+        precondition(Self.isUnhardened(index))
         guard isRanged else { return self }
-        let step = wildcard == .hardened ? index | Self.hardenedBit : index
+        let rawIndex = UInt32(index) // Safe: validated unhardened above.
+        let step = wildcard == .hardened ? rawIndex | Self.hardenedBit : rawIndex
         return DescriptorKey(origin: origin, key: key, steps: steps + [[step]], apostrophe: apostrophe)
     }
 
     /// The derivation steps after the key, for a single-path key that isn't ranged.
-    private var path: [Int]? {
+    private var path: [UInt32]? {
         guard !isRanged, !isMultipath else { return nil }
         return steps.map { $0[0] }
     }
@@ -284,7 +297,7 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
     public var keySource: DerivationPath? {
         guard let path else { return nil }
         let fingerprint: Fingerprint
-        var indices: [Int]
+        var indices: [UInt32]
         if let origin {
             fingerprint = origin.fingerprint
             indices = origin.indices

@@ -130,7 +130,9 @@ public struct Satisfier: MiniscriptSatisfier, Sendable {
     public func checkAfter(_ n: Int) -> Bool {
         guard let locktime, let required = Transaction.Locktime(rawValue: n) else { return false }
         if let height = required.blockHeight { return locktime.blockHeight.map { height <= $0 } ?? false }
-        if let time = required.secondsSince1970 { return locktime.secondsSince1970.map { time <= $0 } ?? false }
+        if let time = required.secondsSince1970Value {
+            return locktime.secondsSince1970Value.map { time <= $0 } ?? false
+        }
         return false
     }
 }

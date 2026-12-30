@@ -17,7 +17,7 @@ public import struct BitcoinCrypto.BinarySizeCounter
 public struct DerivationPath: Hashable, Sendable, LosslessStringConvertible {
     /// A step of a derivation: a child index, hardened or not.
     public struct Step: Hashable, Sendable, ExpressibleByIntegerLiteral, CustomStringConvertible {
-        /// The child index, without the hardened bit.
+        /// The child index, without the hardened bit. Below 2³¹, so it fits any platform's `Int`.
         public let index: Int
 
         /// Whether the step derives the hardened child.
@@ -27,7 +27,7 @@ public struct DerivationPath: Hashable, Sendable, LosslessStringConvertible {
         ///
         /// - Precondition: `0 ≤ index < 2³¹`.
         public init(_ index: Int, hardened: Bool = false) {
-            precondition(index >= 0 && index < DerivationPath.hardenedBit)
+            precondition(DerivationPath.isUnhardened(index))
             self.index = index
             isHardened = hardened
         }
@@ -40,19 +40,29 @@ public struct DerivationPath: Hashable, Sendable, LosslessStringConvertible {
         /// An unhardened step, as in `[.hardened(84), 0, 5]`.
         public init(integerLiteral index: Int) { self.init(index) }
 
-        /// The step with the hardened bit (2³¹) set when it's hardened, as BIP32 serializes it.
-        init(rawValue: Int) {
-            self.init(rawValue & ~DerivationPath.hardenedBit, hardened: rawValue & DerivationPath.hardenedBit != 0)
+        /// The step with the hardened bit (2³¹) set when it's hardened, as BIP32 serializes it: the full `UInt32`
+        /// range, stored in 32 bits whatever the platform's `Int` width.
+        init(rawValue: UInt32) {
+            self.init(Int(rawValue & ~DerivationPath.hardenedBit), hardened: rawValue & DerivationPath.hardenedBit != 0)
         }
 
         /// The step with the hardened bit (2³¹) set when it's hardened, as BIP32 serializes it.
-        var rawValue: Int { isHardened ? index | DerivationPath.hardenedBit : index }
+        var rawValue: UInt32 { isHardened ? UInt32(index) | DerivationPath.hardenedBit : UInt32(index) }
 
         /// The index, followed by `h` when hardened: `84h`.
         public var description: String { isHardened ? "\(index)h" : "\(index)" }
     }
 
-    static let hardenedBit = 1 << 31
+    /// The hardened bit (2³¹) of a raw index. A `UInt32` constant: `1 << 31` as an `Int` doesn't fit the 32-bit
+    /// `Int` of platforms such as wasm32.
+    static let hardenedBit: UInt32 = 0x8000_0000
+
+    /// Whether `index` is a valid unhardened child index (`0 ≤ index < 2³¹`), checked through `UInt32` so the
+    /// bound holds on 32-bit platforms too.
+    static func isUnhardened(_ index: Int) -> Bool {
+        guard let raw = UInt32(exactly: index) else { return false }
+        return raw < hardenedBit
+    }
 
     /// Creates a key origin from the fingerprint of the key the derivation starts from, and its steps.
     public init(fingerprint: Fingerprint, steps: [Step] = []) {
@@ -61,7 +71,7 @@ public struct DerivationPath: Hashable, Sendable, LosslessStringConvertible {
     }
 
     /// Creates a key origin from steps with the hardened bit (2³¹) set on hardened ones.
-    package init(fingerprint: Fingerprint, indices: [Int]) {
+    package init(fingerprint: Fingerprint, indices: [UInt32]) {
         self.fingerprint = fingerprint
         self.indices = indices
     }
@@ -76,10 +86,10 @@ public struct DerivationPath: Hashable, Sendable, LosslessStringConvertible {
             var digits = part
             let hardened = digits.last == "h" || digits.last == "'"
             if hardened { digits = digits.dropLast() }
-            guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), let index = Int(digits),
+            guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), let index = UInt32(digits),
                 index < Self.hardenedBit
             else { return nil }
-            steps.append(Step(index, hardened: hardened))
+            steps.append(Step(Int(index), hardened: hardened))
         }
         self.init(fingerprint: fingerprint, steps: steps)
     }
@@ -87,8 +97,9 @@ public struct DerivationPath: Hashable, Sendable, LosslessStringConvertible {
     /// The fingerprint of the key the derivation starts from, usually a master key.
     public let fingerprint: Fingerprint
 
-    /// The steps, with the hardened bit (2³¹) set on hardened ones, as BIP32 and BIP174 serialize them.
-    package let indices: [Int]
+    /// The steps, with the hardened bit (2³¹) set on hardened ones, as BIP32 and BIP174 serialize them: the full
+    /// `UInt32` range, stored in 32 bits whatever the platform's `Int` width.
+    package let indices: [UInt32]
 
     /// The steps from the key with ``fingerprint`` to the derived key.
     public var steps: [Step] { indices.map(Step.init(rawValue:)) }
@@ -119,7 +130,7 @@ extension DerivationPath: BinaryCodable {
             }
             indicesRaw.append(indexElement)
         }
-        indices = indicesRaw.map { Int($0) }
+        indices = indicesRaw
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
@@ -129,7 +140,7 @@ extension DerivationPath: BinaryCodable {
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         fingerprint.encode(into: &out)
-        for i in indices.map(UInt32.init) {
+        for i in indices {
             out.append(i, as: UInt32.self, .littleEndian)
         }
     }

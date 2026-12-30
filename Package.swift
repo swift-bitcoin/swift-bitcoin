@@ -35,6 +35,14 @@ let package = Package(
         .executable(name: "bcnode", targets: ["BitcoinNode"]),
         .executable(name: "bcutil", targets: ["BitcoinUtility"]),
     ],
+    traits: [
+        .default(enabledTraits: ["Server"]),
+        .trait(
+            name: "Server",
+            description:
+                "The bcnode/bcutil executables and native-only dependencies: swift-nio, swift-lmdb, swift-otel, swift-system-metrics, swift-profile-recorder and swift-service-lifecycle. Enabled by default; disable with --disable-default-traits to build the library modules for platforms these do not support, such as WebAssembly/WASI."
+        ),
+    ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-distributed-tracing.git", from: "1.6.0"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.0.0"),
@@ -120,7 +128,7 @@ let package = Package(
             dependencies: [
                 "BitcoinBase",
                 "BitcoinCrypto",
-                .product(name: "LMDB", package: "swift-lmdb"),
+                .product(name: "LMDB", package: "swift-lmdb", condition: .when(traits: ["Server"])),
                 .product(name: "Tracing", package: "swift-distributed-tracing"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "Metrics", package: "swift-metrics"),
@@ -129,8 +137,8 @@ let package = Package(
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "_NIOFileSystem", package: "swift-nio"),
+                .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(name: "_NIOFileSystem", package: "swift-nio", condition: .when(traits: ["Server"])),
             ],
             path: "src/bitcoin-blockchain",
             swiftSettings: swiftSettings
@@ -228,7 +236,7 @@ let package = Package(
         .target(
             name: "NIOJSONRPC",
             dependencies: [
-                .product(name: "NIOCore", package: "swift-nio")
+                .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["Server"]))
             ],
             path: "src/nio-json-rpc",
             swiftSettings: swiftSettings
@@ -257,9 +265,10 @@ let package = Package(
                 "BitcoinBlockchain",
                 "BitcoinCrypto",
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOEmbedded", package: "swift-nio"),
-                .product(name: "NIOPosix", package: "swift-nio"),
+                // The tests below import swift-nio, which the Server trait gates: unavailable on WebAssembly.
+                .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(name: "NIOEmbedded", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(name: "NIOPosix", package: "swift-nio", condition: .when(traits: ["Server"])),
             ],
             path: "test/bitcoin-node",
             swiftSettings: swiftSettings
@@ -273,7 +282,8 @@ let package = Package(
                 "BitcoinBase",
                 "BitcoinCrypto",
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "_NIOFileSystem", package: "swift-nio"),
+                // Declared but never imported; _NIOFileSystem requires the Server trait.
+                .product(name: "_NIOFileSystem", package: "swift-nio", condition: .when(traits: ["Server"])),
             ],
             path: "test/bitcoin",
             swiftSettings: swiftSettings
@@ -311,7 +321,8 @@ let package = Package(
                 "BitcoinBase",
                 "BitcoinCrypto",
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
-                .product(name: "_NIOFileSystem", package: "swift-nio"),
+                // Declared but never imported; _NIOFileSystem requires the Server trait.
+                .product(name: "_NIOFileSystem", package: "swift-nio", condition: .when(traits: ["Server"])),
             ],
             path: "test/bitcoin-blockchain",
             swiftSettings: swiftSettings
@@ -446,20 +457,24 @@ let package = Package(
                 .product(name: "Tracing", package: "swift-distributed-tracing"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "Metrics", package: "swift-metrics"),
-                .product(name: "SystemMetrics", package: "swift-system-metrics"),
-                .product(name: "OTel", package: "swift-otel"),
-                .product(name: "ProfileRecorderServer", package: "swift-profile-recorder"),
+                .product(name: "SystemMetrics", package: "swift-system-metrics", condition: .when(traits: ["Server"])),
+                .product(name: "OTel", package: "swift-otel", condition: .when(traits: ["Server"])),
+                .product(
+                    name: "ProfileRecorderServer", package: "swift-profile-recorder",
+                    condition: .when(traits: ["Server"])),
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "Configuration", package: "swift-configuration"),
-                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
-                .product(name: "UnixSignals", package: "swift-service-lifecycle"),
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOPosix", package: "swift-nio"),
-                .product(name: "NIOFoundationEssentialsCompat", package: "swift-nio"),
-                .product(name: "NIOExtras", package: "swift-nio-extras"),
+                .product(
+                    name: "ServiceLifecycle", package: "swift-service-lifecycle", condition: .when(traits: ["Server"])),
+                .product(name: "UnixSignals", package: "swift-service-lifecycle", condition: .when(traits: ["Server"])),
+                .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(name: "NIOPosix", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(
+                    name: "NIOFoundationEssentialsCompat", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(name: "NIOExtras", package: "swift-nio-extras", condition: .when(traits: ["Server"])),
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
-                .product(name: "_NIOFileSystem", package: "swift-nio"),
+                .product(name: "_NIOFileSystem", package: "swift-nio", condition: .when(traits: ["Server"])),
             ],
             path: "src/bitcoin-node",
             resources: [.copy("dummy")],
@@ -476,14 +491,15 @@ let package = Package(
                 "BitcoinCrypto",
                 "NIOJSONRPC",
                 "JSONRPC",
-                .product(name: "LMDB", package: "swift-lmdb"),
+                .product(name: "LMDB", package: "swift-lmdb", condition: .when(traits: ["Server"])),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "Logging", package: "swift-log"),
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOPosix", package: "swift-nio"),
-                .product(name: "NIOFoundationEssentialsCompat", package: "swift-nio"),
-                .product(name: "_NIOFileSystem", package: "swift-nio"),
+                .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(name: "NIOPosix", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(
+                    name: "NIOFoundationEssentialsCompat", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(name: "_NIOFileSystem", package: "swift-nio", condition: .when(traits: ["Server"])),
             ],
             path: "src/bitcoin-utility",
             swiftSettings: swiftSettings

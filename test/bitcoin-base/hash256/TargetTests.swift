@@ -120,7 +120,7 @@ struct TargetTests {
             0x2201_0000, // 2 bytes at exponent 34
             0x2101_0000, // 3 bytes at exponent 33
             0x2300_00FF, // exponent 35
-            0xFF12_3456, // overflow
+            Int(truncatingIfNeeded: UInt32(0xFF12_3456)), // overflow
         ])
         func rejects(bits: Int) {
             #expect(Target(compact: bits) == nil)
@@ -135,18 +135,29 @@ struct TargetTests {
         }
     }
 
-    /// `compact` is an `Int`, like swift-bitcoin's header fields; `nBits` is still 32 bits.
+    /// `compact` is an `Int`, while the header's `nBits` and ``Target/compactBits`` are 32 bits.
     @Suite struct CompactAsInt {
-        @Test(arguments: [-1, Int(Int32.min), Int.min, 0x1_0000_0000, 0x1_1D00_FFFF, Int.max])
-        func outOfRangeIsInvalid(bits: Int) {
-            #expect(Target(compact: bits) == nil)
-            #expect(!BlockHash(Hash256.zero).satisfiesProofOfWork(compact: bits, powLimit: Fixtures.regtestPowLimit))
+        @Test func outOfRangeIsInvalid() {
+            // Values over 32-bit `Int`, inexpressible on platforms such as WebAssembly, only exist on 64-bit.
+            var bits: [Int] = [-1, Int(Int32.min), Int.min]
+            #if !arch(wasm32)
+                bits += [0x1_0000_0000, 0x1_1D00_FFFF, Int.max]
+            #endif
+            for bits in bits {
+                #expect(Target(compact: bits) == nil)
+                #expect(
+                    !BlockHash(Hash256.zero).satisfiesProofOfWork(compact: bits, powLimit: Fixtures.regtestPowLimit))
+            }
         }
 
         /// Not truncated: 0x1_1d00ffff isn't read as 0x1d00ffff.
+        /// The over-32-bit-`Int` value only exists on 64-bit platforms; on 32-bit `Int` (e.g. WebAssembly) there is
+        /// nothing to truncate.
         @Test func noTruncation() {
             #expect(Target(compact: 0x1D00_FFFF) != nil)
-            #expect(Target(compact: 0x1_1D00_FFFF) == nil)
+            #if !arch(wasm32)
+                #expect(Target(compact: 0x1_1D00_FFFF) == nil)
+            #endif
         }
 
         /// Every valid nBits is below 0x2300_0000, so `compact` fits even a 32-bit `Int`.
@@ -438,9 +449,15 @@ struct TargetTests {
             #expect(abs(difficulty / target.difficulty - 1) < 1e-12)
         }
 
-        @Test(arguments: [-1, 0x1_0000_0000, 0, 0x1d00_0000, 0xff00_0000])
-        func compactDifficultyRejects(bits: Int) {
-            #expect(Target.difficulty(compact: bits) == nil)
+        @Test func compactDifficultyRejects() {
+            #expect(Target.difficulty(compact: -1) == nil)
+            // Values over 32-bit `Int`, inexpressible on platforms such as WebAssembly, only exist on 64-bit.
+            #if !arch(wasm32)
+                #expect(Target.difficulty(compact: 0x1_0000_0000) == nil)
+                #expect(Target.difficulty(compact: 0xff00_0000) == nil)
+            #endif
+            #expect(Target.difficulty(compact: 0) == nil)
+            #expect(Target.difficulty(compact: 0x1d00_0000) == nil)
         }
 
         @Test func harderTargetsHaveHigherDifficulty() {

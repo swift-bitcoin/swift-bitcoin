@@ -21,10 +21,26 @@ public struct Block: Equatable, Sendable {
         version: Int = Self.versionBitsTopBits, previous: BlockHash, merkleRoot: MerkleRoot, time: Date = .now,
         compactTarget: Int, nonce: Int = 0, txs: [Transaction] = []
     ) {
+        guard let compactTarget32 = UInt32(exactly: compactTarget), let nonce32 = UInt32(exactly: nonce) else {
+            return nil
+        }
+        self.init(
+            version: version, previous: previous, merkleRoot: merkleRoot, time: time,
+            compactTarget: compactTarget32, nonce: nonce32, txs: txs)
+    }
+
+    /// Creates a block from its header fields and transactions.
+    ///
+    /// The header's time has a precision of one second, so `time` is rounded down to the second.
+    ///
+    /// - Returns: `nil` unless each header field fits its encoding: `version` in `Int32`'s range and `time` from
+    ///   1970 to `UInt32.max` seconds later.
+    public init?(
+        version: Int = Self.versionBitsTopBits, previous: BlockHash, merkleRoot: MerkleRoot, time: Date = .now,
+        compactTarget: UInt32, nonce: UInt32 = 0, txs: [Transaction] = []
+    ) {
         let seconds = time.timeIntervalSince1970.rounded(.down)
-        let uint32Range = 0...Int(UInt32.max)
-        guard (Int(Int32.min)...Int(Int32.max)).contains(version), seconds >= 0, seconds <= Double(UInt32.max),
-            uint32Range.contains(compactTarget), uint32Range.contains(nonce)
+        guard (Int(Int32.min)...Int(Int32.max)).contains(version), seconds >= 0, seconds <= Double(UInt32.max)
         else { return nil }
         self.init(
             unchecked: version, previous: previous, merkleRoot: merkleRoot, time: Date(timeIntervalSince1970: seconds),
@@ -32,8 +48,8 @@ public struct Block: Equatable, Sendable {
     }
 
     package init(
-        unchecked version: Int, previous: BlockHash, merkleRoot: MerkleRoot, time: Date, compactTarget: Int, nonce: Int,
-        txs: [Transaction]
+        unchecked version: Int, previous: BlockHash, merkleRoot: MerkleRoot, time: Date, compactTarget: UInt32,
+        nonce: UInt32, txs: [Transaction]
     ) {
         self.version = version
         self.previous = previous
@@ -61,10 +77,14 @@ public struct Block: Equatable, Sendable {
     ///
     /// It's kept as is, because the block hash covers these exact bits, and a block whose bits don't encode a valid
     /// target still has to decode to be rejected. Use ``target`` for the target itself.
-    public private(set) var compactTarget: Int
+    ///
+    /// Stored in 32 bits whatever the platform's `Int`, as real blocks' bits are beyond 32-bit `Int`'s range.
+    public private(set) var compactTarget: UInt32
 
     /// The number miners vary to find a block hash that meets the target.
-    public private(set) var nonce: Int
+    ///
+    /// Stored in 32 bits whatever the platform's `Int`, as real blocks' nonces are beyond 32-bit `Int`'s range.
+    public private(set) var nonce: UInt32
 
     /// The block's transactions, starting with the coinbase. Empty for a header alone.
     public var txs: [Transaction]
@@ -145,7 +165,7 @@ extension Block: BinaryCodable {
         case signet
 
         /// For block and undo file storage.
-        case file(magicBytes: Int)
+        case file(magicBytes: UInt32)
     }
 
     package init(parsing input: inout ParserSpan, format: BinaryFormat?) throws {
@@ -155,8 +175,8 @@ extension Block: BinaryCodable {
             let previous = try BlockHash(parsing: &input)
             let merkleRoot = try MerkleRoot(parsing: &input)
             let time = Date(timeIntervalSince1970: Double(try UInt32(parsingLittleEndian: &input)))
-            let compactTarget = Int(try UInt32(parsingLittleEndian: &input))
-            let nonce = Int(try UInt32(parsingLittleEndian: &input))
+            let compactTarget = try UInt32(parsingLittleEndian: &input)
+            let nonce = try UInt32(parsingLittleEndian: &input)
 
             let txs: [Transaction] =
                 if format == .headerOnly {
@@ -170,7 +190,7 @@ extension Block: BinaryCodable {
                 nonce: nonce, txs: txs)
         case .signet: throw BinaryDecodingError.invalidData("The signet format is for encoding only")
         case .file(let magicBytes):
-            let magic = Int(try UInt32(parsingLittleEndian: &input))
+            let magic = try UInt32(parsingLittleEndian: &input)
             guard magic == magicBytes else {
                 throw BinaryDecodingError.invalidMessageStart
             }
@@ -190,8 +210,8 @@ extension Block: BinaryCodable {
             //out.append(contentsOf: merkleRoot)
             merkleRoot.encode(into: &out)
             out.append(UInt32(time.timeIntervalSince1970), as: UInt32.self, .littleEndian)
-            out.append(UInt32(compactTarget), as: UInt32.self, .littleEndian)
-            out.append(UInt32(nonce), as: UInt32.self, .littleEndian)
+            out.append(compactTarget, as: UInt32.self, .littleEndian)
+            out.append(nonce, as: UInt32.self, .littleEndian)
             if format != .headerOnly {
                 try txs.encode(into: &out, format: format == .noWitness ? (nil, .noWitness) : nil)
             }
@@ -203,7 +223,7 @@ extension Block: BinaryCodable {
             merkleRoot.encode(into: &out)
             out.append(UInt32(time.timeIntervalSince1970), as: UInt32.self, .littleEndian)
         case .file(let magicBytes):
-            out.append(UInt32(magicBytes), as: UInt32.self, .littleEndian)
+            out.append(magicBytes, as: UInt32.self, .littleEndian)
             out.append(UInt32(binarySize), as: UInt32.self, .littleEndian)
             try encode(into: &out)
         }

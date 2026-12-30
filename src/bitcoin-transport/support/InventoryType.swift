@@ -11,7 +11,7 @@ public struct InventoryType: RawRepresentable, Hashable, Sendable {
     ///
     /// - Precondition: `rawValue` fits in 32 bits, as it must on the wire.
     public init(rawValue: Int) {
-        precondition(UInt32(exactly: rawValue) != nil, "An inventory type has 32 bits.")
+        precondition(UInt32(exactly: rawValue) != nil || Int.bitWidth == 32, "An inventory type has 32 bits.")
         self.rawValue = rawValue
     }
 
@@ -58,7 +58,8 @@ public struct InventoryType: RawRepresentable, Hashable, Sendable {
 
 extension InventoryType: BinaryCodable {
     package init(parsing input: inout ParserSpan, format: Never?) throws {
-        self.init(rawValue: Int(try UInt32(parsingLittleEndian: &input)))
+        // On 32-bit platforms the wire value can exceed `Int.max`; keep its bit pattern so encoding round-trips.
+        self.rawValue = Int(truncatingIfNeeded: try UInt32(parsingLittleEndian: &input))
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
@@ -66,6 +67,6 @@ extension InventoryType: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt32(rawValue), as: UInt32.self, .littleEndian)
+        out.append(UInt32(truncatingIfNeeded: rawValue), as: UInt32.self, .littleEndian)
     }
 }

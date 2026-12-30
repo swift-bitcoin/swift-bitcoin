@@ -134,7 +134,16 @@ public enum PolicyError: Error, Equatable, Sendable {
 
 /// A recursive descent parser, limited in depth: policies are small, and the compiler is exponential in depth anyway.
 struct PolicyParser {
-    static let maxDepth = 256
+    /// On WebAssembly the call stack is too small to hold 256 nested parses — nor to then print one that deep: the
+    /// limit there is lower, deep enough for any real policy, so parsing a too-deep one still fails with
+    /// ``PolicyError/tooDeep`` instead of trapping.
+    static let maxDepth: Int = {
+        #if arch(wasm32)
+            32
+        #else
+            256
+        #endif
+    }()
 
     init(_ characters: [Unicode.Scalar]) { self.characters = characters }
 

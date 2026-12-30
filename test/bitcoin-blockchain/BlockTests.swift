@@ -55,7 +55,7 @@ struct BlockTests {
 
         // Short transaction ID
         // TODO-018: Replace self-derived block IDs with known-good vectors
-        let expectedShortTxID = 0x774F_7D6E_DA21 // 0x00005b073a0c72eb
+        let expectedShortTxID: UInt64 = 0x774F_7D6E_DA21 // 0x00005b073a0c72eb
         #expect(genesisBlock.shortTransactionIDs(nonce: 0, dropIndices: [])[0] == expectedShortTxID)
     }
 

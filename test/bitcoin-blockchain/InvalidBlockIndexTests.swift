@@ -47,7 +47,7 @@ struct InvalidBlockIndexTests {
         let root = MerkleRoot(transactionIdentifiers: badTxs.map(\.id))
         let params = ConsensusParams.swiftTesting
         var mined: Block?
-        for nonce in 0... {
+        for nonce in UInt32(0)... {
             guard
                 let candidate = Block(
                     version: honest2.version, previous: honest2.previous, merkleRoot: root, time: honest2.time,
@@ -71,7 +71,7 @@ struct InvalidBlockIndexTests {
         }
 
         var minedHeader: Block?
-        for nonce in 0... {
+        for nonce in UInt32(0)... {
             guard
                 let candidate = Block(
                     version: bad2.version, previous: bad2.id, merkleRoot: bad2.merkleRoot, time: bad2.time,

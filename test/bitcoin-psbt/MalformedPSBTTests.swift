@@ -179,8 +179,37 @@ struct MalformedPSBTTests {
         #expect(throws: PartiallySignedTransactionError.invalidValue(.global(.version))) {
             try PartiallySignedTransaction(fiveBytes)
         }
-        let unknown = try Self.psbt(global: Self.record(0xfb, value: [7, 0, 0, 0]))
-        #expect(throws: PartiallySignedTransactionError.unsupportedVersion) { try PartiallySignedTransaction(unknown) }
+        for unknownVersion in [[7, 0, 0, 0], [0xff, 0xff, 0xff, 0x80]] as [[UInt8]] {
+            let unknown = try Self.psbt(global: Self.record(0xfb, value: unknownVersion))
+            #expect(throws: PartiallySignedTransactionError.unsupportedVersion) {
+                try PartiallySignedTransaction(unknown)
+            }
+        }
+    }
+
+    @Test("A required time lock time past 2038 parses and round-trips (BIP370)") func post2038RequiredTimeLocktime()
+        throws
+    {
+        let locktime = Transaction.Locktime(rawValue32: 0x8000_0000)
+        let psbt = try PartiallySignedTransaction(
+            ins: [.init(outpoint: .coinbase, requiredTimeLocktime: locktime)])
+        let data = psbt.data
+        let parsed = try PartiallySignedTransaction(data)
+        #expect(parsed.ins[0].requiredTimeLocktime?.rawValue32 == 0x8000_0000)
+        #expect(parsed.data == data)
+    }
+
+    @Test("An out-of-range output index throws instead of trapping") func outOfRangeOutputIndex() throws {
+        let previous = Transaction(
+            ins: [.init(outpoint: .coinbase)],
+            outs: [.init(value: 1000, script: .payToWitnessPubkeyHash(SecretKey().publicKey))])
+        let outpoint = Outpoint(tx: previous.id, out32: .max)
+        let psbt = try PartiallySignedTransaction(
+            ins: [.init(outpoint: outpoint, previousTransaction: previous)])
+        #expect(throws: PartiallySignedTransactionError.previousTransactionMissingOutput) {
+            try psbt.checkForSigning(input: 0)
+        }
+        #expect(throws: PartiallySignedTransactionError.previousTransactionMissingOutput) { try psbt.fee }
     }
 
     @Test("Bytes after the last output map") func extraDataAfterOutputMaps() throws {

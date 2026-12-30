@@ -11,7 +11,7 @@ struct ValidTxTests {
         for vector in testVectors {
             let tx = try Transaction(vector.serializedTx)
             let prevouts = vector.prevouts.map { prevout in
-                TransactionOutput(value: Amount(satoshis: prevout.amount), script: Script(prevout.ops))
+                TransactionOutput(value: Amount(rawValue: prevout.amount), script: Script(prevout.ops))
             }
             #expect(throws: Never.self) {
                 try tx.check()
@@ -50,7 +50,8 @@ private struct TestVector {
     struct Prevout {
         let txID: [UInt8]
         let outIndex: Int
-        let amount: Int
+        /// Satoshis as a 64-bit value: some test vectors exceed 32-bit `Int` on platforms such as WebAssembly.
+        let amount: Int64
         let ops: [Script.Operation]
     }
 

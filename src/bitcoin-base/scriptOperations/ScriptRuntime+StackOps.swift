@@ -121,7 +121,9 @@ extension ScriptRuntime {
 
     /// The item n back in the stack is copied to the top.
     mutating func opPick() throws(ScriptError) {
-        let n = try getUnaryNumericParam().value
+        guard let n = Int(exactly: try getUnaryNumericParam().value) else {
+            throw ScriptError.invalidStackOperation
+        }
         guard n >= 0 && n < stack.count else {
             throw ScriptError.invalidStackOperation
         }
@@ -131,7 +133,9 @@ extension ScriptRuntime {
 
     /// The item n back in the stack is moved to the top.
     mutating func opRoll() throws(ScriptError) {
-        let n = try getUnaryNumericParam().value
+        guard let n = Int(exactly: try getUnaryNumericParam().value) else {
+            throw ScriptError.invalidStackOperation
+        }
         guard n >= 0 && n < stack.count else {
             throw ScriptError.invalidStackOperation
         }

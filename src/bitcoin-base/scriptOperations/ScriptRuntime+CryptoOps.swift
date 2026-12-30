@@ -136,14 +136,18 @@ extension ScriptRuntime {
     private mutating func getCheckMultisigParams() throws(ScriptError) -> (pubkeys: [[UInt8]], sigs: [[UInt8]]) {
         let minimal = config.contains(.minimalData)
         guard let keysCountData = stack.last else { throw ScriptError.missingMultisigArgument }
-        let n = try ScriptNumber(keysCountData, minimal: minimal).value
+        guard let n = Int(exactly: try ScriptNumber(keysCountData, minimal: minimal).value) else {
+            throw ScriptError.maxPublicKeysExceeded
+        }
         guard n >= 0, n <= Script.maxMultisigPubkeys else { throw ScriptError.maxPublicKeysExceeded }
         nonPushOps += n
         guard nonPushOps <= Script.maxOps else { throw ScriptError.operationsLimitExceeded }
 
         // The key count, the keys and the signature count.
         guard stack.count >= n + 2 else { throw ScriptError.missingMultisigArgument }
-        let m = try ScriptNumber(stack[stack.count - n - 2], minimal: minimal).value
+        guard let m = Int(exactly: try ScriptNumber(stack[stack.count - n - 2], minimal: minimal).value) else {
+            throw ScriptError.invalidSignatureCount
+        }
         guard m >= 0, m <= n else { throw ScriptError.invalidSignatureCount }
 
         // Those, the signatures and the dummy element.

@@ -101,9 +101,9 @@ extension PartiallySignedTransaction {
     func prevout(_ i: Int) throws(PartiallySignedTransactionError) -> TransactionOutput {
         if let witnessPreviousOutput = ins[i].witnessPreviousOutput { return witnessPreviousOutput }
         if let previousTransaction = ins[i].previousTransaction {
-            let out = ins[i].outpoint.out
-            guard out < previousTransaction.outs.count else { throw .previousTransactionMissingOutput }
-            return previousTransaction.outs[out]
+            let out = ins[i].outpoint.rawValue32
+            guard UInt64(out) < UInt64(previousTransaction.outs.count) else { throw .previousTransactionMissingOutput }
+            return previousTransaction.outs[Int(out)]
         }
         throw .missingPreviousOutput
     }

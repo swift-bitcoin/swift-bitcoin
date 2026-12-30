@@ -31,7 +31,7 @@ public struct ConsensusParams: Sendable {
 
     package init(
         chain: String = "mainnet",
-        magicBytes: Int = 0xd9b4_bef9, // Sent/stored as little endian `[0xf9, 0xbe, 0xb4, 0xd9]`
+        magicBytes: UInt32 = 0xd9b4_bef9, // Sent/stored as little endian `[0xf9, 0xbe, 0xb4, 0xd9]`
         powLimit: InlineArray<32, UInt8> = [
             0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
             0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
@@ -46,8 +46,8 @@ public struct ConsensusParams: Sendable {
         genesisScript: Script = [.pushBytes(PublicKey.satoshi.x963Representation), .checkSig],
         genesisReward: Amount = 5_000_000_000,
         genesisBlockTime: Int = 1_231_006_505,
-        genesisBlockNonce: Int = 2_083_236_893,
-        genesisBlockTarget: Int = 0x1d00_ffff,
+        genesisBlockNonce: UInt32 = 2_083_236_893,
+        genesisBlockTarget: UInt32 = 0x1d00_ffff,
         assumeValid: BlockHash? = BlockHash(
             Hash256([
                 0x77, 0x6d, 0xed, 0xa3, 0xad, 0x42, 0x97, 0xde, 0x9e, 0xf8, 0x11, 0x08, 0x79, 0xd2, 0x66, 0x2e, 0xe8,
@@ -118,7 +118,7 @@ public struct ConsensusParams: Sendable {
 
     /// The network magic, which starts every peer-to-peer message and every record in the block files, as a
     /// little-endian integer.
-    public let magicBytes: Int
+    public let magicBytes: UInt32
 
     /// The easiest target a block may have.
     public let powLimit: Target
@@ -157,10 +157,12 @@ public struct ConsensusParams: Sendable {
     public let genesisBlockTime: Int
 
     /// The genesis block's nonce.
-    public let genesisBlockNonce: Int
+    ///
+    /// Stored in 32 bits, as the header field does: mainnet's is beyond 32-bit `Int`'s range.
+    public let genesisBlockNonce: UInt32
 
     /// The genesis block's target, in compact form.
-    public let genesisBlockTarget: Int
+    public let genesisBlockTarget: UInt32
 
     /// A block whose ancestors' scripts are assumed valid and not verified, or `nil` to verify every script.
     public let assumeValid: BlockHash?
@@ -354,12 +356,13 @@ public struct ConsensusParams: Sendable {
         let hash = SHA256d.hash(data: resolvedChallenge.data(binaryFormat: .prefixed))
         let magicBytes = [UInt8](hash.prefix(4))
 
-        let magicBytesInt =
-            Int(magicBytes[3]) << 24 | Int(magicBytes[2]) << 16 | Int(magicBytes[1]) << 8 | Int(magicBytes[0])
+        let magicBytesValue =
+            UInt32(magicBytes[3]) << 24 | UInt32(magicBytes[2]) << 16 | UInt32(magicBytes[1]) << 8
+            | UInt32(magicBytes[0])
 
         return .init(
             chain: "signet",
-            magicBytes: magicBytesInt,
+            magicBytes: magicBytesValue,
             // consensus.powLimit = uint256{"00000377ae000000000000000000000000000000000000000000000000000000"};
             powLimit: [
                 0x00, 0x00, 0x03, 0x77, 0xae, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

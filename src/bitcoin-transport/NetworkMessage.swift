@@ -32,7 +32,7 @@ public struct NetworkMessage: Equatable, Sendable {
     ///   - command: The message's command.
     ///   - payload: The serialization of the payload that the command takes; empty for commands without one.
     ///   - magicBytes: The network's magic bytes, as ``NodeNetwork/magicBytes`` gives them.
-    public init(_ command: MessageCommand, payload: [UInt8] = [], magicBytes: Int) {
+    public init(_ command: MessageCommand, payload: [UInt8] = [], magicBytes: UInt32) {
         self.magicBytes = magicBytes
         self.command = command
         self.checksum = Self.checksum(payload)
@@ -44,7 +44,7 @@ public struct NetworkMessage: Equatable, Sendable {
     /// - Parameters:
     ///   - payload: The message's payload.
     ///   - magicBytes: The network's magic bytes, as ``NodeNetwork/magicBytes`` gives them.
-    public init(_ payload: some MessagePayload, magicBytes: Int) {
+    public init(_ payload: some MessagePayload, magicBytes: UInt32) {
         self.init(type(of: payload).command, payload: payload.serialized, magicBytes: magicBytes)
     }
 
@@ -61,7 +61,7 @@ public struct NetworkMessage: Equatable, Sendable {
     public var serialized: [UInt8] { data }
 
     /// The magic bytes of the network the message is for, read as a little-endian integer.
-    public let magicBytes: Int
+    public let magicBytes: UInt32
 
     /// The message's command, which says what its payload is.
     public let command: MessageCommand
@@ -100,11 +100,15 @@ public struct NetworkMessage: Equatable, Sendable {
     /// The size of the payload that a message's header announces.
     ///
     /// - Parameter header: The message's first bytes, at least ``headerSize`` of them.
-    /// - Returns: `nil` if `header` has fewer than ``headerSize`` bytes.
+    /// - Returns: `nil` if `header` has fewer than ``headerSize`` bytes, or if the payload size doesn't fit `Int`
+    ///   (only possible on 32-bit platforms).
     public static func payloadSize(inHeader header: some Collection<UInt8>) -> Int? {
         let bytes = Array(header.prefix(headerSize))
         guard bytes.count == headerSize else { return nil }
-        return bytes[payloadSizeStartIndex..<payloadSizeEndIndex].reversed().reduce(0) { $0 << 8 | Int($1) }
+        let size = bytes[payloadSizeStartIndex..<payloadSizeEndIndex].reversed().reduce(UInt32(0)) {
+            $0 << 8 | UInt32($1)
+        }
+        return Int(exactly: size)
     }
 
     package static let payloadSizeStartIndex = 16
@@ -120,9 +124,10 @@ public struct NetworkMessage: Equatable, Sendable {
 
 extension NetworkMessage: BinaryCodable {
     package init(parsing input: inout ParserSpan, format: Never?) throws {
-        magicBytes = Int(try UInt32(parsingLittleEndian: &input))
+        magicBytes = try UInt32(parsingLittleEndian: &input)
         command = try MessageCommand(parsing: &input)
-        let payloadSize = Int(try UInt32(parsingLittleEndian: &input))
+        let payloadSize32 = try UInt32(parsingLittleEndian: &input)
+        guard let payloadSize = Int(exactly: payloadSize32) else { throw DeserializationError.invalidData }
         checksum = try UInt32(parsingLittleEndian: &input)
         payload = try [UInt8](parsing: &input, byteCount: payloadSize)
     }
@@ -136,7 +141,7 @@ extension NetworkMessage: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt32(truncatingIfNeeded: magicBytes), as: UInt32.self, .littleEndian)
+        out.append(magicBytes, as: UInt32.self, .littleEndian)
         try command.encode(into: &out)
         out.append(UInt32(payload.count), as: UInt32.self, .littleEndian)
         out.append(checksum, as: UInt32.self, .littleEndian)

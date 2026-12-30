@@ -12,14 +12,14 @@ struct DescriptorPSBTTests {
     static func xprv(_ account: Int) -> String { try! master.derived(at: account, hardened: true).serialized }
 
     /// A PSBT spending an output of `descriptor`, updated from it.
-    static func psbt(_ descriptor: Descriptor, sequence: Int = 0xffff_fffe, legacy: Bool = false) throws -> (
+    static func psbt(_ descriptor: Descriptor, sequence: UInt32 = 0xffff_fffe, legacy: Bool = false) throws -> (
         PartiallySignedTransaction, TransactionOutput
     ) {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         let tx = Transaction(
             version: .v2,
-            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: sequence)!)],
+            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue32: sequence))],
             outs: [.init(value: 90_000, script: prevout.script)])
         var psbt = try PartiallySignedTransaction(tx)
         if legacy {

@@ -399,7 +399,7 @@ extension Transaction {
             return true
         }
 
-        if let txBlockTime = locktime.secondsSince1970, txBlockTime < blockTime {
+        if let txBlockTime = locktime.secondsSince1970Value, txBlockTime < Int64(blockTime) {
             return true
         }
 

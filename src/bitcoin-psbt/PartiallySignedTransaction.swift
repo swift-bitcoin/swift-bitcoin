@@ -525,11 +525,11 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         }
 
         static func isTimeLocktime(_ locktime: Transaction.Locktime) -> Bool {
-            locktime.rawValue >= Transaction.Locktime.minClock.rawValue
+            locktime.rawValue32 >= Transaction.Locktime.minClock.rawValue32
         }
 
         static func isHeightLocktime(_ locktime: Transaction.Locktime) -> Bool {
-            locktime.rawValue > 0 && locktime.rawValue < Transaction.Locktime.minClock.rawValue
+            locktime.rawValue32 > 0 && locktime.rawValue32 < Transaction.Locktime.minClock.rawValue32
         }
 
         mutating func combine(with other: PartiallySignedTransaction.Input) {
@@ -1334,7 +1334,9 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
         let outpoint = psbtIn.outpoint
         if let previousTransaction = psbtIn.previousTransaction {
             guard previousTransaction.id == outpoint.txID else { throw .transactionIDMismatch }
-            guard outpoint.out < previousTransaction.outs.count else { throw .previousTransactionMissingOutput }
+            guard UInt64(outpoint.rawValue32) < UInt64(previousTransaction.outs.count) else {
+                throw .previousTransactionMissingOutput
+            }
         }
         if let witnessPreviousOutput = psbtIn.witnessPreviousOutput {
             let isPayToWitnessScriptHash: Bool
@@ -1376,7 +1378,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             }
             // If there's a prevout transaction, the outpoint must match the witness previous output
             if let previousTransaction = psbtIn.previousTransaction {
-                let prevout = previousTransaction.outs[outpoint.out]
+                let prevout = previousTransaction.outs[Int(outpoint.rawValue32)]
                 guard prevout == witnessPreviousOutput else {
                     throw .witnessPreviousOutputMismatch
                 }
@@ -1386,7 +1388,7 @@ public struct PartiallySignedTransaction: Equatable, Sendable, BinaryCodable {
             guard let previousTransaction = psbtIn.previousTransaction else {
                 throw .missingPreviousOutput
             }
-            let prevout = previousTransaction.outs[outpoint.out]
+            let prevout = previousTransaction.outs[Int(outpoint.rawValue32)]
             guard !prevout.script.isSegwit else {
                 throw .missingWitnessPreviousOutput
             }

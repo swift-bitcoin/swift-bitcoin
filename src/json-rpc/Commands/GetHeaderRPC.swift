@@ -11,7 +11,7 @@ package struct GetHeaderRPC: RPCCommand, Sendable {
     package struct Result: Codable, Sendable {
         package init(
             id: String, confirmations: Int, status: String, height: Int, version: Int, versionHex: String,
-            merkleRoot: String, time: Int, medianTime: Int, nonce: Int, bits: String, difficulty: Double,
+            merkleRoot: String, time: Int, medianTime: Int, nonce: UInt32, bits: String, difficulty: Double,
             chainwork: String, previous: String, nextBlock: String?
         ) {
             self.id = id
@@ -49,7 +49,7 @@ package struct GetHeaderRPC: RPCCommand, Sendable {
         package let merkleRoot: String
         package let time: Int // "time": 1740763178,
         package let medianTime: Int // "mediantime": 1740763178,
-        package let nonce: Int // "nonce": 4,
+        package let nonce: UInt32 // "nonce": 4,
         package let bits: String // "bits": "207fffff",
         package let difficulty: Double // "difficulty": 4.656542373906925e-10,
         package let chainwork: String // "chainwork": "0000000000000000000000000000000000000000000000000000000000000004",

@@ -1,0 +1,77 @@
+# Workflow for attempting a full native Windows compilation of everything: libraries, bcnode and bcutil,
+# with the Server trait's dependencies (swift-nio, swift-lmdb, …) all in.
+#
+# Manual only, and experimental: Windows support is unverified and expected to fail somewhere — the point is
+# to find out where, and to watch it improve. Both build logs are uploaded for inspection either way.
+name: Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SWIFT_VERSION: 6.4.4
+
+jobs:
+  windows:
+    name: Full compilation on windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Installs the exact swift.org toolchain into %LocalAppData%\Programs\Swift, with PATH and SDKROOT set;
+      # the runner's Visual Studio provides the C++ tools that the C targets need.
+      - name: Install Swift
+        uses: tryswift/setup-swift@v1
+        with:
+          swift-version: ${{ env.SWIFT_VERSION }}
+
+      - name: Swift version
+        run: swift --version
+
+      # The experiment: the whole package, default traits, native toolchain.
+      - name: Build everything
+        id: full-build
+        shell: bash
+        run: |
+          set -o pipefail
+          swift build 2>&1 | tee windows-build.log
+
+      # A second data point when the full build fails: how much of the package — the part that WebAssembly
+      # also gets, everything but the Server trait's swift-nio/swift-lmdb stack — compiles on Windows.
+      - name: Build the portable subset
+        id: portable-build
+        if: always()
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          swift build --disable-default-traits --disable-automatic-resolution --product Bitcoin 2>&1 | tee windows-build-portable.log
+
+      - name: Summarize
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### Windows build'
+            echo '* Everything, default traits: '"${{ steps.full-build.outcome == 'success' && '**built**' || '**failed**' }}"
+            echo '* Portable subset (`--disable-default-traits --product Bitcoin`): '"${{ steps.portable-build.outcome == 'success' && '**built**' || '**failed**' }}"
+            echo
+            echo 'First errors of the full build, if any:'
+            echo '```'
+            grep -E 'error:' windows-build.log | head -20 || echo 'none'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-build-logs
+          path: |
+            windows-build.log
+            windows-build-portable.log
