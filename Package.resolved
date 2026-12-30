@@ -1,42 +1,6 @@
 {
-  "originHash" : "40b8602f73f99be49a1a393416cb090fa4913632b9512b5ceb1d76ec46fb6b6f",
+  "originHash" : "89222f83eddbf8dafba45b282d9ee43b9351d451d5b00286e923a96863beafc6",
   "pins" : [
-    {
-      "identity" : "async-http-client",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-server/async-http-client.git",
-      "state" : {
-        "revision" : "d60edb0b2dba4d9f39dce0405e109bd613c3f1e3",
-        "version" : "1.37.1"
-      }
-    },
-    {
-      "identity" : "grpc-swift-2",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/grpc/grpc-swift-2.git",
-      "state" : {
-        "revision" : "e31eb485c4575e0dbed3d1925e24084f755ac6e8",
-        "version" : "2.4.4"
-      }
-    },
-    {
-      "identity" : "grpc-swift-nio-transport",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/grpc/grpc-swift-nio-transport.git",
-      "state" : {
-        "revision" : "0895a88fdaaa549548ebab9c6a0571d5d499df5d",
-        "version" : "2.13.3"
-      }
-    },
-    {
-      "identity" : "grpc-swift-protobuf",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/grpc/grpc-swift-protobuf.git",
-      "state" : {
-        "revision" : "83f5cdb2f8b4c7b57ed9419c6f4f6380b683500e",
-        "version" : "2.5.0"
-      }
-    },
     {
       "identity" : "secp256k1",
       "kind" : "remoteSourceControl",
@@ -44,15 +8,6 @@
       "state" : {
         "revision" : "d4f5573c7ccb4bf386876f5bae4a823fad9efb3e",
         "version" : "0.8.0"
-      }
-    },
-    {
-      "identity" : "swift-algorithms",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-algorithms",
-      "state" : {
-        "revision" : "87e50f483c54e6efd60e885f7f5aa946cee68023",
-        "version" : "1.2.1"
       }
     },
     {
@@ -98,15 +53,6 @@
       "state" : {
         "revision" : "8f0f56a795e36eff6d532b01e8e94f640e3443dd",
         "version" : "0.0.4"
-      }
-    },
-    {
-      "identity" : "swift-certificates",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-certificates.git",
-      "state" : {
-        "revision" : "a102c24bf341dccda049ee9123036bd6331c30c4",
-        "version" : "1.23.1"
       }
     },
     {
@@ -164,33 +110,6 @@
       }
     },
     {
-      "identity" : "swift-http-structured-headers",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-http-structured-headers.git",
-      "state" : {
-        "revision" : "cfb78247f663f968bdc51d33cdcce9507a7c35a2",
-        "version" : "1.7.1"
-      }
-    },
-    {
-      "identity" : "swift-http-types",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-http-types.git",
-      "state" : {
-        "revision" : "bff4b6903cdc99dda49649dd52f46c11cfd3ed50",
-        "version" : "1.8.0"
-      }
-    },
-    {
-      "identity" : "swift-lmdb",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-bitcoin/swift-lmdb",
-      "state" : {
-        "revision" : "4be0fc37902b4d4e1c471ee8c4f864311376be5b",
-        "version" : "6.4.2"
-      }
-    },
-    {
       "identity" : "swift-log",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-log.git",
@@ -206,105 +125,6 @@
       "state" : {
         "revision" : "5da0b6ea2a89dcce222eec559289e298d357d0a5",
         "version" : "2.13.1"
-      }
-    },
-    {
-      "identity" : "swift-nio",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-nio.git",
-      "state" : {
-        "revision" : "ba59188d8fe2b3ae302e70d8836c62a0d50fc38d",
-        "version" : "2.106.1"
-      }
-    },
-    {
-      "identity" : "swift-nio-extras",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-nio-extras.git",
-      "state" : {
-        "revision" : "726ea3956915dc9fb46061b38142e00123ab5f9c",
-        "version" : "1.35.6"
-      }
-    },
-    {
-      "identity" : "swift-nio-http2",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-nio-http2.git",
-      "state" : {
-        "revision" : "30efce726c37be82312b79e8126d3032cf7cd702",
-        "version" : "1.47.0"
-      }
-    },
-    {
-      "identity" : "swift-nio-ssl",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-nio-ssl.git",
-      "state" : {
-        "revision" : "60ba4e90a958fdb873995f768304f698eb6b5709",
-        "version" : "2.39.0"
-      }
-    },
-    {
-      "identity" : "swift-nio-transport-services",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-nio-transport-services.git",
-      "state" : {
-        "revision" : "5a9a588ad2b5cb6d563e97ba5640b0ef817eb911",
-        "version" : "1.28.1"
-      }
-    },
-    {
-      "identity" : "swift-numerics",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-numerics.git",
-      "state" : {
-        "revision" : "0c0290ff6b24942dadb83a929ffaaa1481df04a2",
-        "version" : "1.1.1"
-      }
-    },
-    {
-      "identity" : "swift-otel",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-bitcoin/swift-otel",
-      "state" : {
-        "revision" : "387ad56e1612858265b6e8996566904c4540bc31",
-        "version" : "1.6.2"
-      }
-    },
-    {
-      "identity" : "swift-otel-semantic-conventions",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-otel/swift-otel-semantic-conventions.git",
-      "state" : {
-        "revision" : "b364ec4f8fc03dc45c09d32015d8ffd9776c6ea4",
-        "version" : "1.44.0"
-      }
-    },
-    {
-      "identity" : "swift-profile-recorder",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-profile-recorder.git",
-      "state" : {
-        "revision" : "e3d3458408508f12f5b69ce1436851daeb7a04db",
-        "version" : "0.3.27"
-      }
-    },
-    {
-      "identity" : "swift-protobuf",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-protobuf.git",
-      "state" : {
-        "revision" : "0c8bd809d31c7322762454fbc2395ce25d1e661f",
-        "version" : "1.43.0"
-      }
-    },
-    {
-      "identity" : "swift-service-context",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-service-context.git",
-      "state" : {
-        "revision" : "853ba3d9ce78851b9cc20108e8bd4f13f7fa546c",
-        "version" : "1.5.1"
       }
     },
     {
@@ -332,24 +152,6 @@
       "state" : {
         "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
         "version" : "1.9.1"
-      }
-    },
-    {
-      "identity" : "swift-system-metrics",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-bitcoin/swift-system-metrics",
-      "state" : {
-        "revision" : "daf8c3f5157529df5bcc50c7e267a5f13bc9fc28",
-        "version" : "1.4.1"
-      }
-    },
-    {
-      "identity" : "swift-w3c-trace-context",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-otel/swift-w3c-trace-context.git",
-      "state" : {
-        "revision" : "32ac5402972037710376c48cef91350b85dfd971",
-        "version" : "1.0.0"
       }
     }
   ],

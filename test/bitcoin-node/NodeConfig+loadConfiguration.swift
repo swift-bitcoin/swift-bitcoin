@@ -1,3 +1,4 @@
+#if Server // Exercises Server-trait (swift-nio et al.) functionality: unavailable on WebAssembly.
 import Foundation
 import Testing
 
@@ -111,3 +112,4 @@ struct NodeConfigLoadConfigurationTests {
         return directory
     }
 }
+#endif

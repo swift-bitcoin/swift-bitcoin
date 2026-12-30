@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import ArgumentParser
 import BitcoinBase
 import BitcoinCrypto
@@ -215,3 +216,4 @@ extension NodeConfig {
         return nodeConfig
     }
 }
+#endif

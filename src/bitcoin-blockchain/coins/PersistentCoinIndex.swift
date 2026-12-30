@@ -1,3 +1,6 @@
+// Persistent storage depends on swift-nio and swift-lmdb, which the Server trait gates: it is unavailable
+// on platforms such as WebAssembly/WASI, where the chain runs in-memory only.
+#if Server
 import BitcoinCrypto
 
 import struct BinaryParsing.ParserSpan
@@ -166,3 +169,5 @@ extension UnspentOutput: LMDBCodable {
         try! self.encode(into: &out, format: nil)
     }
 }
+
+#endif // Server

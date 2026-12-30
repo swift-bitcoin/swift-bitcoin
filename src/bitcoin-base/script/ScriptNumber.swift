@@ -2,7 +2,6 @@ import BinaryParsing
 
 public import protocol BitcoinCrypto.BinaryEncodable
 public import struct BitcoinCrypto.BinarySizeCounter
-import func Foundation.pow // Internal
 
 /// A numerical value in the context of a script execution.
 ///
@@ -34,27 +33,36 @@ public struct ScriptNumber: Equatable, Sendable {
     /// The smallest number, −(2³⁹ − 1).
     public static let min = Self(unsafeValue: minValue)
 
-    private static let maxValue: Int = 0x0000_007f_ffff_ffff
-    private static let minValue: Int = -0x0000_007f_ffff_ffff
+    private static let maxValue: Int64 = 0x0000_007f_ffff_ffff
+    private static let minValue: Int64 = -0x0000_007f_ffff_ffff
 
     /// The number's value.
-    public private(set) var value: Int
+    ///
+    /// Stored in 64 bits whatever the platform's `Int`, as 5-byte encodings reach beyond a 32-bit `Int`.
+    public private(set) var value: Int64
 
     /// Creates a number from an integer.
     ///
     /// - Throws: ``ScriptError/numberOverflow`` if `value` is out of the range from ``min`` to ``max``.
-    public init(_ value: Int) throws(ScriptError) {
+    public init(_ value: Int64) throws(ScriptError) {
         guard value.magnitude <= Self.maxValue else {
             throw ScriptError.numberOverflow
         }
         self.value = value
     }
 
-    init(_ value: UInt8) {
-        self.init(unsafeValue: Int(value))
+    /// Creates a number from an integer.
+    ///
+    /// - Throws: ``ScriptError/numberOverflow`` if `value` is out of the range from ``min`` to ``max``.
+    public init(_ value: Int) throws(ScriptError) {
+        try self.init(Int64(value))
     }
 
-    private init(unsafeValue value: Int) {
+    init(_ value: UInt8) {
+        self.init(unsafeValue: Int64(value))
+    }
+
+    private init(unsafeValue value: Int64) {
         self.value = value
     }
 
@@ -130,32 +138,32 @@ extension ScriptNumber: BinaryEncodable {
                 }
             }
         }
-        value = (negative ? -1 : 1) * Int(magnitude)
+        value = (negative ? -1 : 1) * magnitude
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         guard value != 0 else { return }
         let magnitude = value.magnitude
-        if magnitude < Int(pow(Double(2), 8 * 1 - 1)) {
+        if magnitude < 0x80 {
             let signMask = UInt8(isNegative ? 0b10000000 : 0)
             let withSign = UInt8(magnitude) | signMask
             out.append(withSign)
-        } else if magnitude < Int(pow(Double(2), 8 * 2 - 1)) {
+        } else if magnitude < 0x8000 {
             let signMask = UInt16(isNegative ? 0x8000 : 0)
             let withSign = UInt16(magnitude) | signMask
             out.append(withSign, as: UInt16.self, .littleEndian)
-        } else if magnitude < Int(pow(Double(2), 8 * 3 - 1)) {
+        } else if magnitude < 0x80_0000 {
             let signMask = UInt32(isNegative ? 0x0080_0000 : 0)
             let withSign = UInt32(magnitude) | signMask
             out.append(UInt16(withSign & 0x0000_ffff), as: UInt16.self, .littleEndian)
             out.append(UInt8(withSign >> 16))
-        } else if magnitude < Int(pow(Double(2), 8 * 4 - 1)) {
-            let signMask = UInt32(isNegative ? 0x8000_0000 : 0)
+        } else if magnitude < 0x8000_0000 {
+            let signMask: UInt32 = isNegative ? 0x8000_0000 : 0
             let withSign = UInt32(magnitude) | signMask
             out.append(withSign, as: UInt32.self, .littleEndian)
-        } else if magnitude <= Self.maxValue {
-            let signMask = UInt(isNegative ? 0x0000_0080_0000_0000 : 0)
-            let withSign = UInt(magnitude) | signMask
+        } else if magnitude <= Self.maxValue.magnitude {
+            let signMask: UInt64 = isNegative ? 0x0000_0080_0000_0000 : 0
+            let withSign = magnitude | signMask
             out.append(UInt32(withSign & 0x0000_0000_ffff_ffff), as: UInt32.self, .littleEndian)
             out.append(UInt8(withSign >> 32))
         } else {
@@ -167,15 +175,15 @@ extension ScriptNumber: BinaryEncodable {
         guard value != 0 else { return }
         let magnitude = value.magnitude
         let size =
-            if magnitude < Int(pow(Double(2), 8 * 1 - 1)) {
+            if magnitude < 0x80 {
                 1
-            } else if magnitude < Int(pow(Double(2), 8 * 2 - 1)) {
+            } else if magnitude < 0x8000 {
                 2
-            } else if magnitude < Int(pow(Double(2), 8 * 3 - 1)) {
+            } else if magnitude < 0x80_0000 {
                 3
-            } else if magnitude < Int(pow(Double(2), 8 * 4 - 1)) {
+            } else if magnitude < 0x8000_0000 {
                 4
-            } else if magnitude <= Self.maxValue {
+            } else if magnitude <= Self.maxValue.magnitude {
                 5
             } else {
                 fatalError("Magnitude cannot be higher than max value.")

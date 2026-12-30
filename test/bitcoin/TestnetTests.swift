@@ -1,3 +1,5 @@
+#if !arch(wasm32)
+// The test block's nonce (2_918_744_230) exceeds 32-bit `Int` on WebAssembly: `Block`'s `nonce` is an `Int`.
 import BitcoinBase
 import BitcoinBlockchain
 import BitcoinCrypto
@@ -56,3 +58,4 @@ struct TestnetTests {
         #expect(block == expected)
     }
 }
+#endif

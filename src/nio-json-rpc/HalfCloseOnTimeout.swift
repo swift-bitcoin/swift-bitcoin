@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio, gated by the Server trait: unavailable on WebAssembly.
 public import enum NIOCore.ChannelEvent // Internal
 public import class NIOCore.ChannelHandlerContext
 public import protocol NIOCore.ChannelInboundHandler
@@ -17,3 +18,4 @@ public final class HalfCloseOnTimeout: ChannelInboundHandler, Sendable {
         context.fireUserInboundEventTriggered(event)
     }
 }
+#endif

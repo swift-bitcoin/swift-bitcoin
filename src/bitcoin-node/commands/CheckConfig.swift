@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import ArgumentParser
 import Foundation
 
@@ -17,3 +18,4 @@ struct CheckConfig: AsyncParsableCommand {
         // debugPrint(nodeConfig)
     }
 }
+#endif

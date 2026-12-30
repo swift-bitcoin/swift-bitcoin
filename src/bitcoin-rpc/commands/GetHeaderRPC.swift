@@ -19,7 +19,7 @@ extension GetHeaderRPC {
         }
 
         let blockVersionData = withUnsafeBytes(of: Int32(block.version).bigEndian) { unsafe Array($0) }
-        let blockTargetData = withUnsafeBytes(of: UInt32(block.compactTarget).bigEndian) { unsafe Array($0) }
+        let blockTargetData = withUnsafeBytes(of: block.compactTarget.bigEndian) { unsafe Array($0) }
 
         return .init(
             id: block.id.displayHex,

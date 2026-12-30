@@ -270,7 +270,8 @@ struct ScriptDecoder {
         case .constant(let k): return Int(k)
         case .pushBytes(let data) where data.count <= 5:
             guard let number = try? ScriptNumber(data, extendedLength: true) else { throw .invalidScript }
-            return number.value
+            guard let value = Int(exactly: number.value) else { throw .invalidScript }
+            return value
         default: throw .invalidScript
         }
     }

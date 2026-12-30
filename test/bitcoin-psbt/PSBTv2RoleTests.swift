@@ -395,7 +395,7 @@ struct PSBTv2RoleTests {
         let xpub = DescriptorPSBTTests.master.neutered
         psbt.extendedPublicKeys[xpub] = DerivationPath(fingerprint: Fingerprint("00000001")!, indices: [])
         psbt[input: 0].redeemScript = [.constant(1)]
-        try psbt.setSequence(Transaction.Input.Sequence(rawValue: 0xffff_fffe)!, ofInput: 0)
+        try psbt.setSequence(Transaction.Input.Sequence(rawValue32: 0xffff_fffe), ofInput: 0)
         // The same values, and modifiable flags that differ, don't conflict.
         var same = psbt
         try same.disallowModifying(.inputs)

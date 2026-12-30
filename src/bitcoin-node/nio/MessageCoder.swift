@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import BitcoinCrypto
 import BitcoinTransport
 import NIOCore
@@ -13,9 +14,9 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
     typealias OutboundOut = ByteBuffer
 
     /// Creates a coder for the network whose messages start with `magicBytes`.
-    init(magicBytes: Int) {
+    init(magicBytes: UInt32) {
         // As sent: the low 4 bytes, little endian.
-        self.magicBytes = UInt32(truncatingIfNeeded: magicBytes)
+        self.magicBytes = magicBytes
     }
 
     /// The network's message start, which every inbound message has to begin with.
@@ -77,3 +78,4 @@ struct MessageCoder: ByteToMessageDecoder, MessageToByteEncoder {
         out.writeBytes(message.serialized)
     }
 }
+#endif

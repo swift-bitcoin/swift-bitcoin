@@ -32,7 +32,7 @@ public struct NetworkMessage: Equatable, Sendable {
     ///   - command: The message's command.
     ///   - payload: The serialization of the payload that the command takes; empty for commands without one.
     ///   - magicBytes: The network's magic bytes, as ``NodeNetwork/magicBytes`` gives them.
-    public init(_ command: MessageCommand, payload: [UInt8] = [], magicBytes: Int) {
+    public init(_ command: MessageCommand, payload: [UInt8] = [], magicBytes: UInt32) {
         self.magicBytes = magicBytes
         self.command = command
         self.checksum = Self.checksum(payload)
@@ -44,7 +44,7 @@ public struct NetworkMessage: Equatable, Sendable {
     /// - Parameters:
     ///   - payload: The message's payload.
     ///   - magicBytes: The network's magic bytes, as ``NodeNetwork/magicBytes`` gives them.
-    public init(_ payload: some MessagePayload, magicBytes: Int) {
+    public init(_ payload: some MessagePayload, magicBytes: UInt32) {
         self.init(type(of: payload).command, payload: payload.serialized, magicBytes: magicBytes)
     }
 
@@ -61,7 +61,7 @@ public struct NetworkMessage: Equatable, Sendable {
     public var serialized: [UInt8] { data }
 
     /// The magic bytes of the network the message is for, read as a little-endian integer.
-    public let magicBytes: Int
+    public let magicBytes: UInt32
 
     /// The message's command, which says what its payload is.
     public let command: MessageCommand
@@ -120,7 +120,7 @@ public struct NetworkMessage: Equatable, Sendable {
 
 extension NetworkMessage: BinaryCodable {
     package init(parsing input: inout ParserSpan, format: Never?) throws {
-        magicBytes = Int(try UInt32(parsingLittleEndian: &input))
+        magicBytes = try UInt32(parsingLittleEndian: &input)
         command = try MessageCommand(parsing: &input)
         let payloadSize = Int(try UInt32(parsingLittleEndian: &input))
         checksum = try UInt32(parsingLittleEndian: &input)
@@ -136,7 +136,7 @@ extension NetworkMessage: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt32(truncatingIfNeeded: magicBytes), as: UInt32.self, .littleEndian)
+        out.append(magicBytes, as: UInt32.self, .littleEndian)
         try command.encode(into: &out)
         out.append(UInt32(payload.count), as: UInt32.self, .littleEndian)
         out.append(checksum, as: UInt32.self, .littleEndian)

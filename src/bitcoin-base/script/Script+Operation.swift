@@ -654,7 +654,7 @@ extension Script.Operation {
 
     /// The shortest operation that pushes a number: `OP_1NEGATE`, `OP_0`, `OP_1`–`OP_16`, or a push of its script
     /// number encoding.
-    public static func encodeMinimally(_ value: Int) -> Script.Operation {
+    public static func encodeMinimally(_ value: Int64) -> Script.Operation {
         switch value {
         case -1:
             return .oneNegate
@@ -667,9 +667,15 @@ extension Script.Operation {
         }
     }
 
+    /// The shortest operation that pushes a number: `OP_1NEGATE`, `OP_0`, `OP_1`–`OP_16`, or a push of its script
+    /// number encoding.
+    public static func encodeMinimally(_ value: Int) -> Script.Operation {
+        encodeMinimally(Int64(value))
+    }
+
     /// Bitcoin Core's `CScriptNum::serialize`: the shortest little-endian sign-and-magnitude encoding of `value`,
     /// for any 64-bit value (script arithmetic is limited to smaller numbers, but pushes aren't).
-    private static func minimalNumberEncoding(_ value: Int) -> [UInt8] {
+    private static func minimalNumberEncoding(_ value: Int64) -> [UInt8] {
         guard value != 0 else { return [] }
         var magnitude = value.magnitude
         var result = [UInt8]()
@@ -706,7 +712,7 @@ extension Script.Operation {
         case 2...75: .pushBytes(data)
         case 76...Int(UInt8.max): .pushData1(data)
         case (Int(UInt8.max) + 1)...Int(UInt16.max): .pushData2(data)
-        case (Int(UInt16.max) + 1)...Int(UInt32.max): .pushData4(data)
+        case (Int(UInt16.max) + 1)...(Int(exactly: UInt32.max) ?? .max): .pushData4(data)
         default: .invalidOpCode // More data than any push can carry.
         }
     }

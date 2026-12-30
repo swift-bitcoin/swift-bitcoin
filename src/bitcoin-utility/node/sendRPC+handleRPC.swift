@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio/swift-lmdb (DB/Node/Chain functionality), gated by the Server trait: unavailable on WebAssembly.
 import Foundation
 import NIOCore
 import NIOJSONRPC
@@ -52,3 +53,4 @@ private func handleRPC(_ inbound: NIOAsyncChannelInboundStream<JSONRPCResponse>)
         }
     }
 }
+#endif

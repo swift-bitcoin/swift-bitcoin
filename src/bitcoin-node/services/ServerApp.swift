@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import AsyncAlgorithms
 import BitcoinBase
 import BitcoinBlockchain
@@ -468,3 +469,4 @@ enum ServerError: Error {
     case telemetryInitError(any Error)
     case serviceGroupRunError(any Error)
 }
+#endif

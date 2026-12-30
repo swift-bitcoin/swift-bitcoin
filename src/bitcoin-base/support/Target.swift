@@ -63,6 +63,14 @@ public struct Target: Hashable, Comparable, Sendable, CustomStringConvertible {
 // MARK: - Compact (nBits)
 
 extension Target {
+    /// Decodes a compact target (a block header's `nBits`) from its `Int` form.
+    ///
+    /// - Returns: `nil` unless `bits` fits the 32-bit field; see `init?(compact:UInt32)` for the decoding rules.
+    public init?(compact bits: Int, powLimit: Target? = nil) {
+        guard let bits = UInt32(exactly: bits) else { return nil }
+        self.init(compact: bits, powLimit: powLimit)
+    }
+
     /// Decodes a compact target (a block header's `nBits`).
     ///
     /// Mirrors Bitcoin Core's `DeriveTarget`: returns `nil` for negative, zero or overflowing
@@ -73,8 +81,7 @@ extension Target {
     /// `nBits` from a peer that hasn't been checked against the expected value. Leave it out for
     /// your own `getNextWorkRequired` output and for already-accepted headers, as when computing
     /// their work or difficulty.
-    public init?(compact bits: Int, powLimit: Target? = nil) {
-        guard let bits = UInt32(exactly: bits) else { return nil }
+    public init?(compact bits: UInt32, powLimit: Target? = nil) {
         let exponent = Int(bits >> 24)
         var mantissa = bits & 0x007F_FFFF
         // A target is at most 3 mantissa bytes placed at byte offset `exponent - 3`.
@@ -108,7 +115,9 @@ extension Target {
     public var compact: Int { Int(compactBits) }
 
     /// The compact encoding as the 32-bit value a header stores.
-    var compactBits: UInt32 {
+    ///
+    /// Always below `0x2300_0000`, so every platform's `Int` holds it too.
+    public var compactBits: UInt32 {
         let bytes = value.bytes
         var size = 32
         while size > 0, bytes[size - 1] == 0 { size -= 1 }

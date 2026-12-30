@@ -30,7 +30,8 @@ struct SatisfactionTests {
         var signers: [SecretKey] = []
         var preimages: [[UInt8]] = []
         /// The input's sequence; the default disables relative locks without finalizing the input.
-        var sequence = 0xffff_fffe
+        /// `UInt32` because the value exceeds 32-bit `Int` on platforms such as WebAssembly.
+        var sequence: UInt32 = 0xffff_fffe
         var lockTime = 0
         var allowMalleable = false
     }
@@ -44,7 +45,7 @@ struct SatisfactionTests {
         var tx = Transaction(
             version: .v2, locktime: Transaction.Locktime(rawValue: spend.lockTime)!,
             ins: [
-                .init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: spend.sequence)!)
+                .init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue32: spend.sequence))
             ],
             outs: [.init(value: 90_000, script: .payToWitnessScriptHash(witnessScript))])
         let sighash = try! tx.segwitSignatureHash(
@@ -83,7 +84,7 @@ struct SatisfactionTests {
         #expect(throws: SatisfactionError.unavailable) { try Self.spend(exp, .init(signers: [b], sequence: 143)) }
         // Time-based locks don't satisfy height-based ones.
         #expect(throws: SatisfactionError.unavailable) {
-            try Self.spend(exp, .init(signers: [b], sequence: 144 | MiniscriptProperties.sequenceLocktimeTypeFlag))
+            try Self.spend(exp, .init(signers: [b], sequence: UInt32(144 | MiniscriptProperties.sequenceLocktimeTypeFlag)))
         }
     }
 
@@ -185,7 +186,7 @@ struct SatisfactionTests {
             let source = exp.description
             let signers = Self.secrets.filter { source.contains($0.publicKey.compressedData!.hex) }
             let spend = Spend(
-                signers: signers, preimages: [Self.preimage], sequence: olders.max() ?? 0xffff_fffe,
+                signers: signers, preimages: [Self.preimage], sequence: olders.max().map { UInt32($0) } ?? 0xffff_fffe,
                 lockTime: afters.max() ?? 0, allowMalleable: true)
             if (try? Self.spend(exp, spend)) != nil { spent += 1 }
         }

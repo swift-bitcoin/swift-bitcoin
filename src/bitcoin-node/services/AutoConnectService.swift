@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import BitcoinTransport
 import Foundation
 import Logging
@@ -70,3 +71,4 @@ actor AutoConnectService: Service {
         await services.addServiceUnlessShutdown(config)
     }
 }
+#endif

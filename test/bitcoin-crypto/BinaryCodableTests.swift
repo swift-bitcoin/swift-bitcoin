@@ -17,7 +17,10 @@ struct BinaryCodableTests {
         #expect(a == a2)
     }
 
-    @Test func customStructRoundtrip() throws {
+    // These round-trips use `Int` as the *wire* type, whose width is the platform's: 4 bytes on WebAssembly, where the
+// 64-bit values they carry can't exist. They are native-only.
+#if !arch(wasm32)
+@Test func customStructRoundtrip() throws {
         let s = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: [3, 4, 5, 6], uInt64: .max)
         var counter = BinarySizeCounter()
         counter.count(s)
@@ -53,6 +56,7 @@ struct BinaryCodableTests {
         }
         #expect(parent == parent2)
     }
+#endif
 }
 
 private struct ParentStruct: Equatable {

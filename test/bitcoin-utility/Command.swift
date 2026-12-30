@@ -1,3 +1,4 @@
+#if Server // Exercises Server-trait (swift-nio et al.) functionality: unavailable on WebAssembly.
 import ArgumentParser
 import Testing
 
@@ -21,3 +22,4 @@ import Testing
         try defaultCommand.validate()
     }
 }
+#endif

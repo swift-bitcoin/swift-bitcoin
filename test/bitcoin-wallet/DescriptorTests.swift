@@ -85,12 +85,12 @@ struct DescriptorTests {
     /// Spends `descriptor`'s output with signatures from `signers` and checks the transaction verifies; returns the
     /// witness.
     @discardableResult
-    static func spend(_ descriptor: Descriptor, signers: [SecretKey], sequence: Int = 0xffff_fffe) throws -> [[UInt8]] {
+    static func spend(_ descriptor: Descriptor, signers: [SecretKey], sequence: UInt32 = 0xffff_fffe) throws -> [[UInt8]] {
         let prevout = TransactionOutput(value: 100_000, script: try #require(descriptor.outputScript))
         let funding = Transaction(ins: [.init(outpoint: .coinbase)], outs: [prevout])
         var tx = Transaction(
             version: .v2,
-            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue: sequence)!)],
+            ins: [.init(outpoint: funding.outpoint(0), sequence: Transaction.Input.Sequence(rawValue32: sequence))],
             outs: [.init(value: 90_000, script: prevout.script)])
         let witness: [[UInt8]]
         if case .wsh(let miniscript) = descriptor {

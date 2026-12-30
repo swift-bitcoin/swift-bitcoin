@@ -1,10 +1,14 @@
 import BitcoinBase
 
+#if Server
 import struct _NIOFileSystem.FilePath
+#endif
 
 /// Block index service protocol.
 protocol BlockIndex: Sendable {
+    #if Server
     var path: FilePath? { get async }
+    #endif
 
     /// Locators in reverse height order.
     var storageLocators: [BlockStorageLocator] { get async }
@@ -78,5 +82,7 @@ protocol BlockIndex: Sendable {
 }
 
 extension BlockIndex {
+    #if Server
     var path: FilePath? { nil }
+    #endif
 }

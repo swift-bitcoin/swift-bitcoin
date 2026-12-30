@@ -1,3 +1,4 @@
+#if Server // Exercises persistent storage (_NIOFileSystem), gated by the Server trait: unavailable on WebAssembly.
 import BitcoinBase
 import BitcoinBlockchain
 import BitcoinCrypto
@@ -471,3 +472,4 @@ struct BlockchainIntegrationTests {
         }
     }
 }
+#endif

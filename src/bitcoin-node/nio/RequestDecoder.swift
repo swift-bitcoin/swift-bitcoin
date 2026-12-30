@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import Foundation
 import JSONRPC
 import NIOCore
@@ -19,3 +20,4 @@ struct RequestDecoder: ByteToMessageDecoder, Sendable {
         return .continue
     }
 }
+#endif

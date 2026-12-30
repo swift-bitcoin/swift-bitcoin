@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio/swift-lmdb (DB/Node/Chain functionality), gated by the Server trait: unavailable on WebAssembly.
 import Foundation
 import JSONRPC
 import NIOCore
@@ -24,3 +25,4 @@ struct ResponseDecoder: ByteToMessageDecoder {
         return .continue
     }
 }
+#endif

@@ -22,7 +22,7 @@ public enum NodeNetwork: Sendable {
     case signet(challenge: Script?)
 
     /// The 4 bytes that start every message on the network, read as a little-endian integer.
-    public var magicBytes: Int {
+    public var magicBytes: UInt32 {
         // TODO-008: Derive signet genesis block and message header
         consensusParams.magicBytes
     }

@@ -32,7 +32,7 @@ struct WitnessCommitmentTests {
         let root = MerkleRoot(transactionIdentifiers: mutatedTxs.map(\.id))
         let params = ConsensusParams.swiftTesting
         var mined: Block?
-        for nonce in 0... {
+        for nonce in UInt32(0)... {
             guard
                 let candidate = Block(
                     version: honest.version, previous: honest.previous, merkleRoot: root, time: honest.time,

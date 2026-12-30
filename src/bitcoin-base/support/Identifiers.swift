@@ -93,4 +93,18 @@ extension BlockHash {
         guard let target = Target(compact: bits, powLimit: powLimit) else { return false }
         return meetsTarget(target)
     }
+
+    /// Bitcoin Core's `CheckProofOfWork`: decodes `bits` and checks this hash against it.
+    ///
+    /// Returns `false` if `bits` is negative, zero or overflows, if its target is above
+    /// `powLimit`, or if this hash is above the target. It never traps, so it is safe on
+    /// untrusted headers before anything else about them has been checked.
+    ///
+    /// Once a header's `bits` is known to equal the expected value, the `powLimit` check is
+    /// implied, and ``meetsTarget(_:)`` against an already decoded target gives the same answer.
+    @inlinable
+    public func satisfiesProofOfWork(compact bits: UInt32, powLimit: Target) -> Bool {
+        guard let target = Target(compact: bits, powLimit: powLimit) else { return false }
+        return meetsTarget(target)
+    }
 }

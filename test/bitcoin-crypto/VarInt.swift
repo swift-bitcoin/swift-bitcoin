@@ -3,16 +3,24 @@ import Testing
 
 @testable import BitcoinCrypto
 
-@Test(arguments: [
-    (0, 1),
-    (Int(UInt8.max) - 3, 1),
-    (Int(UInt8.max) - 2, 3),
-    (Int(UInt16.max), 3),
-    (Int(UInt16.max) + 1, 5),
-    (Int(UInt32.max), 5),
-    (Int(UInt32.max) + 1, 9),
-    (Int.max, 9),
-]) func parsing(value: Int, expectedBytes: Int) throws {
+// Values beyond 32-bit `Int`'s range have no `Int` on WebAssembly, so the deepest cases are native-only.
+private var parsingArguments: [(value: Int, expectedBytes: Int)] {
+    var arguments: [(value: Int, expectedBytes: Int)] = [
+        (0, 1),
+        (Int(UInt8.max) - 3, 1),
+        (Int(UInt8.max) - 2, 3),
+        (Int(UInt16.max), 3),
+        (Int(UInt16.max) + 1, 5),
+    ]
+    #if !arch(wasm32)
+    arguments.append((Int(UInt32.max), 5))
+    arguments.append((Int(UInt32.max) + 1, 9))
+    arguments.append((Int.max, 9))
+    #endif
+    return arguments
+}
+
+@Test(arguments: parsingArguments) func parsing(value: Int, expectedBytes: Int) throws {
     let varInt = VarInt(value)
     let data = varInt.data
     #expect(data.count == expectedBytes)

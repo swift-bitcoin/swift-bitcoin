@@ -1,3 +1,4 @@
+#if Server // Exercises Server-trait (swift-nio et al.) functionality: unavailable on WebAssembly.
 import BitcoinBlockchain
 import BitcoinCrypto
 import BitcoinTransport
@@ -70,3 +71,4 @@ private final class SendOnConnect: ChannelInboundHandler, Sendable {
         context.fireChannelActive()
     }
 }
+#endif

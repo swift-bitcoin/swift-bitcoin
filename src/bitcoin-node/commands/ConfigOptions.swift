@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import ArgumentParser
 
 struct ConfigOptions: ParsableArguments {
@@ -77,3 +78,4 @@ struct ConfigOptions: ParsableArguments {
     @Option(help: "Lowest fee rate of transactions to relay, in satoshis per 1,000 virtual bytes (default: 100)")
     var minRelayFeeRate: Int?
 }
+#endif

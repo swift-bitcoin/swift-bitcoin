@@ -1,3 +1,6 @@
+// Persistent storage depends on swift-nio and swift-lmdb, which the Server trait gates: it is unavailable
+// on platforms such as WebAssembly/WASI, where the chain runs in-memory only.
+#if Server
 import BinaryParsing
 import BitcoinCrypto
 import Collections
@@ -487,3 +490,5 @@ private struct CacheKey: Hashable {
 }
 
 private let maxCacheEntries = 1000
+
+#endif // Server

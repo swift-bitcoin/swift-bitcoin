@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import Logging
 import NIOCore
 import NIOExtras
@@ -40,3 +41,4 @@ extension DebugOutboundEventsHandler {
         }
     }
 }
+#endif

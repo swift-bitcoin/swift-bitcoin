@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio/swift-lmdb (DB/Node/Chain functionality), gated by the Server trait: unavailable on WebAssembly.
 import ArgumentParser
 import BitcoinBase
 import BitcoinBlockchain
@@ -41,3 +42,4 @@ struct ChainTips: AsyncParsableCommand {
         print(String(data: data, encoding: .utf8)!)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import AsyncAlgorithms
 import BitcoinTransport
 import Foundation
@@ -129,3 +130,4 @@ actor P2PClient: Service {
         localPort = nil
     }
 }
+#endif

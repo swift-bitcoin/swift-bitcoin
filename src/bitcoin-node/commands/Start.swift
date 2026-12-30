@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio and friends, gated by the Server trait: unavailable on WebAssembly.
 import ArgumentParser
 
 struct Start: AsyncParsableCommand {
@@ -16,3 +17,4 @@ struct Start: AsyncParsableCommand {
         }
     }
 }
+#endif

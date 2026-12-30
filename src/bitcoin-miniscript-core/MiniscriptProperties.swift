@@ -69,8 +69,13 @@ public struct MiniscriptProperties: Equatable, Sendable {
 // operation on the stack is written in brackets: `DUP [+1]`.
 
 extension MiniscriptProperties {
-    /// Valid values of `n` in `older(n)` and `after(n)`: `1 ≤ n < 2^31`.
-    public static let timelockRange = 1..<0x8000_0000
+    /// Valid values of `n` in `older(n)` and `after(n)`: `1 ≤ n < 2³¹`, i.e. up to `2³¹ − 1` inclusive.
+    ///
+    /// A closed range, so the limit fits every platform's `Int`: the exclusive bound `2³¹` would not fit
+    /// WebAssembly's 32-bit one, and the top value has to stay in range there.
+    public static let timelockRange = 1 ... timelockUpperBound
+    /// `2³¹ − 1`, the largest valid `n`.
+    package static let timelockUpperBound: Int = 0x7fff_ffff
     /// Maximum number of keys in `multi` (`CHECKMULTISIG` limit).
     public static let maxMultiKeys = 20
     /// BIP 68: set in `older(n)` for time-based relative locks.

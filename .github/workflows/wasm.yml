@@ -1,0 +1,81 @@
+# Workflow for building and testing the library for WebAssembly (WASI).
+#
+# Manual only for now: `swift test` on wasm exits non-zero because a few suites hit documented
+# platform limitations (see "WebAssembly" under the package documentation's articles), so the
+# build step is the gate and the test run is reported, not enforced.
+#
+# Cross-compiling needs the open-source Swift toolchain from swift.org — the runner's Xcode
+# toolchain won't do — plus the matching WebAssembly Swift SDK.
+name: WebAssembly
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SWIFT_VERSION: 6.4.4
+  SWIFT_WASM_SDK_CHECKSUM: 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+
+jobs:
+  wasm:
+    name: Build and test for wasm32-unknown-wasip1
+    # The wasm SDK's prebuilt modules match the swift.org toolchain, so keep the two versions in lockstep.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Installs to /Library/Developer/Toolchains/swift-<version>-RELEASE.xctoolchain; the runner's
+      # Xcode toolchain stays the default, so the steps below use the full path.
+      - name: Install the swift.org toolchain
+        run: |
+          curl -fsSL -o swift.pkg \
+            "https://download.swift.org/swift-${SWIFT_VERSION}-release/xcode/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE-osx.pkg"
+          sudo installer -pkg swift.pkg -target /
+
+      - name: Install the WebAssembly Swift SDK
+        run: |
+          /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift sdk install \
+            "https://download.swift.org/swift-${SWIFT_VERSION}-release/wasm-sdk/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE_wasm.artifactbundle.tar.gz" \
+            --checksum "$SWIFT_WASM_SDK_CHECKSUM"
+
+      # The gate: every library product must build, with the Server trait — the node's
+      # swift-nio/swift-lmdb/swift-otel stack, which has no WebAssembly support — turned off.
+      - name: Build the umbrella for wasm
+        run: |
+          /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift build \
+            --swift-sdk swift-${SWIFT_VERSION}-RELEASE_wasm \
+            --disable-default-traits \
+            --product Bitcoin
+
+      # Informational: runs every bundle through the bundled wasmkit runtime. Exits non-zero while
+      # Foundation on WASI lacks Bundle resource access and the runtime has the rough edges listed
+      # in the package documentation's "WebAssembly" article; the log tells which suites passed.
+      - name: Test for wasm
+        id: wasm-test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift test \
+            --swift-sdk swift-${SWIFT_VERSION}-RELEASE_wasm \
+            --disable-default-traits 2>&1 | tee wasm-test.log
+
+      - name: Summarize the wasm test run
+        if: always()
+        run: |
+          echo '### WebAssembly test bundles' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'Test run with .* (passed|failed)' wasm-test.log | sort | uniq -c || \
+            echo 'No test-run summaries were produced; see the log artifact.' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Suites that trap on `Bundle.module` resources, the WASI allocator or the wasm call stack are the documented platform limitations: see the "WebAssembly" article under the package documentation.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the wasm test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-test-log
+          path: wasm-test.log

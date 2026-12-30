@@ -1,3 +1,4 @@
+#if Server // Exercises Server-trait (swift-nio et al.) functionality: unavailable on WebAssembly.
 import BitcoinCrypto
 import BitcoinTransport
 import Foundation
@@ -9,7 +10,7 @@ import Testing
 
 @Suite("MessageCoder integration with EmbeddedChannel")
 struct MessageCoderTests {
-    static let magicBytes = 0xD9B4_BEF9
+    static let magicBytes: UInt32 = 0xD9B4_BEF9
 
     static func makeValidMessage(payload: [UInt8] = [1, 2, 3]) -> NetworkMessage {
         NetworkMessage(.version, payload: payload, magicBytes: magicBytes)
@@ -157,3 +158,4 @@ struct MessageCoderTests {
         }
     }
 }
+#endif

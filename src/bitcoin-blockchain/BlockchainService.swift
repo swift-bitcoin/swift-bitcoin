@@ -29,8 +29,10 @@ public import typealias Foundation.TimeInterval // Internal
 public import struct Foundation.URL // Internal
 public import func Foundation.floor // Internal
 public import struct Logging.Logger
+#if Server
 import struct _NIOFileSystem.FilePath
 import struct _NIOFileSystem.FileSystem
+#endif
 
 /// A block whose validation status changed, as ``BlockchainService/subscribeToBlocks()`` reports it.
 public struct BlockUpdate: Sendable {
@@ -71,6 +73,7 @@ public actor BlockchainService: Sendable {
     ) async throws(BlockchainError) {
         self.params = params
         self.config = config
+        #if Server
         switch config.dataLocation {
         case .defaultPath:
 
@@ -86,8 +89,15 @@ public actor BlockchainService: Sendable {
         default:
             dataDir = nil
         }
+        #else
+        // Persistent storage requires the Server trait (swift-nio, swift-lmdb); it is unavailable on e.g. WebAssembly.
+        if case .inMemory = config.dataLocation {} else {
+            logger.warning("Persistent data locations require the Server trait; using in-memory storage.")
+        }
+        #endif
         self.logger = logger
 
+        #if Server
         let fm = FileManager.default // TODO-050: Migrate filesystem access to NIOFileSystem
         if let dataDir {
             do {
@@ -97,27 +107,39 @@ public actor BlockchainService: Sendable {
                 throw .dataDirIssue
             }
         }
+        #endif
 
         do {
+            #if Server
             blockIndex =
                 if let dataDir { try PersistentBlockIndex(path: dataDir, logger: logger) } else {
                     TransientBlockIndex()
                 }
             coinIndex =
                 if let dataDir { try PersistentCoinIndex(path: dataDir, logger: logger) } else { TransientCoinIndex() }
+            #else
+            blockIndex = TransientBlockIndex()
+            coinIndex = TransientCoinIndex()
+            #endif
         } catch {
             logger.error("Could not open the indexes: \(error)")
             throw .storageFailure
         }
 
+        #if Server
         let config = BlockStorageConfig(path: dataDir, magic: params.magicBytes, maxBlock: Block.maxSerializedSize)
+        #endif
         do {
+            #if Server
             blockStorage =
                 if dataDir == nil {
                     try TransientBlockStorage(logger: logger)
                 } else {
                     try await PersistentBlockStorage(config: config, logger: logger)
                 }
+            #else
+            blockStorage = try TransientBlockStorage(logger: logger)
+            #endif
         } catch {
             logger.error("Could not start block storage: \(error)")
             throw .blockFileIssue
@@ -176,7 +198,9 @@ public actor BlockchainService: Sendable {
     private lazy var metrics = Metrics()
 
     /// Path to the data directory where blocks and indices are stored.
+    #if Server
     private let dataDir: FilePath?
+    #endif
 
     /// The block index which includes headers as well as additional information.
     ///
@@ -761,6 +785,7 @@ public actor BlockchainService: Sendable {
         _ = await validationTask?.value
 
         // Remove directory
+        #if Server
         if let path = await coinIndex.path, let dataDir {
             do {
                 coinIndex = try PersistentCoinIndex(path: dataDir, logger: logger)
@@ -772,8 +797,12 @@ public actor BlockchainService: Sendable {
         } else {
             coinIndex = TransientCoinIndex()
         }
+        #else
+        coinIndex = TransientCoinIndex()
+        #endif
 
         // Remove directory
+        #if Server
         if let path = await blockIndex.path, let dataDir {
             do {
                 blockIndex = try PersistentBlockIndex(path: dataDir, logger: logger)
@@ -785,6 +814,9 @@ public actor BlockchainService: Sendable {
         } else {
             blockIndex = TransientBlockIndex()
         }
+        #else
+        blockIndex = TransientBlockIndex()
+        #endif
 
         await blockStorage.clearUndo()
 
@@ -1744,11 +1776,11 @@ extension BlockchainService {
         }
     }
 
-    private func getNextWorkRequired(lastHeader: BlockRef, newBlockTime: Date, params: ConsensusParams) async -> Int {
+    private func getNextWorkRequired(lastHeader: BlockRef, newBlockTime: Date, params: ConsensusParams) async -> UInt32 {
         let heightLast = lastHeader.height
         precondition(heightLast >= 0)
 
-        let proofOfWorkLimit = params.powLimit.compact
+        let proofOfWorkLimit = params.powLimit.compactBits
 
         // Only change once per difficulty adjustment interval
         if (heightLast + 1) % params.difficultyAdjustmentInterval != 0 {
@@ -1793,7 +1825,7 @@ extension BlockchainService {
     }
 
     private func calculateNextWorkRequired(lastHeader: BlockRef, firstBlockTime: Date, params: ConsensusParams) async
-        -> Int
+        -> UInt32
     {
         if params.powNoRetargeting {
             return lastHeader.header.compactTarget
@@ -1835,7 +1867,7 @@ extension BlockchainService {
             actualTimespan: actualTimespan,
             targetTimespan: params.powTargetTimespan,
             powLimit: params.powLimit)
-        return next?.compact ?? 0
+        return next?.compactBits ?? 0
     }
 }
 
@@ -2679,7 +2711,8 @@ extension BlockchainService {
 
     /// Mines a block, with knobs for tests: the first nonce, a tag in the coinbase, and the coinbase's version.
     @discardableResult package func generateBlock(
-        to script: Script, signetSecretKey: SecretKey? = nil, initialNonce: Int, maxTries: Int = Config.defaultMaxTries,
+        to script: Script, signetSecretKey: SecretKey? = nil, initialNonce: UInt32,
+        maxTries: Int = Config.defaultMaxTries,
         blockTime: Date = .now, tag: String? = nil, txVersion: Transaction.Version? = nil
     ) async throws(BlockchainError) -> Block {
         logger.info("Generating blocks with coinbase reward going to public key hash.")
@@ -2705,6 +2738,7 @@ extension BlockchainService {
 
         let previousBlockHash = activeTip.header.id
         let target = await getNextWorkRequired(lastHeader: activeTip, newBlockTime: blockTime, params: params)
+        // The header's nonce field is 32 bits wide, whatever the platform's `Int`.
         var nonce = initialNonce
 
         // Signet: an empty challenge disables block signatures, so there is nothing to sign.
@@ -2740,7 +2774,7 @@ extension BlockchainService {
                 throw .proofOfWorkNotFound
             }
             block = candidate
-            nonce += 1
+            nonce &+= 1
             tries -= 1
         } while tries > 0 && !block.id.meetsTarget(decodedTarget)
 

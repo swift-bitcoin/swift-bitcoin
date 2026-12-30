@@ -69,8 +69,9 @@ public struct ExtendedKey: Hashable, Sendable {
     public let depth: Int
 
     /// The index this key was derived at from its parent, with the hardened bit (2³¹) set for a hardened child; 0
-    /// for a master key.
-    public let index: Int
+    /// for a master key. The raw index spans the full `UInt32` range, so it's stored in 32 bits whatever the
+    /// platform's `Int` width.
+    public let index: UInt32
 
     /// Whether this is an extended private key, which can sign and derive hardened children.
     public var isPrivate: Bool { secretKey != nil }
@@ -104,7 +105,7 @@ public struct ExtendedKey: Hashable, Sendable {
 
     private init(
         secretKey: SecretKey?, publicKey: PublicKey, chainCode: [UInt8], parentFingerprint: Fingerprint, depth: Int,
-        index: Int, mainnet: Bool
+        index: UInt32, mainnet: Bool
     ) {
         self.isMainnet = mainnet
         self.secretKey = secretKey
@@ -138,12 +139,21 @@ public struct ExtendedKey: Hashable, Sendable {
         Base58.encode(data)
     }
 
-    private static let hardenedBit = 1 << 31
+    /// The hardened bit (2³¹) of a raw child index. A `UInt32` constant: `1 << 31` as an `Int` doesn't fit the
+    /// 32-bit `Int` of platforms such as wasm32.
+    private static let hardenedBit: UInt32 = 0x8000_0000
 
-    /// The child at `index`, with the hardened bit set for a hardened child.
-    private func derived(_ index: Int) throws(ExtendedKeyError) -> Self {
+    /// Whether `index` is a valid unhardened child index (`0 ≤ index < 2³¹`), checked through `UInt32` so the
+    /// bound holds on 32-bit platforms too.
+    private static func isUnhardened(_ index: Int) -> Bool {
+        guard let raw = UInt32(exactly: index) else { return false }
+        return raw < hardenedBit
+    }
+
+    /// The child at `rawIndex`, with the hardened bit set for a hardened child: the full `UInt32` range.
+    private func derived(_ rawIndex: UInt32) throws(ExtendedKeyError) -> Self {
         var hmac = HMAC<SHA512>(key: .init(data: chainCode))
-        if index & Self.hardenedBit == 0 {
+        if rawIndex & Self.hardenedBit == 0 {
             hmac.update(data: publicKey.data)
         } else if let secretKey {
             hmac.update(data: [0x00])
@@ -151,7 +161,7 @@ public struct ExtendedKey: Hashable, Sendable {
         } else {
             throw .hardenedDerivationNeedsSecretKey
         }
-        let indexData = withUnsafeBytes(of: UInt32(index).bigEndian) { unsafe Array($0) }
+        let indexData = withUnsafeBytes(of: rawIndex.bigEndian) { unsafe Array($0) }
         hmac.update(data: indexData)
         let hmacResult = [UInt8](hmac.finalize())
         let chainCode = Array(hmacResult.dropFirst(32))
@@ -171,7 +181,7 @@ public struct ExtendedKey: Hashable, Sendable {
         }
         return Self(
             secretKey: childSecretKey, publicKey: childPublicKey, chainCode: chainCode,
-            parentFingerprint: fingerprint, depth: depth + 1, index: index, mainnet: isMainnet)
+            parentFingerprint: fingerprint, depth: depth + 1, index: rawIndex, mainnet: isMainnet)
     }
 
     /// The child key at `index` (BIP32): a private key's child is a private key, a public key's a public key.
@@ -183,8 +193,9 @@ public struct ExtendedKey: Hashable, Sendable {
     ///   ``ExtendedKeyError/invalidChild`` in the extremely unlikely case that the child at `index` is invalid.
     /// - Precondition: `0 ≤ index < 2³¹`.
     public func derived(at index: Int, hardened: Bool = false) throws(ExtendedKeyError) -> Self {
-        precondition(index >= 0 && index < Self.hardenedBit)
-        return try derived(hardened ? index | Self.hardenedBit : index)
+        precondition(Self.isUnhardened(index))
+        let rawIndex = UInt32(index) // Safe: validated unhardened above.
+        return try derived(hardened ? rawIndex | Self.hardenedBit : rawIndex)
     }
 
     /// The key at the end of `path`'s indices, from this key; its fingerprint isn't checked.
@@ -237,12 +248,12 @@ extension ExtendedKey: BinaryCodable {
 
         let depth: Int
         let parentFingerprint: Fingerprint
-        let index: Int
+        let index: UInt32
         let chainCode: [UInt8]
         do {
             depth = Int(try UInt8(parsing: &input))
             parentFingerprint = try Fingerprint(parsing: &input)
-            index = Int(try UInt32(parsingBigEndian: &input))
+            index = try UInt32(parsingBigEndian: &input)
             chainCode = try [UInt8](parsing: &input, byteCount: 32)
         } catch {
             throw .binaryDecodingError
@@ -322,7 +333,7 @@ extension ExtendedKey: BinaryCodable {
 
         out.append(UInt8(depth))
         parentFingerprint.encode(into: &out)
-        out.append(UInt32(index), as: UInt32.self, .bigEndian)
+        out.append(index, as: UInt32.self, .bigEndian)
         out.append(contentsOf: chainCode)
         if let secretKey {
             out.append(0)

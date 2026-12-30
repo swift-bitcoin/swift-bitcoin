@@ -11,20 +11,33 @@ extension Transaction {
         ///
         /// - Returns: `nil` unless `rawValue` fits the field's 32 bits: `0...UInt32.max`.
         public init?(rawValue: Int) {
-            guard (0...Int(UInt32.max)).contains(rawValue) else { return nil }
-            self.init(unchecked: rawValue)
+            guard let rawValue32 = UInt32(exactly: rawValue) else { return nil }
+            self.init(unchecked: rawValue32)
         }
 
-        package init(unchecked rawValue: Int) {
-            self.rawValue = rawValue
+        package init(unchecked rawValue32: UInt32) {
+            self.rawValue32 = rawValue32
         }
+
+        /// Creates a lock time from its 32-bit numeric value, which may exceed `Int` on 32-bit platforms such as
+        /// WebAssembly.
+        public init(rawValue32: UInt32) {
+            self.init(unchecked: rawValue32)
+        }
+
+        /// The lock time value as the wire format stores it.
+        ///
+        /// Stored in 32 bits whatever the platform's `Int`, so the latest time lock time fits on 32-bit platforms too.
+        package let rawValue32: UInt32
 
         /// The numeric lock time value.
-        public let rawValue: Int
+        ///
+        /// Traps on 32-bit platforms for a value outside `Int`'s range, such as ``maxClock``.
+        public var rawValue: Int { Int(rawValue32) }
 
         /// The block height the transaction is locked until, or `nil` if the lock time is a time.
         public var blockHeight: Int? {
-            guard rawValue <= Self.maxBlock.rawValue else {
+            guard rawValue32 <= Self.maxBlock.rawValue32 else {
                 return nil
             }
             return rawValue
@@ -35,7 +48,7 @@ extension Transaction {
         ///
         /// The time is compared with the median time of the past 11 blocks (BIP113).
         public var secondsSince1970: Int? {
-            guard rawValue >= Self.minClock.rawValue else {
+            guard rawValue32 >= Self.minClock.rawValue32 else {
                 return nil
             }
             return rawValue
@@ -46,19 +59,29 @@ extension Transaction {
         /// The lowest block height lock time: 1.
         public static let minBlock = Self(unchecked: 1)
         /// The highest block height lock time: 499,999,999.
-        public static let maxBlock = Self(unchecked: minClock.rawValue - 1)
+        public static let maxBlock = Self(unchecked: minClock.rawValue32 - 1)
         /// The earliest time lock time: 500,000,000 seconds since 1970, in November 1985.
         public static let minClock = Self(unchecked: 500_000_000)
         /// The latest time lock time: `UInt32.max` seconds since 1970, in February 2106.
-        public static let maxClock = Self(unchecked: Int(UInt32.max))
+        public static let maxClock = Self(unchecked: .max)
     }
+}
+
+extension Transaction.Locktime {
+    /// Explicit rather than `RawRepresentable`'s default, which reads ``rawValue`` and so would trap on 32-bit
+    /// platforms for a value outside `Int`'s range, such as ``maxClock``.
+    public static func == (lhs: Self, rhs: Self) -> Bool { lhs.rawValue32 == rhs.rawValue32 }
+
+    /// Explicit rather than `RawRepresentable`'s default, which reads ``rawValue`` and so would trap on 32-bit
+    /// platforms for a value outside `Int`'s range, such as ``maxClock``.
+    public func hash(into hasher: inout Hasher) { hasher.combine(rawValue32) }
 }
 
 /// Binary data extensions.
 extension Transaction.Locktime: BinaryCodable {
     package init(parsing input: inout ParserSpan, format: Never?) throws {
-        let rawValue = try UInt32(parsingLittleEndian: &input)
-        self.init(unchecked: Int(rawValue))
+        let rawValue32 = try UInt32(parsingLittleEndian: &input)
+        self.init(unchecked: rawValue32)
     }
 
     package func countBytes(into counter: inout BinarySizeCounter, format: Never?) {
@@ -66,6 +89,6 @@ extension Transaction.Locktime: BinaryCodable {
     }
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
-        out.append(UInt32(rawValue), as: UInt32.self, .littleEndian)
+        out.append(rawValue32, as: UInt32.self, .littleEndian)
     }
 }

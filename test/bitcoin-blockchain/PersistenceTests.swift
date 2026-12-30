@@ -1,3 +1,4 @@
+#if Server // Exercises persistent storage, which requires swift-nio/swift-lmdb: unavailable on WebAssembly.
 import BitcoinBase
 import BitcoinBlockchain
 import BitcoinCrypto
@@ -112,3 +113,4 @@ struct PersistenceTests {
         }
     }
 }
+#endif

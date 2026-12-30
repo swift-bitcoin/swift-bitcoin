@@ -1,3 +1,4 @@
+#if Server // Requires swift-nio, gated by the Server trait: unavailable on WebAssembly.
 public import struct NIOCore.ByteBuffer
 public import protocol NIOCore.ByteToMessageDecoder
 public import class NIOCore.ChannelHandlerContext
@@ -66,3 +67,4 @@ public struct NewlineEncoder: ByteToMessageDecoder, MessageToByteEncoder, Sendab
         out.writeBytes([delimiter1, delimiter2])
     }
 }
+#endif

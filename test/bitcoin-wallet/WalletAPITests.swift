@@ -11,7 +11,7 @@ struct WalletAPITests {
         let master = Self.master
         #expect(master.isPrivate && master.depth == 0 && master.index == 0)
         let child = try master.derived(at: 7, hardened: true)
-        #expect(child.index == 7 | 1 << 31 && child.depth == 1 && child.parentFingerprint == master.fingerprint)
+        #expect(child.index == 0x8000_0007 && child.depth == 1 && child.parentFingerprint == master.fingerprint)
         let xpub = master.neutered
         #expect(!xpub.isPrivate && xpub.publicKey == master.publicKey && xpub.secretKey == nil)
         #expect(xpub.neutered == xpub)
