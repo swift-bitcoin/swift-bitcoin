@@ -16,7 +16,7 @@ extension PartiallySignedTransaction {
             } catch {
                 throw .invalidValue(.global(.version))
             }
-            guard let version = Self(rawValue: Int(value)) else {
+            guard let version = Int(exactly: value).flatMap(Self.init(rawValue:)) else {
                 throw .unsupportedVersion
             }
             self = version

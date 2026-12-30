@@ -1,33 +1,33 @@
 #if Server // Requires swift-nio/swift-lmdb (DB/Node/Chain functionality), gated by the Server trait: unavailable on WebAssembly.
-import ArgumentParser
-import Foundation
-import LMDB
-import _NIOFileSystem
+    import ArgumentParser
+    import Foundation
+    import LMDB
+    import _NIOFileSystem
 
-import func BitcoinBlockchain.initBlockIndexEnv
+    import func BitcoinBlockchain.initBlockIndexEnv
 
-struct Drop: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
-        abstract: ""
-    )
+    struct Drop: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: ""
+        )
 
-    @OptionGroup var parent: DB
+        @OptionGroup var parent: DB
 
-    mutating func run() async throws {
-        let path: FilePath
-        if let p = parent.path {
-            path = FilePath(p)
-        } else {
-            path = try await FileSystem.shared.homeDirectory.appending([".swift-bitcoin/data", "block-index"])
+        mutating func run() async throws {
+            let path: FilePath
+            if let p = parent.path {
+                path = FilePath(p)
+            } else {
+                path = try await FileSystem.shared.homeDirectory.appending([".swift-bitcoin/data", "block-index"])
+            }
+            let env = try initBlockIndexEnv(path: path)
+            let byID = try env.openDatabase(named: "by-id")
+            let byHeight = try env.openDatabase(named: "by-height", options: [.duplicateSort, .duplicateFixed])
+            try env.write { txn in
+                try txn.dropDatabase(byID)
+                try txn.dropDatabase(byHeight)
+            }
+            try env.sync(force: true) // env.drop()
         }
-        let env = try initBlockIndexEnv(path: path)
-        let byID = try env.openDatabase(named: "by-id")
-        let byHeight = try env.openDatabase(named: "by-height", options: [.duplicateSort, .duplicateFixed])
-        try env.write { txn in
-            try txn.dropDatabase(byID)
-            try txn.dropDatabase(byHeight)
-        }
-        try env.sync(force: true) // env.drop()
     }
-}
 #endif

@@ -47,11 +47,20 @@ extension Transaction {
         /// height.
         ///
         /// The time is compared with the median time of the past 11 blocks (BIP113).
+        ///
+        /// Traps on 32-bit platforms for a time past 2038 (which is outside `Int`'s range there).
         public var secondsSince1970: Int? {
+            guard let seconds = secondsSince1970Value else { return nil }
+            return Int(seconds)
+        }
+
+        /// The time lock time in seconds since 1970, in 64 bits whatever the platform's `Int`, or `nil` if the lock
+        /// time is a block height.
+        package var secondsSince1970Value: Int64? {
             guard rawValue32 >= Self.minClock.rawValue32 else {
                 return nil
             }
-            return rawValue
+            return Int64(rawValue32)
         }
 
         /// Zero: no lock time.

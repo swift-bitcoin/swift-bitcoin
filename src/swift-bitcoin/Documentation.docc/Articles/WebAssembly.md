@@ -21,10 +21,10 @@ swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-
 From the package root, using the swift.org toolchain:
 
 ```sh
-swift build --swift-sdk swift-6.4.4-RELEASE_wasm --disable-default-traits --product Bitcoin
+swift build --swift-sdk swift-6.4.4-RELEASE_wasm --disable-default-traits --disable-automatic-resolution --product Bitcoin
 ```
 
-`--disable-default-traits` turns the `Server` trait off, pruning the server-only dependencies from the build. The resulting chain is in-memory only: `BlockchainService` warns and uses transient storage when a persistent data location is configured, as LMDB and NIOFileSystem have no WebAssembly support.
+`--disable-default-traits` turns the `Server` trait off, pruning the server-only dependencies from the build. `--disable-automatic-resolution` keeps SwiftPM from pruning their pins from `Package.resolved` as a side effect. The resulting chain is in-memory only: `BlockchainService` warns and uses transient storage when a persistent data location is configured, as LMDB and NIOFileSystem have no WebAssembly support.
 
 Without `--product`, a build also links the executables, which are `fatalError` stubs without the trait. Build a single module with `--target`, e.g. `--target BitcoinCrypto`.
 
@@ -33,7 +33,7 @@ Without `--product`, a build also links the executables, which are `fatalError` 
 `swift test` builds every test bundle and runs it on WebAssembly through the bundled `wasmkit` runtime:
 
 ```sh
-swift test --swift-sdk swift-6.4.4-RELEASE_wasm --disable-default-traits
+swift test --swift-sdk swift-6.4.4-RELEASE_wasm --disable-default-traits --disable-automatic-resolution
 ```
 
 The `Server`-gated suites (`BitcoinNodeTests`, `BitcoinUtilityTests`, the persistence and node integration tests) are compiled out and report no tests. Everything else runs on target.
@@ -42,7 +42,7 @@ The `Server`-gated suites (`BitcoinNodeTests`, `BitcoinUtilityTests`, the persis
 
 Swift's WebAssembly support is young; some things don't work there yet, none of them Swift Bitcoin bugs:
 
-- **32-bit `Int`.** On `wasm32`, `Int` is 32 bits wide. Every Bitcoin value that needs more is stored in an explicit-width type — `Amount` and `ScriptNumber` in 64 bits, `Outpoint`, `Sequence`, `Locktime`, `Block` header fields, network magic and BIP32 derivation indices in 32 unsigned bits — but their `Int`-based accessors (`Amount.satoshis`, `Sequence.rawValue`, …) trap for values that don't fit, such as the coinbase null outpoint or lock times past 2038. On every other platform, including 64-bit WebAssembly, they behave as before.
+- **32-bit `Int`.** On `wasm32`, `Int` is 32 bits wide. Every Bitcoin value that needs more is stored in an explicit-width type — `Amount` and `ScriptNumber` in 64 bits, `Outpoint`, `Sequence`, `Locktime`, `Block` header fields, network magic and BIP32 derivation indices in 32 unsigned bits — but their `Int`-based accessors (`Amount.satoshis`, `Sequence.rawValue`, …) trap for values that don't fit, such as the coinbase null outpoint or lock times past 2038. The library's own parsing, consensus, PSBT and script paths use the explicit-width values; only callers reading the `Int` accessors hit those traps. On every other platform, including 64-bit WebAssembly, they behave as before.
 - **Recursion depth.** The WebAssembly call stack is small, so `PolicyParser` caps policy nesting at 32 levels there instead of 256 (`.tooDeep` either way), and deeply-nested async chains in `BlockchainService`'s full-block processing can exhaust it.
 - **Test resources.** Foundation on WASI doesn't yet implement `Bundle` accessors, so the suites that read bundled fixture files — `BitcoinBaseTests`' Bitcoin Core script vectors, `BitcoinWalletTests`' serialized mainnet transactions — fail on resource access instead of running. The BIP39 word lists are unaffected: they're compiled into the library as Swift source, not resources.
 - **Runtime quirks.** The WASI allocator and async machinery still have rough edges; a few deeply async blockchain tests trap in libc or the runtime rather than in package code.

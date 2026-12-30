@@ -123,27 +123,27 @@ struct PolicyTests {
     /// Native-only: WebAssembly's call stack forces a much lower parse depth limit (see `PolicyParser.maxDepth`),
     /// so depth-256 behavior isn't defined there.
     #if !arch(wasm32)
-    @Test func deepPolicies() throws {
-        let keys = (0..<257).map { _ in SecretKey().publicKey.xOnlyData.hex }
-        func chain(_ n: Int) -> String { keys[1..<n].reduce("pk(\(keys[0]))") { "and(\($0),pk(\($1)))" } }
-        let deepestValid = 256
-        let policy = try Policy(chain(deepestValid))
-        #expect(try Policy(policy.description) == policy)
-        let miniscript = try policy.compile(context: .tapscript)
-        #expect(try miniscript.lifted() == policy.lifted.normalized)
-        #expect(policy.lifted.minimumKeys == deepestValid)
-        #expect {
-            try policy.compile()
-        } throws: { error in
-            if case .limitsExceeded(let issues) = error as? PolicyError, case .scriptTooLarge = issues.first {
-                true
-            } else {
-                false
+        @Test func deepPolicies() throws {
+            let keys = (0..<257).map { _ in SecretKey().publicKey.xOnlyData.hex }
+            func chain(_ n: Int) -> String { keys[1..<n].reduce("pk(\(keys[0]))") { "and(\($0),pk(\($1)))" } }
+            let deepestValid = 256
+            let policy = try Policy(chain(deepestValid))
+            #expect(try Policy(policy.description) == policy)
+            let miniscript = try policy.compile(context: .tapscript)
+            #expect(try miniscript.lifted() == policy.lifted.normalized)
+            #expect(policy.lifted.minimumKeys == deepestValid)
+            #expect {
+                try policy.compile()
+            } throws: { error in
+                if case .limitsExceeded(let issues) = error as? PolicyError, case .scriptTooLarge = issues.first {
+                    true
+                } else {
+                    false
+                }
             }
+            #expect(throws: PolicyError.tooDeep) { try Policy(chain(deepestValid + 1)) }
         }
-        #expect(throws: PolicyError.tooDeep) { try Policy(chain(deepestValid + 1)) }
-    }
-#endif
+    #endif
 
     @Test(arguments: [
         ("or(0@pk(K0),1@pk(K1))", PolicyError.invalidArgument), ("and(pk(K0))", .invalidSyntax),

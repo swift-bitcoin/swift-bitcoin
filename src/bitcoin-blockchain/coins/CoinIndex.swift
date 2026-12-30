@@ -1,7 +1,7 @@
 import BitcoinBase
 
 #if Server
-import struct _NIOFileSystem.FilePath
+    import struct _NIOFileSystem.FilePath
 #endif
 
 /// Coins index, also known as chain state.
@@ -9,7 +9,7 @@ import struct _NIOFileSystem.FilePath
 /// A list of unspent outputs (coins) indexed by outpoint (transaction ID plus offset). Provably unspendable outputs, such as data carriers (`OP_RETURN`), are never added.
 protocol CoinIndex: Sendable {
     #if Server
-    var path: FilePath? { get async }
+        var path: FilePath? { get async }
     #endif
 
     var coins: [Outpoint: UnspentOutput] { get async }
@@ -26,7 +26,7 @@ protocol CoinIndex: Sendable {
 
 extension CoinIndex {
     #if Server
-    var path: FilePath? { nil }
+        var path: FilePath? { nil }
     #endif
 }
 

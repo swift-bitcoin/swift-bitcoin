@@ -33,10 +33,10 @@ extension PartiallySignedTransaction {
                 let amount: Amount
                 if let previousTransaction = input.previousTransaction {
                     guard previousTransaction.id == input.outpoint.txID else { throw .transactionIDMismatch }
-                    guard input.outpoint.out < previousTransaction.outs.count else {
+                    guard UInt64(input.outpoint.rawValue32) < UInt64(previousTransaction.outs.count) else {
                         throw .previousTransactionMissingOutput
                     }
-                    amount = previousTransaction.outs[input.outpoint.out].value
+                    amount = previousTransaction.outs[Int(input.outpoint.rawValue32)].value
                 } else if let witnessPreviousOutput = input.witnessPreviousOutput {
                     amount = witnessPreviousOutput.value
                 } else {

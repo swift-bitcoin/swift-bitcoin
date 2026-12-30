@@ -11,8 +11,8 @@ struct BitcoinUtility: AsyncParsableCommand {
             CreateTransaction.self, SignTransaction.self,
         ]
         #if Server
-        commands.insert(Node.self, at: commands.startIndex)
-        commands.append(contentsOf: [DB.self, Chain.self])
+            commands.insert(Node.self, at: commands.startIndex)
+            commands.append(contentsOf: [DB.self, Chain.self])
         #endif
         return commands
     }
@@ -20,9 +20,9 @@ struct BitcoinUtility: AsyncParsableCommand {
     // The node/db/chain subcommands require the Server trait (swift-nio, swift-lmdb), unavailable e.g. on WebAssembly.
     static var defaultSubcommand: any ParsableCommand.Type {
         #if Server
-        Node.self
+            Node.self
         #else
-        Seed.self
+            Seed.self
         #endif
     }
 

@@ -66,7 +66,9 @@ public struct DescriptorKey: Hashable, Sendable, CustomStringConvertible {
         return raw < hardenedBit
     }
 
-    init(origin: DerivationPath?, key: Key, steps: [[UInt32]] = [], wildcard: Wildcard = .none, apostrophe: Bool = false) {
+    init(
+        origin: DerivationPath?, key: Key, steps: [[UInt32]] = [], wildcard: Wildcard = .none, apostrophe: Bool = false
+    ) {
         self.origin = origin
         self.key = key
         self.steps = steps

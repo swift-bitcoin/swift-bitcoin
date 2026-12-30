@@ -9,12 +9,21 @@ import Testing
 struct MalformedInputTests {
     // MARK: - Wire fields
 
+    @Test("Versions above Int32.max compare without trapping")
+    func versionRange() {
+        let high = Transaction.Version(rawValue32: 0x8000_0000)
+        #expect(high > .v3)
+        #expect(.v3 < high)
+        #expect(high == Transaction.Version(rawValue32: 0x8000_0000))
+        #expect(high != .v3)
+    }
+
     @Test("A locktime outside 32 bits is rejected")
     func locktimeRange() {
         #expect(Transaction.Locktime(rawValue: -1) == nil)
         #if !arch(wasm32) // On wasm32 `Int` is 32-bit: values over `Int.max` can't be expressed as `Int`.
-        #expect(Transaction.Locktime(rawValue: Int(UInt32.max) + 1) == nil)
-        #expect(Transaction.Locktime(rawValue: Int(UInt32.max)) == .maxClock)
+            #expect(Transaction.Locktime(rawValue: Int(UInt32.max) + 1) == nil)
+            #expect(Transaction.Locktime(rawValue: Int(UInt32.max)) == .maxClock)
         #endif
         #expect(Transaction.Locktime(rawValue: 0) == .disabled)
     }
@@ -23,17 +32,25 @@ struct MalformedInputTests {
     func maxClock() {
         #expect(Transaction.Locktime.maxClock.rawValue32 == .max)
         #if !arch(wasm32) // `rawValue` and `secondsSince1970` trap on 32-bit platforms for this value (documented).
-        #expect(Transaction.Locktime.maxClock.rawValue == 0xffff_ffff)
-        #expect(Transaction.Locktime.maxClock.secondsSince1970 == 0xffff_ffff)
+            #expect(Transaction.Locktime.maxClock.rawValue == 0xffff_ffff)
+            #expect(Transaction.Locktime.maxClock.secondsSince1970 == 0xffff_ffff)
         #endif
+    }
+
+    @Test("A time lock time past 2038 is safe to inspect in 64 bits")
+    func post2038Locktime() {
+        let locktime = Transaction.Locktime(rawValue32: 0x8000_0000)
+        #expect(locktime.secondsSince1970Value == 0x8000_0000)
+        #expect(Transaction.Locktime.maxClock.secondsSince1970Value == Int64(UInt32.max))
+        #expect(Transaction.Locktime.maxBlock.secondsSince1970Value == nil)
     }
 
     @Test("A sequence outside 32 bits is rejected")
     func sequenceRange() {
         #expect(Transaction.Input.Sequence(rawValue: -1) == nil)
         #if !arch(wasm32) // On wasm32 `Int` is 32-bit: values over `Int.max` can't be expressed as `Int`.
-        #expect(Transaction.Input.Sequence(rawValue: Int(UInt32.max) + 1) == nil)
-        #expect(Transaction.Input.Sequence(rawValue: Int(UInt32.max)) == .final)
+            #expect(Transaction.Input.Sequence(rawValue: Int(UInt32.max) + 1) == nil)
+            #expect(Transaction.Input.Sequence(rawValue: Int(UInt32.max)) == .final)
         #endif
     }
 
@@ -50,8 +67,8 @@ struct MalformedInputTests {
     func outpointRange() {
         #expect(Outpoint(tx: .zero, out: -1) == nil)
         #if !arch(wasm32) // On wasm32 `Int` is 32-bit: values over `Int.max` can't be expressed as `Int`.
-        #expect(Outpoint(tx: .zero, out: Int(UInt32.max) + 1) == nil)
-        #expect(Outpoint(tx: .zero, out: Int(UInt32.max)) != nil)
+            #expect(Outpoint(tx: .zero, out: Int(UInt32.max) + 1) == nil)
+            #expect(Outpoint(tx: .zero, out: Int(UInt32.max)) != nil)
         #endif
     }
 
@@ -59,12 +76,12 @@ struct MalformedInputTests {
     func blockFields() {
         // On wasm32 `Int` is 32-bit: values over `Int.max` (and 64-bit extremes of `Int32`) can't be expressed as `Int`.
         #if !arch(wasm32)
-        #expect(Block(version: Int(Int32.max) + 1, previous: .zero, merkleRoot: .zero, compactTarget: 0) == nil)
-        #expect(Block(version: Int(Int32.min) - 1, previous: .zero, merkleRoot: .zero, compactTarget: 0) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: -1) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: Int(UInt32.max) + 1) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: 0, nonce: -1) == nil)
-        #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: 0, nonce: Int(UInt32.max) + 1) == nil)
+            #expect(Block(version: Int(Int32.max) + 1, previous: .zero, merkleRoot: .zero, compactTarget: 0) == nil)
+            #expect(Block(version: Int(Int32.min) - 1, previous: .zero, merkleRoot: .zero, compactTarget: 0) == nil)
+            #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: -1) == nil)
+            #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: Int(UInt32.max) + 1) == nil)
+            #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: 0, nonce: -1) == nil)
+            #expect(Block(previous: .zero, merkleRoot: .zero, compactTarget: 0, nonce: Int(UInt32.max) + 1) == nil)
         #endif
         #expect(
             Block(previous: .zero, merkleRoot: .zero, time: Date(timeIntervalSince1970: -1), compactTarget: 0) == nil)
@@ -99,6 +116,14 @@ struct MalformedInputTests {
         }
     }
 
+    @Test("A non-minimal push encodes as its smallest canonical opcode")
+    func nonMinimalPushEncoding() {
+        let data = [UInt8](repeating: 0x42, count: Int(UInt16.max) + 1)
+        let script = Script([.pushData2(data)])
+        #expect(!script.ops[0].isEncodable)
+        #expect(script.data == Script([.pushData4(data)]).data)
+    }
+
     @Test(
         "Minimal number encoding works for any Int",
         arguments: [
@@ -113,18 +138,18 @@ struct MalformedInputTests {
     }
 
     #if !arch(wasm32) // `Int.max`/`Int.min` expectations assume 64-bit `Int`.
-    @Test(
-        "Minimal number encoding works for the extremes of 64-bit Int",
-        arguments: [
-            (Int.max, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f]),
-            (Int.min, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80]),
-            (Int.min + 1, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
-        ] as [(Int, [UInt8])])
-    func minimalNumber64BitExtremes(value: Int, expected: [UInt8]) {
-        let op = Script.Operation.encodeMinimally(value)
-        #expect(op == .pushBytes(expected))
-        #expect(op.isEncodable)
-    }
+        @Test(
+            "Minimal number encoding works for the extremes of 64-bit Int",
+            arguments: [
+                (Int.max, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f]),
+                (Int.min, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80]),
+                (Int.min + 1, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
+            ] as [(Int, [UInt8])])
+        func minimalNumber64BitExtremes(value: Int, expected: [UInt8]) {
+            let op = Script.Operation.encodeMinimally(value)
+            #expect(op == .pushBytes(expected))
+            #expect(op.isEncodable)
+        }
     #endif
 
     @Test("Small numbers encode as their constant opcodes")
@@ -239,7 +264,7 @@ struct MalformedInputTests {
         #expect(TapscriptExtension(tapLeafHash: leafHash) != nil)
         #expect(TapscriptExtension(tapLeafHash: leafHash, codeSeparatorPosition: -1) == nil)
         #if !arch(wasm32) // On wasm32 `Int` is 32-bit: values over `Int.max` can't be expressed as `Int`.
-        #expect(TapscriptExtension(tapLeafHash: leafHash, codeSeparatorPosition: Int(UInt32.max) + 1) == nil)
+            #expect(TapscriptExtension(tapLeafHash: leafHash, codeSeparatorPosition: Int(UInt32.max) + 1) == nil)
         #endif
     }
 

@@ -17,7 +17,9 @@ extension Transaction {
             self.init(rawValue32: rawValue32)
         }
 
-        init(rawValue32: UInt32) {
+        /// Creates a version from its 32-bit numeric value, which may exceed `Int` on 32-bit platforms such as
+        /// WebAssembly.
+        public init(rawValue32: UInt32) {
             self.rawValue32 = rawValue32
         }
 
@@ -33,7 +35,7 @@ extension Transaction {
 
         /// Whether one version is lower than another.
         public static func < (lhs: Transaction.Version, rhs: Transaction.Version) -> Bool {
-            lhs.rawValue < rhs.rawValue
+            lhs.rawValue32 < rhs.rawValue32
         }
 
         /// Transaction version 0.

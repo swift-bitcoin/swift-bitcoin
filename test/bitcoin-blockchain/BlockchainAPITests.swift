@@ -58,14 +58,16 @@ struct BlockchainAPITests {
         #expect(try await blockchain.unspentOutput(for: outpoint) == nil)
     }
 
-    @Test func relativeDataDirectoryIsRejected() async throws {
-        await #expect {
-            _ = try await BlockchainService(config: .init(dataLocation: .custom(path: "relative/data")))
-        } throws: { error in
-            guard case .dataDirIssue = error as? BlockchainError else { return false }
-            return true
+    #if Server // Persistent data locations are checked only with the Server trait; otherwise they fall back to memory.
+        @Test func relativeDataDirectoryIsRejected() async throws {
+            await #expect {
+                _ = try await BlockchainService(config: .init(dataLocation: .custom(path: "relative/data")))
+            } throws: { error in
+                guard case .dataDirIssue = error as? BlockchainError else { return false }
+                return true
+            }
         }
-    }
+    #endif
 
     @Test func signetPresets() throws {
         let defaultSignet = ConsensusParams.signet()

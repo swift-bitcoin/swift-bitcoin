@@ -98,13 +98,13 @@ struct Parser {
     @Test(arguments: ["older", "after"]) func timelockRange(_ fragment: String) throws {
         // On wasm32 `Int` is 32-bit: the over-range extreme 0x8000_0000 can't be expressed as `Int`.
         #if !arch(wasm32)
-        for n in [0, 0x8000_0000, -1] {
-            #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("\(fragment)(\(n))") }
-        }
+            for n in [0, 0x8000_0000, -1] {
+                #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("\(fragment)(\(n))") }
+            }
         #else
-        for n in [0, -1] {
-            #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("\(fragment)(\(n))") }
-        }
+            for n in [0, -1] {
+                #expect(throws: ParseError.invalidArgumentValue) { try Miniscript("\(fragment)(\(n))") }
+            }
         #endif
         for n in [1, 0x7fff_ffff] {
             #expect(try Miniscript("\(fragment)(\(n))").properties.type == .B)

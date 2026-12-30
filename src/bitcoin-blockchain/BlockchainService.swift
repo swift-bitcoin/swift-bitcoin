@@ -29,9 +29,10 @@ public import typealias Foundation.TimeInterval // Internal
 public import struct Foundation.URL // Internal
 public import func Foundation.floor // Internal
 public import struct Logging.Logger
+
 #if Server
-import struct _NIOFileSystem.FilePath
-import struct _NIOFileSystem.FileSystem
+    import struct _NIOFileSystem.FilePath
+    import struct _NIOFileSystem.FileSystem
 #endif
 
 /// A block whose validation status changed, as ``BlockchainService/subscribeToBlocks()`` reports it.
@@ -74,52 +75,55 @@ public actor BlockchainService: Sendable {
         self.params = params
         self.config = config
         #if Server
-        switch config.dataLocation {
-        case .defaultPath:
+            switch config.dataLocation {
+            case .defaultPath:
 
-            // TODO-049: Centralize filesystem setup in service start
-            dataDir = FilePath(URL.homeDirectory.relativePath).appending(".swift-bitcoin/data")
-        case .custom(path: let customDataDir):
-            let customDataDirPath = FilePath(customDataDir)
-            guard customDataDirPath.isAbsolute else {
-                logger.error("The data directory must be an absolute path.")
-                throw .dataDirIssue
+                // TODO-049: Centralize filesystem setup in service start
+                dataDir = FilePath(URL.homeDirectory.relativePath).appending(".swift-bitcoin/data")
+            case .custom(path: let customDataDir):
+                let customDataDirPath = FilePath(customDataDir)
+                guard customDataDirPath.isAbsolute else {
+                    logger.error("The data directory must be an absolute path.")
+                    throw .dataDirIssue
+                }
+                dataDir = customDataDirPath
+            default:
+                dataDir = nil
             }
-            dataDir = customDataDirPath
-        default:
-            dataDir = nil
-        }
         #else
-        // Persistent storage requires the Server trait (swift-nio, swift-lmdb); it is unavailable on e.g. WebAssembly.
-        if case .inMemory = config.dataLocation {} else {
-            logger.warning("Persistent data locations require the Server trait; using in-memory storage.")
-        }
+            // Persistent storage requires the Server trait (swift-nio, swift-lmdb); it is unavailable on e.g. WebAssembly.
+            if case .inMemory = config.dataLocation {
+            } else {
+                logger.warning("Persistent data locations require the Server trait; using in-memory storage.")
+            }
         #endif
         self.logger = logger
 
         #if Server
-        let fm = FileManager.default // TODO-050: Migrate filesystem access to NIOFileSystem
-        if let dataDir {
-            do {
-                try fm.createDirectory(atPath: dataDir.string, withIntermediateDirectories: true)
-            } catch {
-                logger.error("There was an issue accessing/creating the specified data directory.")
-                throw .dataDirIssue
+            let fm = FileManager.default // TODO-050: Migrate filesystem access to NIOFileSystem
+            if let dataDir {
+                do {
+                    try fm.createDirectory(atPath: dataDir.string, withIntermediateDirectories: true)
+                } catch {
+                    logger.error("There was an issue accessing/creating the specified data directory.")
+                    throw .dataDirIssue
+                }
             }
-        }
         #endif
 
         do {
             #if Server
-            blockIndex =
-                if let dataDir { try PersistentBlockIndex(path: dataDir, logger: logger) } else {
-                    TransientBlockIndex()
-                }
-            coinIndex =
-                if let dataDir { try PersistentCoinIndex(path: dataDir, logger: logger) } else { TransientCoinIndex() }
+                blockIndex =
+                    if let dataDir { try PersistentBlockIndex(path: dataDir, logger: logger) } else {
+                        TransientBlockIndex()
+                    }
+                coinIndex =
+                    if let dataDir { try PersistentCoinIndex(path: dataDir, logger: logger) } else {
+                        TransientCoinIndex()
+                    }
             #else
-            blockIndex = TransientBlockIndex()
-            coinIndex = TransientCoinIndex()
+                blockIndex = TransientBlockIndex()
+                coinIndex = TransientCoinIndex()
             #endif
         } catch {
             logger.error("Could not open the indexes: \(error)")
@@ -127,18 +131,18 @@ public actor BlockchainService: Sendable {
         }
 
         #if Server
-        let config = BlockStorageConfig(path: dataDir, magic: params.magicBytes, maxBlock: Block.maxSerializedSize)
+            let config = BlockStorageConfig(path: dataDir, magic: params.magicBytes, maxBlock: Block.maxSerializedSize)
         #endif
         do {
             #if Server
-            blockStorage =
-                if dataDir == nil {
-                    try TransientBlockStorage(logger: logger)
-                } else {
-                    try await PersistentBlockStorage(config: config, logger: logger)
-                }
+                blockStorage =
+                    if dataDir == nil {
+                        try TransientBlockStorage(logger: logger)
+                    } else {
+                        try await PersistentBlockStorage(config: config, logger: logger)
+                    }
             #else
-            blockStorage = try TransientBlockStorage(logger: logger)
+                blockStorage = try TransientBlockStorage(logger: logger)
             #endif
         } catch {
             logger.error("Could not start block storage: \(error)")
@@ -199,7 +203,7 @@ public actor BlockchainService: Sendable {
 
     /// Path to the data directory where blocks and indices are stored.
     #if Server
-    private let dataDir: FilePath?
+        private let dataDir: FilePath?
     #endif
 
     /// The block index which includes headers as well as additional information.
@@ -786,36 +790,36 @@ public actor BlockchainService: Sendable {
 
         // Remove directory
         #if Server
-        if let path = await coinIndex.path, let dataDir {
-            do {
-                coinIndex = try PersistentCoinIndex(path: dataDir, logger: logger)
-                try await FileSystem.shared.removeItem(at: path)
-            } catch {
-                logger.error("Issue recreating the coin index: \(error)")
-                throw .storageFailure
+            if let path = await coinIndex.path, let dataDir {
+                do {
+                    coinIndex = try PersistentCoinIndex(path: dataDir, logger: logger)
+                    try await FileSystem.shared.removeItem(at: path)
+                } catch {
+                    logger.error("Issue recreating the coin index: \(error)")
+                    throw .storageFailure
+                }
+            } else {
+                coinIndex = TransientCoinIndex()
             }
-        } else {
-            coinIndex = TransientCoinIndex()
-        }
         #else
-        coinIndex = TransientCoinIndex()
+            coinIndex = TransientCoinIndex()
         #endif
 
         // Remove directory
         #if Server
-        if let path = await blockIndex.path, let dataDir {
-            do {
-                blockIndex = try PersistentBlockIndex(path: dataDir, logger: logger)
-                try await FileSystem.shared.removeItem(at: path)
-            } catch {
-                logger.error("Issue recreating the block index: \(error)")
-                throw .storageFailure
+            if let path = await blockIndex.path, let dataDir {
+                do {
+                    blockIndex = try PersistentBlockIndex(path: dataDir, logger: logger)
+                    try await FileSystem.shared.removeItem(at: path)
+                } catch {
+                    logger.error("Issue recreating the block index: \(error)")
+                    throw .storageFailure
+                }
+            } else {
+                blockIndex = TransientBlockIndex()
             }
-        } else {
-            blockIndex = TransientBlockIndex()
-        }
         #else
-        blockIndex = TransientBlockIndex()
+            blockIndex = TransientBlockIndex()
         #endif
 
         await blockStorage.clearUndo()
@@ -1776,7 +1780,8 @@ extension BlockchainService {
         }
     }
 
-    private func getNextWorkRequired(lastHeader: BlockRef, newBlockTime: Date, params: ConsensusParams) async -> UInt32 {
+    private func getNextWorkRequired(lastHeader: BlockRef, newBlockTime: Date, params: ConsensusParams) async -> UInt32
+    {
         let heightLast = lastHeader.height
         precondition(heightLast >= 0)
 

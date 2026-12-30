@@ -50,7 +50,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          swift build --disable-default-traits --product Bitcoin 2>&1 | tee windows-build-portable.log
+          swift build --disable-default-traits --disable-automatic-resolution --product Bitcoin 2>&1 | tee windows-build-portable.log
 
       - name: Summarize
         if: always()

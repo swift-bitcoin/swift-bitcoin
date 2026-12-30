@@ -44,11 +44,13 @@ jobs:
 
       # The gate: every library product must build, with the Server trait — the node's
       # swift-nio/swift-lmdb/swift-otel stack, which has no WebAssembly support — turned off.
+      # --disable-automatic-resolution keeps SwiftPM from pruning the Server-trait pins from Package.resolved.
       - name: Build the umbrella for wasm
         run: |
           /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift build \
             --swift-sdk swift-${SWIFT_VERSION}-RELEASE_wasm \
             --disable-default-traits \
+            --disable-automatic-resolution \
             --product Bitcoin
 
       # Informational: runs every bundle through the bundled wasmkit runtime. Exits non-zero while
@@ -61,7 +63,8 @@ jobs:
           set -o pipefail
           /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift test \
             --swift-sdk swift-${SWIFT_VERSION}-RELEASE_wasm \
-            --disable-default-traits 2>&1 | tee wasm-test.log
+            --disable-default-traits \
+            --disable-automatic-resolution 2>&1 | tee wasm-test.log
 
       - name: Summarize the wasm test run
         if: always()

@@ -49,6 +49,27 @@ struct BitcoinMessageTests {
         #expect(message == message2)
     }
 
+    @Test("A huge payload size is rejected rather than trapping")
+    func hugePayloadSize() throws {
+        var header = [UInt8](repeating: 0, count: NetworkMessage.headerSize)
+        header[16..<20] = [0x00, 0x00, 0x00, 0x80] // 0x8000_0000
+        if Int.bitWidth == 64 {
+            #expect(NetworkMessage.payloadSize(inHeader: header) == 0x8000_0000)
+            #expect(throws: (any Error).self) { _ = try NetworkMessage(header) }
+        } else {
+            #expect(NetworkMessage.payloadSize(inHeader: header) == nil)
+            #expect(throws: DeserializationError.invalidData) { _ = try NetworkMessage(header) }
+        }
+    }
+
+    @Test("An inventory type above Int32.max round-trips")
+    func highBitInventoryType() throws {
+        let type = InventoryType(rawValue: Int(truncatingIfNeeded: 0x8000_0000))
+        let item = InventoryItem(type: type, hash: .zero)
+        let data = item.data
+        #expect(try InventoryItem(data) == item)
+    }
+
     /// BIP339 WTX inventory item type 5
     @Test func witnessTxInventory() throws {
         let messagePayload = [UInt8]([

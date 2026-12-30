@@ -73,7 +73,7 @@ extension MiniscriptProperties {
     ///
     /// A closed range, so the limit fits every platform's `Int`: the exclusive bound `2³¹` would not fit
     /// WebAssembly's 32-bit one, and the top value has to stay in range there.
-    public static let timelockRange = 1 ... timelockUpperBound
+    public static let timelockRange = 1...timelockUpperBound
     /// `2³¹ − 1`, the largest valid `n`.
     package static let timelockUpperBound: Int = 0x7fff_ffff
     /// Maximum number of keys in `multi` (`CHECKMULTISIG` limit).

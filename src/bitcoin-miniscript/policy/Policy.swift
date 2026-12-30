@@ -139,9 +139,9 @@ struct PolicyParser {
     /// ``PolicyError/tooDeep`` instead of trapping.
     static let maxDepth: Int = {
         #if arch(wasm32)
-        32
+            32
         #else
-        256
+            256
         #endif
     }()
 

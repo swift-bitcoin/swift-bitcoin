@@ -18,45 +18,45 @@ struct BinaryCodableTests {
     }
 
     // These round-trips use `Int` as the *wire* type, whose width is the platform's: 4 bytes on WebAssembly, where the
-// 64-bit values they carry can't exist. They are native-only.
-#if !arch(wasm32)
-@Test func customStructRoundtrip() throws {
-        let s = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: [3, 4, 5, 6], uInt64: .max)
-        var counter = BinarySizeCounter()
-        counter.count(s)
+    // 64-bit values they carry can't exist. They are native-only.
+    #if !arch(wasm32)
+        @Test func customStructRoundtrip() throws {
+            let s = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: [3, 4, 5, 6], uInt64: .max)
+            var counter = BinarySizeCounter()
+            counter.count(s)
 
-        let data = try [UInt8](capacity: counter.size) { out in
-            try s.encode(into: &out)
+            let data = try [UInt8](capacity: counter.size) { out in
+                try s.encode(into: &out)
+            }
+
+            let s2 = try data.withParserSpan { input in
+                try CustomStruct(parsing: &input)
+            }
+            #expect(s.intArray == s2.intArray)
+
+            print("\(s.dataField)")
+            print("\(s2.dataField)")
+            print("s v s2")
+            #expect(s.dataField == s2.dataField)
+            #expect(s == s2)
         }
 
-        let s2 = try data.withParserSpan { input in
-            try CustomStruct(parsing: &input)
-        }
-        #expect(s.intArray == s2.intArray)
+        @Test func nestedStructRoundtrip() throws {
+            let child = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: [3, 4, 5, 6], uInt64: .max)
+            let parent = ParentStruct(
+                int1: .max, child: child, int2: .max / 2, children: [child, child, child], int3: .max / 3)
+            var counter = BinarySizeCounter()
+            counter.count(parent)
+            let data = try [UInt8](capacity: counter.size) { out in
+                try parent.encode(into: &out)
+            }
 
-        print("\(s.dataField)")
-        print("\(s2.dataField)")
-        print("s v s2")
-        #expect(s.dataField == s2.dataField)
-        #expect(s == s2)
-    }
-
-    @Test func nestedStructRoundtrip() throws {
-        let child = CustomStruct(int: .max, intArray: [0, 1, 2], dataField: [3, 4, 5, 6], uInt64: .max)
-        let parent = ParentStruct(
-            int1: .max, child: child, int2: .max / 2, children: [child, child, child], int3: .max / 3)
-        var counter = BinarySizeCounter()
-        counter.count(parent)
-        let data = try [UInt8](capacity: counter.size) { out in
-            try parent.encode(into: &out)
+            let parent2 = try data.withParserSpan { input in
+                try ParentStruct(parsing: &input)
+            }
+            #expect(parent == parent2)
         }
-
-        let parent2 = try data.withParserSpan { input in
-            try ParentStruct(parsing: &input)
-        }
-        #expect(parent == parent2)
-    }
-#endif
+    #endif
 }
 
 private struct ParentStruct: Equatable {

@@ -940,7 +940,7 @@ extension Script.Operation: BinaryCodable {
             case 1...75: .pushBytes(d)
             case 76...Int(UInt8.max): .pushData1(d)
             case (Int(UInt8.max) + 1)...Int(UInt16.max): .pushData2(d)
-            case (Int(UInt16.max) + 1)...Int(UInt32.max): .pushData4(d)
+            case (Int(UInt16.max) + 1)...(Int(exactly: UInt32.max) ?? .max): .pushData4(d)
             default: .invalidOpCode
             }
         default: .invalidOpCode

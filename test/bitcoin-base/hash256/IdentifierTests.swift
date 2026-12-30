@@ -160,18 +160,18 @@ struct MainnetHeaderTests {
 
     // The header's nonce exceeds 32-bit `Int` on WebAssembly, where `Header.nonce`'s `Int` storage traps.
     #if !arch(wasm32)
-    @Test func blockOneChainsToGenesis() throws {
-        let header = try Header(parsing: Fixtures.block1Header)
-        #expect(header.previousBlock == BlockHash(doubleSHA256(Fixtures.genesisHeader)))
-        #expect(!header.previousBlock.isZero)
-        #expect(header.merkleRoot.displayHex == Fixtures.block1MerkleRoot)
-        #expect(header.time == 1_231_469_665)
-        #expect(header.nonce == 2_573_394_689)
+        @Test func blockOneChainsToGenesis() throws {
+            let header = try Header(parsing: Fixtures.block1Header)
+            #expect(header.previousBlock == BlockHash(doubleSHA256(Fixtures.genesisHeader)))
+            #expect(!header.previousBlock.isZero)
+            #expect(header.merkleRoot.displayHex == Fixtures.block1MerkleRoot)
+            #expect(header.time == 1_231_469_665)
+            #expect(header.nonce == 2_573_394_689)
 
-        let blockHash = BlockHash(doubleSHA256(Fixtures.block1Header))
-        #expect(blockHash.displayHex == Fixtures.block1Hash)
-        #expect(blockHash.satisfiesProofOfWork(compact: header.bits, powLimit: Fixtures.mainnetPowLimit))
-    }
+            let blockHash = BlockHash(doubleSHA256(Fixtures.block1Header))
+            #expect(blockHash.displayHex == Fixtures.block1Hash)
+            #expect(blockHash.satisfiesProofOfWork(compact: header.bits, powLimit: Fixtures.mainnetPowLimit))
+        }
     #endif
 
     @Test(arguments: [Fixtures.genesisHeader, Fixtures.block1Header])

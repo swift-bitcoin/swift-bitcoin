@@ -135,17 +135,18 @@ struct TargetTests {
         }
     }
 
-    /// `compact` is an `Int`, like swift-bitcoin's header fields; `nBits` is still 32 bits.
+    /// `compact` is an `Int`, while the header's `nBits` and ``Target/compactBits`` are 32 bits.
     @Suite struct CompactAsInt {
         @Test func outOfRangeIsInvalid() {
             // Values over 32-bit `Int`, inexpressible on platforms such as WebAssembly, only exist on 64-bit.
             var bits: [Int] = [-1, Int(Int32.min), Int.min]
             #if !arch(wasm32)
-            bits += [0x1_0000_0000, 0x1_1D00_FFFF, Int.max]
+                bits += [0x1_0000_0000, 0x1_1D00_FFFF, Int.max]
             #endif
             for bits in bits {
                 #expect(Target(compact: bits) == nil)
-                #expect(!BlockHash(Hash256.zero).satisfiesProofOfWork(compact: bits, powLimit: Fixtures.regtestPowLimit))
+                #expect(
+                    !BlockHash(Hash256.zero).satisfiesProofOfWork(compact: bits, powLimit: Fixtures.regtestPowLimit))
             }
         }
 
@@ -155,7 +156,7 @@ struct TargetTests {
         @Test func noTruncation() {
             #expect(Target(compact: 0x1D00_FFFF) != nil)
             #if !arch(wasm32)
-            #expect(Target(compact: 0x1_1D00_FFFF) == nil)
+                #expect(Target(compact: 0x1_1D00_FFFF) == nil)
             #endif
         }
 
@@ -452,8 +453,8 @@ struct TargetTests {
             #expect(Target.difficulty(compact: -1) == nil)
             // Values over 32-bit `Int`, inexpressible on platforms such as WebAssembly, only exist on 64-bit.
             #if !arch(wasm32)
-            #expect(Target.difficulty(compact: 0x1_0000_0000) == nil)
-            #expect(Target.difficulty(compact: 0xff00_0000) == nil)
+                #expect(Target.difficulty(compact: 0x1_0000_0000) == nil)
+                #expect(Target.difficulty(compact: 0xff00_0000) == nil)
             #endif
             #expect(Target.difficulty(compact: 0) == nil)
             #expect(Target.difficulty(compact: 0x1d00_0000) == nil)

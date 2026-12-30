@@ -16,6 +16,12 @@ public struct Outpoint: Equatable, Hashable, Sendable {
         self.init(unchecked: tx, out32: out32)
     }
 
+    /// Creates a reference to an output of a previous transaction from its 32-bit index, which may exceed `Int` on
+    /// 32-bit platforms such as WebAssembly (as ``coinbase`` does).
+    public init(tx: TransactionIdentifier, out32: UInt32) {
+        self.init(unchecked: tx, out32: out32)
+    }
+
     /// Creates a reference to an output of a previous transaction without validating the index.
     ///
     /// Precondition: `out` fits the field's 32 bits, as it always does for a real output index.
@@ -25,7 +31,7 @@ public struct Outpoint: Equatable, Hashable, Sendable {
 
     package init(unchecked tx: TransactionIdentifier, out32: UInt32) {
         self.txID = tx
-        self.rawValue = out32
+        self.rawValue32 = out32
     }
 
     /// The identifier of the transaction with the referenced output.
@@ -34,12 +40,12 @@ public struct Outpoint: Equatable, Hashable, Sendable {
     /// The index of an output in the referenced transaction, as the wire format stores it.
     ///
     /// Stored in 32 bits whatever the platform's `Int`, so the coinbase null outpoint fits on 32-bit platforms too.
-    @usableFromInline package let rawValue: UInt32
+    @usableFromInline package let rawValue32: UInt32
 
     /// The index of an output in the referenced transaction.
     ///
     /// Traps on 32-bit platforms for the coinbase null outpoint, which is outside `Int`'s range there.
-    public var out: Int { Int(rawValue) }
+    public var out: Int { Int(rawValue32) }
 
     /// The outpoint meant for the single coinbase transaction input. Also known as _null_ outpoint or _null prevout_.
     public static let coinbase = Self(
@@ -63,6 +69,6 @@ extension Outpoint: BinaryCodable {
 
     package func encode(into out: inout OutputRawSpan, format: Never?) throws {
         txID.encode(into: &out)
-        out.append(rawValue, as: UInt32.self, .littleEndian)
+        out.append(rawValue32, as: UInt32.self, .littleEndian)
     }
 }

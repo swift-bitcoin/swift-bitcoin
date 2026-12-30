@@ -13,9 +13,9 @@ private var parsingArguments: [(value: Int, expectedBytes: Int)] {
         (Int(UInt16.max) + 1, 5),
     ]
     #if !arch(wasm32)
-    arguments.append((Int(UInt32.max), 5))
-    arguments.append((Int(UInt32.max) + 1, 9))
-    arguments.append((Int.max, 9))
+        arguments.append((Int(UInt32.max), 5))
+        arguments.append((Int(UInt32.max) + 1, 9))
+        arguments.append((Int.max, 9))
     #endif
     return arguments
 }

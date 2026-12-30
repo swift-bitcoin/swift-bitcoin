@@ -84,7 +84,8 @@ struct SatisfactionTests {
         #expect(throws: SatisfactionError.unavailable) { try Self.spend(exp, .init(signers: [b], sequence: 143)) }
         // Time-based locks don't satisfy height-based ones.
         #expect(throws: SatisfactionError.unavailable) {
-            try Self.spend(exp, .init(signers: [b], sequence: UInt32(144 | MiniscriptProperties.sequenceLocktimeTypeFlag)))
+            try Self.spend(
+                exp, .init(signers: [b], sequence: UInt32(144 | MiniscriptProperties.sequenceLocktimeTypeFlag)))
         }
     }
 

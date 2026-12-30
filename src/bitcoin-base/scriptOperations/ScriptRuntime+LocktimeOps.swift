@@ -18,7 +18,7 @@ extension ScriptRuntime {
             if blockHeight > txBlockHeight {
                 throw ScriptError.lockTimeHeightEarly
             }
-        } else if let seconds = locktime.secondsSince1970, let txSeconds = tx.locktime.secondsSince1970 {
+        } else if let seconds = locktime.secondsSince1970Value, let txSeconds = tx.locktime.secondsSince1970Value {
             if seconds > txSeconds {
                 throw ScriptError.lockTimeSecondsEarly
             }

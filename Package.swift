@@ -39,7 +39,8 @@ let package = Package(
         .default(enabledTraits: ["Server"]),
         .trait(
             name: "Server",
-            description: "The bcnode/bcutil executables and native-only dependencies: swift-nio, swift-lmdb, swift-otel, swift-system-metrics, swift-profile-recorder and swift-service-lifecycle. Enabled by default; disable with --disable-default-traits to build the library modules for platforms these do not support, such as WebAssembly/WASI."
+            description:
+                "The bcnode/bcutil executables and native-only dependencies: swift-nio, swift-lmdb, swift-otel, swift-system-metrics, swift-profile-recorder and swift-service-lifecycle. Enabled by default; disable with --disable-default-traits to build the library modules for platforms these do not support, such as WebAssembly/WASI."
         ),
     ],
     dependencies: [
@@ -458,15 +459,19 @@ let package = Package(
                 .product(name: "Metrics", package: "swift-metrics"),
                 .product(name: "SystemMetrics", package: "swift-system-metrics", condition: .when(traits: ["Server"])),
                 .product(name: "OTel", package: "swift-otel", condition: .when(traits: ["Server"])),
-                .product(name: "ProfileRecorderServer", package: "swift-profile-recorder", condition: .when(traits: ["Server"])),
+                .product(
+                    name: "ProfileRecorderServer", package: "swift-profile-recorder",
+                    condition: .when(traits: ["Server"])),
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "Configuration", package: "swift-configuration"),
-                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle", condition: .when(traits: ["Server"])),
+                .product(
+                    name: "ServiceLifecycle", package: "swift-service-lifecycle", condition: .when(traits: ["Server"])),
                 .product(name: "UnixSignals", package: "swift-service-lifecycle", condition: .when(traits: ["Server"])),
                 .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["Server"])),
                 .product(name: "NIOPosix", package: "swift-nio", condition: .when(traits: ["Server"])),
-                .product(name: "NIOFoundationEssentialsCompat", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(
+                    name: "NIOFoundationEssentialsCompat", package: "swift-nio", condition: .when(traits: ["Server"])),
                 .product(name: "NIOExtras", package: "swift-nio-extras", condition: .when(traits: ["Server"])),
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
                 .product(name: "_NIOFileSystem", package: "swift-nio", condition: .when(traits: ["Server"])),
@@ -492,7 +497,8 @@ let package = Package(
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["Server"])),
                 .product(name: "NIOPosix", package: "swift-nio", condition: .when(traits: ["Server"])),
-                .product(name: "NIOFoundationEssentialsCompat", package: "swift-nio", condition: .when(traits: ["Server"])),
+                .product(
+                    name: "NIOFoundationEssentialsCompat", package: "swift-nio", condition: .when(traits: ["Server"])),
                 .product(name: "_NIOFileSystem", package: "swift-nio", condition: .when(traits: ["Server"])),
             ],
             path: "src/bitcoin-utility",
