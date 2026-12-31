@@ -260,13 +260,14 @@
         }
 
         /// Resets a merkle-checked block to a header-only state so its body can be downloaded again.
-        func resetToHeader(_ ref: BlockRef) {
+        func resetToHeader(_ ref: BlockRef) -> BlockRef {
             precondition(ref.status == .merkle)
             var newRef = ref
             newRef.status = .header
             newRef.locator = nil
             cache[ref.header.id] = newRef
             updatePersistent(newRef)
+            return newRef
         }
 
         private func update(_ ref: BlockRef, locator: BlockStorageLocator, status: ValidationStatus, chainTxCount: Int?)

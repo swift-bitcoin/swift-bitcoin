@@ -45,7 +45,7 @@ protocol BlockIndex: Sendable {
 
     /// Resets a merkle-checked block to a header-only state so its body can be downloaded again. Use this when
     /// the stored body is unusable but the header itself is not known to be invalid (e.g. a mutated copy).
-    mutating func resetToHeader(_ ref: BlockRef) async
+    mutating func resetToHeader(_ ref: BlockRef) async -> BlockRef
 
     func get(_ id: BlockHash) async -> BlockRef?
 

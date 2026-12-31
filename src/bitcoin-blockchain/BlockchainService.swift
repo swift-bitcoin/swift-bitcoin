@@ -2368,7 +2368,10 @@ extension BlockchainService {
                     logger.error(
                         "Unusable block body for \(next.header.id.displayHex), resetting to header for re-download: \(error)"
                     )
-                    await blockIndex.resetToHeader(next)
+                    let reset = await blockIndex.resetToHeader(next)
+                    if bestHeader.header.id == reset.header.id {
+                        bestHeader = reset
+                    }
                 default:
                     if Task.isCancelled {
                         // A cancelled validation (shutdown/reorg) may surface as an unrelated error: don't poison the block.
