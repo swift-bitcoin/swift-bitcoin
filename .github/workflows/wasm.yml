@@ -4,8 +4,7 @@
 # platform limitations (see "WebAssembly" under the package documentation's articles), so the
 # build step is the gate and the test run is reported, not enforced.
 #
-# Cross-compiling needs the open-source Swift toolchain from swift.org — the runner's Xcode
-# toolchain won't do — plus the matching WebAssembly Swift SDK.
+# Cross-compiling needs the open-source Swift toolchain plus the matching WebAssembly Swift SDK.
 name: WebAssembly
 
 on:
@@ -22,23 +21,20 @@ jobs:
   wasm:
     name: Build and test for wasm32-unknown-wasip1
     # The wasm SDK's prebuilt modules match the swift.org toolchain, so keep the two versions in lockstep.
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Installs to /Library/Developer/Toolchains/swift-<version>-RELEASE.xctoolchain; the runner's
-      # Xcode toolchain stays the default, so the steps below use the full path.
-      - name: Install the swift.org toolchain
-        run: |
-          curl -fsSL -o swift.pkg \
-            "https://download.swift.org/swift-${SWIFT_VERSION}-release/xcode/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE-osx.pkg"
-          sudo installer -pkg swift.pkg -target /
+      - name: Install Swift
+        uses: vapor/swiftly-action@v0.2
+        with:
+          toolchain: 6.4.4
 
       - name: Install the WebAssembly Swift SDK
         run: |
-          /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift sdk install \
+          swift sdk install \
             "https://download.swift.org/swift-${SWIFT_VERSION}-release/wasm-sdk/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE_wasm.artifactbundle.tar.gz" \
             --checksum "$SWIFT_WASM_SDK_CHECKSUM"
 
@@ -47,7 +43,7 @@ jobs:
       # --disable-automatic-resolution keeps SwiftPM from pruning the Server-trait pins from Package.resolved.
       - name: Build the umbrella for wasm
         run: |
-          /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift build \
+          swift build \
             --swift-sdk swift-${SWIFT_VERSION}-RELEASE_wasm \
             --disable-default-traits \
             --disable-automatic-resolution \
@@ -61,7 +57,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          /Library/Developer/Toolchains/swift-${SWIFT_VERSION}-RELEASE.xctoolchain/usr/bin/swift test \
+          swift test \
             --swift-sdk swift-${SWIFT_VERSION}-RELEASE_wasm \
             --disable-default-traits \
             --disable-automatic-resolution 2>&1 | tee wasm-test.log
