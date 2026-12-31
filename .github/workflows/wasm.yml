@@ -1,14 +1,18 @@
 # Workflow for building and testing the library for WebAssembly (WASI).
 #
-# Manual only for now: `swift test` on wasm exits non-zero because a few suites hit documented
-# platform limitations (see "WebAssembly" under the package documentation's articles), so the
-# build step is the gate and the test run is reported, not enforced.
+# `swift test` on wasm exits non-zero because a few suites hit documented platform limitations
+# (see "WebAssembly" under the package documentation's articles), so the build step is the gate
+# and the test run is reported, not enforced.
 #
 # Cross-compiling needs the open-source Swift toolchain plus the matching WebAssembly Swift SDK.
 name: WebAssembly
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - develop
+      - release
 
 permissions:
   contents: read
