@@ -54,11 +54,11 @@ struct BitcoinMessageTests {
         var header = [UInt8](repeating: 0, count: NetworkMessage.headerSize)
         header[16..<20] = [0x00, 0x00, 0x00, 0x80] // 0x8000_0000
         #if arch(x86_64) || arch(arm64)
-        #expect(NetworkMessage.payloadSize(inHeader: header) == 0x8000_0000)
-        #expect(throws: (any Error).self) { _ = try NetworkMessage(header) }
+            #expect(NetworkMessage.payloadSize(inHeader: header) == 0x8000_0000)
+            #expect(throws: (any Error).self) { _ = try NetworkMessage(header) }
         #else
-        #expect(NetworkMessage.payloadSize(inHeader: header) == nil)
-        #expect(throws: DeserializationError.invalidData) { _ = try NetworkMessage(header) }
+            #expect(NetworkMessage.payloadSize(inHeader: header) == nil)
+            #expect(throws: DeserializationError.invalidData) { _ = try NetworkMessage(header) }
         #endif
     }
 

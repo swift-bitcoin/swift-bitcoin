@@ -7,7 +7,6 @@ import Testing
 
 /// Ports of Bitcoin Core's `src/test/validation_tests.cpp`.
 struct BitcoinCoreValidationTests {
-
     // MARK: - block_subsidy_test / subsidy_limit_test
 
     private static func blockSubsidy(height: Int, subsidyHalvingInterval: Int) async throws -> Amount {
@@ -79,8 +78,10 @@ struct BitcoinCoreValidationTests {
             ins: [.init(outpoint: .coinbase, sequence: .final, script: .empty)],
             outs: [.init(value: 0, script: .empty)])
         var block = Block(
-            version: 1, previous: BlockHash(TransactionIdentifier(displayHex: String(repeating: "11", count: 32))!.hash), merkleRoot: .zero,
-            time: .init(timeIntervalSince1970: 0), compactTarget: 0x1d00ffff, nonce: 0,
+            version: 1,
+            previous: BlockHash(TransactionIdentifier(displayHex: String(repeating: "11", count: 32))!.hash),
+            merkleRoot: .zero,
+            time: .init(timeIntervalSince1970: 0), compactTarget: 0x1d00_ffff, nonce: 0,
             txs: [noWitnessCoinbase, noWitnessCoinbase])! // Add dummy tx to exercise merkle root code
         await #expect(throws: BlockchainError.signetBlockMissingWitnessCommitment) {
             _ = try await service.createSignetTransactions(block: block, challenge: challenge)
