@@ -23,7 +23,7 @@ struct TaprootAnnexSighashTests {
             + "d007000000000000066a04deadbeef"
             + "00000000"
 
-        var parsed = try Transaction(try #require([UInt8](hex: txData)))
+        let parsed = try Transaction(try #require([UInt8](hex: txData)))
         var ins = parsed.ins
         // A key path witness: the signature, then the 0x50-prefixed 301-byte annex.
         let witnessStack: [[UInt8]] = [

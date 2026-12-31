@@ -251,13 +251,12 @@
         }
 
         /// Marks a merkle-checked block as invalid: one whose transactions are known but fail to connect.
-        func markInvalid(_ ref: BlockRef) -> BlockRef {
+        func markInvalid(_ ref: BlockRef) {
             precondition(ref.status == .merkle)
             var newRef = ref
             newRef.status = .invalid
             cache[ref.header.id] = newRef
             updatePersistent(newRef)
-            return newRef
         }
 
         private func update(_ ref: BlockRef, locator: BlockStorageLocator, status: ValidationStatus, chainTxCount: Int?)
