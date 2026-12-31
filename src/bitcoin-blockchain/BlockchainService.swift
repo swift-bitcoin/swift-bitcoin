@@ -1683,7 +1683,7 @@ extension BlockchainService {
                     // Cancel current validation task
                     if currentlyValidating != nil {
                         validationTask?.cancel()
-                        try await validationTask?.value.get()
+                        _ = await validationTask?.value
                         // NOTE: At this point the active chain may have been extended but the "best ancestor" (highest active block in best header ancestry) should not change
                         precondition(currentlyValidating == nil)
                     }
@@ -2357,15 +2357,17 @@ extension BlockchainService {
                 try await connectBlock(next)
             } catch {
                 switch error {
-                case .blockFileIssue, .storageFailure:
-                    // Disk / storage failure: the block may be fine, so don't poison it.
+                case .blockFileIssue, .storageFailure, .headerTooNew:
+                    // Disk / storage / clock issue: the block may be fine, so don't poison it.
                     currentlyValidating = nil
                     throw error
-                case .mutatedMerkleRoot:
-                    // The stored body is mutated (CVE-2012-2459) but the header is not at fault: reset to header
-                    // so an honest copy can be downloaded, as in Bitcoin Core (`bad-txns-duplicate`).
+                case .mutatedMerkleRoot, .wrongMerkleRoot:
+                    // The stored body is unusable but the header is not at fault: reset to header so an honest copy
+                    // can be downloaded. A mutated merkle root (CVE-2012-2459) or a merkle mismatch after acceptance
+                    // points to a bad stored copy, not a bad header.
                     logger.error(
-                        "Mutated block body for \(next.header.id.displayHex), resetting to header for re-download")
+                        "Unusable block body for \(next.header.id.displayHex), resetting to header for re-download: \(error)"
+                    )
                     await blockIndex.resetToHeader(next)
                 default:
                     if Task.isCancelled {
