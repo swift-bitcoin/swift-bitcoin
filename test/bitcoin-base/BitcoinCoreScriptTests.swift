@@ -24,7 +24,7 @@ struct BitcoinCoreScriptTests {
 
     @Test(
         "Bitcoin Core script tests",
-        arguments: Array(Self.vectors.enumerated())
+        arguments: Self.vectors.enumerated().map { (offset: $0.offset, vector: $0.element) }
     )
     private func scriptTest(_ enumerated: (offset: Int, vector: Vector)) throws {
         let vector = enumerated.vector
@@ -32,7 +32,7 @@ struct BitcoinCoreScriptTests {
         // Bitcoin Core's BuildCreditingTransaction: a coinbase input with two 0 pushes, paying scriptPubKey.
         let txCredit = Transaction(
             version: .v1, locktime: .disabled,
-            ins: [.init(outpoint: .coinbase, sequence: .final, script: try! Script([.zero, .zero]))],
+            ins: [.init(outpoint: .coinbase, sequence: .final, script: Script([.zero, .zero]))],
             outs: [.init(value: vector.amount, script: vector.scriptPubKey)]
         )
 
@@ -157,12 +157,12 @@ struct BitcoinCoreScriptTests {
         var script = [UInt8]()
         for token in string.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "\n" }).map(String.init) {
             if let number = Self.number(token) {
-                script += try! Script([.encodeMinimally(number)]).data
+                script += Script([.encodeMinimally(number)]).data
             } else if token.hasPrefix("0x"), let bytes = [UInt8](hex: String(token.dropFirst(2))) {
                 script += bytes
             } else if token.count >= 2, token.hasPrefix("'"), token.hasSuffix("'") {
                 let inner = String(token.dropFirst().dropLast())
-                script += try! Script([.encodeMinimally(Array(inner.utf8))]).data
+                script += Script([.encodeMinimally(Array(inner.utf8))]).data
             } else if let opcode = Self.opcodeByName[token] {
                 script.append(opcode)
             } else {

@@ -1,8 +1,7 @@
-import BitcoinCrypto
 import Crypto
 import Foundation
 
-package import struct BitcoinCrypto.VarInt
+import struct BitcoinCrypto.VarInt
 
 extension SignatureMessage {
     /// BIP341: SegWit v1 (Schnorr / TapRoot) signature message (sigMsg). More at https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#common-signature-message .

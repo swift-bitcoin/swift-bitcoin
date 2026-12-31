@@ -2125,7 +2125,7 @@ extension BlockchainService {
     }
 
     /// `std::optional<SignetTxs> SignetTxs::Create(const CBlock& block, const CScript& challenge)`
-    private func createSignetTransactions(block: Block, challenge: Script) throws(BlockchainError) -> (
+    package func createSignetTransactions(block: Block, challenge: Script) throws(BlockchainError) -> (
         toSpend: Transaction, spending: Transaction
     ) {
         // find and delete signet signature
@@ -2204,7 +2204,7 @@ extension BlockchainService {
         return (toSpend, spending)
     }
 
-    private func checkSignetBlockSolution(_ block: Block, challenge: Script) throws(BlockchainError) {
+    package func checkSignetBlockSolution(_ block: Block, challenge: Script) throws(BlockchainError) {
         if block.previous == BlockHash.zero {
             return
         }
@@ -2633,7 +2633,7 @@ extension BlockchainService {
                 tx, block: block, verifyLocktimeSequence: verifyLocktimeSequence, previousHeights: &previousHeights))
     }
 
-    private func getBlockSubsidy(_ height: Int) -> Amount {
+    package func getBlockSubsidy(_ height: Int) -> Amount {
         let halvings = height / params.subsidyHalvingInterval
         // Force block reward to zero when right shift is undefined.
         if halvings >= 64 {
