@@ -158,6 +158,15 @@ struct TransientBlockIndex: BlockIndex {
         byID[ref.header.id] = blockRef
     }
 
+    /// Resets a merkle-checked block to a header-only state so its body can be downloaded again.
+    mutating func resetToHeader(_ ref: BlockRef) {
+        precondition(ref.status == .merkle)
+        var blockRef = ref
+        blockRef.status = .header
+        blockRef.locator = nil
+        byID[ref.header.id] = blockRef
+    }
+
     private mutating func update(
         _ ref: BlockRef, locator: BlockStorageLocator, status: ValidationStatus, chainTxCount: Int?
     ) -> BlockRef {

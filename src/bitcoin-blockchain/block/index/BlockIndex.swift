@@ -43,6 +43,10 @@ protocol BlockIndex: Sendable {
     /// building on it are rejected, and validation moves on to other candidates, as in Bitcoin Core.
     mutating func markInvalid(_ ref: BlockRef) async
 
+    /// Resets a merkle-checked block to a header-only state so its body can be downloaded again. Use this when
+    /// the stored body is unusable but the header itself is not known to be invalid (e.g. a mutated copy).
+    mutating func resetToHeader(_ ref: BlockRef) async
+
     func get(_ id: BlockHash) async -> BlockRef?
 
     /// Gets the block reference at the specified height which is part of the active chain.

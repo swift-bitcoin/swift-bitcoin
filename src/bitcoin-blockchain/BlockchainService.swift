@@ -1755,12 +1755,14 @@ extension BlockchainService {
             throw .insufficientProofOfWork
         }
 
+        let height = previousHeader.height + 1
+
         // Testnet4 and regtest only: Check timestamp against prev for difficulty-adjustment blocks to prevent timewarp attacks (see https://github.com/bitcoin/bitcoin/pull/15482).
         if params.preventBlockStorms {
             // Check timestamp for the first block of each difficulty adjustment interval, except the genesis block.
-            if (headerHeight + 1) % params.difficultyAdjustmentInterval == 0 {
+            if height % params.difficultyAdjustmentInterval == 0 {
                 guard
-                    header.time.timeIntervalSince1970 >= bestHeader.header.time.timeIntervalSince1970
+                    header.time.timeIntervalSince1970 >= previousHeader.header.time.timeIntervalSince1970
                         - Block.maxTimewarp
                 else {
                     logger.error("Header \(header.id.displayHex) - potential timewarp attack")
@@ -1768,8 +1770,6 @@ extension BlockchainService {
                 }
             }
         }
-
-        let height = previousHeader.height + 1
         // Reject blocks with outdated version
         if header.version < 2 && height >= params.heightInCoinbaseHeight
             || (header.version < 3 && height >= params.strictDERSignatureHeight)
@@ -1886,7 +1886,8 @@ extension BlockchainService {
     /// A block on a side chain is stored, and connected if its chain later becomes the best; a chain with more work
     /// replaces the active chain (a reorganization). The block is fully validated before the method returns.
     ///
-    /// - Throws: ``BlockchainError``, for a header or block that's invalid, or a storage failure.
+    /// - Throws: ``BlockchainError`` for an invalid header, a block that fails validation, or a storage failure. A
+    ///   block whose transactions fail to connect is marked invalid and validation continues without throwing.
     public func processBlock(_ block: Block) async throws(BlockchainError) {
         try await processBlock(block, isRequested: true, immediate: true)
     }
@@ -2355,12 +2356,30 @@ extension BlockchainService {
             do {
                 try await connectBlock(next)
             } catch {
-                // A block whose transactions are known but fail to connect is permanently invalid, as in
-                // Bitcoin Core: mark it so headers building on it are rejected and validation moves on, instead
-                // of failing on the same block over and over with nothing past it ever validating.
-                logger.error(
-                    "Failed to connect block \(next.header.id.displayHex), marking it as invalid: \(error)")
-                await blockIndex.markInvalid(next)
+                switch error {
+                case .blockFileIssue, .storageFailure:
+                    // Disk / storage failure: the block may be fine, so don't poison it.
+                    currentlyValidating = nil
+                    throw error
+                case .mutatedMerkleRoot:
+                    // The stored body is mutated (CVE-2012-2459) but the header is not at fault: reset to header
+                    // so an honest copy can be downloaded, as in Bitcoin Core (`bad-txns-duplicate`).
+                    logger.error(
+                        "Mutated block body for \(next.header.id.displayHex), resetting to header for re-download")
+                    await blockIndex.resetToHeader(next)
+                default:
+                    if Task.isCancelled {
+                        // A cancelled validation (shutdown/reorg) may surface as an unrelated error: don't poison the block.
+                        currentlyValidating = nil
+                        throw error
+                    }
+                    // A block that fails to connect because it breaks a consensus rule is permanently invalid, as in
+                    // Bitcoin Core: mark it so headers building on it are rejected and validation moves on, instead
+                    // of failing on the same block over and over with nothing past it ever validating.
+                    logger.error(
+                        "Failed to connect block \(next.header.id.displayHex), marking it as invalid: \(error)")
+                    await blockIndex.markInvalid(next)
+                }
             }
             guard !Task.isCancelled else {
                 break // Break while-loop otherwise could be stuck trying to connect same block over and over
